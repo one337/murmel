@@ -115,23 +115,6 @@ Flatpak and RPM updates arrive through the Software app, `flatpak update` or
 > After the first Flatpak or Nix installation on a system, Murmel may only
 > appear in the app grid after you log out and back in.
 
-## Passwords
-
-Murmel keeps saved server passwords in your keyring (GNOME Keyring,
-KWallet, oo7 or another Secret Service); the Flatpak uses the Secret
-portal. Preferences → General → Passwords shows where they are.
-
-Without a keyring, passwords are not saved, unless you turn on *Save
-Passwords in an Unencrypted File* there. They are then stored as plain text
-in `~/.local/share/murmel/passwords.json` (Flatpak:
-`~/.var/app/io.github.one337.murmel/data/murmel/passwords.json`). Only your
-user account can open the file, but every program you run can read it.
-Once a keyring is available, *Move to Keyring* moves the passwords there and
-deletes the file.
-
-Murmel 0.5.1 and older do not use this file. If you go back to such a
-version, the file stays where it is, unencrypted, until you delete it.
-
 ## Building from source
 
 Murmel needs a current GNOME stack (GTK 4.24 and Libadwaita 1.10 or
