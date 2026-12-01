@@ -42,7 +42,6 @@ type statusBar struct {
 	selfDeafen *gtk.ToggleButton
 	meter      *voiceMeter
 	idle       *idleMic // the microphone while not connected
-	connected  bool
 	dot        *gtk.Box
 	dotHolder  *gtk.Box
 
@@ -77,7 +76,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus) *statusBar {
 	meterBtn.SetDirection(gtk.ArrowUp)
 	meterBtn.SetVAlign(gtk.AlignFill)
 	meterBtn.AddCSSClass("voice-meter-button")
-	meterBtn.SetTooltipText(i18n.Tr("Voice input: grey = below threshold, green = transmitting, yellow = voice detected but not sent (muted or not connected), red = too loud. Click to set the activation threshold."))
+	meterBtn.SetTooltipText(i18n.Tr("Voice input: grey = below threshold, green = transmitting, yellow = voice detected but not sent (muted, not allowed to speak or not connected), red = too loud. Click to set the activation threshold."))
 
 	// The dot sits in a padded holder so the tooltip has a comfortable
 	// hover target.
@@ -301,10 +300,9 @@ func (s *statusBar) SelfMuted() bool         { return s.selfMute.Active() }
 func (s *statusBar) SetSelfDeafened(deafened bool) { s.selfDeafen.SetActive(deafened) }
 func (s *statusBar) SelfDeafened() bool            { return s.selfDeafen.Active() }
 
-// pushLevel feeds the voice meter. Without a connection detected voice
-// is never sent, like while muted.
+// pushLevel feeds the voice meter.
 func (s *statusBar) pushLevel(ev bus.InputLevel) {
-	s.meter.push(ev, !s.connected || s.SelfMuted() || s.SelfDeafened())
+	s.meter.push(ev)
 }
 
 // stopIdleMic releases the microphone (window closed).
@@ -322,7 +320,6 @@ func (s *statusBar) setDot(connected bool, tooltip string) {
 }
 
 func (s *statusBar) setConnected() {
-	s.connected = true
 	s.idle.stop() // the voice engine captures now
 	s.setDot(true, i18n.Tr("Connected"))
 }
@@ -354,14 +351,12 @@ func (s *statusBar) setInfo(ev bus.ConnectionInfo) {
 }
 
 func (s *statusBar) setDisconnected() {
-	s.connected = false
 	s.setDot(false, i18n.Tr("Not connected"))
 	s.meter.reset()
 	s.idle.start()
 }
 
 func (s *statusBar) setError(text string) {
-	s.connected = false
 	s.meter.reset()
 	s.idle.start()
 	if text == "" {

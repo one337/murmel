@@ -475,3 +475,52 @@ func TestPreRollLeavesOutMutedFrames(t *testing.T) {
 		t.Fatalf("%d packets after unmuting, %d without muting: want exactly one less", unmuted, free)
 	}
 }
+
+// The level meter learns from the engine whether the voice is really
+// sent: while it is held back, detected speech is reported as not sent.
+func TestInputLevelReportsHeldBackVoice(t *testing.T) {
+	eng, _, srv := connectEngine(t, &MumbleProto.UserState{}, Options{})
+	var mu sync.Mutex
+	var last bus.InputLevel
+	unsub := bus.Subscribe(eng.b, func(ev bus.InputLevel) {
+		mu.Lock()
+		last = ev
+		mu.Unlock()
+	})
+	defer unsub()
+	expect := func(what string, transmitting bool) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			mu.Lock()
+			ev := last
+			mu.Unlock()
+			if ev.Detected && ev.Transmitting == transmitting {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: last level %+v, want detected speech with Transmitting %v", what, ev, transmitting)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	waitPackets(t, srv, 1)
+	expect("free", true)
+	for _, tc := range []struct {
+		name     string
+		set, off *MumbleProto.UserState
+	}{
+		{"muted by the server", &MumbleProto.UserState{Mute: proto.Bool(true)}, &MumbleProto.UserState{Mute: proto.Bool(false)}},
+		{"not allowed to speak", &MumbleProto.UserState{Suppress: proto.Bool(true)}, &MumbleProto.UserState{Suppress: proto.Bool(false)}},
+		{"deafened by the server", &MumbleProto.UserState{Mute: proto.Bool(true), Deaf: proto.Bool(true)},
+			&MumbleProto.UserState{Mute: proto.Bool(false), Deaf: proto.Bool(false)}},
+		{"muted themselves", &MumbleProto.UserState{SelfMute: proto.Bool(true)}, &MumbleProto.UserState{SelfMute: proto.Bool(false)}},
+		{"deafened themselves", &MumbleProto.UserState{SelfMute: proto.Bool(true), SelfDeaf: proto.Bool(true)},
+			&MumbleProto.UserState{SelfMute: proto.Bool(false), SelfDeaf: proto.Bool(false)}},
+	} {
+		srv.setState(t, tc.set)
+		expect(tc.name, false)
+		srv.setState(t, tc.off)
+		expect(tc.name+", lifted", true)
+	}
+}

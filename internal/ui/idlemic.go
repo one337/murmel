@@ -80,10 +80,10 @@ func (m *idleMic) start() {
 				hold--
 			}
 			m.bus.Emit(bus.InputLevel{
-				LevelDB:      l.DB,
-				ThresholdDB:  thr,
-				Transmitting: hold > 0, // detected; nothing is sent
-				Clipping:     l.Clipping,
+				LevelDB:     l.DB,
+				ThresholdDB: thr,
+				Detected:    hold > 0, // nothing is sent without a connection
+				Clipping:    l.Clipping,
 			})
 		})
 		glib.IdleAdd(func() {

@@ -23,7 +23,7 @@ type meterState uint8
 
 const (
 	meterQuiet    meterState = iota // below threshold: faint grey
-	meterDetected                   // voice detected but not sent (muted): yellow
+	meterDetected                   // voice detected but not sent: yellow
 	meterTalking                    // voice is transmitted: green
 	meterClipping                   // input overdriven: red
 )
@@ -49,7 +49,7 @@ var meterWaves = [...]meterWave{
 // (the child of the status bar's threshold button). Their height follows
 // the input level; the colour tells what happens to the voice: faint grey
 // below the activation threshold, green while it is transmitted, yellow
-// while it is detected but not sent (muted), red when the input clips.
+// while it is detected but not sent, red when the input clips.
 // The pill's outline takes the same colour.
 type voiceMeter struct {
 	root   *gtk.Box
@@ -77,25 +77,25 @@ func newVoiceMeter() *voiceMeter {
 	return m
 }
 
-// push takes one InputLevel window. muted: the voice is not sent whatever
-// the voice detection decides, so detected speech shows yellow.
-func (m *voiceMeter) push(ev bus.InputLevel, muted bool) {
+// push takes one InputLevel window.
+func (m *voiceMeter) push(ev bus.InputLevel) {
 	m.levels[m.head] = normDB(ev.LevelDB)
 	m.head = (m.head + 1) % meterSmooth
-	m.setState(levelState(ev, muted))
+	m.setState(levelState(ev))
 	m.area.QueueDraw() // also advances the waves' phase
 }
 
-func levelState(ev bus.InputLevel, muted bool) meterState {
+// levelState follows what happens to the voice: the voice engine reports
+// Transmitting only while it really sends, so speech that is held back
+// (muted, deafened, not allowed to speak, push-to-talk not held, not
+// connected) shows as detected.
+func levelState(ev bus.InputLevel) meterState {
 	switch {
 	case ev.Clipping:
 		return meterClipping
-	case ev.Transmitting && muted:
-		return meterDetected
 	case ev.Transmitting:
 		return meterTalking
 	case ev.Detected:
-		// Heard but not sent: push-to-talk not held.
 		return meterDetected
 	}
 	return meterQuiet
