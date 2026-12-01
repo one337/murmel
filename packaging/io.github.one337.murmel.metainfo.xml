@@ -99,6 +99,18 @@
   </content_rating>
 
   <releases>
+    <release version="0.6.0" date="2026-12-01">
+      <description>
+        <ul>
+          <li>Murmel no longer crashes when a damaged Ogg file is chosen or played as an event sound.</li>
+          <li>Improved keyboard navigation in the channel list: Space no longer joins a channel (use Enter), and F6 switches between the channel list and the message field.</li>
+          <li>Improved screen reader support in the channel list.</li>
+          <li>After every channel change, the chat says whether you may speak there.</li>
+          <li>Murmel now tells you when a password can't be saved or the keyring reports an error.</li>
+          <li>Without a keyring, passwords can optionally be saved in an unencrypted file.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-11-26">
       <description>
         <ul>
