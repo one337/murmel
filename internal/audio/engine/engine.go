@@ -25,6 +25,7 @@ import (
 	"github.com/one337/murmel/internal/audio/pipeline"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
+	"github.com/one337/murmel/internal/protocol/gumbleutil"
 )
 
 // levelEveryFrames is the InputLevel cadence: one event per 3 frames
@@ -72,6 +73,9 @@ type Options struct {
 	// Bitrate is the wanted Opus bitrate in bit/s (0 = opus.BitrateDefault).
 	// The server's bandwidth limit may lower it, see EffectiveBitrate.
 	Bitrate int
+	// SelfMuted holds the voice back from the start: the user muted or
+	// deafened themselves (see SetSelfMuted).
+	SelfMuted bool
 	// Open overrides how the audio endpoint is opened (tests and test tools);
 	// nil opens the named system devices. playbackPeriod is the requested
 	// playback buffer granularity (see device.Config.PlaybackPeriod).
@@ -122,6 +126,11 @@ type Engine struct {
 	echo         atomic.Bool   // echo cancellation on
 	mode         atomic.Int32  // TransmitMode
 	ptt          atomic.Bool   // push-to-talk held
+	// serverPasses mirrors serverPasses(client.Self), kept current by the
+	// client's events; selfMuted is the user's own mute or deafen here.
+	serverPasses atomic.Bool
+	selfMuted    atomic.Bool
+	detach       gumble.Detacher
 	// echoDelayMs is the playback-to-microphone delay hint for the echo
 	// canceller, derived from the current playback buffer.
 	echoDelayMs atomic.Int32
@@ -177,6 +186,7 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	e.SetNoiseSuppression(opts.NoiseSuppression)
 	e.SetEchoCancellation(opts.EchoCancellation)
 	e.SetTransmitMode(opts.Mode)
+	e.SetSelfMuted(opts.SelfMuted)
 	if proc, err := apm.New(apm.Config{}); err != nil {
 		// Without the WebRTC module voice still works, just unprocessed.
 		slog.Warn("voice: input processing unavailable", "err", err)
@@ -188,8 +198,20 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	}
 
 	// gumble's audio dispatch goroutine walks the listener list under its
-	// state lock; attaching outside it is a data race.
-	client.Do(func() { client.Config.AudioListeners.Attach(e) })
+	// state lock; attaching outside it is a data race. The own user's
+	// state is read in the same step, so no change in between is missed.
+	client.Do(func() {
+		client.Config.AudioListeners.Attach(e)
+		e.serverPasses.Store(serverPasses(client.Self))
+		e.detach = client.Config.Attach(gumbleutil.Listener{
+			UserChange: func(ev *gumble.UserChangeEvent) {
+				if ev.User == ev.Client.Self {
+					e.serverPasses.Store(serverPasses(ev.User))
+				}
+			},
+			Disconnect: func(*gumble.DisconnectEvent) { e.serverPasses.Store(false) },
+		})
+	})
 	return e, nil
 }
 
@@ -351,6 +373,13 @@ func (e *Engine) applyBitrate(applied, packetFrames int) int {
 
 // Stop closes the audio device and frees the input processing.
 func (e *Engine) Stop() {
+	e.serverPasses.Store(false)
+	e.client.Do(func() {
+		if e.detach != nil {
+			e.detach.Detach()
+			e.detach = nil
+		}
+	})
 	e.devMu.Lock()
 	defer e.devMu.Unlock()
 	if e.dev != nil {
@@ -378,6 +407,13 @@ func (e *Engine) captureLoop(ctx context.Context, dev IO) {
 		outCh   chan<- gumble.AudioBuffer
 		pack    packer
 		bitrate int // in effect for the current/last transmission
+		// voiceOn: speech is detected (or the key held, or continuous
+		// sending), whether or not it may be sent.
+		voiceOn bool
+		// allowedRun counts the frames before this one taken while
+		// sending was allowed; heldBack notes that speech was held back.
+		allowedRun int
+		heldBack   bool
 	)
 	send := func(frame []int16) {
 		if p := pack.add(frame); p != nil {
@@ -432,38 +468,51 @@ func (e *Engine) captureLoop(ctx context.Context, dev IO) {
 		heard := vad.Sample(frame)
 		mode := TransmitMode(e.mode.Load())
 		dec := g.next(mode, heard, e.ptt.Load())
-		if dec == pipeline.Start && outCh != nil {
-			dec = pipeline.Continue // the mode changed while sending
+		speaking := dec == pipeline.Start || dec == pipeline.Continue
+		allowed := e.mayTransmit()
+
+		// The own row shows speech as it is detected, sent or not: that
+		// stays on this computer.
+		if speaking != voiceOn {
+			voiceOn = speaking
+			e.b.Emit(bus.VoiceActivity{Session: e.self, Active: speaking})
 		}
-		switch dec {
-		case pipeline.Start:
-			// Voice activation: open the channel and flush the buffered
-			// pre-speech frames; push-to-talk and continuous sending
-			// start with this frame.
-			pack.reset(int(e.packetFrames.Load()))
-			bitrate = e.applyBitrate(bitrate, pack.frames)
-			outCh = e.client.AudioOutgoing()
-			slog.Info("voice: transmitting", "transport", e.client.VoiceTransport(),
-				"packet_ms", pack.frames*10, "bitrate", bitrate)
-			if mode == TransmitVoiceActivation {
-				for _, pre := range vad.PreRoll() {
-					send(pre)
+
+		switch {
+		case speaking && allowed:
+			if outCh == nil {
+				// Open the channel. Voice activation sends the buffered
+				// pre-speech frames first, but only those taken while
+				// sending was allowed; push-to-talk and continuous
+				// sending start with this frame.
+				pack.reset(int(e.packetFrames.Load()))
+				bitrate = e.applyBitrate(bitrate, pack.frames)
+				outCh = e.client.AudioOutgoing()
+				slog.Info("voice: transmitting", "transport", e.client.VoiceTransport(),
+					"packet_ms", pack.frames*10, "bitrate", bitrate)
+				if dec == pipeline.Start && mode == TransmitVoiceActivation {
+					for _, pre := range lastFrames(vad.PreRoll(), allowedRun) {
+						send(pre)
+					}
 				}
+				heldBack = false
 			}
 			send(frame)
-			e.b.Emit(bus.VoiceActivity{Session: e.self, Active: true})
 
-		case pipeline.Continue:
-			if outCh != nil {
-				send(frame)
-			}
-
-		case pipeline.Stop:
+		case outCh != nil:
+			// Speech ended, or sending stopped being allowed: the last
+			// packet holds only frames taken while it was allowed.
 			e.logVoiceStats()
-			if outCh != nil {
-				endStream()
-			}
-			e.b.Emit(bus.VoiceActivity{Session: e.self, Active: false})
+			endStream()
+
+		case speaking && !heldBack:
+			slog.Info("voice: not sent while muted or not allowed to speak")
+			heldBack = true
+		}
+		if allowed {
+			allowedRun++
+		} else {
+			allowedRun = 0
 		}
 
 		// Voice meter.
@@ -489,6 +538,8 @@ func (e *Engine) captureLoop(ctx context.Context, dev IO) {
 
 	if outCh != nil {
 		endStream()
+	}
+	if voiceOn {
 		e.b.Emit(bus.VoiceActivity{Session: e.self, Active: false})
 	}
 }

@@ -69,6 +69,9 @@ type Controller struct {
 
 	voiceEngine *engine.Engine
 	voiceCancel context.CancelFunc
+	// selfMuted and selfDeafened are the status bar toggles, also while
+	// not connected: they apply from the first moment of a connection.
+	selfMuted, selfDeafened bool
 
 	audio localAudio // remembered local volumes (main loop only)
 }
@@ -475,6 +478,12 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 			return
 		}
 		selfSession = client.Self.Session
+		if c.selfMuted {
+			client.Self.SetSelfMuted(true)
+		}
+		if c.selfDeafened {
+			client.Self.SetSelfDeafened(true)
+		}
 		if len(texture) > 0 {
 			client.Self.SetTexture(texture)
 		}
@@ -500,6 +509,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		NoiseSuppression: c.settings.NoiseSuppression(),
 		EchoCancellation: c.settings.EchoCancellation(),
 		Mode:             transmitMode(c.settings.TransmissionMode()),
+		SelfMuted:        c.selfMuted || c.selfDeafened,
 	}
 	go c.reportConnectionInfo(voiceCtx, client, addr)
 	if eng, err := engine.New(client, c.appBus, selfSession, opts); err != nil {
@@ -899,6 +909,7 @@ func (c *Controller) onJoinRequested(ev bus.ChannelJoinRequested) {
 // --- User actions ----------------------------------------------------------
 
 func (c *Controller) onSelfMuteToggle(ev bus.SelfMuteToggle) {
+	c.setSelfMuted(ev.Muted, c.selfDeafened)
 	c.withClient(func(client *gumble.Client) {
 		if client.Self == nil {
 			return
@@ -908,12 +919,24 @@ func (c *Controller) onSelfMuteToggle(ev bus.SelfMuteToggle) {
 }
 
 func (c *Controller) onSelfDeafenToggle(ev bus.SelfDeafenToggle) {
+	c.setSelfMuted(c.selfMuted, ev.Deafened)
 	c.withClient(func(client *gumble.Client) {
 		if client.Self == nil {
 			return
 		}
 		client.Self.SetSelfDeafened(ev.Deafened)
 	})
+}
+
+// setSelfMuted records the status bar toggles and holds the voice back at
+// once while either is on, before the server confirms it.
+func (c *Controller) setSelfMuted(muted, deafened bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.selfMuted, c.selfDeafened = muted, deafened
+	if c.voiceEngine != nil {
+		c.voiceEngine.SetSelfMuted(muted || deafened)
+	}
 }
 
 func (c *Controller) onUserMoveRequested(ev bus.UserMoveRequested) {
