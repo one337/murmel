@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 08:44+0100\n"
+"POT-Creation-Date: 2026-11-28 11:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1613,48 +1613,40 @@ msgid "OK"
 msgstr "OK"
 
 #: internal/ui/connection/passwords.go
-msgid "Saved password not removed: the password file could not be changed."
-msgstr ""
-"Gespeichertes Passwort nicht entfernt: Die Passwortdatei ließ sich nicht "
-"ändern."
+msgid "Password not deleted: file error"
+msgstr "Passwort nicht gelöscht: Dateifehler"
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: the password file could not be changed."
-msgstr "Passwort nicht gespeichert: Die Passwortdatei ließ sich nicht ändern."
+msgid "Password not saved: file error"
+msgstr "Passwort nicht gespeichert: Dateifehler"
 
 #: internal/ui/connection/passwords.go
-msgid "Saved password not removed: the keyring is locked."
-msgstr "Gespeichertes Passwort nicht entfernt: Der Schlüsselbund ist gesperrt."
+msgid "Password not deleted: keyring locked"
+msgstr "Passwort nicht gelöscht: Schlüsselbund gesperrt"
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: the keyring is locked."
-msgstr "Passwort nicht gespeichert: Der Schlüsselbund ist gesperrt."
+msgid "Password not saved: keyring locked"
+msgstr "Nicht gespeichert: Schlüsselbund gesperrt"
 
 #: internal/ui/connection/passwords.go
-msgid "Saved password not removed: no keyring found."
-msgstr "Gespeichertes Passwort nicht entfernt: Kein Schlüsselbund gefunden."
+msgid "Password not deleted: no keyring"
+msgstr "Passwort nicht gelöscht: kein Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: no keyring found."
-msgstr "Passwort nicht gespeichert: Kein Schlüsselbund gefunden."
+msgid "Password not saved: no keyring"
+msgstr "Passwort nicht gespeichert: kein Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
-msgid "Saved password not removed: the keyring reported an error."
-msgstr ""
-"Gespeichertes Passwort nicht entfernt: Der Schlüsselbund meldete einen "
-"Fehler."
+msgid "Password not deleted: keyring error"
+msgstr "Passwort nicht gelöscht: Fehler im Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: the keyring reported an error."
-msgstr "Passwort nicht gespeichert: Der Schlüsselbund meldete einen Fehler."
+msgid "Password not saved: keyring error"
+msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
-msgid ""
-"Some passwords are still in an unencrypted file. You can move them to your "
-"keyring in Preferences."
-msgstr ""
-"Einige Passwörter liegen noch in einer unverschlüsselten Datei. In den "
-"Einstellungen kannst du sie in den Schlüsselbund verschieben."
+msgid "Unencrypted passwords found"
+msgstr "Unverschlüsselte Passwörter"
 
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
@@ -2129,23 +2121,20 @@ msgid "A damaged password file was set aside"
 msgstr "Eine beschädigte Passwortdatei wurde beiseitegelegt"
 
 #: internal/ui/prefs/passwords.go
-msgid "The password file could not be created."
-msgstr "Die Passwortdatei konnte nicht angelegt werden."
+msgid "Password file not created"
+msgstr "Passwortdatei nicht angelegt"
 
 #: internal/ui/prefs/passwords.go
-msgid "The password file could not be deleted."
-msgstr "Die Passwortdatei konnte nicht gelöscht werden."
+msgid "Password file not deleted"
+msgstr "Passwortdatei nicht gelöscht"
 
 #: internal/ui/prefs/passwords.go
-msgid ""
-"Passwords not moved: the keyring did not take all of them. The file is kept."
-msgstr ""
-"Passwörter nicht verschoben: Der Schlüsselbund hat nicht alle übernommen. "
-"Die Datei bleibt erhalten."
+msgid "Passwords not moved: file kept"
+msgstr "Passwörter nicht verschoben, Datei bleibt"
 
 #: internal/ui/prefs/passwords.go
 msgid "Passwords moved to your keyring"
-msgstr "Passwörter in den Schlüsselbund verschoben"
+msgstr "In den Schlüsselbund verschoben"
 
 #: internal/ui/prefs/passwords.go
 #, go-format
@@ -3006,6 +2995,77 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Password not deleted: file not writable"
+#~ msgstr "Passwort nicht gelöscht: Datei nicht änderbar"
+
+#~ msgid "Password not saved: file not writable"
+#~ msgstr "Passwort nicht gespeichert: Datei nicht änderbar"
+
+#~ msgid "Password not removed: file not writable"
+#~ msgstr "Passwort nicht entfernt: Datei nicht änderbar"
+
+#~ msgid "Password not removed: keyring locked"
+#~ msgstr "Passwort nicht entfernt: Schlüsselbund gesperrt"
+
+#~ msgid "Password not removed: no keyring"
+#~ msgstr "Passwort nicht entfernt: kein Schlüsselbund"
+
+#~ msgid "Password not removed: keyring error"
+#~ msgstr "Passwort nicht entfernt: Fehler im Schlüsselbund"
+
+#~ msgid "Some passwords are unencrypted"
+#~ msgstr "Einige Passwörter sind unverschlüsselt"
+
+#~ msgid "Saved password not removed: the password file could not be changed."
+#~ msgstr ""
+#~ "Gespeichertes Passwort nicht entfernt: Die Passwortdatei ließ sich nicht "
+#~ "ändern."
+
+#~ msgid "Password not saved: the password file could not be changed."
+#~ msgstr ""
+#~ "Passwort nicht gespeichert: Die Passwortdatei ließ sich nicht ändern."
+
+#~ msgid "Saved password not removed: the keyring is locked."
+#~ msgstr ""
+#~ "Gespeichertes Passwort nicht entfernt: Der Schlüsselbund ist gesperrt."
+
+#~ msgid "Password not saved: the keyring is locked."
+#~ msgstr "Passwort nicht gespeichert: Der Schlüsselbund ist gesperrt."
+
+#~ msgid "Saved password not removed: no keyring found."
+#~ msgstr "Gespeichertes Passwort nicht entfernt: Kein Schlüsselbund gefunden."
+
+#~ msgid "Password not saved: no keyring found."
+#~ msgstr "Passwort nicht gespeichert: Kein Schlüsselbund gefunden."
+
+#~ msgid "Saved password not removed: the keyring reported an error."
+#~ msgstr ""
+#~ "Gespeichertes Passwort nicht entfernt: Der Schlüsselbund meldete einen "
+#~ "Fehler."
+
+#~ msgid "Password not saved: the keyring reported an error."
+#~ msgstr "Passwort nicht gespeichert: Der Schlüsselbund meldete einen Fehler."
+
+#~ msgid ""
+#~ "Some passwords are still in an unencrypted file. You can move them to "
+#~ "your keyring in Preferences."
+#~ msgstr ""
+#~ "Einige Passwörter liegen noch in einer unverschlüsselten Datei. In den "
+#~ "Einstellungen kannst du sie in den Schlüsselbund verschieben."
+
+#~ msgid "The password file could not be created."
+#~ msgstr "Die Passwortdatei konnte nicht angelegt werden."
+
+#~ msgid "The password file could not be deleted."
+#~ msgstr "Die Passwortdatei konnte nicht gelöscht werden."
+
+#~ msgid ""
+#~ "Passwords not moved: the keyring did not take all of them. The file is "
+#~ "kept."
+#~ msgstr ""
+#~ "Passwörter nicht verschoben: Der Schlüsselbund hat nicht alle übernommen. "
+#~ "Die Datei bleibt erhalten."
 
 #~ msgid "You may not speak here"
 #~ msgstr "Du darfst hier nicht sprechen"

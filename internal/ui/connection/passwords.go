@@ -23,26 +23,26 @@ func passwordProblem(err error, removing bool) string {
 	var fileErr *secrets.FileError
 	if errors.As(err, &fileErr) {
 		if removing {
-			return i18n.Tr("Saved password not removed: the password file could not be changed.")
+			return i18n.Tr("Password not deleted: file error")
 		}
-		return i18n.Tr("Password not saved: the password file could not be changed.")
+		return i18n.Tr("Password not saved: file error")
 	}
 	switch secrets.KindOf(err) {
 	case secrets.Refused:
 		if removing {
-			return i18n.Tr("Saved password not removed: the keyring is locked.")
+			return i18n.Tr("Password not deleted: keyring locked")
 		}
-		return i18n.Tr("Password not saved: the keyring is locked.")
+		return i18n.Tr("Password not saved: keyring locked")
 	case secrets.Gone:
 		if removing {
-			return i18n.Tr("Saved password not removed: no keyring found.")
+			return i18n.Tr("Password not deleted: no keyring")
 		}
-		return i18n.Tr("Password not saved: no keyring found.")
+		return i18n.Tr("Password not saved: no keyring")
 	}
 	if removing {
-		return i18n.Tr("Saved password not removed: the keyring reported an error.")
+		return i18n.Tr("Password not deleted: keyring error")
 	}
-	return i18n.Tr("Password not saved: the keyring reported an error.")
+	return i18n.Tr("Password not saved: keyring error")
 }
 
 // announce asks screen readers to say msg. Without an accessibility bus
@@ -69,7 +69,7 @@ func (c *Controller) noticeLeftPasswords() {
 	check := func() {
 		if c.passwords.State() == secrets.InKeyring && c.passwords.File().Exists {
 			once.Do(func() {
-				c.appBus.Emit(bus.PasswordProblem{Text: i18n.Tr("Some passwords are still in an unencrypted file. You can move them to your keyring in Preferences.")})
+				c.appBus.Emit(bus.PasswordProblem{Text: i18n.Tr("Unencrypted passwords found"), Preferences: true})
 			})
 		}
 	}

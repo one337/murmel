@@ -447,7 +447,7 @@ func (w *Window) subscribe() {
 		w.toasts.AddToast(toast)
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.PasswordProblem) {
-		w.toasts.AddToast(passwordProblemToast(ev.Text, w.VisibleDialog() != nil))
+		w.toasts.AddToast(passwordProblemToast(ev, w.VisibleDialog() != nil))
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.InputLevel) {
 		w.status.pushLevel(ev)
@@ -544,11 +544,15 @@ func (w *Window) saveGeometry() {
 // GlobalShortcuts is the window's global shortcuts, for the preferences.
 func (w *Window) GlobalShortcuts() *globalShortcuts { return w.shortcuts }
 
-// passwordProblemToast shows text for 10 seconds; while a dialog covers
-// the window it stays until dismissed, so it is not over unseen.
-func passwordProblemToast(text string, dialogOpen bool) *adw.Toast {
-	t := adw.NewToast(text)
+// passwordProblemToast shows the problem for 10 seconds; while a dialog
+// covers the window it stays until dismissed, so it is not over unseen.
+func passwordProblemToast(ev bus.PasswordProblem, dialogOpen bool) *adw.Toast {
+	t := adw.NewToast(ev.Text)
 	t.SetUseMarkup(false)
+	if ev.Preferences {
+		t.SetButtonLabel(i18n.Tr("Preferences"))
+		t.SetActionName("app.preferences")
+	}
 	if dialogOpen {
 		t.SetTimeout(0)
 	} else {

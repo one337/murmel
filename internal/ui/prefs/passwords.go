@@ -114,7 +114,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 						w.sync(passwords)
 						return
 					}
-					run(passwords.UseFile, i18n.Tr("The password file could not be created."), nil)
+					run(passwords.UseFile, i18n.Tr("Password file not created"), nil)
 				})
 			})
 			return
@@ -125,7 +125,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 					w.sync(passwords)
 					return
 				}
-				run(passwords.StopUsingFile, i18n.Tr("The password file could not be deleted."), nil)
+				run(passwords.StopUsingFile, i18n.Tr("Password file not deleted"), nil)
 			})
 		})
 	})
@@ -137,7 +137,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 				}
 				w.moveButton.Do(func(b *gtk.Button) { b.SetSensitive(false) })
 				run(passwords.MoveToKeyring,
-					i18n.Tr("Passwords not moved: the keyring did not take all of them. The file is kept."),
+					i18n.Tr("Passwords not moved: file kept"),
 					func() { toast(i18n.Tr("Passwords moved to your keyring")) })
 			})
 		})

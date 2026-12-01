@@ -377,6 +377,9 @@ type PasswordStorageChanged struct{}
 // after the dialog that asked for it was closed. Text tells the user why.
 type PasswordProblem struct {
 	Text string
+	// Preferences offers to open the preferences, where the problem can
+	// be dealt with.
+	Preferences bool
 }
 
 // ChatTargetChanged announces a new chat target: where newly composed

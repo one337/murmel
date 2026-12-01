@@ -13,10 +13,10 @@ import (
 func TestGTKPasswordProblemToastTimeout(t *testing.T) {
 	needGTK(t)
 	onMain(func() {
-		if got := passwordProblemToast("x", false).Timeout(); got != 10 {
+		if got := passwordProblemToast(bus.PasswordProblem{Text: "x"}, false).Timeout(); got != 10 {
 			t.Errorf("without a dialog: timeout %d", got)
 		}
-		if got := passwordProblemToast("x", true).Timeout(); got != 0 {
+		if got := passwordProblemToast(bus.PasswordProblem{Text: "x"}, true).Timeout(); got != 0 {
 			t.Errorf("with a dialog: timeout %d", got)
 		}
 	})
@@ -29,6 +29,22 @@ func TestGTKPasswordProblemIsShown(t *testing.T) {
 	const text = "Password not saved: test"
 	b.Emit(bus.PasswordProblem{Text: text})
 	waitMain(t, "the toast", func() bool { return hasLabel(app.window.toasts, text) })
+}
+
+// A problem that can be dealt with in the preferences offers a button
+// that opens them; other problems have no button.
+func TestGTKPasswordProblemPreferencesButton(t *testing.T) {
+	needGTK(t)
+	onMain(func() {
+		toast := passwordProblemToast(bus.PasswordProblem{Text: "x", Preferences: true}, false)
+		if toast.ButtonLabel() != "Preferences" || toast.ActionName() != "app.preferences" {
+			t.Errorf("with preferences: button %q, action %q", toast.ButtonLabel(), toast.ActionName())
+		}
+		toast = passwordProblemToast(bus.PasswordProblem{Text: "x"}, false)
+		if toast.ButtonLabel() != "" || toast.ActionName() != "" {
+			t.Errorf("without preferences: button %q, action %q", toast.ButtonLabel(), toast.ActionName())
+		}
+	})
 }
 
 // hasLabel reports whether a label below w shows text.

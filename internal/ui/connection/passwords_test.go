@@ -282,8 +282,8 @@ func TestGTKLeftPasswordsNoticedOnce(t *testing.T) {
 	needGTK(t) // the bus delivers on the GLib main loop
 	for _, left := range []bool{true, false} {
 		b := bus.New(nil)
-		got := make(chan string, 4)
-		bus.Subscribe(b, func(ev bus.PasswordProblem) { got <- ev.Text })
+		got := make(chan bus.PasswordProblem, 4)
+		bus.Subscribe(b, func(ev bus.PasswordProblem) { got <- ev })
 		m := &memStore{file: secrets.FileInfo{Exists: left, Count: 1}}
 		ctx, cancel := context.WithCancel(context.Background())
 		c := &Controller{passwords: m, appBus: b, appCtx: ctx}
@@ -293,7 +293,10 @@ func TestGTKLeftPasswordsNoticedOnce(t *testing.T) {
 		n := 0
 		for done := time.After(500 * time.Millisecond); ; {
 			select {
-			case <-got:
+			case ev := <-got:
+				if !ev.Preferences {
+					t.Errorf("notice %q does not offer the preferences", ev.Text)
+				}
 				n++
 				continue
 			case <-done:
