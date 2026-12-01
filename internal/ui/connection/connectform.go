@@ -42,6 +42,7 @@ type connectForm struct {
 	// the form itself (setPassword) does not count as the user's edit.
 	pwField         passwordField
 	settingPassword bool
+	unreadable      bool // the saved password could not be read
 
 	idList        []certs.IdentityMeta
 	listed        bool // the stored certificates could be read
@@ -157,7 +158,11 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.port.ConnectChanged(updateSaveName)
 	f.user.ConnectChanged(updateSaveName)
 	f.updateSaveName()
-	bus.SubscribeCtx(ctx, c.appBus, func(bus.PasswordStorageChanged) { updateSaveName() })
+	updatePasswordTitle := with((*connectForm).updatePasswordTitle)
+	bus.SubscribeCtx(ctx, c.appBus, func(bus.PasswordStorageChanged) {
+		updateSaveName()
+		updatePasswordTitle()
+	})
 
 	// Optional avatar for this account; without one the default avatar
 	// (Preferences) is sent.
@@ -296,15 +301,28 @@ func saveSubtitle(state secrets.State, name string) string {
 // password could not be read (the keyring is locked, or the unlock prompt
 // was cancelled); screen readers are told as well.
 func (f *connectForm) showUnreadable(unreadable bool) {
-	if !unreadable {
-		f.password.SetTitle(i18n.Tr("Server Password"))
-		f.password.RemoveCSSClass("warning")
+	f.unreadable = unreadable
+	f.updatePasswordTitle()
+	if unreadable {
+		announce(f.password, f.password.Title())
+	}
+}
+
+// updatePasswordTitle names the password field: that the saved password
+// could not be read, or, while passwords cannot be saved, that it is not
+// saved.
+func (f *connectForm) updatePasswordTitle() {
+	if f.unreadable {
+		f.password.SetTitle(i18n.Tr("Couldn't read password"))
+		f.password.AddCSSClass("warning")
 		return
 	}
-	text := i18n.Tr("Couldn't read password")
-	f.password.SetTitle(text)
-	f.password.AddCSSClass("warning")
-	announce(f.password, text)
+	f.password.RemoveCSSClass("warning")
+	if f.passwords.State() == secrets.NoKeyring {
+		f.password.SetTitle(i18n.Tr("Server Password (not saved)"))
+		return
+	}
+	f.password.SetTitle(i18n.Tr("Server Password"))
 }
 
 // fill shows a saved connection in the form; the password comes from where

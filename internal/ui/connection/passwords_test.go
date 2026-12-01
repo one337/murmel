@@ -345,6 +345,38 @@ func TestGTKFormWithoutKeyring(t *testing.T) {
 	}
 }
 
+// The password field says that the password is not saved while there is
+// nowhere to save it, and follows when that changes with the dialog open.
+func TestGTKPasswordTitleWithoutKeyring(t *testing.T) {
+	needGTK(t)
+	c, m := newPasswordTestController(t)
+	var f *connectForm
+	title := func() string {
+		var s string
+		onMain(func() { s = f.password.Title() })
+		return s
+	}
+	m.setFor(secrets.NoKeyring, secrets.ErrNoKeyring)
+	onMain(func() {
+		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{})
+		dialog.Present(c.win)
+		f = form
+	})
+	notSaved := i18n.Tr("Server Password (not saved)")
+	if got := title(); got != notSaved {
+		t.Errorf("without a keyring: %q", got)
+	}
+	for _, state := range []secrets.State{secrets.InKeyring, secrets.InFile, secrets.NoKeyring} {
+		m.setFor(state, nil)
+		c.appBus.Emit(bus.PasswordStorageChanged{})
+		want := i18n.Tr("Server Password")
+		if state == secrets.NoKeyring {
+			want = notSaved
+		}
+		eventually(t, fmt.Sprintf("title not updated for state %v", state), func() bool { return title() == want })
+	}
+}
+
 // A saved password that cannot be read (locked keyring) is named in the
 // field's title until the user types.
 func TestGTKUnreadablePasswordIsShown(t *testing.T) {
