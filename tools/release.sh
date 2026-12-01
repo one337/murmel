@@ -39,9 +39,14 @@
 # tag; set RELEASE_NOTES (one item per line) to write them by hand.
 #
 # Requires a clean git tree for a release. The signing key lives outside
-# the project (see tools/release.conf).
+# the project (see tools/release.conf). Signing starts a gpg-agent for
+# that key's GnuPG home; the script stops it after the last signature and
+# again when it ends, also on errors and interrupts.
 
 set -euo pipefail
+# The user's own GnuPG home as the script found it, before the cd and the
+# settings below: the release key home must never be that one.
+OWN_GNUPG_HOME=$(realpath -m -- "${GNUPGHOME:-${HOME:-}/.gnupg}")
 cd "$(dirname "$0")/.."
 source tools/release.conf
 # Upload target and other local settings, kept out of git.
@@ -58,6 +63,44 @@ FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 GPG_ARGS=(--gpg-sign="$GPG_KEY" --gpg-homedir="$GPG_HOME")
 
 die() { printf 'release: %s\n' "$*" >&2; exit 1; }
+
+# stop_gpg_agent stops the gpg-agent of GPG_HOME together with its
+# scdaemon, keyboxd and dirmngr, so that no agent holding the release key
+# keeps running. It never acts on an unset GPG_HOME or on the user's own
+# GnuPG home.
+stop_gpg_agent() {
+	local home=${GPG_HOME:-} sock running=
+	[ -n "$home" ] && [ -d "$home" ] || return 0
+	if [ "$(realpath -- "$home")" = "$OWN_GNUPG_HOME" ]; then
+		printf 'release: warning: %s\n' "GPG_HOME is your own GnuPG home; its gpg-agent is left running" >&2
+		return 0
+	fi
+	sock=$(gpgconf --homedir "$home" --list-dirs agent-socket 2>/dev/null) || sock=
+	if [ -n "$sock" ] && [ -S "$sock" ]; then
+		running=1
+	fi
+	gpgconf --homedir "$home" --kill all >/dev/null 2>&1 || true
+	if [ -n "$running" ]; then
+		echo "release: stopped the gpg-agent of the release GPG home"
+	fi
+}
+
+# cleanup runs whenever the script exits. A second Ctrl+C must not cut it
+# short, and nothing in it may change the exit status.
+wrote_build_version=
+cleanup() {
+	local rc=$?
+	trap '' INT TERM HUP
+	if [ -n "$wrote_build_version" ]; then
+		rm -f build-version || true
+	fi
+	stop_gpg_agent || true
+	exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 [ "${1:-}" = --page ] || [ -d "$GPG_HOME" ] || die "signing key home $GPG_HOME missing"
 WEB_URL="${WEB_URL%/}/"
@@ -154,6 +197,8 @@ EOR
 		"$REPO" "$WEB/downloads/murmel-$version.flatpak" "$APP_ID" "$BRANCH"
 	# A copy, not a symlink: FTP uploads and some hosts drop symlinks.
 	cp -f "$WEB/downloads/murmel-$version.flatpak" "$WEB/downloads/murmel-latest.flatpak"
+	# The bundle was the last signature: the upload needs no agent.
+	stop_gpg_agent
 
 	write_page
 	echo "release: web/ descriptors written for $version ($WEB_URL)"
@@ -276,7 +321,7 @@ build_and_publish() {
 	# The Flatpak build does not see .git: tell it the release version, so
 	# the About dialog shows "0.3.7" and not "0.3.7-dev".
 	echo "$version" >build-version
-	trap 'rm -f build-version' EXIT
+	wrote_build_version=1
 	flatpak-builder --force-clean --default-branch="$BRANCH" "${GPG_ARGS[@]}" \
 		--mirror-screenshots-url="${WEB_URL}media/" --compose-url-policy=full \
 		--repo="$REPO" build-release "$MANIFEST"
