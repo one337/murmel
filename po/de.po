@@ -1369,7 +1369,7 @@ msgstr "Gespeichert als %s"
 
 #: internal/ui/connection/connectform.go
 msgid "Server Password (not saved)"
-msgstr "Server-Passwort (nicht gespeichert)"
+msgstr "Passwort (nicht gespeichert)"
 
 #: internal/ui/connection/connectform.go
 msgid "Server Password"
