@@ -551,7 +551,8 @@ func passwordProblemToast(ev bus.PasswordProblem, dialogOpen bool) *adw.Toast {
 	t.SetUseMarkup(false)
 	if ev.Preferences {
 		t.SetButtonLabel(i18n.Tr("Preferences"))
-		t.SetActionName("app.preferences")
+		t.SetActionName("app.preferences-page")
+		t.SetActionTargetValue(glib.NewVariantString(PrefsGeneralPage))
 	}
 	if dialogOpen {
 		t.SetTimeout(0)

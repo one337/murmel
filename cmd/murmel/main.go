@@ -69,8 +69,9 @@ func main() {
 		win.Chat().SetFocus(chatView.FocusComposer)
 		app.OnOpenChat(chatView.OpenConversation)
 
-		app.OnPreferences(func() {
+		app.OnPreferences(func(page string) {
 			prefs.Show(win, st, certsManager, passwords, app.SoundPlayer(), b, win.GlobalShortcuts())
+			prefs.ShowPage(page)
 		})
 		app.OnBanList(func() { admin.ShowBanList(win, b) })
 		app.OnUserList(func() { admin.ShowUserList(win, b) })

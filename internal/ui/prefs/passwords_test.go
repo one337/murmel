@@ -13,6 +13,9 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/certs"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/secrets"
 )
 
@@ -193,6 +196,33 @@ func TestConfirmationsShowTilde(t *testing.T) {
 	if len(bodies) != 2 {
 		t.Errorf("%d confirmations", len(bodies))
 	}
+}
+
+// ShowPage turns open preferences to the named page (the start notice
+// about the password file opens them on the general page).
+func TestGTKShowPage(t *testing.T) {
+	needGTK(t)
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	win := testWindow(t)
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	onMain(func() {
+		ShowPage(ui.PrefsGeneralPage) // nothing open: nothing happens
+		pw := Show(win, settings.NewMemory(), mgr, fixedPasswords{}, nil, b, nil)
+		first := pw.VisiblePageName()
+		ShowPage("")
+		if got := pw.VisiblePageName(); got != first {
+			t.Errorf("empty name turned to %q", got)
+		}
+		ShowPage(ui.PrefsGeneralPage)
+		if got := pw.VisiblePageName(); got != ui.PrefsGeneralPage || first == ui.PrefsGeneralPage {
+			t.Errorf("first page %q, then %q", first, got)
+		}
+		pw.ForceClose()
+	})
 }
 
 // answerConfirm makes every confirmation answer ok and records headings.

@@ -38,9 +38,10 @@ type App struct {
 	// (set via OnConnect). Until then requests are only logged.
 	connectRequested func(req ConnectRequest)
 
-	// prefsRequested opens the preferences window (set via OnPreferences).
-	// Until then the action does nothing.
-	prefsRequested func()
+	// prefsRequested opens the preferences window on the named page, or
+	// on the first one for "" (set via OnPreferences). Until then the
+	// actions do nothing.
+	prefsRequested func(page string)
 
 	// banListRequested opens the server ban list dialog (set via OnBanList).
 	banListRequested func()
@@ -121,9 +122,14 @@ func (a *App) OnOpenChat(f func(session uint32)) { a.onOpenChat = f }
 // SoundPlayer returns the player for event sounds (preferences preview).
 func (a *App) SoundPlayer() *effects.Player { return a.soundPlayer }
 
-// OnPreferences installs the handler invoked when the user opens Preferences.
-// main.go points this at prefs.New().Present(win).
-func (a *App) OnPreferences(f func()) { a.prefsRequested = f }
+// PrefsGeneralPage names the preferences page with the general settings,
+// the passwords among them.
+const PrefsGeneralPage = "general"
+
+// OnPreferences installs the handler invoked when the user opens Preferences:
+// app.preferences opens them on the first page (page ""), and
+// app.preferences-page on the page its parameter names.
+func (a *App) OnPreferences(f func(page string)) { a.prefsRequested = f }
 
 // OnBanList installs the handler invoked when the user opens the ban list.
 // main.go points this at admin.ShowBanList(win, bus).
@@ -208,10 +214,18 @@ func (a *App) registerActions() {
 	preferences := gio.NewSimpleAction("preferences", nil)
 	preferences.ConnectActivate(func(*glib.Variant) {
 		if a.prefsRequested != nil {
-			a.prefsRequested()
+			a.prefsRequested("")
 		}
 	})
 	a.AddAction(preferences)
+
+	preferencesPage := gio.NewSimpleAction("preferences-page", glib.NewVariantType("s"))
+	preferencesPage.ConnectActivate(func(page *glib.Variant) {
+		if a.prefsRequested != nil && page != nil {
+			a.prefsRequested(page.String())
+		}
+	})
+	a.AddAction(preferencesPage)
 
 	banList := gio.NewSimpleAction("banlist", nil)
 	banList.ConnectActivate(func(*glib.Variant) {

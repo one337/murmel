@@ -91,6 +91,14 @@ func Show(parent gtk.Widgetter, st settings.Settings, m *certs.Manager, password
 	return w
 }
 
+// ShowPage turns the open preferences to the page named name; "" or no
+// open preferences change nothing.
+func ShowPage(name string) {
+	if shown != nil && name != "" {
+		shown.SetVisiblePageName(name)
+	}
+}
+
 // onClose runs f once when the dialog is closed or destroyed, whichever
 // comes first, so listeners are removed on every way the dialog goes away.
 // Both handlers go with the first call: a closed dialog is freed later,
@@ -678,7 +686,7 @@ func generalPage(st settings.Settings, player *effects.Player, pw *adw.Preferenc
 	}
 	page := adw.NewPreferencesPage()
 	page.SetTitle(i18n.Tr("General"))
-	page.SetName("general")
+	page.SetName(ui.PrefsGeneralPage)
 	page.SetIconName("preferences-other-symbolic")
 
 	page.Add(languageGroup(st, pw))
