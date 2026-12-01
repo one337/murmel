@@ -30,6 +30,13 @@ type Config struct {
 	// TCP UDPTunnel.
 	UDPVoice bool
 
+	// SelfMuted and SelfDeafened are sent right after authenticating, so
+	// the server knows them before it reports the client as connected.
+	//
+	// Murmel patch (see PATCHES.md).
+	SelfMuted    bool
+	SelfDeafened bool
+
 	// The event listeners used when client events are triggered.
 	Listeners      Listeners
 	AudioListeners AudioListeners

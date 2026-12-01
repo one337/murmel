@@ -172,6 +172,14 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 	}
 	client.Conn.WriteProto(&versionPacket)
 	client.Conn.WriteProto(&authenticationPacket)
+	// Murmel patch: a client that joins muted or deafened says so before
+	// the server's ServerSync, as the official client does.
+	if config.SelfMuted || config.SelfDeafened {
+		client.Conn.WriteProto(&MumbleProto.UserState{
+			SelfMute: proto.Bool(config.SelfMuted),
+			SelfDeaf: proto.Bool(config.SelfDeafened),
+		})
+	}
 
 	go client.pingRoutine()
 

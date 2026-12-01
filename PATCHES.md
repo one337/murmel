@@ -538,3 +538,18 @@ the read loop for good.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleServerSync`,
 `handleReject`) and `gumble/client.go` (`DialWithDialer`).
+
+## P31 — Send the own mute and deafen state right after authenticating
+
+**What**: `Config` has `SelfMuted` and `SelfDeafened`. When either is set,
+`DialContext` sends a `UserState` with both right after `Authenticate`,
+before the server's `ServerSync`. `selfstate_test.go` checks that the
+message arrives before the sync and that an unmuted client sends none.
+
+**Why**: A client that sets its state only after `DialContext` returns
+leaves a gap in which the server lists it as able to speak and hear. The
+official client sends the same message directly after authenticating;
+the server handles it once the authentication is done.
+
+**Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`) and
+`gumble/config.go`.
