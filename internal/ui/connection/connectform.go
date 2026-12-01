@@ -2,7 +2,6 @@ package connection
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -42,7 +41,7 @@ type connectForm struct {
 	// the form itself (setPassword) does not count as the user's edit.
 	pwField         passwordField
 	settingPassword bool
-	unreadable      bool // the saved password could not be read
+	unreadable      string // why the saved password could not be read, or ""
 
 	idList        []certs.IdentityMeta
 	listed        bool // the stored certificates could be read
@@ -90,11 +89,11 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 
 	f.password = adw.NewPasswordEntryRow()
 	f.password.SetText(req.Password)
-	f.showUnreadable(false)
+	f.showUnreadable("")
 	f.password.ConnectChanged(with(func(f *connectForm) {
 		if !f.settingPassword {
 			f.pwField.edited()
-			f.showUnreadable(false)
+			f.showUnreadable("")
 		}
 	}))
 
@@ -297,23 +296,23 @@ func saveSubtitle(state secrets.State, name string) string {
 	return fmt.Sprintf(i18n.Tr("Saved as %s"), name)
 }
 
-// showUnreadable says in the password field's title whether the saved
-// password could not be read (the keyring is locked, or the unlock prompt
-// was cancelled); screen readers are told as well.
-func (f *connectForm) showUnreadable(unreadable bool) {
-	f.unreadable = unreadable
+// showUnreadable says in the password field's title why the saved password
+// could not be read (see unreadableTitle; "" when it could); screen readers
+// are told as well.
+func (f *connectForm) showUnreadable(title string) {
+	f.unreadable = title
 	f.updatePasswordTitle()
-	if unreadable {
-		announce(f.password, f.password.Title())
+	if title != "" {
+		announce(f.password, title)
 	}
 }
 
-// updatePasswordTitle names the password field: that the saved password
+// updatePasswordTitle names the password field: why the saved password
 // could not be read, or, while passwords cannot be saved, that it is not
 // saved.
 func (f *connectForm) updatePasswordTitle() {
-	if f.unreadable {
-		f.password.SetTitle(i18n.Tr("Couldn't read password"))
+	if f.unreadable != "" {
+		f.password.SetTitle(f.unreadable)
 		f.password.AddCSSClass("warning")
 		return
 	}
@@ -333,7 +332,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.user.SetText(e.Username)
 	f.selectIdentity(e.IdentityID)
 	f.setPassword("")
-	f.showUnreadable(false)
+	f.showUnreadable("")
 	f.saveRow.SetActive(true)
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
 	f.avatarChanged = false
@@ -347,7 +346,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 		if err != nil {
 			slog.Info("keyring lookup failed", "err", err)
 		}
-		unreadable := err != nil && !errors.Is(err, secrets.ErrNoKeyring)
+		unreadable := unreadableTitle(err)
 		glib.IdleAdd(func() bool {
 			// Only if the dialog is open and still shows this account.
 			if f.ctx.Err() != nil || f.host.Text() != e.Host || f.user.Text() != e.Username {
@@ -355,8 +354,8 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 			}
 			if f.pwField.lookupDone(gen, err == nil) {
 				f.setPassword(pw)
-			} else if unreadable && f.pwField.pending && f.pwField.gen == gen {
-				f.showUnreadable(true)
+			} else if unreadable != "" && f.pwField.pending && f.pwField.gen == gen {
+				f.showUnreadable(unreadable)
 			}
 			return false
 		})

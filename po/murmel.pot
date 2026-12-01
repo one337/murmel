@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 12:14+0100\n"
+"POT-Creation-Date: 2026-12-01 12:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1342,10 +1342,6 @@ msgid "Saved as %s"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
-msgid "Couldn't read password"
-msgstr ""
-
-#: internal/ui/connection/connectform.go
 msgid "Server Password (not saved)"
 msgstr ""
 
@@ -1588,6 +1584,14 @@ msgstr ""
 
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: keyring error"
+msgstr ""
+
+#: internal/ui/connection/passwords.go
+msgid "Couldn't read password"
+msgstr ""
+
+#: internal/ui/connection/passwords.go
+msgid "Keyring error"
 msgstr ""
 
 #: internal/ui/connection/passwords.go

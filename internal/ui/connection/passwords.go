@@ -45,6 +45,22 @@ func passwordProblem(err error, removing bool) string {
 	return i18n.Tr("Password not saved: keyring error")
 }
 
+// unreadableTitle names in the password field why looking up the saved
+// password failed with err; "" when there is nothing to say: it worked, or
+// there is no keyring. A locked keyring, a cancelled unlock prompt and a
+// password file that cannot be read leave the password unread; any other
+// keyring failure is named as an error of the keyring.
+func unreadableTitle(err error) string {
+	if err == nil || errors.Is(err, secrets.ErrNoKeyring) {
+		return ""
+	}
+	var fileErr *secrets.FileError
+	if errors.As(err, &fileErr) || secrets.KindOf(err) == secrets.Refused {
+		return i18n.Tr("Couldn't read password")
+	}
+	return i18n.Tr("Keyring error")
+}
+
 // announce asks screen readers to say msg. Without an accessibility bus
 // GTK falls back to a context that cannot announce and crashes when asked
 // to (GTK 4.24), so it is only asked where a screen reader can listen.

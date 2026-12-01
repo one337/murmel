@@ -2,6 +2,7 @@ package connection
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -375,6 +376,50 @@ func TestGTKPasswordTitleWithoutKeyring(t *testing.T) {
 		}
 		eventually(t, fmt.Sprintf("title not updated for state %v", state), func() bool { return title() == want })
 	}
+}
+
+// Why a saved password could not be read is sorted only by the general
+// failure kinds, the same for every keyring.
+func TestUnreadableTitle(t *testing.T) {
+	unread, keyringErr := i18n.Tr("Couldn't read password"), i18n.Tr("Keyring error")
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"nil", nil, ""},
+		{"no keyring", secrets.ErrNoKeyring, ""},
+		{"refused", errRefused, unread},
+		{"file", &secrets.FileError{}, unread},
+		{"other", errOther, keyringErr},
+		{"gone", errGone, keyringErr},
+		{"plain error", errors.New("x"), keyringErr},
+	} {
+		if got := unreadableTitle(tc.err); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A keyring that fails with an error is named in the field's title.
+func TestGTKKeyringErrorIsShown(t *testing.T) {
+	needGTK(t)
+	c, m := newPasswordTestController(t)
+	m.setFor(secrets.InKeyring, errOther)
+	var f *connectForm
+	onMain(func() {
+		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{})
+		dialog.Present(c.win)
+		f = form
+		f.fill(testEntry)
+	})
+	want := i18n.Tr("Keyring error")
+	eventually(t, "keyring error not shown", func() bool {
+		var title string
+		var warning bool
+		onMain(func() { title, warning = f.password.Title(), f.password.HasCSSClass("warning") })
+		return title == want && warning
+	})
 }
 
 // A saved password that cannot be read (locked keyring) is named in the

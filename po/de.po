@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 12:14+0100\n"
+"POT-Creation-Date: 2026-12-01 12:21+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1368,10 +1368,6 @@ msgid "Saved as %s"
 msgstr "Gespeichert als %s"
 
 #: internal/ui/connection/connectform.go
-msgid "Couldn't read password"
-msgstr "Passwort nicht lesbar"
-
-#: internal/ui/connection/connectform.go
 msgid "Server Password (not saved)"
 msgstr "Server-Passwort (nicht gespeichert)"
 
@@ -1647,6 +1643,14 @@ msgstr "Passwort nicht gelöscht: Fehler im Schlüsselbund"
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: keyring error"
 msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
+
+#: internal/ui/connection/passwords.go
+msgid "Couldn't read password"
+msgstr "Passwort nicht lesbar"
+
+#: internal/ui/connection/passwords.go
+msgid "Keyring error"
+msgstr "Schlüsselbund-Fehler"
 
 #: internal/ui/connection/passwords.go
 msgid "Unencrypted passwords found"
