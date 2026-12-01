@@ -208,9 +208,9 @@ tools/testbuild.sh
 ```
 
 builds the current tree with `flatpak-builder` and installs it for the
-current user as the branch `master`, next to a release install (`stable`),
-and makes it the one that starts;
-`flatpak make-current --user io.github.one337.murmel stable` switches back.
+current user as the branch `master`, next to a release install (`stable`).
+Start it with `flatpak run io.github.one337.murmel//master`; the app
+launcher keeps starting the version it started before.
 The manifest uses the GNOME 51 runtime and the Go SDK extension from
 Flathub; `tools/testbuild.sh` installs them when they are missing.
 
