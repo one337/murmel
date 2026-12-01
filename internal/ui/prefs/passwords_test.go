@@ -3,6 +3,7 @@ package prefs
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -147,6 +148,50 @@ func TestDeletePasswordFileBody(t *testing.T) {
 		if got := deletePasswordFileBody(tc.info); got != tc.want {
 			t.Errorf("%+v: %q, want %q", tc.info, got, tc.want)
 		}
+	}
+}
+
+func TestTildePath(t *testing.T) {
+	for _, tc := range []struct{ path, home, want string }{
+		{"/home/xy/.local/share/murmel/passwords.json", "/home/xy", "~/.local/share/murmel/passwords.json"},
+		{"/home/xy/p.json", "/home/xy/", "~/p.json"},
+		{"/home/xy", "/home/xy", "~"},
+		{"/home/xy2/p.json", "/home/xy", "/home/xy2/p.json"},
+		{"/var/lib/p.json", "/home/xy", "/var/lib/p.json"},
+		{"/home/xy/p.json", "", "/home/xy/p.json"},
+		{"/p.json", "/", "/p.json"},
+	} {
+		if got := tildePath(tc.path, tc.home); got != tc.want {
+			t.Errorf("tildePath(%q, %q) = %q, want %q", tc.path, tc.home, got, tc.want)
+		}
+	}
+}
+
+// The confirmations show the file below the home folder with ~.
+func TestConfirmationsShowTilde(t *testing.T) {
+	t.Setenv("HOME", "/home/xy")
+	info := secrets.FileInfo{Path: "/home/xy/.local/share/murmel/passwords.json", Count: 1,
+		Damaged: []string{"/home/xy/.local/share/murmel/passwords.json.corrupt-1"}}
+	want := "The 1 password saved in ~/.local/share/murmel/passwords.json will be deleted.\n\n" +
+		"These damaged copies will be deleted as well:\n~/.local/share/murmel/passwords.json.corrupt-1"
+	if got := deletePasswordFileBody(info); got != want {
+		t.Errorf("delete: %q", got)
+	}
+	var bodies []string
+	real := confirm
+	t.Cleanup(func() { confirm = real })
+	confirm = func(_ gtk.Widgetter, _, body, _ string, _ adw.ResponseAppearance, _ func(bool)) {
+		bodies = append(bodies, body)
+	}
+	confirmPasswordFile(nil, info, nil)
+	confirmMovePasswords(nil, info, nil)
+	for _, body := range bodies {
+		if !strings.Contains(body, "~/.local/share/murmel/passwords.json") || strings.Contains(body, "/home/xy") {
+			t.Errorf("body without ~: %q", body)
+		}
+	}
+	if len(bodies) != 2 {
+		t.Errorf("%d confirmations", len(bodies))
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -160,7 +161,7 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
 		return
 	}
-	state, info := passwords.State(), passwords.File()
+	state, info := passwords.State(), shownFile(passwords.File())
 	title, subtitle := passwordStorageText(state, secrets.Sandboxed("/.flatpak-info"))
 	if state == secrets.InFile {
 		subtitle = info.Path
@@ -215,7 +216,39 @@ var confirm = func(parent gtk.Widgetter, heading, body, action string, appearanc
 	alert.Present(parent)
 }
 
+// shownFile is info with its paths as shown to the user (see tildePath).
+func shownFile(info secrets.FileInfo) secrets.FileInfo {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = ""
+	}
+	info.Path = tildePath(info.Path, home)
+	damaged := make([]string, len(info.Damaged))
+	for i, p := range info.Damaged {
+		damaged[i] = tildePath(p, home)
+	}
+	info.Damaged = damaged
+	return info
+}
+
+// tildePath writes path below the home folder home as ~/…, the way file
+// managers and terminals show it; other paths stay as they are.
+func tildePath(path, home string) string {
+	home = strings.TrimRight(home, "/")
+	if home == "" {
+		return path
+	}
+	if path == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(path, home+"/"); ok {
+		return "~/" + rest
+	}
+	return path
+}
+
 func confirmPasswordFile(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
+	info = shownFile(info)
 	confirm(parent, i18n.Tr("Save Passwords Unencrypted?"),
 		fmt.Sprintf(i18n.Tr("Passwords will be saved as plain text in %s. Only your user account can open the file, but every program you run can read it, and so can anyone with access to your files or backups."), info.Path),
 		i18n.Tr("Save Unencrypted"), adw.ResponseDestructive, answer)
@@ -228,6 +261,7 @@ func confirmDeletePasswordFile(parent gtk.Widgetter, info secrets.FileInfo, answ
 // deletePasswordFileBody says what switching the file off deletes: the file
 // (named as empty when it holds no password) and any damaged copies.
 func deletePasswordFileBody(info secrets.FileInfo) string {
+	info = shownFile(info)
 	body := fmt.Sprintf(i18n.Tr("The empty password file %s will be deleted."), info.Path)
 	if info.Count > 0 {
 		body = fmt.Sprintf(i18n.TrN("The %d password saved in %s will be deleted.",
@@ -240,6 +274,7 @@ func deletePasswordFileBody(info secrets.FileInfo) string {
 }
 
 func confirmMovePasswords(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
+	info = shownFile(info)
 	body := fmt.Sprintf(i18n.Tr("Each password is saved in your keyring and read back. When all of them are there, %s is deleted."), info.Path)
 	if len(info.Damaged) > 0 {
 		body += "\n\n" + i18n.Tr("These damaged copies will be deleted as well:") + "\n" + strings.Join(info.Damaged, "\n")
