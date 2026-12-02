@@ -99,6 +99,15 @@
   </content_rating>
 
   <releases>
+    <release version="0.6.1" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Updating is recommended: Murmel now keeps you muted or deafened after reconnecting or switching servers; before, a reconnect unmuted you without notice.</li>
+          <li>While you are muted, deafened or not allowed to speak, Murmel no longer transmits audio at all; previously the server discarded it, so nobody could hear you.</li>
+          <li>The voice meter now also turns yellow when the server mutes you or you may not speak in the channel.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-01">
       <description>
         <ul>
