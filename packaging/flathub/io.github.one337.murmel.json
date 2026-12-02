@@ -44,8 +44,8 @@
         {
           "type": "git",
           "url": "https://github.com/one337/murmel.git",
-          "tag": "v0.6.0",
-          "commit": "f4232abec1cd8b21266a6568770c97e7616b0b9d"
+          "tag": "v0.6.1",
+          "commit": "309a0ee8b6ae8b4c72dd992d8f7a2c6498186e02"
         }
       ]
     }
