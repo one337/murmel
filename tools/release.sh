@@ -33,6 +33,7 @@
 #   assets/murmel.svg                  logo of the website
 #   .htaccess                          content types of the files above (Apache)
 #   screenshots/                       screenshots (metainfo and website)
+#   steamdeck/                         Steam Deck setup script, its files, SHA256SUMS
 #   media/                             software center copies (thumbnails)
 #
 # Release notes default to the feat/fix commit subjects since the last
@@ -219,7 +220,21 @@ write_page() {
 	cp tools/web/style.css tools/web/script.js tools/web/.htaccess "$WEB/"
 	cp assets/murmel.svg "$WEB/assets/murmel.svg"
 	cp -r assets/screenshots/. "$WEB/screenshots/"
+	write_steamdeck
 	echo "release: web/ website written for $version (screenshots $shots)"
+}
+
+# write_steamdeck publishes the Steam Deck setup script with the files it
+# downloads (it checks them against the checksums it carries) and a
+# SHA256SUMS for checking the script itself.
+write_steamdeck() {
+	local dir=$WEB/steamdeck
+	rm -rf "$dir"
+	mkdir -p "$dir"
+	cp packaging/steamdeck/* "$dir/"
+	sed -i "s|@URL@|$WEB_URL|g" "$dir/install-murmel-steam.sh"
+	! grep -q '@[A-Z_0-9]\+@' "$dir/install-murmel-steam.sh" || die "web/steamdeck/install-murmel-steam.sh has an unfilled placeholder"
+	(cd "$dir" && sha256sum -- * > SHA256SUMS)
 }
 
 # upload_dest prints where GVfs shows the upload target once mounted.
@@ -273,6 +288,7 @@ upload() {
 		--include='/downloads/' --include='/downloads/murmel-latest.flatpak'
 		--include='/*.flatpakrepo' --include='/*.flatpakref' --include='/murmel.gpg' --include='/index.html'
 		--include='/style.css' --include='/script.js' --include='/.htaccess' --include='/assets/' --include='/assets/murmel.svg'
+		--include='/steamdeck/***'
 	)
 	# 1. Immutable content, compared by size.
 	rsync "${base[@]}" --size-only \
@@ -280,6 +296,7 @@ upload() {
 		--exclude='/downloads/murmel-latest.flatpak' \
 		--exclude='/*.flatpakrepo' --exclude='/*.flatpakref' --exclude='/murmel.gpg' --exclude='/index.html' \
 		--exclude='/style.css' --exclude='/script.js' --exclude='/.htaccess' --exclude='/assets/murmel.svg' \
+		--exclude='/steamdeck/' \
 		"$WEB/" "$dest/"
 	# 2. Mutable files, always copied.
 	rsync "${base[@]}" --ignore-times "${mutable[@]}" --exclude='*' "$WEB/" "$dest/"
@@ -345,9 +362,9 @@ case "${1:-}" in
 	[ -z "$(git status --porcelain)" ] || die "git tree not clean; commit first"
 	version=$(latest_version)
 	git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "no tag v$version"
-	# Only tooling and docs may have changed since the release; anything
-	# that ends up in the app needs a new version.
-	git diff --quiet "v$version" HEAD -- . ':!tools' ':!README.md' ||
+	# Only tooling, docs and the Steam Deck setup may have changed since the
+	# release; anything that ends up in the app needs a new version.
+	git diff --quiet "v$version" HEAD -- . ':!tools' ':!README.md' ':!packaging/steamdeck' ||
 		die "app files changed since v$version; release a new version instead"
 	ensure_upload_target
 	build_and_publish
