@@ -97,6 +97,27 @@ else
   fail "licenses"
 fi
 
+# internal/audio/audiotest replaces the C library's open and connect
+# functions for the whole program it is linked into: only test programs
+# may link it, never a shipped one.
+step "programs: no test-only package linked"
+testonly_problems=()
+for prog in ./cmd/murmel ./cmd/murmel-cli; do
+  if ! deps=$(go list -deps -f '{{.ImportPath}}' "$prog" 2>&1); then
+    testonly_problems+=("$prog: $deps")
+    continue
+  fi
+  while read -r p; do
+    testonly_problems+=("$prog links $p")
+  done < <(printf '%s\n' "$deps" | grep -x 'github.com/one337/murmel/internal/audio/audiotest' || true)
+done
+if [ ${#testonly_problems[@]} -eq 0 ]; then
+  pass "programs: no test-only package linked"
+else
+  printf '  %s\n' "${testonly_problems[@]}"
+  fail "programs: no test-only package linked"
+fi
+
 # The linker ignores -X for a variable that does not exist, so a stale
 # path only shows up as a wrong version in the About dialog. Every build
 # description must name a variable of this module, and in a binary built
