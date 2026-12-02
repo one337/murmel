@@ -74,6 +74,8 @@ the channel's cover image.
 flatpak install --user https://simon-tschoep.de/software/murmel/io.github.one337.murmel.flatpakref
 ```
 
+**Steam Deck**: in Desktop Mode, [install-murmel-steam.sh](https://simon-tschoep.de/software/murmel/steamdeck/install-murmel-steam.sh) ([checksums](https://simon-tschoep.de/software/murmel/steamdeck/SHA256SUMS)) adds Murmel to Steam with fullscreen start, artwork and a controller layout: `bash install-murmel-steam.sh`.
+
 **Fedora** (RPM from [Copr](https://copr.fedorainfracloud.org/coprs/one337/murmel/)):
 
 ```sh
