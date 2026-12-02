@@ -45,7 +45,7 @@ func main() {
 	if dir, err := settings.DataDir(); err == nil {
 		passwordFile = secrets.NewFile(filepath.Join(dir, "passwords.json"))
 	}
-	passwords := secrets.NewManager(secrets.Keyring{}, passwordFile,
+	passwords := secrets.Open(st.PasswordStorage(), secrets.Keyring{}, passwordFile,
 		func() secrets.State { return secrets.Detect(context.Background()) },
 		func() { b.Emit(bus.PasswordStorageChanged{}) })
 

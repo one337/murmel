@@ -165,6 +165,9 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	title, subtitle := passwordStorageText(state, secrets.Sandboxed("/.flatpak-info"))
 	if state == secrets.InFile {
 		subtitle = info.Path
+		if info.Fixed {
+			subtitle += "\n" + i18n.Tr("Set by the password-storage setting")
+		}
 	}
 	status.SetTitle(title)
 	status.SetSubtitle(subtitle)

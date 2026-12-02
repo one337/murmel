@@ -387,3 +387,32 @@ func TestGTKPasswordDamagedRow(t *testing.T) {
 		dialog.ForceClose()
 	})
 }
+
+// With the setting "file" the status row names the file and the setting;
+// the file cannot be switched off and nothing is offered to move, even
+// with a password in the file.
+func TestGTKPasswordFileSetBySetting(t *testing.T) {
+	needGTK(t)
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	f := secrets.NewFile(filepath.Join(t.TempDir(), "passwords.json"))
+	m := secrets.Open("file", &memKeyring{pw: map[secrets.Key]string{}}, f,
+		func() secrets.State { return secrets.InKeyring }, func() { b.Emit(bus.PasswordStorageChanged{}) })
+	if err := m.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	inFile, _ := passwordStorageText(secrets.InFile, false)
+	onMain(func() {
+		dialog := adw.NewPreferencesDialog()
+		_, rows := passwordsGroup(m, b, dialog)
+		want := f.Path() + "\n" + "Set by the password-storage setting"
+		if rows.status.Title() != inFile || rows.status.Subtitle() != want {
+			t.Errorf("status %q / %q, want %q / %q", rows.status.Title(), rows.status.Subtitle(), inFile, want)
+		}
+		if rows.file.Visible() || rows.move.Visible() || rows.moveButton.Sensitive() {
+			t.Errorf("switch visible %v, move visible %v sensitive %v",
+				rows.file.Visible(), rows.move.Visible(), rows.moveButton.Sensitive())
+		}
+		dialog.ForceClose()
+	})
+}

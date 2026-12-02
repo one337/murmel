@@ -82,6 +82,12 @@ type Settings interface {
 	ColorScheme() string
 	SetColorScheme(v string)
 
+	// PasswordStorage is "auto" (the keyring, or the file the user turns
+	// on without one) or "file" (always the unencrypted file). Murmel
+	// reads it once at startup.
+	PasswordStorage() string
+	SetPasswordStorage(v string)
+
 	// AudioQuality is the outgoing Opus bitrate in kbit/s.
 	AudioQuality() int
 	SetAudioQuality(v int)

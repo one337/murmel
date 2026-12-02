@@ -22,6 +22,7 @@ func memoryDefaults() map[string]any {
 		"noise-suppression":       2,
 		"echo-cancellation":       false,
 		"color-scheme":            "system",
+		"password-storage":        "auto",
 		"language":                "",
 		"notify-private-messages": true,
 		"notify-reconnect":        true,
@@ -205,6 +206,8 @@ func (m *Memory) GlobalShortcuts() bool        { return m.get("global-shortcuts"
 func (m *Memory) SetGlobalShortcuts(v bool)    { m.set("global-shortcuts", v) }
 func (m *Memory) ColorScheme() string          { return m.get("color-scheme").(string) }
 func (m *Memory) SetColorScheme(v string)      { m.set("color-scheme", v) }
+func (m *Memory) PasswordStorage() string      { return m.get("password-storage").(string) }
+func (m *Memory) SetPasswordStorage(v string)  { m.set("password-storage", v) }
 
 func (m *Memory) ChatLogEvents() map[string]bool {
 	return maps.Clone(m.get("chat-log").(map[string]bool))

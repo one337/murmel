@@ -156,5 +156,14 @@
       <summary>Window maximized</summary>
       <description>Whether the main window was maximized when it was last closed.</description>
     </key>
+    <key name="password-storage" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="file"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Password storage</summary>
+      <description>Where saved passwords are kept: "auto" uses the keyring, or the unencrypted file that can be turned on in the preferences when there is no keyring; "file" always uses the unencrypted file and never the keyring, also when a keyring is available. Read when Murmel starts.</description>
+    </key>
   </schema>
 </schemalist>

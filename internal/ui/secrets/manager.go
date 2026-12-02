@@ -32,6 +32,9 @@ type FileInfo struct {
 	Damaged []string
 	// Offered: there is no keyring, so the file can be turned on.
 	Offered bool
+	// Fixed: a setting keeps passwords in the file; it cannot be turned
+	// off and passwords are not moved to a keyring.
+	Fixed bool
 }
 
 // ErrNoKeyring is returned by a Manager without a keyring: nothing was
@@ -42,9 +45,10 @@ var ErrNoKeyring = &Error{Kind: Gone, msg: "no keyring"}
 var errNotHere = errors.New("secrets: not possible in this state")
 
 // Manager keeps passwords in the keyring while there is one, or, without
-// one, in the unencrypted file when the user has chosen that. It detects
-// the keyring once; when the keyring turns out to be gone, it saves
-// nothing until Murmel is started again (not in the file either).
+// one, in the unencrypted file when the user has chosen that (or always in
+// the file, see NewFileManager). It detects the keyring once; when the
+// keyring turns out to be gone, it saves nothing until Murmel is started
+// again (not in the file either).
 //
 // With a keyring and a file left from before, passwords are read from the
 // keyring first and from the file second; whatever is saved goes to the
@@ -54,6 +58,10 @@ type Manager struct {
 	file     *File // nil: no file
 	onChange func()
 	detected chan struct{}
+
+	// fixed: passwords stay in the file whether or not there is a
+	// keyring (see NewFileManager).
+	fixed bool
 
 	mu    sync.Mutex
 	state State // as detected; NoKeyring once the keyring is gone
@@ -77,6 +85,29 @@ func NewManager(keyring Store, file *File, detect func() State, onChange func())
 	return m
 }
 
+// NewFileManager keeps passwords only in file, which is created when the
+// first password is saved. It never looks for a keyring and never calls
+// one. Without a file nothing is saved.
+func NewFileManager(file *File, onChange func()) *Manager {
+	m := &Manager{file: file, onChange: onChange, detected: make(chan struct{}), fixed: true, state: InFile}
+	if file == nil {
+		m.state, m.lost = NoKeyring, true
+	}
+	close(m.detected)
+	slog.Info("passwords", "storage", m.State(), "set-by", "password-storage")
+	return m
+}
+
+// Open returns the Manager for the setting storage: "file" keeps
+// passwords only in file (NewFileManager), anything else uses the keyring
+// detect finds (NewManager).
+func Open(storage string, keyring Store, file *File, detect func() State, onChange func()) *Manager {
+	if storage == "file" {
+		return NewFileManager(file, onChange)
+	}
+	return NewManager(keyring, file, detect, onChange)
+}
+
 func (m *Manager) fileExists() bool { return m.file != nil && m.file.Exists() }
 
 // State implements Passwords.
@@ -98,7 +129,7 @@ func (m *Manager) File() FileInfo {
 	m.mu.Lock()
 	offered := m.state == NoKeyring && !m.lost
 	m.mu.Unlock()
-	info := FileInfo{Path: m.file.Path(), Exists: m.file.Exists(), Damaged: m.file.Damaged(), Offered: offered}
+	info := FileInfo{Path: m.file.Path(), Exists: m.file.Exists(), Damaged: m.file.Damaged(), Offered: offered, Fixed: m.fixed}
 	if info.Exists {
 		if keys, err := m.file.Entries(); err == nil {
 			info.Count = len(keys)
@@ -128,6 +159,11 @@ func (m *Manager) Save(k Key, password string) error {
 	<-m.detected
 	switch m.State() {
 	case InFile:
+		if m.fixed {
+			if err := m.file.Create(); err != nil {
+				return err
+			}
+		}
 		return m.file.Save(k, password)
 	case InKeyring:
 		if err := m.keyringCall(func() error { return m.keyring.Save(k, password) }); err != nil {
@@ -156,6 +192,9 @@ func (m *Manager) Lookup(k Key) (string, error) {
 	<-m.detected
 	switch m.State() {
 	case InFile:
+		if m.fixed && !m.file.Exists() {
+			return "", nil
+		}
 		return m.file.Lookup(k)
 	case InKeyring:
 		var pw string
@@ -182,6 +221,9 @@ func (m *Manager) Delete(k Key) error {
 	<-m.detected
 	switch m.State() {
 	case InFile:
+		if m.fixed && !m.file.Exists() {
+			return nil
+		}
 		return m.file.Delete(k)
 	case InKeyring:
 		err := m.keyringCall(func() error { return m.keyring.Delete(k) })
@@ -213,7 +255,7 @@ func (m *Manager) UseFile() error {
 // before next to a keyring.
 func (m *Manager) StopUsingFile() error {
 	<-m.detected
-	if m.file == nil {
+	if m.file == nil || m.fixed {
 		return errNotHere
 	}
 	err := m.file.Remove()

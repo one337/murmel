@@ -35,6 +35,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Settings) any { return s.ColorScheme() },
 		set: func(s Settings, v any) { s.SetColorScheme(v.(string)) },
 	},
+	"password-storage": {
+		key: "password-storage", gtype: "s", def: "auto", sample: "file",
+		get: func(s Settings) any { return s.PasswordStorage() },
+		set: func(s Settings, v any) { s.SetPasswordStorage(v.(string)) },
+	},
 	"first-run": {
 		key: "first-run", gtype: "b", def: true, sample: false,
 		get: func(s Settings) any { return s.FirstRun() },

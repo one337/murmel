@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 19:40+0100\n"
+"POT-Creation-Date: 2026-12-02 16:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2147,6 +2147,10 @@ msgstr "Passwörter nicht verschoben, Datei bleibt"
 #: internal/ui/prefs/passwords.go
 msgid "Passwords moved to your keyring"
 msgstr "In den Schlüsselbund verschoben"
+
+#: internal/ui/prefs/passwords.go
+msgid "Set by the password-storage setting"
+msgstr "Festgelegt durch die Einstellung password-storage"
 
 #: internal/ui/prefs/passwords.go
 #, go-format
