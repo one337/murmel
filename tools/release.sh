@@ -226,12 +226,18 @@ write_page() {
 
 # write_steamdeck publishes the Steam Deck setup script with the files it
 # downloads (it checks them against the checksums it carries) and a
-# SHA256SUMS for checking the script itself.
+# SHA256SUMS for checking the script itself. Only a committed state that is
+# on origin/main is published: the files come from HEAD, and the script
+# stops while packaging/steamdeck has changes not committed or not pushed.
 write_steamdeck() {
 	local dir=$WEB/steamdeck
+	git diff --quiet HEAD -- packaging/steamdeck ||
+		die "packaging/steamdeck has changes that are not committed"
+	git diff --quiet origin/main HEAD -- packaging/steamdeck ||
+		die "packaging/steamdeck differs from origin/main; push it first"
 	rm -rf "$dir"
 	mkdir -p "$dir"
-	cp packaging/steamdeck/* "$dir/"
+	git archive --format=tar HEAD:packaging/steamdeck | tar -x -C "$dir"
 	sed -i "s|@URL@|$WEB_URL|g" "$dir/install-murmel-steam.sh"
 	! grep -q '@[A-Z_0-9]\+@' "$dir/install-murmel-steam.sh" || die "web/steamdeck/install-murmel-steam.sh has an unfilled placeholder"
 	(cd "$dir" && sha256sum -- * > SHA256SUMS)
