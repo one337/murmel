@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 12:37+0100\n"
+"POT-Creation-Date: 2026-12-01 19:40+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -626,6 +626,10 @@ msgstr "ID: %d"
 #: internal/ui/admin/userlist.go
 msgid "Deregister user"
 msgstr "Registrierung aufheben"
+
+#: internal/ui/app.go
+msgid "Show the window in fullscreen"
+msgstr "Fenster im Vollbild anzeigen"
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose image…"

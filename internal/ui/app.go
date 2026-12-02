@@ -13,6 +13,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/clock"
@@ -76,7 +77,7 @@ type App struct {
 func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	app := &App{
-		Application: adw.NewApplication(settings.SchemaID, gio.ApplicationHandlesOpen),
+		Application: adw.NewApplication(settings.SchemaID, gio.ApplicationHandlesOpen|gio.ApplicationHandlesCommandLine),
 		settings:    st,
 		bus:         b,
 		audio:       audio,
@@ -93,6 +94,16 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 		clock.Watch()
 	})
 
+	app.AddMainOption("fullscreen", 0, glib.OptionFlagNone, glib.OptionArgNone,
+		i18n.Tr("Show the window in fullscreen"), "")
+	app.ConnectCommandLine(func(cmd *gio.ApplicationCommandLine) int {
+		app.commandLine(cmd.Arguments()[1:], cmd.OptionsDict(), cmd.CreateFileForArg)
+		// A second instance waits until the command line is released,
+		// which Go would leave to the garbage collector.
+		cmd.SetExitStatus(0)
+		cmd.Done()
+		return 0
+	})
 	app.ConnectActivate(func() { app.ensureWindow() })
 	app.ConnectOpen(func(files []gio.Filer, _ string) {
 		app.ensureWindow()
@@ -168,15 +179,41 @@ func (a *App) WindowActive() bool {
 }
 
 func (a *App) ensureWindow() {
+	a.createWindow()
+	a.window.Present()
+}
+
+// createWindow builds the main window unless it exists, without showing it.
+func (a *App) createWindow() {
 	if a.window != nil {
-		a.window.Present()
 		return
 	}
 	a.window = newWindow(a)
 	if a.windowCreated != nil {
 		a.windowCreated(a.window)
 	}
-	a.window.Present()
+}
+
+// commandLine handles a start from the command line, in this process or
+// handed over by a second one: args (after the program name) are links that
+// open as on a desktop launch, fileFor turns each into a file; without any,
+// the window is shown. The option fullscreen puts the window into
+// fullscreen before it is shown, so a new window opens in fullscreen; it
+// never leaves it.
+func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func(arg string) *gio.File) {
+	files := make([]gio.Filer, 0, len(args))
+	for _, arg := range args {
+		files = append(files, fileFor(arg))
+	}
+	if options.Contains("fullscreen") {
+		a.createWindow()
+		a.window.Fullscreen()
+	}
+	if len(files) > 0 {
+		a.Open(files, "")
+	} else {
+		a.Activate()
+	}
 }
 
 // OnWindowCreated installs the handler that wires the subsystems (channel
