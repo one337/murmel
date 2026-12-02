@@ -419,8 +419,6 @@ func (w *Window) subscribe() {
 		w.connected = false
 		w.setServerTitle("")
 		w.showPrimary()
-		w.status.SetSelfMuted(false)
-		w.status.SetSelfDeafened(false)
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.ConnectError) {
 		earlyInfo = nil
@@ -459,23 +457,23 @@ func (w *Window) subscribe() {
 			earlyInfo = &ev
 		}
 	})
-	// Reflect server-confirmed self-mute/deafen state.
-	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UserUpdated) {
-		if ev.Changed.Has(bus.UserChangeAudio) {
-			state := w.app.bus.State()
-			if ev.User.Session == state.SelfSession {
-				w.status.SetSelfMuted(ev.User.SelfMuted)
-				w.status.SetSelfDeafened(ev.User.SelfDeafened)
-			}
-		}
-	})
-	// Status bar mute/deafen toggles emit bus events so the controller can
-	// translate them into protocol calls.
+	// The mute and deafen buttons are the user's choice: it holds while
+	// Murmel runs, across reconnects and other servers, and what a server
+	// reports about the own user never changes it. Deafening also mutes
+	// and unmuting also undeafens, as servers apply them.
 	w.status.selfMute.ConnectToggled(func() {
-		w.app.bus.Emit(bus.SelfMuteToggle{Muted: w.status.SelfMuted()})
+		muted := w.status.SelfMuted()
+		if !muted && w.status.SelfDeafened() {
+			w.status.SetSelfDeafened(false)
+		}
+		w.app.bus.Emit(bus.SelfMuteToggle{Muted: muted})
 	})
 	w.status.selfDeafen.ConnectToggled(func() {
-		w.app.bus.Emit(bus.SelfDeafenToggle{Deafened: w.status.SelfDeafened()})
+		deafened := w.status.SelfDeafened()
+		if deafened && !w.status.SelfMuted() {
+			w.status.SetSelfMuted(true)
+		}
+		w.app.bus.Emit(bus.SelfDeafenToggle{Deafened: deafened})
 	})
 }
 

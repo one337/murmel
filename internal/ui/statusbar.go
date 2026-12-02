@@ -293,7 +293,7 @@ func (s *statusBar) updateSelfDeafenIcon() {
 	}
 }
 
-// SetSelfMuted and SelfMuted reflect the effective self-mute state.
+// SetSelfMuted and SelfMuted are the user's own mute choice.
 func (s *statusBar) SetSelfMuted(muted bool) { s.selfMute.SetActive(muted) }
 func (s *statusBar) SelfMuted() bool         { return s.selfMute.Active() }
 

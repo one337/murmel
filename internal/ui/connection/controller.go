@@ -389,6 +389,13 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 	cfg.Password = p.password
 	cfg.Tokens = gumble.AccessTokens(p.tokens)
 	cfg.UDPVoice = true
+	// The own mute and deafen state goes with the login, so the server
+	// never lists the user as speaking or hearing against their choice.
+	c.mu.Lock()
+	sent := selfState{muted: c.selfMuted, deafened: c.selfDeafened}
+	c.mu.Unlock()
+	// Deafened implies muted, as the official client sends it.
+	cfg.SelfMuted, cfg.SelfDeafened = sent.muted || sent.deafened, sent.deafened
 
 	// The per-connection bus and its forwarding into the app bus must exist
 	// before dialing: gumble emits OnConnect (with the full channel/user
@@ -436,12 +443,15 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 		"max_bandwidth", client.MaxBandwidth(), "self", self)
 
 	glib.IdleAdd(func() bool {
-		c.onDialSuccess(a, client, connBus, stopFwd, p.addr)
+		c.onDialSuccess(a, client, connBus, stopFwd, p.addr, sent)
 		return false
 	})
 }
 
-func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bus.Bus, stopFwd func(), addr string) {
+// selfState is the user's own mute and deafen choice.
+type selfState struct{ muted, deafened bool }
+
+func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bus.Bus, stopFwd func(), addr string, sent selfState) {
 	if !c.current(a) {
 		// Superseded while dialing: leave again without a trace — no
 		// password or saved connection is stored, no voice starts.
@@ -482,11 +492,15 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 			return
 		}
 		selfSession = client.Self.Session
-		if c.selfMuted {
-			client.Self.SetSelfMuted(true)
-		}
-		if c.selfDeafened {
-			client.Self.SetSelfDeafened(true)
+		// Changed while connecting: the server has the state sent with
+		// the login.
+		if (selfState{muted: c.selfMuted, deafened: c.selfDeafened}) != sent {
+			if c.selfDeafened {
+				client.Self.SetSelfDeafened(true)
+			} else {
+				client.Self.SetSelfMuted(c.selfMuted)
+				client.Self.SetSelfDeafened(false)
+			}
 		}
 		if len(texture) > 0 {
 			client.Self.SetTexture(texture)

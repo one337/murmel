@@ -1,0 +1,435 @@
+package connection
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/certs"
+	"github.com/one337/murmel/internal/protocol/gumble"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui"
+)
+
+// The tests in this file run the real window and controller against Mumble
+// servers in the test process that behave like murmur: they announce the
+// own user unmuted before ServerSync, then apply and confirm the client's
+// UserState messages. The microphone is the synthetic one; continuous
+// transmission sends it the moment voice is allowed.
+
+const (
+	murmurAuthenticate = 2
+	murmurUDPTunnel    = 1
+	murmurUserState    = 9
+	murmurSession      = 1
+)
+
+// murmur is one test server; each accepted connection is a murmurConn.
+type murmur struct {
+	t     *testing.T
+	ln    net.Listener
+	chain []*x509.Certificate
+	conns chan *murmurConn
+}
+
+type murmurConn struct {
+	nc   net.Conn
+	conn *gumble.Conn
+
+	mu       sync.Mutex
+	synced   bool // ServerSync sent
+	selfMute bool // the own user as the server sees it
+	selfDeaf bool
+	reported []*MumbleProto.UserState // the client's own UserState messages
+	voice    int                      // voice packets received
+	closed   bool
+}
+
+func (c *murmurConn) state() (selfMute, selfDeaf bool, voice int, closed bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.selfMute, c.selfDeaf, c.voice, c.closed
+}
+
+func startMurmur(t *testing.T) *murmur {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &murmur{t: t, ln: ln, chain: []*x509.Certificate{cert}, conns: make(chan *murmurConn, 8)}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			nc, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c := &murmurConn{nc: nc, conn: gumble.NewConn(nc)}
+			t.Cleanup(func() { _ = nc.Close() })
+			m.conns <- c
+			go c.serve()
+		}
+	}()
+	return m
+}
+
+func (m *murmur) addr() string { return m.ln.Addr().String() }
+
+// next waits for the next client connection.
+func (m *murmur) next(t *testing.T) *murmurConn {
+	t.Helper()
+	select {
+	case c := <-m.conns:
+		return c
+	case <-time.After(15 * time.Second):
+		t.Fatal("the client did not connect")
+		return nil
+	}
+}
+
+// serve answers like murmur: the authentication with the channel, the own
+// user (not muted) and ServerSync; then every UserState of the client is
+// applied with murmur's rules (deafened implies muted, unmuted implies not
+// deafened) and confirmed.
+func (c *murmurConn) serve() {
+	defer func() {
+		c.mu.Lock()
+		c.closed = true
+		c.mu.Unlock()
+	}()
+	for {
+		typ, _, err := c.conn.ReadPacket()
+		if err != nil {
+			return
+		}
+		if typ == murmurAuthenticate {
+			break
+		}
+	}
+	for _, m := range []proto.Message{
+		&MumbleProto.Version{Version: proto.Uint32(1<<16 | 5<<8)},
+		&MumbleProto.CodecVersion{Alpha: proto.Int32(0), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)},
+		&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
+		&MumbleProto.UserState{
+			Session: proto.Uint32(murmurSession), Name: proto.String("Tester"), ChannelId: proto.Uint32(0),
+			SelfMute: proto.Bool(false), SelfDeaf: proto.Bool(false),
+		},
+		&MumbleProto.ServerSync{Session: proto.Uint32(murmurSession), MaxBandwidth: proto.Uint32(558000), WelcomeText: proto.String("")},
+	} {
+		if err := c.conn.WriteProto(m); err != nil {
+			return
+		}
+	}
+	c.mu.Lock()
+	c.synced = true
+	c.mu.Unlock()
+	for {
+		typ, body, err := c.conn.ReadPacket()
+		if err != nil {
+			return
+		}
+		switch typ {
+		case murmurUDPTunnel:
+			c.mu.Lock()
+			c.voice++
+			c.mu.Unlock()
+		case murmurUserState:
+			var st MumbleProto.UserState
+			if proto.Unmarshal(body, &st) != nil || (st.Session != nil && st.GetSession() != murmurSession) {
+				continue
+			}
+			if st.SelfMute == nil && st.SelfDeaf == nil {
+				continue
+			}
+			echo := &MumbleProto.UserState{Session: proto.Uint32(murmurSession), Actor: proto.Uint32(murmurSession)}
+			c.mu.Lock()
+			// As sent, before murmur's rules change the message.
+			c.reported = append(c.reported, proto.Clone(&st).(*MumbleProto.UserState))
+			if st.SelfDeaf != nil {
+				c.selfDeaf = st.GetSelfDeaf()
+				echo.SelfDeaf = proto.Bool(c.selfDeaf)
+				if c.selfDeaf {
+					st.SelfMute = proto.Bool(true)
+				}
+			}
+			if st.SelfMute != nil {
+				c.selfMute = st.GetSelfMute()
+				echo.SelfMute = proto.Bool(c.selfMute)
+				if !c.selfMute {
+					c.selfDeaf = false
+					echo.SelfDeaf = proto.Bool(false)
+				}
+			}
+			c.mu.Unlock()
+			if err := c.conn.WriteProto(echo); err != nil {
+				return
+			}
+		}
+	}
+}
+
+// drop ends the connection from the server side, as a server restart or
+// a network failure does.
+func (c *murmurConn) drop() { _ = c.nc.Close() }
+
+// session is a window and a controller as the application wires them.
+type session struct {
+	app  *ui.App
+	b    *bus.Bus
+	st   *settings.Memory
+	ctrl *Controller
+	mgr  *certs.Manager
+}
+
+func newSession(t *testing.T) *session {
+	t.Helper()
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{b: bus.New(nil), st: settings.NewMemory(), mgr: mgr}
+	s.st.SetTransmissionMode("continuous")
+	s.st.SetAutoReconnect(true)
+	ctx, cancel := context.WithCancel(context.Background())
+	onMain(func() {
+		s.app = ui.NewApp(s.st, s.b, audiotest.Opener{})
+		s.app.OnWindowCreated(func(win *ui.Window) {
+			s.ctrl = NewController(ctx, win, s.b, s.st, mgr, &memStore{}, audiotest.Opener{})
+		})
+		if err := s.app.Register(context.Background()); err != nil {
+			t.Errorf("register: %v", err)
+			return
+		}
+		s.app.Activate()
+	})
+	if s.ctrl == nil {
+		t.Fatal("no window")
+	}
+	t.Cleanup(func() {
+		onMain(func() {
+			s.b.Emit(bus.DisconnectRequested{})
+		})
+		cancel()
+		onMain(func() {
+			if w := s.app.Window(); w != nil {
+				w.Destroy()
+			}
+		})
+		s.b.Close()
+	})
+	return s
+}
+
+// trust pins the server's certificate as an earlier connection would have.
+func (s *session) trust(t *testing.T, m *murmur) {
+	t.Helper()
+	if _, err := s.mgr.VerifyServer(m.addr(), m.chain); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (s *session) connect(t *testing.T, m *murmur) *murmurConn {
+	t.Helper()
+	s.trust(t, m)
+	onMain(func() { s.ctrl.startDial(&dialParams{addr: m.addr(), username: "Tester"}) })
+	return m.next(t)
+}
+
+// press clicks the status bar toggle with the given tooltip, the way the
+// user does.
+func (s *session) press(t *testing.T, tooltip string) {
+	t.Helper()
+	onMain(func() {
+		btn := findToggle(&s.app.Window().Widget, tooltip)
+		if btn == nil {
+			t.Errorf("no %q button", tooltip)
+			return
+		}
+		btn.Activate()
+	})
+}
+
+// findToggle returns the first toggle button with the given tooltip below w.
+func findToggle(w *gtk.Widget, tooltip string) *gtk.ToggleButton {
+	for child := w.FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
+		base := gtk.BaseWidget(child)
+		if b, ok := child.(*gtk.ToggleButton); ok && base.TooltipText() == tooltip && base.IsVisible() {
+			return b
+		}
+		if b := findToggle(base, tooltip); b != nil {
+			return b
+		}
+	}
+	return nil
+}
+
+func waitUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// choice is the state the user chose before the connection changed.
+type choice struct {
+	name     string
+	button   string // tooltip of the status bar button pressed ("" = none)
+	muted    bool
+	deafened bool
+}
+
+var choices = []choice{
+	{"muted", "Mute microphone", true, false},
+	{"deafened", "Deafen", true, true},
+	{"open", "", false, false},
+}
+
+// choose presses the state's button on connection c and waits until the
+// server has it.
+func (s *session) choose(t *testing.T, c *murmurConn, st choice) {
+	t.Helper()
+	waitUntil(t, "the first connection to carry voice", func() bool { _, _, v, _ := c.state(); return v > 0 })
+	if st.button == "" {
+		return
+	}
+	s.press(t, st.button)
+	waitUntil(t, "the server to see the chosen state", func() bool {
+		m, d, _, _ := c.state()
+		return m == st.muted && d == st.deafened
+	})
+}
+
+// check verifies the state on a new connection: the server sees it, the
+// own user in the window's state shows it, and voice flows only while
+// open — a muted or deafened user sends not a single voice packet.
+func (s *session) check(t *testing.T, c *murmurConn, st choice) {
+	t.Helper()
+	waitUntil(t, "the new connection to sync", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.synced
+	})
+	if !st.muted {
+		waitUntil(t, "voice on the new connection", func() bool { _, _, v, _ := c.state(); return v > 0 })
+		c.mu.Lock()
+		n := len(c.reported)
+		c.mu.Unlock()
+		if n != 0 {
+			t.Errorf("the open client reported its own state %d times", n)
+		}
+		return
+	}
+	waitUntil(t, "the server to see the state again", func() bool {
+		m, d, _, _ := c.state()
+		return m == st.muted && d == st.deafened
+	})
+	// The state goes with the login in one message, deafened always with
+	// muted, as the official client sends it.
+	c.mu.Lock()
+	first := c.reported[0]
+	c.mu.Unlock()
+	if first.SelfMute == nil || first.SelfDeaf == nil || first.GetSelfMute() != st.muted || first.GetSelfDeaf() != st.deafened {
+		t.Errorf("first own state sent: self_mute %v self_deaf %v (set: %v %v), want %v %v",
+			first.GetSelfMute(), first.GetSelfDeaf(), first.SelfMute != nil, first.SelfDeaf != nil, st.muted, st.deafened)
+	}
+	waitUntil(t, "the window to show the own user's state", func() bool {
+		u, ok := s.b.State().Users[murmurSession]
+		return ok && s.b.State().SelfSession == murmurSession &&
+			u.SelfMuted == st.muted && u.SelfDeafened == st.deafened
+	})
+	time.Sleep(1500 * time.Millisecond) // continuous transmission would send ~75 packets
+	m, d, voice, closed := c.state()
+	if closed {
+		t.Fatal("the connection ended")
+	}
+	if voice != 0 {
+		t.Errorf("%d voice packets reached the server", voice)
+	}
+	if m != st.muted || d != st.deafened {
+		t.Errorf("server sees self_mute %v self_deaf %v, want %v %v", m, d, st.muted, st.deafened)
+	}
+}
+
+// After the connection breaks, the automatic reconnect keeps the state.
+func TestGTKSelfStateSurvivesReconnect(t *testing.T) {
+	needGTK(t)
+	for _, st := range choices {
+		t.Run(st.name, func(t *testing.T) {
+			s := newSession(t)
+			m := startMurmur(t)
+			c1 := s.connect(t, m)
+			s.choose(t, c1, st)
+			c1.drop()
+			s.check(t, m.next(t), st)
+		})
+	}
+}
+
+// Leaving the server and connecting again keeps the state.
+func TestGTKSelfStateSurvivesLeavingAndConnecting(t *testing.T) {
+	needGTK(t)
+	for _, st := range choices {
+		t.Run(st.name, func(t *testing.T) {
+			s := newSession(t)
+			m := startMurmur(t)
+			c1 := s.connect(t, m)
+			s.choose(t, c1, st)
+			onMain(func() { s.b.Emit(bus.DisconnectRequested{}) })
+			waitUntil(t, "the server to see the client leave", func() bool { _, _, _, closed := c1.state(); return closed })
+			s.check(t, s.connect(t, m), st)
+		})
+	}
+}
+
+// Switching to another server keeps the state.
+func TestGTKSelfStateSurvivesServerSwitch(t *testing.T) {
+	needGTK(t)
+	for _, st := range choices {
+		t.Run(st.name, func(t *testing.T) {
+			s := newSession(t)
+			c1 := s.connect(t, startMurmur(t))
+			s.choose(t, c1, st)
+			s.check(t, s.connect(t, startMurmur(t)), st)
+		})
+	}
+}
