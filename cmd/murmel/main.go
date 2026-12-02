@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/protocol/gumble"
@@ -48,14 +49,15 @@ func main() {
 		func() secrets.State { return secrets.Detect(context.Background()) },
 		func() { b.Emit(bus.PasswordStorageChanged{}) })
 
-	app := ui.NewApp(st, b)
+	audio := device.System{}
+	app := ui.NewApp(st, b, audio)
 
 	// Wire up the subsystems once, when the main window is created: on a
 	// normal start (activate) as well as on a mumble:// link (open).
 	app.OnWindowCreated(func(win *ui.Window) {
 		ctx := app.Context()
 
-		ctrl := connection.NewController(ctx, win, b, st, certsManager, passwords)
+		ctrl := connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
 
 		tree := channeltree.NewTree(ctx, b, win)
@@ -70,7 +72,7 @@ func main() {
 		app.OnOpenChat(chatView.OpenConversation)
 
 		app.OnPreferences(func(page string) {
-			prefs.Show(win, st, certsManager, passwords, app.SoundPlayer(), b, win.GlobalShortcuts())
+			prefs.Show(win, st, certsManager, passwords, app.SoundPlayer(), audio, b, win.GlobalShortcuts())
 			prefs.ShowPage(page)
 		})
 		app.OnBanList(func() { admin.ShowBanList(win, b) })

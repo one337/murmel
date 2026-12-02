@@ -18,6 +18,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/audio/engine"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
@@ -47,6 +48,7 @@ type Controller struct {
 	settings  settings.Settings
 	certs     *certs.Manager
 	passwords secrets.Passwords
+	devices   device.Opener
 	appCtx    context.Context
 
 	mu      sync.Mutex
@@ -112,14 +114,16 @@ func (c *Controller) avatarStore() *avatarpick.Store {
 
 // NewController creates a Controller. win is the application window used as
 // the parent for modal dialogs. ctx is the application lifetime; cancelling
-// it tears the auto-reconnect loop down. pw keeps the saved passwords.
-func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st settings.Settings, m *certs.Manager, pw secrets.Passwords) *Controller {
+// it tears the auto-reconnect loop down. pw keeps the saved passwords;
+// devices opens the microphone and speakers of a connection.
+func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st settings.Settings, m *certs.Manager, pw secrets.Passwords, devices device.Opener) *Controller {
 	c := &Controller{
 		win:       win,
 		appBus:    appBus,
 		settings:  st,
 		certs:     m,
 		passwords: pw,
+		devices:   devices,
 		appCtx:    ctx,
 	}
 	// Channel-join and user actions flow through the app bus.
@@ -510,6 +514,9 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		EchoCancellation: c.settings.EchoCancellation(),
 		Mode:             transmitMode(c.settings.TransmissionMode()),
 		SelfMuted:        c.selfMuted || c.selfDeafened,
+		Open: func(capture, playback string, period time.Duration) (engine.IO, error) {
+			return c.devices.Open(device.Request{Capture: capture, Playback: playback, PlaybackPeriod: period})
+		},
 	}
 	go c.reportConnectionInfo(voiceCtx, client, addr)
 	if eng, err := engine.New(client, c.appBus, selfSession, opts); err != nil {

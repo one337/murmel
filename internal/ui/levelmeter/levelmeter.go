@@ -18,6 +18,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/audio/apm"
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/audio/levelmon"
 	"github.com/one337/murmel/internal/audio/pipeline"
 	"github.com/one337/murmel/internal/bus"
@@ -52,8 +53,9 @@ type Meter struct {
 	value *gtk.Label
 	state *gtk.Label
 
-	st settings.Settings
-	b  *bus.Bus
+	st    settings.Settings
+	b     *bus.Bus
+	audio device.Opener
 
 	level, peak float64 // meter fractions
 	peakAt      time.Time
@@ -69,9 +71,10 @@ type Meter struct {
 	monGen   int  // invalidates monitor starts that finish too late
 }
 
-// New builds a meter bound to the vad-threshold setting.
-func New(st settings.Settings, b *bus.Bus) *Meter {
-	m := &Meter{st: st, b: b, threshold: st.VADThreshold()}
+// New builds a meter bound to the vad-threshold setting. Without a
+// connection it tests the microphone, opened through audio.
+func New(st settings.Settings, b *bus.Bus, audio device.Opener) *Meter {
+	m := &Meter{st: st, b: b, audio: audio, threshold: st.VADThreshold()}
 
 	m.area = gtk.NewDrawingArea()
 	m.area.SetContentHeight(int(areaHeight))
@@ -255,7 +258,7 @@ func (m *Meter) startMonitor() {
 	}
 	m.starting = true
 	go func() {
-		mon, err := levelmon.Start(dev, process, func(l levelmon.Level) {
+		mon, err := levelmon.Start(m.audio, dev, process, func(l levelmon.Level) {
 			glib.IdleAdd(func() {
 				if gen == m.monGen {
 					m.feed(l.DB, l.Clipping)

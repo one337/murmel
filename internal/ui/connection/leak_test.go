@@ -14,6 +14,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/settings"
@@ -33,9 +34,10 @@ func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
 	cleanup := secretstest.Isolate()
+	audiotest.Install()
 	code := runTests(m)
 	cleanup()
-	os.Exit(code)
+	os.Exit(audiotest.Done(code))
 }
 
 func runTests(m *testing.M) int {

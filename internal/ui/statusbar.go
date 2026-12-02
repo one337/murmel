@@ -47,10 +47,11 @@ type statusBar struct {
 
 	settings settings.Settings
 	bus      *bus.Bus
+	audio    device.Opener
 }
 
-func newStatusBar(st settings.Settings, b *bus.Bus) *statusBar {
-	s := &statusBar{settings: st, bus: b}
+func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *statusBar {
+	s := &statusBar{settings: st, bus: b, audio: audio}
 
 	s.selfMute = gtk.NewToggleButton()
 	s.selfMute.SetIconName(iconMicOn)
@@ -101,7 +102,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus) *statusBar {
 	s.root.Append(linked(s.selfDeafen, outMenu))
 	meterBtn.SetHExpand(true)
 	s.root.Append(meterBtn)
-	s.idle = newIdleMic(st, b)
+	s.idle = newIdleMic(st, b, audio)
 	s.setDisconnected()
 	return s
 }
@@ -151,7 +152,7 @@ func newRefreshingPopover(fill func(*gtk.Box)) *gtk.Popover {
 
 func (s *statusBar) fillInputPopover(box *gtk.Box) {
 	var infos []device.Info
-	if list, err := device.GetDevices(); err == nil {
+	if list, err := s.audio.Devices(); err == nil {
 		for _, d := range list.Capture {
 			// PulseAudio/PipeWire "Monitor of …" sources record an
 			// output, not a microphone.
@@ -168,7 +169,7 @@ func (s *statusBar) fillInputPopover(box *gtk.Box) {
 
 func (s *statusBar) fillThresholdPopover(box *gtk.Box) {
 	box.Append(heading(i18n.Tr("Activation Threshold")))
-	box.Append(levelmeter.New(s.settings, s.bus).Root())
+	box.Append(levelmeter.New(s.settings, s.bus, s.audio).Root())
 	hint := gtk.NewLabel(i18n.Tr("Speak normally and drag the handle just below your speech level: everything louder than the handle is transmitted. Red means the input is too loud."))
 	hint.SetWrap(true)
 	hint.SetMaxWidthChars(36)
@@ -211,7 +212,7 @@ func settingLine(title string, control gtk.Widgetter) *gtk.Box {
 
 func (s *statusBar) fillOutputPopover(box *gtk.Box) {
 	var infos []device.Info
-	if list, err := device.GetDevices(); err == nil {
+	if list, err := s.audio.Devices(); err == nil {
 		infos = list.Playback
 	} else {
 		slog.Info("status bar: listing playback devices failed", "err", err)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/audio/effects"
 	"log/slog"
 	"strconv"
@@ -28,6 +29,7 @@ type App struct {
 
 	settings settings.Settings
 	bus      *bus.Bus
+	audio    device.Opener
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -68,13 +70,16 @@ type App struct {
 
 // NewApp builds the application shell around the process settings and the
 // event bus. The bus may still be client-less (bus.New(nil)) — the shell
-// then renders its empty state and reacts to no events.
-func NewApp(st settings.Settings, b *bus.Bus) *App {
+// then renders its empty state and reacts to no events. audio lists and
+// opens the sound devices: the microphone level, the device choices and
+// the event sounds.
+func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	app := &App{
 		Application: adw.NewApplication(settings.SchemaID, gio.ApplicationHandlesOpen),
 		settings:    st,
 		bus:         b,
+		audio:       audio,
 		ctx:         ctx,
 		cancel:      cancel,
 	}
@@ -104,7 +109,7 @@ func NewApp(st settings.Settings, b *bus.Bus) *App {
 	app.registerActions()
 	app.presence = presence.NewTracker()
 	app.notifier = newNotifier(app)
-	app.soundPlayer = effects.NewPlayer()
+	app.soundPlayer = effects.NewPlayer(audio)
 	app.sounds = newEventSounds(app)
 	app.presence.Subscribe(app.ctx, app.bus)
 	return app

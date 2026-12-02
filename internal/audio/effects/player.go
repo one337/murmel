@@ -55,14 +55,11 @@ type Player struct {
 	cache   map[string][]int16
 }
 
-// NewPlayer returns a player for the system's audio devices.
-func NewPlayer() *Player {
+// NewPlayer returns a player for the output devices of audio.
+func NewPlayer(audio device.Opener) *Player {
 	return &Player{
 		Open: func(output string) (Sink, error) {
-			cfg := device.Resolve("", output)
-			cfg.PlaybackPeriod = streamPeriod
-			cfg.PlaybackOnly = true
-			return device.Open(cfg)
+			return audio.Open(device.Request{Playback: output, PlaybackOnly: true, PlaybackPeriod: streamPeriod})
 		},
 		cache: map[string][]int16{},
 	}

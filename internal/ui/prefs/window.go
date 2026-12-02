@@ -55,16 +55,17 @@ type Shortcuts interface {
 }
 
 // New constructs the preferences dialog. It does not present itself.
-// passwords tells where passwords are saved.
-func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, player *effects.Player, b *bus.Bus, sc Shortcuts) *Window {
+// passwords tells where passwords are saved; audio lists the sound
+// devices and opens the microphone test.
+func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, player *effects.Player, audio device.Opener, b *bus.Bus, sc Shortcuts) *Window {
 	pw := adw.NewPreferencesDialog()
 	pw.SetTitle(i18n.Tr("Preferences"))
 	pw.SetSearchEnabled(false)
 
 	identity, _ := identityPage(st, m, pw)
 	pw.Add(identity)
-	pw.Add(audioInputPage(st, b, sc, pw))
-	pw.Add(audioOutputPage(st))
+	pw.Add(audioInputPage(st, audio, b, sc, pw))
+	pw.Add(audioOutputPage(st, audio))
 	pw.Add(chatPage(st))
 	general := generalPage(st, player, pw, sc, filepath.Join(m.DataDir(), "sounds"))
 	pwGroup, _ := passwordsGroup(passwords, b, pw)
@@ -80,11 +81,11 @@ var shown *Window
 // Show presents the preferences over parent and returns them, or returns
 // nil and does nothing while they are already open: Ctrl+, also fires
 // while the dialog has the focus. Main loop only.
-func Show(parent gtk.Widgetter, st settings.Settings, m *certs.Manager, passwords secrets.Passwords, player *effects.Player, b *bus.Bus, sc Shortcuts) *Window {
+func Show(parent gtk.Widgetter, st settings.Settings, m *certs.Manager, passwords secrets.Passwords, player *effects.Player, audio device.Opener, b *bus.Bus, sc Shortcuts) *Window {
 	if shown != nil {
 		return nil
 	}
-	w := New(st, m, passwords, player, b, sc)
+	w := New(st, m, passwords, player, audio, b, sc)
 	shown = w
 	onClose(w.PreferencesDialog, func() { shown = nil })
 	w.Present(parent)
@@ -399,7 +400,7 @@ func shortFingerprint(fp string) string {
 
 // --- Audio Input page ------------------------------------------------------
 
-func audioInputPage(st settings.Settings, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesPage {
+func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
 	page.SetTitle(i18n.Tr("Audio Input"))
 	page.SetName("audio-input")
@@ -407,7 +408,7 @@ func audioInputPage(st settings.Settings, b *bus.Bus, sc Shortcuts, pw *adw.Pref
 
 	devGroup := adw.NewPreferencesGroup()
 	devGroup.SetTitle(i18n.Tr("Capture Device"))
-	devGroup.Add(deviceComboRow(i18n.Tr("Device"), true, st.AudioInputDevice,
+	devGroup.Add(deviceComboRow(audio, i18n.Tr("Device"), true, st.AudioInputDevice,
 		st.SetAudioInputDevice))
 
 	noise := adw.NewComboRow()
@@ -483,7 +484,7 @@ func audioInputPage(st settings.Settings, b *bus.Bus, sc Shortcuts, pw *adw.Pref
 	title := gtk.NewLabel(i18n.Tr("Activation Threshold"))
 	title.SetXAlign(0)
 	meterBox.Append(title)
-	meterBox.Append(levelmeter.New(st, b).Root())
+	meterBox.Append(levelmeter.New(st, b, audio).Root())
 	meterRow := gtk.NewListBoxRow()
 	meterRow.SetActivatable(false)
 	meterRow.SetChild(meterBox)
@@ -612,7 +613,7 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 
 // --- Audio Output page -----------------------------------------------------
 
-func audioOutputPage(st settings.Settings) *adw.PreferencesPage {
+func audioOutputPage(st settings.Settings, audio device.Opener) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
 	page.SetTitle(i18n.Tr("Audio Output"))
 	page.SetName("audio-output")
@@ -620,7 +621,7 @@ func audioOutputPage(st settings.Settings) *adw.PreferencesPage {
 
 	devGroup := adw.NewPreferencesGroup()
 	devGroup.SetTitle(i18n.Tr("Playback Device"))
-	devGroup.Add(deviceComboRow(i18n.Tr("Device"), false, st.AudioOutputDevice,
+	devGroup.Add(deviceComboRow(audio, i18n.Tr("Device"), false, st.AudioOutputDevice,
 		st.SetAudioOutputDevice))
 
 	jitterGroup := adw.NewPreferencesGroup()
@@ -750,7 +751,7 @@ func onNotify[T coreglib.Objector](w T, property string, f func(T)) {
 
 // deviceComboRow builds a ComboRow backed by audio device enumeration.
 // getStored/setStored read and write the device-name key to settings.
-func deviceComboRow(title string, capture bool,
+func deviceComboRow(audio device.Opener, title string, capture bool,
 	getStored func() string, setStored func(string)) *adw.ComboRow {
 
 	row := adw.NewComboRow()
@@ -759,7 +760,7 @@ func deviceComboRow(title string, capture bool,
 	var infos []device.Info
 	names := []string{i18n.Tr("System default")}
 
-	if list, err := device.GetDevices(); err == nil {
+	if list, err := audio.Devices(); err == nil {
 		if capture {
 			infos = list.Capture
 		} else {

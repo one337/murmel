@@ -12,6 +12,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
 )
@@ -27,8 +28,13 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	audiotest.Install()
+	os.Exit(audiotest.Done(runTests(m)))
+}
+
+func runTests(m *testing.M) int {
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
-		os.Exit(m.Run())
+		return m.Run()
 	}
 	adw.Init()
 	gtkReady = true
@@ -39,7 +45,7 @@ func TestMain(m *testing.M) {
 		glib.IdleAdd(func() bool { loop.Quit(); return false })
 	}()
 	loop.Run()
-	os.Exit(code)
+	return code
 }
 
 // needGTK skips a test without GTK and a display, except in CI, where a
@@ -78,15 +84,15 @@ func waitMain(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// testApp builds the application with its main window. The application
-// is registered without D-Bus (non-unique), as GTK only takes windows of
-// a registered application.
+// testApp builds the application with its main window and the synthetic
+// microphone. The application is registered without D-Bus (non-unique),
+// as GTK only takes windows of a registered application.
 func testApp(t *testing.T) (*App, *bus.Bus) {
 	t.Helper()
 	b := bus.New(nil)
 	var app *App
 	onMain(func() {
-		app = NewApp(settings.NewMemory(), b)
+		app = NewApp(settings.NewMemory(), b, audiotest.Opener{})
 		app.SetFlags(app.Flags() | gio.ApplicationNonUnique)
 		if err := app.Register(context.Background()); err != nil {
 			t.Errorf("register: %v", err)

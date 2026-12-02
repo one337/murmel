@@ -7,6 +7,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
 	"github.com/one337/murmel/internal/audio/apm"
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/audio/levelmon"
 	"github.com/one337/murmel/internal/audio/pipeline"
 	"github.com/one337/murmel/internal/bus"
@@ -23,8 +24,9 @@ const idleHoldWindows = 10
 // It reports bus.InputLevel like the voice engine, which also feeds the
 // threshold popover's level meter. The engine takes over while connected.
 type idleMic struct {
-	st  settings.Settings
-	bus *bus.Bus
+	st    settings.Settings
+	bus   *bus.Bus
+	audio device.Opener
 
 	mon       *levelmon.Monitor
 	gen       int  // invalidates starts that finish too late
@@ -32,8 +34,8 @@ type idleMic struct {
 	threshold atomic.Uint64
 }
 
-func newIdleMic(st settings.Settings, b *bus.Bus) *idleMic {
-	m := &idleMic{st: st, bus: b}
+func newIdleMic(st settings.Settings, b *bus.Bus, audio device.Opener) *idleMic {
+	m := &idleMic{st: st, bus: b, audio: audio}
 	m.updateThreshold()
 	st.ConnectChanged(func(key string) {
 		switch key {
@@ -72,7 +74,7 @@ func (m *idleMic) start() {
 	}
 	go func() {
 		hold := 0
-		mon, err := levelmon.Start(dev, process, func(l levelmon.Level) {
+		mon, err := levelmon.Start(m.audio, dev, process, func(l levelmon.Level) {
 			thr := math.Float64frombits(m.threshold.Load())
 			if l.DB >= thr {
 				hold = idleHoldWindows

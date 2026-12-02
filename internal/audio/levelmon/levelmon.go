@@ -22,33 +22,20 @@ type Level struct {
 	Clipping bool
 }
 
-// Source is a capture stream; *device.Device implements it.
-type Source interface {
-	Read() ([]int16, error)
-	Close() error
-}
-
-// Open opens the named capture device ("" = system default) for
-// measuring. Tests replace it.
-var Open = func(name string) (Source, error) {
-	cfg := device.Resolve(name, "")
-	cfg.CaptureOnly = true
-	return device.Open(cfg)
-}
-
 // Monitor is a running level measurement.
 type Monitor struct {
-	src  Source
+	src  device.Stream
 	once sync.Once
 	done chan struct{}
 }
 
-// Start opens the capture device and calls report from a background
+// Start opens the named capture device ("" = system default) through
+// audio, capture only, and calls report from a background
 // goroutine for every 30 ms window until Stop. process, when non-nil, is
 // applied to each frame before measuring (the engine's input processing),
 // so the reading matches what voice detection sees.
-func Start(deviceName string, process func([]int16), report func(Level)) (*Monitor, error) {
-	src, err := Open(deviceName)
+func Start(audio device.Opener, deviceName string, process func([]int16), report func(Level)) (*Monitor, error) {
+	src, err := audio.Open(device.Request{Capture: deviceName, CaptureOnly: true})
 	if err != nil {
 		return nil, err
 	}

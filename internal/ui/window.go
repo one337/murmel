@@ -125,7 +125,7 @@ func newWindow(app *App) *Window {
 	w.SetIconName(settings.SchemaID)
 	w.SetSizeRequest(minWindowWidth, minWindowHeight)
 
-	w.status = newStatusBar(app.settings, app.bus)
+	w.status = newStatusBar(app.settings, app.bus, app.audio)
 	w.shortcuts = newGlobalShortcuts(w)
 	w.sidebar = newSlot()
 	w.chat = newSlot()

@@ -12,6 +12,7 @@ import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/settings"
@@ -211,7 +212,7 @@ func TestGTKShowPage(t *testing.T) {
 	t.Cleanup(b.Close)
 	onMain(func() {
 		ShowPage(ui.PrefsGeneralPage) // nothing open: nothing happens
-		pw := Show(win, settings.NewMemory(), mgr, fixedPasswords{}, nil, b, nil)
+		pw := Show(win, settings.NewMemory(), mgr, fixedPasswords{}, nil, audiotest.Opener{}, b, nil)
 		first := pw.VisiblePageName()
 		ShowPage("")
 		if got := pw.VisiblePageName(); got != first {

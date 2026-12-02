@@ -17,6 +17,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/settings"
@@ -35,9 +36,10 @@ func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
 	cleanup := secretstest.Isolate()
+	audiotest.Install()
 	code := runTests(m)
 	cleanup()
-	os.Exit(code)
+	os.Exit(audiotest.Done(code))
 }
 
 func runTests(m *testing.M) int {
@@ -158,7 +160,7 @@ func TestGTKPreferencesAreFreed(t *testing.T) {
 	for range cycles {
 		var d, dc *adw.PreferencesDialog
 		onMain(func() {
-			pw := New(st, mgr, fixedPasswords{}, nil, b, nil)
+			pw := New(st, mgr, fixedPasswords{}, nil, audiotest.Opener{}, b, nil)
 			w.object(pw.PreferencesDialog)
 			pw.Present(win)
 			d = pw.PreferencesDialog
@@ -240,7 +242,7 @@ func TestGTKClosedPreferencesGoQuietly(t *testing.T) {
 	for range 5 {
 		var pw *Window
 		onMain(func() {
-			pw = Show(win, st, mgr, fixedPasswords{}, nil, b, nil)
+			pw = Show(win, st, mgr, fixedPasswords{}, nil, audiotest.Opener{}, b, nil)
 			w.object(pw.PreferencesDialog)
 		})
 		onMain(func() { pw.ForceClose() })
