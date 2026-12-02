@@ -97,6 +97,37 @@ else
   fail "licenses"
 fi
 
+# The Steam Deck setup script checks every file it downloads against the
+# checksums it carries: they must match the files next to it, and every
+# file there must be one it downloads.
+step "steamdeck: the setup script's checksums match its files"
+deck_problems=()
+deck_script=packaging/steamdeck/install-murmel-steam.sh
+bash -n "$deck_script" 2>&1 || deck_problems+=("$deck_script: syntax error")
+declare -A deck_sums=()
+while read -r name sum; do
+  deck_sums[$name]=$sum
+done < <(sed -n 's/^\t\[\([^]]*\)\]=\([0-9a-f]\{64\}\)$/\1 \2/p' "$deck_script")
+[ ${#deck_sums[@]} -gt 0 ] || deck_problems+=("$deck_script: no checksums found")
+for name in "${!deck_sums[@]}"; do
+  if [ ! -f "packaging/steamdeck/$name" ]; then
+    deck_problems+=("$name: listed in the script, missing in packaging/steamdeck")
+  elif [ "$(sha256sum < "packaging/steamdeck/$name" | cut -d' ' -f1)" != "${deck_sums[$name]}" ]; then
+    deck_problems+=("$name: checksum in the script does not match the file")
+  fi
+done
+for f in packaging/steamdeck/*; do
+  name=${f##*/}
+  [ "$f" = "$deck_script" ] || [ -n "${deck_sums[$name]:-}" ] ||
+    deck_problems+=("$name: in packaging/steamdeck, but the script does not download it")
+done
+if [ ${#deck_problems[@]} -eq 0 ]; then
+  pass "steamdeck (${#deck_sums[@]} checksums)"
+else
+  printf '  %s\n' "${deck_problems[@]}"
+  fail "steamdeck"
+fi
+
 # internal/audio/audiotest replaces the C library's open and connect
 # functions for the whole program it is linked into: only test programs
 # may link it, never a shipped one.
