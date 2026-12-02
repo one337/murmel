@@ -115,20 +115,7 @@ func newComposer() *composer {
 	c.describe()
 
 	keys := gtk.NewEventControllerKey()
-	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
-		switch {
-		case (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&gdk.ShiftMask == 0:
-			c.Submit()
-			return true
-		case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_b || keyval == gdk.KEY_B):
-			c.boldBtn.SetActive(!c.boldBtn.Active())
-			return true
-		case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_i || keyval == gdk.KEY_I):
-			c.italicBtn.SetActive(!c.italicBtn.Active())
-			return true
-		}
-		return false
-	})
+	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool { return c.onKey(keyval, state) })
 	c.view.AddController(keys)
 
 	// The entry grows with its content up to a few lines, then scrolls.
@@ -149,18 +136,14 @@ func newComposer() *composer {
 	c.imageBtn.SetTooltipText(i18n.Tr("Attach an image"))
 	c.imageBtn.ConnectClicked(c.pickImage)
 
-	// Emoji: GTK's chooser (also on Ctrl+. in the text) in a popover.
-	emoji := gtk.NewEmojiChooser()
-	emoji.ConnectEmojiPicked(func(text string) {
-		c.buffer.InsertAtCursor(text)
-		c.view.GrabFocus()
-	})
-	emojiBtn := gtk.NewMenuButton()
-	emojiBtn.SetIconName("face-smile-symbolic")
+	// Emoji: the text view's own chooser, as on Ctrl+.: it opens at the
+	// cursor and gives the focus back to the text when it closes.
+	emojiBtn := gtk.NewButtonFromIconName("face-smile-symbolic")
 	emojiBtn.AddCSSClass("flat")
 	emojiBtn.SetTooltipText(i18n.Tr("Insert emoji (Ctrl+.)"))
-	emojiBtn.SetPopover(&emoji.Popover)
-	emojiBtn.SetDirection(gtk.ArrowUp)
+	emojiBtn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
+		[]coreglib.Value{*coreglib.NewValue(true)})
+	emojiBtn.ConnectClicked(func() { c.view.ActivateAction("misc.insert-emoji", nil) })
 
 	// Attachment preview: thumbnail and a remove button above the text.
 	c.thumb = gtk.NewPicture()
@@ -233,6 +216,23 @@ func newComposer() *composer {
 	click.ConnectPressed(func(int, float64, float64) { c.view.GrabFocus() })
 	scroll.AddController(click)
 	return c
+}
+
+// onKey handles the keys of the message field: Enter sends, Ctrl+B and
+// Ctrl+I toggle the formatting.
+func (c *composer) onKey(keyval uint, state gdk.ModifierType) bool {
+	switch {
+	case (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&gdk.ShiftMask == 0:
+		c.Submit()
+		return true
+	case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_b || keyval == gdk.KEY_B):
+		c.boldBtn.SetActive(!c.boldBtn.Active())
+		return true
+	case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_i || keyval == gdk.KEY_I):
+		c.italicBtn.SetActive(!c.italicBtn.Active())
+		return true
+	}
+	return false
 }
 
 // formatToggle builds a bold/italic toggle: with a selection it formats
