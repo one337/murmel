@@ -42,8 +42,7 @@
 <li>with Nix on another distribution, add the line <code>experimental-features = nix-command flakes</code> to <code>~/.config/nix/nix.conf</code>.</li></ul></div>
 <div class="card"><h3>Steam Deck</h3>
 <p>In Desktop Mode, in a terminal (Konsole):</p>
-<div class="code"><pre><code id="cmd-steamdeck">curl -fLO @URL@steamdeck/install-murmel-steam.sh
-bash install-murmel-steam.sh</code></pre><button class="copy" type="button" aria-describedby="cmd-steamdeck">Copy</button></div>
+<div class="code"><pre><code id="cmd-steamdeck-get">curl -fLO @URL@steamdeck/install-murmel-steam.sh</code></pre><button class="copy" type="button" aria-describedby="cmd-steamdeck-get">Copy</button></div><div class="code"><pre><code id="cmd-steamdeck-run">bash install-murmel-steam.sh</code></pre><button class="copy" type="button" aria-describedby="cmd-steamdeck-run">Copy</button></div>
 <p>The <a href="steamdeck/install-murmel-steam.sh">script</a> (<a href="steamdeck/SHA256SUMS">checksums</a>) installs the Flatpak if needed and adds Murmel to Steam with fullscreen start, artwork and a controller layout; it closes Steam while it works. <code>bash install-murmel-steam.sh --uninstall</code> removes it from Steam again; Murmel stays installed.</p></div>
 <div class="card"><h3>Alternatives</h3>
 <p>Single file: download <a href="downloads/murmel-@VERSION@.flatpak">murmel-@VERSION@.flatpak</a> and install it. Later updates still come from the repository.</p><div class="code"><pre><code id="cmd-bundle">flatpak install --user murmel-@VERSION@.flatpak</code></pre><button class="copy" type="button" aria-describedby="cmd-bundle">Copy</button></div>
