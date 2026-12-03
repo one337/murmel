@@ -74,8 +74,6 @@ the channel's cover image.
 flatpak install --user https://simon-tschoep.de/software/murmel/io.github.one337.murmel.flatpakref
 ```
 
-**Steam Deck**: in Desktop Mode, [install-murmel-steam.sh](https://simon-tschoep.de/software/murmel/steamdeck/install-murmel-steam.sh) ([checksums](https://simon-tschoep.de/software/murmel/steamdeck/SHA256SUMS)) adds Murmel to Steam with fullscreen start, artwork and a controller layout: `bash install-murmel-steam.sh`.
-
 **Fedora** (RPM from [Copr](https://copr.fedorainfracloud.org/coprs/one337/murmel/)):
 
 ```sh
@@ -109,6 +107,19 @@ work:
   and run `sudo nixos-rebuild switch`;
 - with Nix on another distribution, add the line
   `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf`.
+
+**Steam Deck**: in Desktop Mode, in a terminal (Konsole):
+
+```sh
+curl -fLO https://simon-tschoep.de/software/murmel/steamdeck/install-murmel-steam.sh
+bash install-murmel-steam.sh
+```
+
+The script ([checksums](https://simon-tschoep.de/software/murmel/steamdeck/SHA256SUMS))
+installs the Flatpak if needed and adds Murmel to Steam with fullscreen start,
+artwork and a controller layout; it closes Steam while it works.
+`bash install-murmel-steam.sh --uninstall` removes it from Steam again; Murmel
+stays installed.
 
 Flatpak and RPM updates arrive through the Software app, `flatpak update` or
 `dnf upgrade`.

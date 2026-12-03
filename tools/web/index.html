@@ -29,8 +29,7 @@
 <p>In a terminal:</p>
 <div class="code"><pre><code id="cmd-flatpak">flatpak install --user @URL@@APP_ID@.flatpakref</code></pre><button class="copy" type="button" aria-describedby="cmd-flatpak">Copy</button></div>
 <p>Run it from the app grid or with <code>flatpak run @APP_ID@</code>. Updates arrive through the Software app or <code>flatpak update</code>.</p>
-<p class="muted">If Flatpak was not installed before, Murmel may only appear in the app grid after you log out and back in.</p>
-<p>Steam Deck: in Desktop Mode, <a href="steamdeck/install-murmel-steam.sh">install-murmel-steam.sh</a> (<a href="steamdeck/SHA256SUMS">checksums</a>) adds Murmel to Steam with fullscreen start, artwork and a controller layout: <code>bash install-murmel-steam.sh</code>.</p></div>
+<p class="muted">If Flatpak was not installed before, Murmel may only appear in the app grid after you log out and back in.</p></div>
 <div class="card"><h3>Fedora: RPM packages</h3><p>For Fedora 45 and newer, from <a href="https://copr.fedorainfracloud.org/coprs/one337/murmel/"><span aria-hidden="true">↗&nbsp;</span>Copr</a>, with updates through <code>dnf</code>:</p><div class="code"><pre><code id="cmd-copr">sudo dnf copr enable one337/murmel</code></pre><button class="copy" type="button" aria-describedby="cmd-copr">Copy</button></div><div class="code"><pre><code id="cmd-dnf">sudo dnf install murmel</code></pre><button class="copy" type="button" aria-describedby="cmd-dnf">Copy</button></div></div>
 <div class="card"><h3>NixOS and Nix</h3>
 <p>Murmel is a Nix <a href="https://wiki.nixos.org/wiki/Flakes"><span aria-hidden="true">↗&nbsp;</span>flake</a>. Install it into your user profile:</p>
@@ -41,6 +40,11 @@
 <p><code>--extra-experimental-features</code> turns flakes on for this one command. To turn them on permanently, so that plain <code>nix profile add github:one337/murmel/stable</code> and <code>nix profile upgrade murmel</code> work:</p>
 <ul><li>on NixOS, add <code>nix.settings.experimental-features = [ "nix-command" "flakes" ];</code> to your system configuration (for example <code>/etc/nixos/configuration.nix</code>) and run <code>sudo nixos-rebuild switch</code>;</li>
 <li>with Nix on another distribution, add the line <code>experimental-features = nix-command flakes</code> to <code>~/.config/nix/nix.conf</code>.</li></ul></div>
+<div class="card"><h3>Steam Deck</h3>
+<p>In Desktop Mode, in a terminal (Konsole):</p>
+<div class="code"><pre><code id="cmd-steamdeck">curl -fLO @URL@steamdeck/install-murmel-steam.sh
+bash install-murmel-steam.sh</code></pre><button class="copy" type="button" aria-describedby="cmd-steamdeck">Copy</button></div>
+<p>The <a href="steamdeck/install-murmel-steam.sh">script</a> (<a href="steamdeck/SHA256SUMS">checksums</a>) installs the Flatpak if needed and adds Murmel to Steam with fullscreen start, artwork and a controller layout; it closes Steam while it works. <code>bash install-murmel-steam.sh --uninstall</code> removes it from Steam again; Murmel stays installed.</p></div>
 <div class="card"><h3>Alternatives</h3>
 <p>Single file: download <a href="downloads/murmel-@VERSION@.flatpak">murmel-@VERSION@.flatpak</a> and install it. Later updates still come from the repository.</p><div class="code"><pre><code id="cmd-bundle">flatpak install --user murmel-@VERSION@.flatpak</code></pre><button class="copy" type="button" aria-describedby="cmd-bundle">Copy</button></div>
 <p>Add the repository only (signing key: <a href="murmel.gpg">murmel.gpg</a>):</p><div class="code"><pre><code id="cmd-remote">flatpak remote-add --user --if-not-exists murmel @URL@murmel.flatpakrepo</code></pre><button class="copy" type="button" aria-describedby="cmd-remote">Copy</button></div></div>
