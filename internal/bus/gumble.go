@@ -95,6 +95,7 @@ func (g *gumbleBridge) OnUserChange(e *gumble.UserChangeEvent) {
 		}
 		if e.Actor != nil {
 			ev.Actor = e.Actor.Session
+			ev.ActorName = e.Actor.Name
 		}
 		g.bus.Emit(ev)
 	case e.Type.Has(gumble.UserChangeConnected):

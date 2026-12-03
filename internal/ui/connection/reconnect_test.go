@@ -285,7 +285,8 @@ func (c *murmurConn) kick(t *testing.T, ban bool, reason string) {
 	c.drop()
 }
 
-// A user an operator kicked or banned stays disconnected.
+// A user an operator kicked or banned stays disconnected, and the window
+// learns who removed them and why before the disconnect.
 func TestGTKNoReconnectAfterKick(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -301,12 +302,21 @@ func TestGTKNoReconnectAfterKick(t *testing.T) {
 			s.fast()
 			var mu sync.Mutex
 			var reasons []bus.DisconnectReason
+			var removed []bus.UserRemoved // those that came before a disconnect
 			stop := bus.Subscribe(s.b, func(ev bus.Disconnected) {
 				mu.Lock()
 				reasons = append(reasons, ev.Reason)
 				mu.Unlock()
 			})
 			t.Cleanup(stop)
+			stopRemoved := bus.Subscribe(s.b, func(ev bus.UserRemoved) {
+				mu.Lock()
+				if len(reasons) == 0 {
+					removed = append(removed, ev)
+				}
+				mu.Unlock()
+			})
+			t.Cleanup(stopRemoved)
 			m := startMurmur(t)
 			c1 := s.connect(t, m)
 			c1.waitSynced(t)
@@ -319,9 +329,14 @@ func TestGTKNoReconnectAfterKick(t *testing.T) {
 			})
 			mu.Lock()
 			got := reasons[0]
+			rm := removed
 			mu.Unlock()
 			if got != tc.want {
 				t.Errorf("disconnect reason %v, want %v", got, tc.want)
+			}
+			if len(rm) != 1 || rm[0].Session != murmurSession || rm[0].ActorName != "Operator" ||
+				rm[0].Reason != "test" || rm[0].Banned != tc.ban {
+				t.Errorf("removals before the disconnect: %+v", rm)
 			}
 			m.noMoreConnections(t, 600*time.Millisecond)
 		})

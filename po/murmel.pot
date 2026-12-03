@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 16:00+0100\n"
+"POT-Creation-Date: 2026-12-02 16:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2844,6 +2844,26 @@ msgstr ""
 
 #: internal/ui/window.go
 msgid "Join a Mumble server to start talking."
+msgstr ""
+
+#: internal/ui/window.go
+msgid "Banned From the Server"
+msgstr ""
+
+#: internal/ui/window.go
+msgid "Kicked From the Server"
+msgstr ""
+
+#. TRANSLATORS: %s is the name of the operator who kicked or banned the user.
+#: internal/ui/window.go
+#, go-format
+msgid "By %s"
+msgstr ""
+
+#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
+#: internal/ui/window.go
+#, go-format
+msgid "Reason: %s"
 msgstr ""
 
 #: internal/ui/window.go

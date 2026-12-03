@@ -2,7 +2,9 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"net"
+	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -103,6 +105,8 @@ type Window struct {
 	chat    *Slot
 	stack   *gtk.Stack
 	status  *statusBar
+	// empty is the start page shown while not connected.
+	empty *adw.StatusPage
 
 	connected bool
 	shortcuts *globalShortcuts
@@ -163,7 +167,8 @@ func newWindow(app *App) *Window {
 	emptyHeader.SetTitleWidget(adw.NewWindowTitle(i18n.Tr("Murmel"), ""))
 	emptyToolbar := adw.NewToolbarView()
 	emptyToolbar.AddTopBar(emptyHeader)
-	emptyToolbar.SetContent(newEmptyState(app))
+	w.empty = newEmptyState()
+	emptyToolbar.SetContent(w.empty)
 
 	w.stack = gtk.NewStack()
 	w.stack.SetTransitionType(gtk.StackTransitionTypeCrossfade)
@@ -367,7 +372,7 @@ func (w *Window) showPrimary() {
 	w.chatBtn.SetVisible(w.split.Collapsed() && w.connected)
 }
 
-func newEmptyState(app *App) gtk.Widgetter {
+func newEmptyState() *adw.StatusPage {
 	connect := gtk.NewButtonWithLabel(i18n.Tr("Connect…"))
 	connect.AddCSSClass("suggested-action")
 	connect.AddCSSClass("pill")
@@ -375,10 +380,41 @@ func newEmptyState(app *App) gtk.Widgetter {
 
 	page := adw.NewStatusPage()
 	page.SetIconName(settings.SchemaID)
+	page.SetChild(connect)
+	showNotConnected(page)
+	return page
+}
+
+func showNotConnected(page *adw.StatusPage) {
 	page.SetTitle(i18n.Tr("Not connected"))
 	page.SetDescription(i18n.Tr("Join a Mumble server to start talking."))
-	page.SetChild(connect)
-	return page
+}
+
+// removal is how an operator removed the user from the server.
+type removal struct {
+	actor  string // "" if unknown
+	reason string // "" if none given
+}
+
+// showRemoved tells the user on the start page that an operator kicked or
+// banned them. The operator's name and the reason come from the server and
+// are shown as plain text.
+func showRemoved(page *adw.StatusPage, banned bool, r removal) {
+	if banned {
+		page.SetTitle(i18n.Tr("Banned From the Server"))
+	} else {
+		page.SetTitle(i18n.Tr("Kicked From the Server"))
+	}
+	var lines []string
+	if r.actor != "" {
+		// TRANSLATORS: %s is the name of the operator who kicked or banned the user.
+		lines = append(lines, fmt.Sprintf(i18n.Tr("By %s"), r.actor))
+	}
+	if r.reason != "" {
+		// TRANSLATORS: %s is the reason the operator gave, as they typed it.
+		lines = append(lines, fmt.Sprintf(i18n.Tr("Reason: %s"), r.reason))
+	}
+	page.SetDescription(glib.MarkupEscapeText(strings.Join(lines, "\n")))
 }
 
 func (w *Window) installPlaceholders() {
@@ -411,9 +447,28 @@ func (w *Window) subscribe() {
 			earlyInfo = nil
 		}
 	})
-	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ConnectionStarting) { earlyInfo = nil })
-	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.Disconnected) {
+	// An operator's removal of the user arrives just before the
+	// Disconnected it causes.
+	var removed removal
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UserRemoved) {
+		if ev.Session == w.app.bus.State().SelfSession && (ev.Kicked || ev.Banned) {
+			removed = removal{actor: ev.ActorName, reason: ev.Reason}
+		}
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ConnectionStarting) {
 		earlyInfo = nil
+		removed = removal{}
+		showNotConnected(w.empty)
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Disconnected) {
+		earlyInfo = nil
+		switch ev.Reason {
+		case bus.DisconnectKicked, bus.DisconnectBanned:
+			showRemoved(w.empty, ev.Reason == bus.DisconnectBanned, removed)
+		default:
+			showNotConnected(w.empty)
+		}
+		removed = removal{}
 		w.stack.SetVisibleChildName("empty")
 		w.status.setDisconnected()
 		w.connected = false

@@ -128,7 +128,7 @@ func TestBridgeUserChange(t *testing.T) {
 		String: "noise",
 	})
 	rem := waitEvent[UserRemoved](t, chRem, "UserRemoved")
-	if rem.Session != 11 || rem.Actor != 7 || rem.Reason != "noise" || !rem.Kicked || rem.Banned {
+	if rem.Session != 11 || rem.Actor != 7 || rem.ActorName != "alice" || rem.Reason != "noise" || !rem.Kicked || rem.Banned {
 		t.Fatalf("UserRemoved = %+v", rem)
 	}
 

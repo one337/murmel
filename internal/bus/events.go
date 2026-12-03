@@ -218,6 +218,9 @@ type UserRemoved struct {
 	Session uint32
 	// Actor is the acting user's session ID (0 if none/server).
 	Actor uint32
+	// ActorName is the acting user's name ("" if none/server). The user
+	// list may be gone by the time a handler runs, so it travels along.
+	ActorName string
 	// Reason is the kick/ban reason string ("" if none).
 	Reason string
 	Kicked bool
