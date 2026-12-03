@@ -105,25 +105,69 @@ has_password_storage() {
 workdir=$(mktemp -d)
 trap 'rm -rf -- "$workdir"' EXIT
 
-installed=()
+# find_murmel lists every installed Murmel (user or system installation, any
+# branch and origin) in installed, and the one that "flatpak run" starts in
+# run_where and run_branch. flatpak info cannot be used: it fails as soon as
+# more than one branch is installed.
+find_murmel() {
+	local listing line where branch arch origin options run_arch current=''
+	listing=$(flatpak list --app --columns=application,installation,branch,arch,origin,options 2>"$workdir/flatpak-list") ||
+		die "could not check whether Murmel is installed: flatpak list failed. $(<"$workdir/flatpak-list")"
+	installed=()
+	while IFS= read -r line; do
+		line=${line//$'\t'/$'\x1f'}
+		if [[ ${line%%$'\x1f'*} == "$app" ]]; then
+			installed+=("${line#*$'\x1f'}")
+		fi
+	done <<<"$listing"
+	run_where=''
+	run_branch=''
+	# flatpak run takes the current branch of the user installation, else the
+	# first current one of a system installation; the user installation wins
+	# when it has that branch too.
+	for line in "${installed[@]}"; do
+		IFS=$'\x1f' read -r where branch arch origin options <<<"$line"
+		[[ ,$options, == *,current,* ]] || continue
+		if [[ $where == user ]]; then
+			current=$line
+			break
+		fi
+		[[ -n $current ]] || current=$line
+	done
+	[[ -n $current ]] || return 0
+	IFS=$'\x1f' read -r run_where run_branch run_arch origin options <<<"$current"
+	for line in "${installed[@]}"; do
+		IFS=$'\x1f' read -r where branch arch origin options <<<"$line"
+		if [[ $where == user && $branch == "$run_branch" && $arch == "$run_arch" ]]; then
+			run_where=user
+		fi
+	done
+}
+
+find_murmel
 if ((!uninstall)); then
-	flatpak info --user "$app" >/dev/null 2>&1 && installed+=(user)
-	flatpak info --system "$app" >/dev/null 2>&1 && installed+=(system)
 	if ((${#installed[@]} == 0)); then
 		say "Murmel is not installed yet: installing it for this user from $site"
 		flatpak install --user --assumeyes --noninteractive "$site$app.flatpakref"
+		find_murmel
+		((${#installed[@]})) || die 'flatpak does not list Murmel after installing it.'
 	else
-		for where in "${installed[@]}"; do
-			say "Murmel is installed ($where, from $(flatpak info --"$where" --show-origin "$app"))."
+		for line in "${installed[@]}"; do
+			IFS=$'\x1f' read -r where branch arch origin options <<<"$line"
+			say "Murmel is installed ($where, branch $branch, from $origin)."
 		done
-		((${#installed[@]} == 1)) ||
-			say 'Steam starts the installation for this user: flatpak looks there first.'
+	fi
+	[[ -n $run_branch ]] ||
+		die "flatpak has no current branch of Murmel to start. Choose one with: flatpak make-current --user (or --system) $app BRANCH"
+	if ((${#installed[@]} > 1)); then
+		say "Steam starts the one that flatpak run starts: branch $run_branch ($run_where)."
+		say "To start another branch, make it current: flatpak make-current --user (or --system) $app BRANCH"
 	fi
 
 	if ((fullscreen)); then
 		help=$(timeout 60 flatpak run "$app" --help 2>&1) || true
 		grep -q -- '--fullscreen' <<<"$help" ||
-			die "the installed Murmel cannot start in fullscreen yet. Update it (flatpak update $app) and run this script again, or add --no-fullscreen."
+			die "the installed Murmel (branch $run_branch, $run_where) cannot start in fullscreen yet. Update it (flatpak update $app) and run this script again, or add --no-fullscreen."
 	fi
 
 	for file in "${files[@]}"; do
@@ -618,7 +662,7 @@ except (OSError, UnicodeDecodeError, struct.error, Stop) as exc:
 PY
 
 if ((uninstall)); then
-	if flatpak info "$app" >/dev/null 2>&1 && has_password_storage &&
+	if ((${#installed[@]})) && has_password_storage &&
 		[[ $(gsettings_murmel get "$app" password-storage) == "'file'" ]]; then
 		gsettings_murmel reset "$app" password-storage
 		say 'Saved passwords are no longer shared: Murmel uses the keyring again where there is one.'
