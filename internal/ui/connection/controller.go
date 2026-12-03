@@ -415,12 +415,12 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 	// before dialing: gumble emits OnConnect (with the full channel/user
 	// snapshot) from inside DialWithDialer once ServerSync arrives.
 	connBus := bus.NewForConfig(cfg)
-	stopFwd := forwardBus(connBus, c.appBus, c.passFor(a), func() {
+	stopFwd := forwardBus(connBus, c.appBus, c.passFor(a), func(ev bus.Disconnected) {
 		// Runs inside connBus's Disconnected handler; tearing the
 		// forwarders down synchronously from there would deadlock on the
 		// subscription's own lock, so defer to the next main-loop turn.
 		glib.IdleAdd(func() bool {
-			c.onConnectionDropped(connBus)
+			c.onConnectionDropped(connBus, ev.Reason)
 			return false
 		})
 	})
@@ -895,8 +895,9 @@ func (c *Controller) onSettingChanged(key string) {
 
 // onConnectionDropped is called on the main loop after the gumble connection
 // is lost (not by the user). It starts the auto-reconnect loop if the setting
-// is enabled.
-func (c *Controller) onConnectionDropped(connBus *bus.Bus) {
+// is enabled, unless an operator kicked or banned the user: the server meant
+// them to leave.
+func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.DisconnectReason) {
 	c.mu.Lock()
 	if c.connBus != connBus {
 		// A newer connection (or an explicit disconnect) already replaced
@@ -909,7 +910,7 @@ func (c *Controller) onConnectionDropped(connBus *bus.Bus) {
 	c.disconnectLocked()
 	c.mu.Unlock()
 
-	if !enabled || p == nil {
+	if !enabled || p == nil || reason == bus.DisconnectKicked || reason == bus.DisconnectBanned {
 		return
 	}
 	c.mu.Lock()

@@ -9,10 +9,10 @@ import (
 // sources). pass — when non-nil — is asked for every event (on the main
 // loop) and drops it by returning false: the controller passes only the
 // events of the current connection attempt. onDisconnected — when non-nil —
-// runs on the main loop after a Disconnected event, letting the controller
-// tear exactly this connection's bus down. The returned stop function
+// runs on the main loop after a Disconnected event, with that event, letting
+// the controller tear exactly this connection's bus down. The returned stop function
 // unsubscribes all forwarders.
-func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected func()) (stop func()) {
+func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected func(bus.Disconnected)) (stop func()) {
 	var stops []func()
 
 	sub := func(f func()) {
@@ -28,7 +28,7 @@ func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected fun
 	sub(bus.Subscribe(src, func(ev bus.Disconnected) {
 		emit(ev)
 		if onDisconnected != nil {
-			onDisconnected()
+			onDisconnected(ev)
 		}
 	}))
 	sub(bus.Subscribe(src, func(ev bus.TextMessage) { emit(ev) }))

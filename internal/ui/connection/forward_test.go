@@ -99,7 +99,7 @@ func TestForwardBusDisconnectedCallback(t *testing.T) {
 		got := make(chan struct{}, 1)
 		stopDone := make(chan struct{})
 		var stopFwd func()
-		stopFwd = forwardBus(src, dst, nil, func() {
+		stopFwd = forwardBus(src, dst, nil, func(bus.Disconnected) {
 			got <- struct{}{}
 			// stopFwd must not be called synchronously from within the handler:
 			// the handler holds the subscription mutex, and stopFwd → kill()

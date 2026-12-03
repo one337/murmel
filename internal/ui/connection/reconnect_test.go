@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
@@ -264,4 +266,64 @@ func TestGTKAttemptWithoutPasswordNeedsRoom(t *testing.T) {
 	m.next(t)
 	waitUntil(t, "the rejection to be reported", func() bool { return len(log.failures()) == 1 })
 	m.noMoreConnections(t, 600*time.Millisecond)
+}
+
+// kick removes the user from the server as an operator does, then closes
+// the connection like murmur.
+func (c *murmurConn) kick(t *testing.T, ban bool, reason string) {
+	t.Helper()
+	const operator = murmurSession + 1
+	for _, m := range []proto.Message{
+		&MumbleProto.UserState{Session: proto.Uint32(operator), Name: proto.String("Operator"), ChannelId: proto.Uint32(0)},
+		&MumbleProto.UserRemove{Session: proto.Uint32(murmurSession), Actor: proto.Uint32(operator),
+			Reason: proto.String(reason), Ban: proto.Bool(ban)},
+	} {
+		if err := c.conn.WriteProto(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.drop()
+}
+
+// A user an operator kicked or banned stays disconnected.
+func TestGTKNoReconnectAfterKick(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ban  bool
+		want bus.DisconnectReason
+	}{
+		{"kicked", false, bus.DisconnectKicked},
+		{"banned", true, bus.DisconnectBanned},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			needGTK(t)
+			s := newSession(t)
+			s.fast()
+			var mu sync.Mutex
+			var reasons []bus.DisconnectReason
+			stop := bus.Subscribe(s.b, func(ev bus.Disconnected) {
+				mu.Lock()
+				reasons = append(reasons, ev.Reason)
+				mu.Unlock()
+			})
+			t.Cleanup(stop)
+			m := startMurmur(t)
+			c1 := s.connect(t, m)
+			c1.waitSynced(t)
+			s.waitConnected(t)
+			c1.kick(t, tc.ban, "test")
+			waitUntil(t, "the window to see the disconnect", func() bool {
+				mu.Lock()
+				defer mu.Unlock()
+				return len(reasons) > 0
+			})
+			mu.Lock()
+			got := reasons[0]
+			mu.Unlock()
+			if got != tc.want {
+				t.Errorf("disconnect reason %v, want %v", got, tc.want)
+			}
+			m.noMoreConnections(t, 600*time.Millisecond)
+		})
+	}
 }
