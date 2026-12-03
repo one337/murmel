@@ -224,17 +224,22 @@ write_page() {
 	echo "release: web/ website written for $version (screenshots $shots)"
 }
 
-# write_steamdeck publishes the Steam Deck setup script with the files it
-# downloads (it checks them against the checksums it carries) and a
-# SHA256SUMS for checking the script itself. Only a committed state that is
-# on origin/main is published: the files come from HEAD, and the script
-# stops while packaging/steamdeck has changes not committed or not pushed.
-write_steamdeck() {
-	local dir=$WEB/steamdeck
+# check_steamdeck stops the script while packaging/steamdeck has changes
+# that are not committed or not on origin/main: only that state is published.
+# Every path that publishes calls it before it changes or builds anything.
+check_steamdeck() {
 	git diff --quiet HEAD -- packaging/steamdeck ||
 		die "packaging/steamdeck has changes that are not committed"
 	git diff --quiet origin/main HEAD -- packaging/steamdeck ||
 		die "packaging/steamdeck differs from origin/main; push it first"
+}
+
+# write_steamdeck publishes the Steam Deck setup script with the files it
+# downloads (it checks them against the checksums it carries) and a
+# SHA256SUMS for checking the script itself. The files come from HEAD.
+write_steamdeck() {
+	local dir=$WEB/steamdeck
+	check_steamdeck
 	rm -rf "$dir"
 	mkdir -p "$dir"
 	git archive --format=tar HEAD:packaging/steamdeck | tar -x -C "$dir"
@@ -372,6 +377,7 @@ case "${1:-}" in
 	# release; anything that ends up in the app needs a new version.
 	git diff --quiet "v$version" HEAD -- . ':!tools' ':!README.md' ':!packaging/steamdeck' ||
 		die "app files changed since v$version; release a new version instead"
+	check_steamdeck
 	ensure_upload_target
 	build_and_publish
 	echo "release: v$version rebuilt and published"
@@ -379,6 +385,7 @@ case "${1:-}" in
 	;;
 --refs-only)
 	[ -d "$REPO" ] || die "no $REPO yet; run a release first"
+	check_steamdeck
 	ensure_upload_target
 	write_descriptors
 	upload
@@ -390,6 +397,7 @@ case "${1:-}" in
 	exit 0
 	;;
 --page)
+	check_steamdeck
 	write_page
 	exit 0
 	;;
@@ -400,6 +408,7 @@ version=${1:-}
 [ -z "$(git status --porcelain)" ] || die "git tree not clean; commit first"
 git rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "tag v$version exists"
 check_stable
+check_steamdeck
 ensure_upload_target
 
 echo "$version" > VERSION
