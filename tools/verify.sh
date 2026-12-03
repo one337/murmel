@@ -3,6 +3,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Every step that starts GTK draws with its CPU renderer, locally and in
+# CI alike, so the tests do not depend on the machine's graphics card and
+# drivers.
+export GSK_RENDERER=cairo
+
 failures=0
 skipped=0
 
