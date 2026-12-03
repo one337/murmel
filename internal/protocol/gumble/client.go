@@ -227,10 +227,11 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 // the server to sync.
 func newClient(conn net.Conn, config *Config) *Client {
 	return &Client{
-		Conn:     NewConn(conn),
-		Config:   config,
-		Users:    make(Users),
-		Channels: make(Channels),
+		Conn:           NewConn(conn),
+		Config:         config,
+		Users:          make(Users),
+		Channels:       make(Channels),
+		ContextActions: make(ContextActions),
 
 		permissions: make(map[uint32]*Permission),
 

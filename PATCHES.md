@@ -553,3 +553,14 @@ the server handles it once the authentication is done.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`) and
 `gumble/config.go`.
+
+## P32 — Create the context action map with the client
+
+**What**: `newClient` creates `ContextActions` together with `Users` and
+`Channels`. `connect_test.go` adds and removes a context action;
+`testdata/fuzz/FuzzHandleMessages` keeps the message that broke it.
+
+**Why**: A `ContextActionModify` that adds an action wrote into the nil
+map, and the panic in the read loop ended the program.
+
+**Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`).

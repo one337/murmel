@@ -85,6 +85,25 @@ func TestRejectBeforeServerSyncWins(t *testing.T) {
 	}
 }
 
+func TestContextActionAddAndRemove(t *testing.T) {
+	c := newHandlerTestClient(t)
+	modify := func(op MumbleProto.ContextActionModify_Operation) []byte {
+		return marshal(t, &MumbleProto.ContextActionModify{
+			Action:    proto.String("act"),
+			Text:      proto.String("Act"),
+			Operation: op.Enum(),
+		})
+	}
+	runHandler(t, "ContextActionModify Add", c.handleContextActionModify, modify(MumbleProto.ContextActionModify_Add))
+	if ca := c.ContextActions["act"]; ca == nil || ca.Label != "Act" {
+		t.Fatalf("after Add got %+v, want the action labelled Act", ca)
+	}
+	runHandler(t, "ContextActionModify Remove", c.handleContextActionModify, modify(MumbleProto.ContextActionModify_Remove))
+	if ca, ok := c.ContextActions["act"]; ok {
+		t.Fatalf("after Remove got %+v, want no action", ca)
+	}
+}
+
 // FuzzHandleMessages feeds a sequence of server messages to the message
 // handlers; none may panic or block. Each message is a type byte, a length
 // byte and that many bytes of body.
