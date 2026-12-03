@@ -45,15 +45,59 @@ type murmur struct {
 	ln    net.Listener
 	chain []*x509.Certificate
 	conns chan *murmurConn
+
+	mu     sync.Mutex
+	script []connMode // how the next connections go; then normal
+}
+
+// connMode is how the test server treats one connection.
+type connMode struct {
+	// closeAtAccept closes the connection before the TLS handshake (a
+	// server that is still starting); closeAfterAuth after the client's
+	// Authenticate, before ServerSync.
+	closeAtAccept, closeAfterAuth bool
+	// silent accepts the connection and never answers.
+	silent bool
+	// reject refuses the login with this type.
+	reject *MumbleProto.Reject_RejectType
+}
+
+var (
+	modeNormal         = connMode{}
+	modeCloseAtAccept  = connMode{closeAtAccept: true}
+	modeCloseAfterAuth = connMode{closeAfterAuth: true}
+	modeSilent         = connMode{silent: true}
+)
+
+func modeReject(r MumbleProto.Reject_RejectType) connMode { return connMode{reject: r.Enum()} }
+
+// then sets how the next connections go, in order; later ones are normal.
+func (m *murmur) then(modes ...connMode) {
+	m.mu.Lock()
+	m.script = append(m.script, modes...)
+	m.mu.Unlock()
+}
+
+func (m *murmur) nextMode() connMode {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.script) == 0 {
+		return modeNormal
+	}
+	mode := m.script[0]
+	m.script = m.script[1:]
+	return mode
 }
 
 type murmurConn struct {
 	nc   net.Conn
 	conn *gumble.Conn
+	mode connMode
 
 	mu       sync.Mutex
-	synced   bool // ServerSync sent
-	selfMute bool // the own user as the server sees it
+	password string // the password sent with it
+	synced   bool   // ServerSync sent
+	selfMute bool   // the own user as the server sees it
 	selfDeaf bool
 	reported []*MumbleProto.UserState // the client's own UserState messages
 	voice    int                      // voice packets received
@@ -92,7 +136,7 @@ func startMurmur(t *testing.T) *murmur {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &murmur{t: t, ln: ln, chain: []*x509.Certificate{cert}, conns: make(chan *murmurConn, 8)}
+	m := &murmur{t: t, ln: ln, chain: []*x509.Certificate{cert}, conns: make(chan *murmurConn, 64)}
 	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
@@ -100,10 +144,19 @@ func startMurmur(t *testing.T) *murmur {
 			if err != nil {
 				return
 			}
-			c := &murmurConn{nc: nc, conn: gumble.NewConn(nc)}
+			c := &murmurConn{nc: nc, conn: gumble.NewConn(nc), mode: m.nextMode()}
 			t.Cleanup(func() { _ = nc.Close() })
 			m.conns <- c
-			go c.serve()
+			switch {
+			case c.mode.closeAtAccept:
+				_ = nc.(*tls.Conn).NetConn().Close()
+				c.mu.Lock()
+				c.closed = true
+				c.mu.Unlock()
+			case c.mode.silent:
+			default:
+				go c.serve()
+			}
 		}
 	}()
 	return m
@@ -134,13 +187,27 @@ func (c *murmurConn) serve() {
 		c.mu.Unlock()
 	}()
 	for {
-		typ, _, err := c.conn.ReadPacket()
+		typ, body, err := c.conn.ReadPacket()
 		if err != nil {
 			return
 		}
 		if typ == murmurAuthenticate {
+			var auth MumbleProto.Authenticate
+			_ = proto.Unmarshal(body, &auth)
+			c.mu.Lock()
+			c.password = auth.GetPassword()
+			c.mu.Unlock()
 			break
 		}
+	}
+	switch {
+	case c.mode.closeAfterAuth:
+		_ = c.nc.Close()
+		return
+	case c.mode.reject != nil:
+		_ = c.conn.WriteProto(&MumbleProto.Reject{Type: c.mode.reject, Reason: proto.String("refused by the test server")})
+		_ = c.nc.Close()
+		return
 	}
 	for _, m := range []proto.Message{
 		&MumbleProto.Version{Version: proto.Uint32(1<<16 | 5<<8)},

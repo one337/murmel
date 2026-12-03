@@ -13,26 +13,31 @@ const (
 )
 
 // backoff produces the auto-reconnect delay sequence. It is pure state;
-// the controller owns the timers, the countdown banner, and cancellation.
+// the controller owns the timers and cancellation.
 type backoff struct {
 	attempt int
+	// initial and max replace reconnectInitial and reconnectMax when set.
+	initial, max time.Duration
 }
 
 // next returns the next delay and advances the sequence.
 func (b *backoff) next() time.Duration {
+	initial, limit := reconnectInitial, reconnectMax
+	if b.initial > 0 && b.max >= b.initial {
+		initial, limit = b.initial, b.max
+	}
 	var d time.Duration
 	if b.attempt >= maxShift {
-		d = reconnectMax
+		d = limit
 	} else {
-		d = reconnectInitial << uint(b.attempt)
+		d = initial << uint(b.attempt)
 	}
-	if d > reconnectMax || d < reconnectInitial {
-		d = reconnectMax
+	if d > limit || d < initial {
+		d = limit
 	}
 	b.attempt++
 	return d
 }
 
-// reset restarts the sequence at the initial delay (called when a
-// connection attempt succeeds or a fresh manual connect begins).
+// reset restarts the sequence at the initial delay.
 func (b *backoff) reset() { b.attempt = 0 }

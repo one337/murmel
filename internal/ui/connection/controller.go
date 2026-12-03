@@ -56,10 +56,19 @@ type Controller struct {
 	connBus *bus.Bus
 	stopFwd func()
 
-	boff      backoff
+	// chain is the running automatic reconnect (nil while none runs);
+	// retryStop ends its wait for the next attempt.
+	chain     *reconnectPlan
 	retryStop context.CancelFunc
 	lastDial  *dialParams // saved for auto-reconnect
-	lastJoin  joinAttempt // for the channel password prompt
+	// limit counts the connections to each server (see connLimit).
+	limit connLimit
+	// dialTimeout and backoffInitial/backoffMax replace dialTimeout and
+	// the reconnect schedule when set (tests).
+	dialTimeout                time.Duration
+	backoffInitial, backoffMax time.Duration
+
+	lastJoin joinAttempt // for the channel password prompt
 
 	// gen numbers the connection attempts (see attempt); it is read by
 	// the dial goroutines, changed only on the main loop under mu.
@@ -77,6 +86,10 @@ type Controller struct {
 
 	audio localAudio // remembered local volumes (main loop only)
 }
+
+// dialTimeout is how long one connection attempt may take until the server
+// has synchronized, as in the official client.
+const dialTimeout = 30 * time.Second
 
 // dialParams are the parameters for one dial attempt, saved so a reconnect
 // can replay the same call without user interaction.
@@ -366,13 +379,14 @@ func (c *Controller) switchAttempt(p *dialParams) attempt {
 		c.retryStop()
 		c.retryStop = nil
 	}
+	c.chain = nil
 	a, shown := c.beginAttemptLocked()
 	if c.client != nil {
 		shown = true
 		c.disconnectLocked()
 	}
-	c.boff.reset()
 	c.lastDial = p
+	c.limit.add(p.addr, time.Now())
 	c.mu.Unlock()
 
 	if shown {
@@ -420,7 +434,7 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 		"password", p.password != "", "certificate", p.identity != nil)
 	// A superseded attempt gives up before it logs in: logging in later
 	// would make the server drop the newer session of the same account.
-	client, err := gumble.DialContext(a.ctx, new(net.Dialer), p.addr, cfg, tlsCfg)
+	client, err := gumble.DialContext(a.ctx, &net.Dialer{Timeout: c.connectTimeout()}, p.addr, cfg, tlsCfg)
 	if err != nil {
 		slog.Info("dial error", "err", err)
 		stopFwd()
@@ -467,7 +481,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 	c.client = client
 	c.connBus = connBus
 	c.stopFwd = stopFwd
-	c.boff.reset()
+	c.chain = nil
 
 	if p := c.lastDial; p != nil && p.rememberPassword {
 		p.rememberPassword = false // once; reconnects reuse the dial params
@@ -547,6 +561,16 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 		slog.Info("superseded attempt failed", "err", err)
 		return
 	}
+	c.mu.Lock()
+	plan := c.chain
+	c.mu.Unlock()
+	if plan != nil && c.continueReconnect(err, p, plan) {
+		return
+	}
+	c.mu.Lock()
+	c.chain = nil
+	c.mu.Unlock()
+
 	class := classifyDialError(err)
 	if class == classNone {
 		return // TOFU declined — silent, the dialog explained it
@@ -571,14 +595,18 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 		// not need it. Try once more without it. This is a server bug
 		// (mumble-voip/mumble#7495); only 1.6 servers without its fix
 		// need the second attempt.
-		if ev.Reason == bus.RejectUserCredentials && p.identity != nil && p.password != "" && !p.droppedPassword {
-			slog.Info("registered name refused with password: retrying without it")
-			retry := *p
-			retry.password = ""
-			retry.droppedPassword = true
-			retry.rememberPassword = false
-			c.startDial(&retry)
-			return
+		if needsDroppedPassword(ev, p) {
+			// The second connection counts toward the server's limit;
+			// without room for it the user gets the error instead.
+			c.mu.Lock()
+			now := time.Now()
+			room := !c.limit.notBefore(p.addr, now).After(now)
+			c.mu.Unlock()
+			if room {
+				slog.Info("registered name refused with password: retrying without it")
+				c.startDial(withoutPassword(p))
+				return
+			}
 		}
 		switch {
 		case ev.Reason == bus.RejectServerPassword,
@@ -591,6 +619,53 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 		}
 	}
 	c.showErrorDialog(class, err)
+}
+
+// needsDroppedPassword reports whether the server refused a name registered
+// with a certificate because of the password sent along: Mumble 1.6 checks
+// a password sent by such a name as that account's password, so the server
+// password from the form makes the login fail although registered users do
+// not need it. This is a server bug (mumble-voip/mumble#7495); only 1.6
+// servers without its fix need the second attempt without the password.
+func needsDroppedPassword(ev bus.ConnectError, p *dialParams) bool {
+	return ev.Reason == bus.RejectUserCredentials && p.identity != nil && p.password != "" && !p.droppedPassword
+}
+
+// withoutPassword returns p for the second attempt without the password.
+func withoutPassword(p *dialParams) *dialParams {
+	retry := *p
+	retry.password = ""
+	retry.droppedPassword = true
+	retry.rememberPassword = false
+	return &retry
+}
+
+// continueReconnect decides how a failed attempt of the running reconnect
+// plan goes on: the attempt without the refused password, or another
+// attempt after the backoff for an error that may pass. It reports false
+// when the reconnect ends here and the error is handled like that of a
+// first connection. Main loop only.
+func (c *Controller) continueReconnect(err error, p *dialParams, plan *reconnectPlan) bool {
+	now := time.Now()
+	if ev, isReject := bus.TranslateReject(err); isReject && p != nil && needsDroppedPassword(ev, p) {
+		slog.Info("registered name refused with password: reconnecting without it")
+		retry := withoutPassword(p)
+		c.mu.Lock()
+		c.lastDial = retry
+		when := plan.soon(now)
+		c.mu.Unlock()
+		c.scheduleReconnect(retry, when)
+		return true
+	}
+	if !retryable(err) {
+		slog.Info("reconnect given up", "err", err)
+		return false
+	}
+	c.mu.Lock()
+	when := plan.afterFailure(now)
+	c.mu.Unlock()
+	c.scheduleReconnect(p, when)
+	return true
 }
 
 // promptRegisteredName explains that the name is registered on the server
@@ -837,17 +912,29 @@ func (c *Controller) onConnectionDropped(connBus *bus.Bus) {
 	if !enabled || p == nil {
 		return
 	}
-	c.scheduleReconnect(p)
+	c.mu.Lock()
+	plan := &reconnectPlan{addr: p.addr, limit: &c.limit,
+		boff: backoff{initial: c.backoffInitial, max: c.backoffMax}}
+	c.chain = plan
+	when := plan.afterFailure(time.Now())
+	c.mu.Unlock()
+	c.scheduleReconnect(p, when)
 }
 
-func (c *Controller) scheduleReconnect(p *dialParams) {
+// scheduleReconnect lets the next attempt of the running reconnect start
+// with p at when. Main loop only.
+func (c *Controller) scheduleReconnect(p *dialParams, when time.Time) {
 	c.mu.Lock()
-	delay := c.boff.next()
+	if c.retryStop != nil {
+		c.retryStop()
+	}
 	ctx, cancel := context.WithCancel(c.appCtx)
 	c.retryStop = cancel
+	plan := c.chain
 	c.mu.Unlock()
 
-	slog.Info("reconnect scheduled", "delay", delay)
+	delay := time.Until(when)
+	slog.Info("reconnect scheduled", "delay", delay.Round(time.Millisecond))
 
 	go func() {
 		select {
@@ -856,11 +943,15 @@ func (c *Controller) scheduleReconnect(p *dialParams) {
 		case <-time.After(delay):
 		}
 		glib.IdleAdd(func() bool {
-			if ctx.Err() != nil {
+			c.mu.Lock()
+			if ctx.Err() != nil || c.chain != plan {
+				c.mu.Unlock()
 				return false // cancelled while this was queued
 			}
-			c.mu.Lock()
+			c.retryStop = nil
+			cancel()
 			a, _ := c.beginAttemptLocked()
+			plan.opened(time.Now())
 			c.mu.Unlock()
 			c.appBus.Emit(bus.ConnectError{Text: i18n.Tr("Reconnecting…")})
 			c.appBus.Emit(bus.ConnectionStarting{Reconnect: true})
@@ -868,6 +959,15 @@ func (c *Controller) scheduleReconnect(p *dialParams) {
 			return false
 		})
 	}()
+}
+
+// connectTimeout bounds connecting, the TLS handshake and the server's
+// synchronization of one attempt.
+func (c *Controller) connectTimeout() time.Duration {
+	if c.dialTimeout > 0 {
+		return c.dialTimeout
+	}
+	return dialTimeout
 }
 
 // disconnectLocked tears down the live connection. c.mu must be held.
@@ -1246,7 +1346,7 @@ func (c *Controller) onDisconnectRequested(bus.DisconnectRequested) {
 	// leaves a prompt open.
 	connected := c.endAttemptLocked() || c.client != nil
 	c.disconnectLocked()
-	c.boff.reset()
+	c.chain = nil
 	c.lastDial = nil
 	c.mu.Unlock()
 	if connected {

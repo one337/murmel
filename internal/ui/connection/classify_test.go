@@ -1,9 +1,11 @@
 package connection
 
 import (
+	"context"
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"syscall"
@@ -107,5 +109,46 @@ func TestUnreachableDetailStripsBoilerplate(t *testing.T) {
 	got := unreachableDetail(err)
 	if got != inner.Error() {
 		t.Fatalf("unreachableDetail = %q, want %q", got, inner.Error())
+	}
+}
+
+func TestRetryable(t *testing.T) {
+	refused := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"refused", refused, true},
+		{"network unreachable", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ENETUNREACH)}, true},
+		{"reset", &net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("read", syscall.ECONNRESET)}, true},
+		{"dns failure", &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no such host")}, true},
+		{"timeout", context.DeadlineExceeded, true},
+		{"eof", io.EOF, true},
+		{"unexpected eof", fmt.Errorf("read: %w", io.ErrUnexpectedEOF), true},
+		{"closed during sync", errors.New("gumble: connection closed by server during synchronization"), true},
+		{"sync timeout", errors.New("gumble: synchronization timeout"), true},
+		{"server full", &gumble.RejectError{Type: gumble.RejectServerFull}, true},
+		{"authenticator", &gumble.RejectError{Type: gumble.RejectAuthenticatorFail}, true},
+		{"name in use", &gumble.RejectError{Type: gumble.RejectUsernameInUse}, true},
+		{"server password", &gumble.RejectError{Type: gumble.RejectServerPassword}, false},
+		{"user credentials", &gumble.RejectError{Type: gumble.RejectUserCredentials}, false},
+		{"invalid name", &gumble.RejectError{Type: gumble.RejectUserName}, false},
+		{"no certificate", &gumble.RejectError{Type: gumble.RejectNoCertificate}, false},
+		{"version", &gumble.RejectError{Type: gumble.RejectVersion}, false},
+		{"banned", &gumble.RejectError{Reason: "You are banned from the server."}, false},
+		{"certificate changed", certs.ErrServerCertChanged, false},
+		{"declined", errDeclinedTOFU, false},
+		{"x509", x509.UnknownAuthorityError{}, false},
+		{"tls alert", errors.New("remote error: tls: bad certificate"), false},
+		{"unknown", errors.New("something else"), false},
+		{"nil", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := retryable(tc.err); got != tc.want {
+				t.Fatalf("retryable(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
 	}
 }

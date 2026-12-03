@@ -1,8 +1,10 @@
 package connection
 
 import (
+	"context"
 	"crypto/x509"
 	"errors"
+	"io"
 	"net"
 	"net/url"
 	"strings"
@@ -92,6 +94,37 @@ func classifyReject(ev bus.ConnectError) errorClass {
 		return classBanned
 	}
 	return classOther
+}
+
+// retryable reports whether an automatic reconnect tries again after err:
+// the network, a server that is not ready yet or one that asks to come
+// back later. A rejection of the login, a ban, a certificate problem or
+// an unknown error ends the reconnect; the user is asked or told.
+func retryable(err error) bool {
+	switch {
+	case err == nil,
+		errors.Is(err, errDeclinedTOFU),
+		errors.Is(err, certs.ErrServerCertChanged):
+		return false
+	}
+	if ev, ok := bus.TranslateReject(err); ok {
+		switch ev.Reason {
+		case bus.RejectServerFull, bus.RejectAuthenticatorFail,
+			// After a network change the server may still hold the
+			// dropped session, which keeps the name until it times out.
+			bus.RejectUsernameInUse:
+			return true
+		}
+		return false
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	if classifyDialError(err) == classUnreachable {
+		return true
+	}
+	return strings.Contains(err.Error(), "connection closed by server during synchronization")
 }
 
 func mentionsCert(msg string) bool {
