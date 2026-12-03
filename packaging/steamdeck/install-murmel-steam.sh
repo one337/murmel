@@ -20,7 +20,7 @@ declare -A sha256=(
 	[murmel-landscape.png]=9e99d97dccd79f8e2ea783478f0b334d26b2fe445f213774d14aa953a8c9950b
 	[murmel-hero.png]=5b7acfbf03ca88ef6b838a17bc0c045885038afcebb2c98b3103def48fabeb16
 	[murmel-logo.png]=e1da6478ba6bd966eb73cc009fadc51f1be5ff691edd5b576e7f37231364ec44
-	[murmel-controller-neptune.vdf]=098d0d7679dd97f5ac4def795185ddb52d8ac0ea19e26f8a5d5833384424713f
+	[murmel-controller-neptune.vdf]=51ad4705b7972c8ec46e17358cc73f7bb048e85c3299fd2c9c66cc0bd7f96f25
 )
 files=("${!sha256[@]}")
 

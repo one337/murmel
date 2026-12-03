@@ -116,12 +116,12 @@
 	"group"
 	{
 		"id"		"1"
-		"mode"		"dpad"
+		"mode"		"scrollwheel"
 		"name"		""
 		"description"		""
 		"inputs"
 		{
-			"dpad_north"
+			"scroll_clockwise"
 			{
 				"activators"
 				{
@@ -129,12 +129,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press 1, , "
-						}
-						"settings"
-						{
-							"repeat_rate"		"99"
-							"haptic_intensity"		"1"
+							"binding"		"mouse_wheel SCROLL_UP, , "
 						}
 					}
 				}
@@ -142,7 +137,7 @@
 				{
 				}
 			}
-			"dpad_south"
+			"scroll_counterclockwise"
 			{
 				"activators"
 				{
@@ -150,54 +145,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press 3, , "
-						}
-						"settings"
-						{
-							"repeat_rate"		"99"
-							"haptic_intensity"		"1"
-						}
-					}
-				}
-				"disabled_activators"
-				{
-				}
-			}
-			"dpad_east"
-			{
-				"activators"
-				{
-					"Full_Press"
-					{
-						"bindings"
-						{
-							"binding"		"key_press 2, , "
-						}
-						"settings"
-						{
-							"repeat_rate"		"99"
-							"haptic_intensity"		"1"
-						}
-					}
-				}
-				"disabled_activators"
-				{
-				}
-			}
-			"dpad_west"
-			{
-				"activators"
-				{
-					"Full_Press"
-					{
-						"bindings"
-						{
-							"binding"		"key_press 4, , "
-						}
-						"settings"
-						{
-							"repeat_rate"		"99"
-							"haptic_intensity"		"1"
+							"binding"		"mouse_wheel SCROLL_DOWN, , "
 						}
 					}
 				}
@@ -208,7 +156,8 @@
 		}
 		"settings"
 		{
-			"edge_binding_radius"		"24996"
+			"scroll_type"		"2"
+			"scroll_invert"		"1"
 		}
 	}
 	"group"
@@ -604,7 +553,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"mouse_wheel SCROLL_DOWN, , "
+							"binding"		"key_press TAB, , "
 						}
 					}
 				}
@@ -620,7 +569,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"mouse_wheel SCROLL_UP, , "
+							"binding"		"key_press TAB, , "
 						}
 					}
 				}
@@ -636,14 +585,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press LEFT_SHIFT, , "
-						}
-					}
-					"Full_Press"
-					{
-						"bindings"
-						{
-							"binding"		"key_press TAB, , "
+							"binding"		"mouse_wheel SCROLL_DOWN, , "
 						}
 					}
 				}
@@ -659,7 +601,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press TAB, , "
+							"binding"		"mouse_wheel SCROLL_UP, , "
 						}
 					}
 				}
