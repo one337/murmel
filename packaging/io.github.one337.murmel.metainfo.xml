@@ -99,6 +99,16 @@
   </content_rating>
 
   <releases>
+    <release version="0.7.0" date="2026-12-03">
+      <description>
+        <ul>
+          <li>After choosing an emoji, the message field keeps the focus, so Enter sends right away.</li>
+          <li>Murmel no longer quits when the server adds its own context menu actions.</li>
+          <li>New command line option --fullscreen starts Murmel in fullscreen.</li>
+          <li>New setup script for the Steam Deck adds Murmel to Steam with artwork, a controller layout and fullscreen start; on request, Game Mode and Desktop Mode share saved passwords.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-02">
       <description>
         <ul>
