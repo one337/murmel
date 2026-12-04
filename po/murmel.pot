@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 16:47+0100\n"
+"POT-Creation-Date: 2026-12-03 20:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -228,7 +228,7 @@ msgstr ""
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/window.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr ""
 
@@ -887,8 +887,8 @@ msgstr ""
 msgid "Channels"
 msgstr ""
 
-#: internal/ui/channeltree/tree.go internal/ui/statusbar.go
-#: internal/ui/window.go
+#: internal/ui/channeltree/tree.go internal/ui/startpage.go
+#: internal/ui/statusbar.go internal/ui/window.go
 msgid "Not connected"
 msgstr ""
 
@@ -1437,10 +1437,6 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "Stored in your keyring"
-msgstr ""
-
-#: internal/ui/connection/controller.go
-msgid "Reconnecting…"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2699,6 +2695,55 @@ msgstr ""
 msgid "Not assigned – set up in Preferences → General"
 msgstr ""
 
+#: internal/ui/startpage.go
+msgid "Join a Mumble server to start talking."
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Banned From the Server"
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Kicked From the Server"
+msgstr ""
+
+#. TRANSLATORS: %s is the name of the operator who kicked or banned the user.
+#: internal/ui/startpage.go
+#, go-format
+msgid "By %s"
+msgstr ""
+
+#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
+#: internal/ui/startpage.go
+#, go-format
+msgid "Reason: %s"
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Connection Lost"
+msgstr ""
+
+#: internal/ui/startpage.go
+#, go-format
+msgid "Trying again in %d second."
+msgid_plural "Trying again in %d seconds."
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: %s is the server's address.
+#: internal/ui/startpage.go
+#, go-format
+msgid "Reconnecting to %s…"
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Try Now"
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Connect…"
+msgstr ""
+
 #: internal/ui/statusbar.go internal/ui/window.go
 msgid "Mute microphone"
 msgstr ""
@@ -2839,35 +2884,11 @@ msgid "You are still connected to a server. Quitting ends the connection."
 msgstr ""
 
 #: internal/ui/window.go
-msgid "Connect…"
-msgstr ""
-
-#: internal/ui/window.go
-msgid "Join a Mumble server to start talking."
-msgstr ""
-
-#: internal/ui/window.go
-msgid "Banned From the Server"
-msgstr ""
-
-#: internal/ui/window.go
-msgid "Kicked From the Server"
-msgstr ""
-
-#. TRANSLATORS: %s is the name of the operator who kicked or banned the user.
-#: internal/ui/window.go
-#, go-format
-msgid "By %s"
-msgstr ""
-
-#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
-#: internal/ui/window.go
-#, go-format
-msgid "Reason: %s"
-msgstr ""
-
-#: internal/ui/window.go
 msgid "Connect to a server to browse its channels."
+msgstr ""
+
+#: internal/ui/window.go
+msgid "Reconnecting…"
 msgstr ""
 
 #: internal/ui/window.go

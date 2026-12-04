@@ -56,8 +56,10 @@ type connMode struct {
 	// server that is still starting); closeAfterAuth after the client's
 	// Authenticate, before ServerSync.
 	closeAtAccept, closeAfterAuth bool
-	// silent accepts the connection and never answers.
+	// silent accepts the connection and never answers; late answers
+	// after this delay.
 	silent bool
+	late   time.Duration
 	// reject refuses the login with this type.
 	reject *MumbleProto.Reject_RejectType
 }
@@ -67,6 +69,7 @@ var (
 	modeCloseAtAccept  = connMode{closeAtAccept: true}
 	modeCloseAfterAuth = connMode{closeAfterAuth: true}
 	modeSilent         = connMode{silent: true}
+	modeLate           = connMode{late: 400 * time.Millisecond}
 )
 
 func modeReject(r MumbleProto.Reject_RejectType) connMode { return connMode{reject: r.Enum()} }
@@ -186,6 +189,7 @@ func (c *murmurConn) serve() {
 		c.closed = true
 		c.mu.Unlock()
 	}()
+	time.Sleep(c.mode.late)
 	for {
 		typ, body, err := c.conn.ReadPacket()
 		if err != nil {

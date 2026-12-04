@@ -175,7 +175,12 @@ type ACLSaveRequested struct {
 }
 
 // DisconnectRequested asks the controller to leave the server (user action).
+// It also ends an automatic reconnect.
 type DisconnectRequested struct{}
+
+// ReconnectNowRequested asks a waiting automatic reconnect to try at once
+// (user action).
+type ReconnectNowRequested struct{}
 
 // ChannelPermissionRequested asks the controller to query the local user's
 // permissions in a channel; the answer arrives as ChannelUpdated.
@@ -234,6 +239,7 @@ func (ACLRequested) isBusEvent()                {}
 func (ACLSaveRequested) isBusEvent()            {}
 func (BanListRequested) isBusEvent()            {}
 func (DisconnectRequested) isBusEvent()         {}
+func (ReconnectNowRequested) isBusEvent()       {}
 func (ChannelDescriptionRequested) isBusEvent() {}
 func (UserTextureRequested) isBusEvent()        {}
 func (ChannelPermissionRequested) isBusEvent()  {}

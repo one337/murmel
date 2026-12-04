@@ -9,10 +9,10 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 )
 
-// startPage returns the start page's title and description.
-func startPage(app *App) (title, desc string) {
+// startPageText returns the start page's title and description.
+func startPageText(app *App) (title, desc string) {
 	onMain(func() {
-		title, desc = app.window.empty.Title(), app.window.empty.Description()
+		title, desc = app.window.empty.page.Title(), app.window.empty.page.Description()
 	})
 	return title, desc
 }
@@ -21,7 +21,7 @@ func startPage(app *App) (title, desc string) {
 func waitStartPage(t *testing.T, app *App, title string) {
 	t.Helper()
 	waitMain(t, "the start page to say "+title, func() bool {
-		return app.window.empty.Title() == title && app.window.stack.VisibleChildName() == "empty"
+		return app.window.empty.page.Title() == title && app.window.stack.VisibleChildName() == "empty"
 	})
 }
 
@@ -81,14 +81,14 @@ func TestGTKStartPageShowsKickOrBan(t *testing.T) {
 			b.Emit(tc.removed)
 			b.Emit(bus.Disconnected{Reason: tc.reason})
 			waitStartPage(t, app, tc.wantTitle)
-			_, desc := startPage(app)
+			_, desc := startPageText(app)
 			if want := glib.MarkupEscapeText(tc.wantDesc); desc != want {
 				t.Errorf("description %q, want %q", desc, want)
 			}
 
 			b.Emit(bus.ConnectionStarting{})
 			waitStartPage(t, app, notConnected)
-			if _, desc := startPage(app); desc != i18n.Tr("Join a Mumble server to start talking.") {
+			if _, desc := startPageText(app); desc != i18n.Tr("Join a Mumble server to start talking.") {
 				t.Errorf("after a new start the description is %q", desc)
 			}
 		})
@@ -107,7 +107,7 @@ func TestGTKStartPageForgetsAnOldKick(t *testing.T) {
 	waitMain(t, "the window to see the connection", func() bool { return app.window.connected })
 	b.Emit(bus.Disconnected{Reason: bus.DisconnectKicked})
 	waitStartPage(t, app, i18n.Tr("Kicked From the Server"))
-	if _, desc := startPage(app); desc != "" {
+	if _, desc := startPageText(app); desc != "" {
 		t.Errorf("a second kick without details shows %q from the first", desc)
 	}
 	b.Emit(bus.Connected{SelfSession: 5})

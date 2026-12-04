@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -8,7 +9,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/one337/murmel/internal/bus"
-	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 )
 
@@ -21,36 +21,81 @@ type connLog struct {
 	mu     sync.Mutex
 	starts []bool // ConnectionStarting.Reconnect, in order
 	errors []bus.ConnectError
+	waits  []bus.Reconnecting
+	order  []string // "wait", "start", "ended", "error"
 }
 
 func (s *session) watch(t *testing.T) *connLog {
 	t.Helper()
 	l := &connLog{}
-	stop1 := bus.Subscribe(s.b, func(ev bus.ConnectionStarting) {
-		l.mu.Lock()
-		l.starts = append(l.starts, ev.Reconnect)
-		l.mu.Unlock()
+	stops := []func(){
+		bus.Subscribe(s.b, func(ev bus.ConnectionStarting) {
+			l.mu.Lock()
+			l.starts = append(l.starts, ev.Reconnect)
+			l.order = append(l.order, "start")
+			l.mu.Unlock()
+		}),
+		bus.Subscribe(s.b, func(ev bus.ConnectError) {
+			l.mu.Lock()
+			l.errors = append(l.errors, ev)
+			l.order = append(l.order, "error")
+			l.mu.Unlock()
+		}),
+		bus.Subscribe(s.b, func(ev bus.Reconnecting) {
+			l.mu.Lock()
+			l.waits = append(l.waits, ev)
+			l.order = append(l.order, "wait")
+			l.mu.Unlock()
+		}),
+		bus.Subscribe(s.b, func(bus.ReconnectEnded) {
+			l.mu.Lock()
+			l.order = append(l.order, "ended")
+			l.mu.Unlock()
+		}),
+	}
+	t.Cleanup(func() {
+		for _, stop := range stops {
+			stop()
+		}
 	})
-	stop2 := bus.Subscribe(s.b, func(ev bus.ConnectError) {
-		l.mu.Lock()
-		l.errors = append(l.errors, ev)
-		l.mu.Unlock()
-	})
-	t.Cleanup(func() { stop1(); stop2() })
 	return l
 }
 
-// failures returns the errors other than the reconnect notice.
+// waited returns the reconnect waits announced so far.
+func (l *connLog) waited() []bus.Reconnecting {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]bus.Reconnecting(nil), l.waits...)
+}
+
+// count returns how often the event kind (see connLog.order) came.
+func (l *connLog) count(kind string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, k := range l.order {
+		if k == kind {
+			n++
+		}
+	}
+	return n
+}
+
+// last returns the kind of the latest event.
+func (l *connLog) last() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.order) == 0 {
+		return ""
+	}
+	return l.order[len(l.order)-1]
+}
+
+// failures returns the errors reported to the user.
 func (l *connLog) failures() []bus.ConnectError {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	var out []bus.ConnectError
-	for _, e := range l.errors {
-		if e.Text != i18n.Tr("Reconnecting…") {
-			out = append(out, e)
-		}
-	}
-	return out
+	return append([]bus.ConnectError(nil), l.errors...)
 }
 
 func (l *connLog) freshStarts() int {
@@ -70,6 +115,15 @@ func (s *session) fast() {
 	onMain(func() {
 		s.ctrl.backoffInitial = 20 * time.Millisecond
 		s.ctrl.backoffMax = 80 * time.Millisecond
+	})
+}
+
+// slow makes the session's reconnect wait ten minutes, longer than any
+// test runs.
+func (s *session) slow() {
+	onMain(func() {
+		s.ctrl.backoffInitial = 10 * time.Minute
+		s.ctrl.backoffMax = 10 * time.Minute
 	})
 }
 
@@ -123,6 +177,19 @@ func TestGTKReconnectKeepsTryingUntilTheServerIsBack(t *testing.T) {
 	if n := log.freshStarts(); n != 1 {
 		t.Errorf("%d fresh connection starts, want only the first", n)
 	}
+	// One wait after the drop and one after each failed attempt.
+	waits := log.waited()
+	if len(waits) != 6 {
+		t.Errorf("%d waits announced, want 6", len(waits))
+	}
+	for _, w := range waits {
+		if w.Server != m.addr() {
+			t.Errorf("wait announced for %q, want %q", w.Server, m.addr())
+		}
+	}
+	if n := log.count("ended"); n != 0 {
+		t.Errorf("the reconnect was reported ended %d times", n)
+	}
 }
 
 // A rejection the user has to answer ends the reconnect.
@@ -142,6 +209,12 @@ func TestGTKReconnectEndsOnRejection(t *testing.T) {
 		t.Errorf("reported reason %v, want %v", r, bus.RejectUserName)
 	}
 	m.noMoreConnections(t, 600*time.Millisecond)
+	log.mu.Lock()
+	order := strings.Join(log.order, " ")
+	log.mu.Unlock()
+	if !strings.HasSuffix(order, "ended error") {
+		t.Errorf("events %q, want the reconnect to end before the error", order)
+	}
 }
 
 // A name registered with a certificate that the server refuses because of
@@ -339,6 +412,116 @@ func TestGTKNoReconnectAfterKick(t *testing.T) {
 				t.Errorf("removals before the disconnect: %+v", rm)
 			}
 			m.noMoreConnections(t, 600*time.Millisecond)
+		})
+	}
+}
+
+// Try Now connects at once, even when the server's limit would make an
+// automatic attempt wait, and counts: the automatic attempt after it
+// waits for the limit.
+func TestGTKTryNowConnectsAtOnce(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.fast()
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	onMain(func() {
+		now := time.Now()
+		for range autoConnLimit - 1 { // with the first connection: the limit
+			s.ctrl.limit.add(m.addr(), now)
+		}
+	})
+	m.then(modeCloseAfterAuth)
+	c1.drop()
+	waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
+	if d := time.Until(log.waited()[0].Next); d < time.Minute {
+		t.Fatalf("the wait at the limit is %v", d)
+	}
+	pressed := time.Now()
+	onMain(func() { s.b.Emit(bus.ReconnectNowRequested{}) })
+	m.next(t)
+	if d := time.Since(pressed); d > 5*time.Second {
+		t.Errorf("Try Now connected after %v", d)
+	}
+	waitUntil(t, "the next wait", func() bool { return len(log.waited()) == 2 })
+	if d := time.Until(log.waited()[1].Next); d < time.Minute {
+		t.Errorf("the automatic attempt after Try Now waits only %v", d)
+	}
+	var counted int
+	onMain(func() { counted = len(s.ctrl.limit.recent(m.addr(), time.Now())) })
+	if counted != autoConnLimit+1 {
+		t.Errorf("%d connections counted, want %d", counted, autoConnLimit+1)
+	}
+	if f := log.failures(); len(f) != 0 {
+		t.Errorf("the user was told of failed attempts: %+v", f)
+	}
+}
+
+// Try Now does nothing when no reconnect waits.
+func TestGTKTryNowWithoutReconnect(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	s.waitConnected(t)
+	onMain(func() { s.b.Emit(bus.ReconnectNowRequested{}) })
+	m.noMoreConnections(t, 600*time.Millisecond)
+	if st := s.b.State().Connection; st != bus.StateConnected {
+		t.Errorf("connection state %v after Try Now", st)
+	}
+}
+
+// Disconnect (Cancel on the start page) and turning automatic reconnects
+// off end a reconnect, while it waits and while an attempt is under way.
+func TestGTKReconnectCanBeStopped(t *testing.T) {
+	for _, how := range []struct {
+		name string
+		stop func(s *session)
+	}{
+		{"disconnect", func(s *session) { onMain(func() { s.b.Emit(bus.DisconnectRequested{}) }) }},
+		{"turned off", func(s *session) { onMain(func() { s.st.SetAutoReconnect(false) }) }},
+	} {
+		t.Run(how.name+" while waiting", func(t *testing.T) {
+			needGTK(t)
+			s := newSession(t)
+			s.slow()
+			log := s.watch(t)
+			m := startMurmur(t)
+			c1 := s.connect(t, m)
+			c1.waitSynced(t)
+			c1.drop()
+			waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
+			how.stop(s)
+			waitUntil(t, "the reconnect to end", func() bool { return log.last() == "ended" })
+			onMain(func() { s.b.Emit(bus.ReconnectNowRequested{}) })
+			m.noMoreConnections(t, 600*time.Millisecond)
+			if f := log.failures(); len(f) != 0 {
+				t.Errorf("the user was told of failures: %+v", f)
+			}
+		})
+		t.Run(how.name+" while dialing", func(t *testing.T) {
+			needGTK(t)
+			s := newSession(t)
+			s.fast()
+			log := s.watch(t)
+			m := startMurmur(t)
+			c1 := s.connect(t, m)
+			c1.waitSynced(t)
+			m.then(modeLate)
+			c1.drop()
+			m.next(t) // the attempt, which the server answers late
+			how.stop(s)
+			waitUntil(t, "the reconnect to end", func() bool { return log.count("ended") == 1 })
+			m.noMoreConnections(t, 800*time.Millisecond) // the late answer came meanwhile
+			if f := log.failures(); len(f) != 0 {
+				t.Errorf("the user was told of failures: %+v", f)
+			}
+			if st := s.b.State().Connection; st == bus.StateConnected {
+				t.Error("connected after the reconnect was stopped")
+			}
 		})
 	}
 }

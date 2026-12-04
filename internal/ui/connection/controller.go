@@ -57,10 +57,10 @@ type Controller struct {
 	stopFwd func()
 
 	// chain is the running automatic reconnect (nil while none runs);
-	// retryStop ends its wait for the next attempt.
-	chain     *reconnectPlan
-	retryStop context.CancelFunc
-	lastDial  *dialParams // saved for auto-reconnect
+	// wait is its wait for the next attempt (nil while an attempt runs).
+	chain    *reconnectPlan
+	wait     *reconnectWait
+	lastDial *dialParams // saved for auto-reconnect
 	// limit counts the connections to each server (see connLimit).
 	limit connLimit
 	// dialTimeout and backoffInitial/backoffMax replace dialTimeout and
@@ -159,6 +159,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	bus.SubscribeCtx(ctx, appBus, c.onAccessTokenAdded)
 	bus.SubscribeCtx(ctx, appBus, c.onPermissionDenied)
 	bus.SubscribeCtx(ctx, appBus, c.onDisconnectRequested)
+	bus.SubscribeCtx(ctx, appBus, c.onReconnectNowRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onChannelPermissionRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onChannelDescriptionRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onUserTextureRequested)
@@ -375,10 +376,8 @@ func (c *Controller) startDial(p *dialParams) {
 // of the new one.
 func (c *Controller) switchAttempt(p *dialParams) attempt {
 	c.mu.Lock()
-	if c.retryStop != nil {
-		c.retryStop()
-		c.retryStop = nil
-	}
+	c.stopWaitLocked()
+	chained := c.chain != nil
 	c.chain = nil
 	a, shown := c.beginAttemptLocked()
 	if c.client != nil {
@@ -392,6 +391,9 @@ func (c *Controller) switchAttempt(p *dialParams) attempt {
 	if shown {
 		slog.Info("leaving the server for another connection")
 		c.appBus.Emit(bus.Disconnected{Reason: bus.DisconnectUser})
+	}
+	if chained {
+		c.appBus.Emit(bus.ReconnectEnded{})
 	}
 	c.appBus.Emit(bus.ConnectionStarting{Reconnect: false})
 	return a
@@ -570,6 +572,9 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 	c.mu.Lock()
 	c.chain = nil
 	c.mu.Unlock()
+	if plan != nil {
+		c.appBus.Emit(bus.ReconnectEnded{})
+	}
 
 	class := classifyDialError(err)
 	if class == classNone {
@@ -862,9 +867,14 @@ func (c *Controller) reportConnectionInfo(ctx context.Context, client *gumble.Cl
 	}
 }
 
-// onSettingChanged forwards audio settings to the live voice engine.
+// onSettingChanged forwards audio settings to the live voice engine and
+// ends a running reconnect when automatic reconnects are turned off.
 // Main loop (GSettings change signal).
 func (c *Controller) onSettingChanged(key string) {
+	if key == "auto-reconnect" && !c.settings.AutoReconnect() {
+		c.stopReconnect()
+		return
+	}
 	c.mu.Lock()
 	eng := c.voiceEngine
 	c.mu.Unlock()
@@ -922,20 +932,36 @@ func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.Disconnect
 	c.scheduleReconnect(p, when)
 }
 
+// reconnectWait is the wait of a running reconnect for its next attempt.
+type reconnectWait struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	p      *dialParams // the next attempt's parameters
+}
+
+// stopWaitLocked ends the wait for the next reconnect attempt, if one
+// runs. c.mu must be held.
+func (c *Controller) stopWaitLocked() {
+	if c.wait != nil {
+		c.wait.cancel()
+		c.wait = nil
+	}
+}
+
 // scheduleReconnect lets the next attempt of the running reconnect start
 // with p at when. Main loop only.
 func (c *Controller) scheduleReconnect(p *dialParams, when time.Time) {
 	c.mu.Lock()
-	if c.retryStop != nil {
-		c.retryStop()
-	}
+	c.stopWaitLocked()
 	ctx, cancel := context.WithCancel(c.appCtx)
-	c.retryStop = cancel
+	w := &reconnectWait{ctx: ctx, cancel: cancel, p: p}
+	c.wait = w
 	plan := c.chain
 	c.mu.Unlock()
 
 	delay := time.Until(when)
 	slog.Info("reconnect scheduled", "delay", delay.Round(time.Millisecond))
+	c.appBus.Emit(bus.Reconnecting{Server: p.addr, Next: when})
 
 	go func() {
 		select {
@@ -944,22 +970,62 @@ func (c *Controller) scheduleReconnect(p *dialParams, when time.Time) {
 		case <-time.After(delay):
 		}
 		glib.IdleAdd(func() bool {
-			c.mu.Lock()
-			if ctx.Err() != nil || c.chain != plan {
-				c.mu.Unlock()
-				return false // cancelled while this was queued
-			}
-			c.retryStop = nil
-			cancel()
-			a, _ := c.beginAttemptLocked()
-			plan.opened(time.Now())
-			c.mu.Unlock()
-			c.appBus.Emit(bus.ConnectError{Text: i18n.Tr("Reconnecting…")})
-			c.appBus.Emit(bus.ConnectionStarting{Reconnect: true})
-			go c.dial(p, a)
+			c.reconnectAttempt(w, plan)
 			return false
 		})
 	}()
+}
+
+// reconnectAttempt starts the attempt w waits for, unless the wait or the
+// reconnect ended meanwhile. Main loop only.
+func (c *Controller) reconnectAttempt(w *reconnectWait, plan *reconnectPlan) {
+	c.mu.Lock()
+	if c.wait != w || c.chain != plan {
+		c.mu.Unlock()
+		return
+	}
+	c.stopWaitLocked()
+	a, _ := c.beginAttemptLocked()
+	plan.opened(time.Now())
+	c.mu.Unlock()
+	c.appBus.Emit(bus.ConnectionStarting{Reconnect: true})
+	go c.dial(w.p, a)
+}
+
+// onReconnectNowRequested starts the waiting reconnect attempt at once.
+// It counts like any attempt: toward the server's connection limit, and
+// the backoff after it goes on growing.
+func (c *Controller) onReconnectNowRequested(bus.ReconnectNowRequested) {
+	c.mu.Lock()
+	w, plan := c.wait, c.chain
+	c.mu.Unlock()
+	if w == nil || plan == nil {
+		return // no reconnect waits
+	}
+	slog.Info("reconnect: trying now on request")
+	c.reconnectAttempt(w, plan)
+}
+
+// stopReconnect ends a running automatic reconnect, its wait and an
+// attempt still dialing. Main loop only.
+func (c *Controller) stopReconnect() {
+	c.mu.Lock()
+	if c.chain == nil {
+		c.mu.Unlock()
+		return
+	}
+	c.chain = nil
+	c.stopWaitLocked()
+	shown := c.endAttemptLocked()
+	if shown {
+		c.disconnectLocked()
+	}
+	c.mu.Unlock()
+	slog.Info("reconnect stopped")
+	if shown {
+		c.appBus.Emit(bus.Disconnected{Reason: bus.DisconnectUser})
+	}
+	c.appBus.Emit(bus.ReconnectEnded{})
 }
 
 // connectTimeout bounds connecting, the TLS handshake and the server's
@@ -1339,10 +1405,8 @@ func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 // (the connection's own bus is already detached, so it is emitted here).
 func (c *Controller) onDisconnectRequested(bus.DisconnectRequested) {
 	c.mu.Lock()
-	if c.retryStop != nil {
-		c.retryStop()
-		c.retryStop = nil
-	}
+	c.stopWaitLocked()
+	chained := c.chain != nil
 	// A dial still running is superseded: it neither connects later nor
 	// leaves a prompt open.
 	connected := c.endAttemptLocked() || c.client != nil
@@ -1353,6 +1417,9 @@ func (c *Controller) onDisconnectRequested(bus.DisconnectRequested) {
 	if connected {
 		slog.Info("disconnected by the user")
 		c.appBus.Emit(bus.Disconnected{Reason: bus.DisconnectUser})
+	}
+	if chained {
+		c.appBus.Emit(bus.ReconnectEnded{})
 	}
 }
 

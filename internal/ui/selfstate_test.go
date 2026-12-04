@@ -3,6 +3,7 @@ package ui
 import (
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/one337/murmel/internal/bus"
 )
@@ -109,7 +110,7 @@ func TestGTKSelfStateSurvivesConnectionChanges(t *testing.T) {
 			log.take(t, b)
 			for _, ev := range []bus.Event{
 				bus.Disconnected{Reason: bus.DisconnectError},
-				bus.ConnectError{Text: "Reconnecting…"},
+				bus.Reconnecting{Server: "localhost:64738", Next: time.Now().Add(time.Second)},
 				bus.ConnectionStarting{Reconnect: true},
 				bus.Connected{SelfSession: testSelf},
 				bus.Disconnected{Reason: bus.DisconnectUser},

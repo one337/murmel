@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 16:47+0100\n"
+"POT-Creation-Date: 2026-12-03 20:18+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -236,7 +236,7 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/window.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -905,8 +905,8 @@ msgstr "Lautstärke für mich"
 msgid "Channels"
 msgstr "Kanäle"
 
-#: internal/ui/channeltree/tree.go internal/ui/statusbar.go
-#: internal/ui/window.go
+#: internal/ui/channeltree/tree.go internal/ui/startpage.go
+#: internal/ui/statusbar.go internal/ui/window.go
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
@@ -1475,10 +1475,6 @@ msgstr "In einer unverschlüsselten Datei gespeichert"
 #: internal/ui/connection/controller.go
 msgid "Stored in your keyring"
 msgstr "Wird in deinem Schlüsselbund gespeichert"
-
-#: internal/ui/connection/controller.go
-msgid "Reconnecting…"
-msgstr "Verbindung wird wiederhergestellt …"
 
 #: internal/ui/connection/controller.go
 msgid "Certificate Required"
@@ -2837,6 +2833,55 @@ msgstr "Emoji einfügen"
 msgid "Not assigned – set up in Preferences → General"
 msgstr "Nicht belegt – in den Einstellungen unter Allgemein einrichten"
 
+#: internal/ui/startpage.go
+msgid "Join a Mumble server to start talking."
+msgstr "Verbinde dich mit einem Mumble-Server, um loszulegen."
+
+#: internal/ui/startpage.go
+msgid "Banned From the Server"
+msgstr "Vom Server gebannt"
+
+#: internal/ui/startpage.go
+msgid "Kicked From the Server"
+msgstr "Vom Server geworfen"
+
+#. TRANSLATORS: %s is the name of the operator who kicked or banned the user.
+#: internal/ui/startpage.go
+#, go-format
+msgid "By %s"
+msgstr "Von %s"
+
+#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
+#: internal/ui/startpage.go
+#, go-format
+msgid "Reason: %s"
+msgstr "Grund: %s"
+
+#: internal/ui/startpage.go
+msgid "Connection Lost"
+msgstr "Verbindung verloren"
+
+#: internal/ui/startpage.go
+#, go-format
+msgid "Trying again in %d second."
+msgid_plural "Trying again in %d seconds."
+msgstr[0] "Neuer Versuch in %d Sekunde."
+msgstr[1] "Neuer Versuch in %d Sekunden."
+
+#. TRANSLATORS: %s is the server's address.
+#: internal/ui/startpage.go
+#, go-format
+msgid "Reconnecting to %s…"
+msgstr "Verbindung zu %s wird wiederhergestellt …"
+
+#: internal/ui/startpage.go
+msgid "Try Now"
+msgstr "Jetzt versuchen"
+
+#: internal/ui/startpage.go
+msgid "Connect…"
+msgstr "Verbinden …"
+
 #: internal/ui/statusbar.go internal/ui/window.go
 msgid "Mute microphone"
 msgstr "Mikrofon stummschalten"
@@ -2985,36 +3030,12 @@ msgstr ""
 "Du bist noch mit einem Server verbunden. Beenden trennt die Verbindung."
 
 #: internal/ui/window.go
-msgid "Connect…"
-msgstr "Verbinden …"
-
-#: internal/ui/window.go
-msgid "Join a Mumble server to start talking."
-msgstr "Verbinde dich mit einem Mumble-Server, um loszulegen."
-
-#: internal/ui/window.go
-msgid "Banned From the Server"
-msgstr "Vom Server gebannt"
-
-#: internal/ui/window.go
-msgid "Kicked From the Server"
-msgstr "Vom Server geworfen"
-
-#. TRANSLATORS: %s is the name of the operator who kicked or banned the user.
-#: internal/ui/window.go
-#, go-format
-msgid "By %s"
-msgstr "Von %s"
-
-#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
-#: internal/ui/window.go
-#, go-format
-msgid "Reason: %s"
-msgstr "Grund: %s"
-
-#: internal/ui/window.go
 msgid "Connect to a server to browse its channels."
 msgstr "Verbinde dich mit einem Server, um seine Kanäle zu sehen."
+
+#: internal/ui/window.go
+msgid "Reconnecting…"
+msgstr "Verbindung wird wiederhergestellt …"
 
 #: internal/ui/window.go
 msgid "The microphone stopped delivering audio. Choose another input device."

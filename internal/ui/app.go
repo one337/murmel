@@ -289,6 +289,10 @@ func (a *App) registerActions() {
 	disconnect.ConnectActivate(func(*glib.Variant) { a.bus.Emit(bus.DisconnectRequested{}) })
 	a.AddAction(disconnect)
 
+	reconnectNow := gio.NewSimpleAction("reconnect-now", nil)
+	reconnectNow.ConnectActivate(func(*glib.Variant) { a.bus.Emit(bus.ReconnectNowRequested{}) })
+	a.AddAction(reconnectNow)
+
 	userList := gio.NewSimpleAction("userlist", nil)
 	userList.ConnectActivate(func(*glib.Variant) {
 		if a.userListRequested != nil {
@@ -297,7 +301,7 @@ func (a *App) registerActions() {
 	})
 	a.AddAction(userList)
 
-	a.trackServerActions(disconnect, banList, userList)
+	a.trackServerActions(disconnect, reconnectNow, banList, userList)
 
 	// GNOME HIG accelerators; the win.* actions themselves live on Window.
 	a.SetAccelsForAction("app.quit", []string{"<Primary>q"})
@@ -308,23 +312,34 @@ func (a *App) registerActions() {
 	a.SetAccelsForAction("win.switch-pane", []string{"F6", "<Shift>F6"})
 }
 
-// trackServerActions enables the server actions only while connected,
+// trackServerActions enables the server actions only while connected
+// (Disconnect, and Try Now alone, also while an automatic reconnect runs),
 // and the admin lists only with the matching root-channel permission
 // (ban list: Ban, registered users: Register). Unknown permissions count
 // as not granted.
-func (a *App) trackServerActions(disconnect, banList, userList *gio.SimpleAction) {
-	connected := false
+func (a *App) trackServerActions(disconnect, reconnectNow, banList, userList *gio.SimpleAction) {
+	connected, reconnecting := false, false
 	update := func() {
 		var root gumble.Permission
 		if ch, ok := a.bus.State().Channels[0]; ok && ch.Permissions != nil {
 			root = gumble.Permission(*ch.Permissions)
 		}
-		disconnect.SetEnabled(connected)
+		// Disconnect also ends an automatic reconnect.
+		disconnect.SetEnabled(connected || reconnecting)
+		reconnectNow.SetEnabled(reconnecting)
 		banList.SetEnabled(connected && root.Has(gumble.PermissionBan))
 		userList.SetEnabled(connected && root.Has(gumble.PermissionRegister))
 	}
 	update()
-	bus.SubscribeCtx(a.ctx, a.bus, func(bus.Connected) { connected = true; update() })
+	bus.SubscribeCtx(a.ctx, a.bus, func(bus.Connected) { connected, reconnecting = true, false; update() })
+	bus.SubscribeCtx(a.ctx, a.bus, func(bus.Reconnecting) { reconnecting = true; update() })
+	bus.SubscribeCtx(a.ctx, a.bus, func(bus.ReconnectEnded) {
+		reconnecting = false
+		// Only after the start page has switched to Connect… and moved
+		// the focus off Cancel (its handler runs later in this dispatch):
+		// a focused button whose action is turned off loses the focus.
+		glib.IdleAdd(update)
+	})
 	bus.SubscribeCtx(a.ctx, a.bus, func(bus.Disconnected) { connected = false; update() })
 	bus.SubscribeCtx(a.ctx, a.bus, func(bus.ConnectError) { connected = false; update() })
 	bus.SubscribeCtx(a.ctx, a.bus, func(ev bus.ChannelUpdated) {

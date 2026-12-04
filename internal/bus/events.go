@@ -40,6 +40,19 @@ type ConnectionStarting struct {
 	Reconnect bool
 }
 
+// Reconnecting is emitted on the application bus when an automatic
+// reconnect plans its next attempt: the connection to Server (host:port)
+// dropped, and the attempt starts at Next.
+type Reconnecting struct {
+	Server string
+	Next   time.Time
+}
+
+// ReconnectEnded is emitted on the application bus when an automatic
+// reconnect stops without having connected: the user cancelled it or
+// turned it off, or it gave up (a ConnectError follows then).
+type ReconnectEnded struct{}
+
 // Connected is emitted once the server connection is established and the
 // initial state sync has completed (gumble OnConnect). The fork does not
 // deliver channel/user events for the initial sync, so the bridge snapshots
@@ -482,6 +495,8 @@ type UserListFetched struct {
 
 func (Connected) isBusEvent()              {}
 func (ConnectionStarting) isBusEvent()     {}
+func (Reconnecting) isBusEvent()           {}
+func (ReconnectEnded) isBusEvent()         {}
 func (Disconnected) isBusEvent()           {}
 func (ConnectError) isBusEvent()           {}
 func (ChannelAdded) isBusEvent()           {}

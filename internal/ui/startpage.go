@@ -1,0 +1,122 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/settings"
+)
+
+// startPage is the content page shown while not connected: how to connect,
+// how the last connection ended, and an automatic reconnect while it runs.
+type startPage struct {
+	page *adw.StatusPage
+	// main is Connect…, or Try Now during a reconnect: one button, so the
+	// keyboard focus stays on it when the page changes.
+	main *gtk.Button
+	// cancel ends a reconnect; hidden otherwise.
+	cancel *gtk.Button
+	server string // the server a reconnect tries
+}
+
+func newStartPage() *startPage {
+	s := &startPage{page: adw.NewStatusPage()}
+	s.main = gtk.NewButton()
+	s.main.AddCSSClass("suggested-action")
+	s.main.AddCSSClass("pill")
+	s.cancel = gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
+	s.cancel.AddCSSClass("pill")
+	s.cancel.SetActionName("app.disconnect")
+
+	buttons := gtk.NewBox(gtk.OrientationHorizontal, 12)
+	buttons.SetHAlign(gtk.AlignCenter)
+	buttons.Append(s.main)
+	buttons.Append(s.cancel)
+
+	s.page.SetIconName(settings.SchemaID)
+	s.page.SetChild(buttons)
+	s.notConnected()
+	return s
+}
+
+// notConnected shows how to connect.
+func (s *startPage) notConnected() {
+	s.page.SetTitle(i18n.Tr("Not connected"))
+	s.page.SetDescription(i18n.Tr("Join a Mumble server to start talking."))
+	s.setReconnecting(false)
+}
+
+// removal is how an operator removed the user from the server.
+type removal struct {
+	actor  string // "" if unknown
+	reason string // "" if none given
+}
+
+// removed tells the user that an operator kicked or banned them. The
+// operator's name and the reason come from the server and are shown as
+// plain text.
+func (s *startPage) removed(banned bool, r removal) {
+	if banned {
+		s.page.SetTitle(i18n.Tr("Banned From the Server"))
+	} else {
+		s.page.SetTitle(i18n.Tr("Kicked From the Server"))
+	}
+	var lines []string
+	if r.actor != "" {
+		// TRANSLATORS: %s is the name of the operator who kicked or banned the user.
+		lines = append(lines, fmt.Sprintf(i18n.Tr("By %s"), r.actor))
+	}
+	if r.reason != "" {
+		// TRANSLATORS: %s is the reason the operator gave, as they typed it.
+		lines = append(lines, fmt.Sprintf(i18n.Tr("Reason: %s"), r.reason))
+	}
+	s.page.SetDescription(glib.MarkupEscapeText(strings.Join(lines, "\n")))
+	s.setReconnecting(false)
+}
+
+// waiting shows a reconnect to server that tries again in d. The text
+// changes when the wait starts, not every second, so a screen reader is
+// not interrupted.
+func (s *startPage) waiting(server string, d time.Duration) {
+	s.server = server
+	s.page.SetTitle(i18n.Tr("Connection Lost"))
+	secs := int(math.Ceil(d.Seconds()))
+	if secs < 1 {
+		s.attempting()
+		return
+	}
+	s.page.SetDescription(fmt.Sprintf(i18n.TrN("Trying again in %d second.", "Trying again in %d seconds.", secs), secs))
+	s.setReconnecting(true)
+}
+
+// attempting shows a reconnect attempt that is under way.
+func (s *startPage) attempting() {
+	s.page.SetTitle(i18n.Tr("Connection Lost"))
+	// TRANSLATORS: %s is the server's address.
+	s.page.SetDescription(glib.MarkupEscapeText(fmt.Sprintf(i18n.Tr("Reconnecting to %s…"), s.server)))
+	s.setReconnecting(true)
+}
+
+// setReconnecting switches the buttons between Connect… and Try Now with
+// Cancel. The focus stays where it was, or moves from a hidden Cancel to
+// the main button.
+func (s *startPage) setReconnecting(on bool) {
+	if on {
+		s.main.SetLabel(i18n.Tr("Try Now"))
+		s.main.SetActionName("app.reconnect-now")
+	} else {
+		s.main.SetLabel(i18n.Tr("Connect…"))
+		s.main.SetActionName("app.connect")
+		if s.cancel.IsFocus() {
+			s.main.GrabFocus()
+		}
+	}
+	s.cancel.SetVisible(on)
+}
