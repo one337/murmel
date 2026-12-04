@@ -41,9 +41,13 @@ type statusBar struct {
 	selfMute   *gtk.ToggleButton
 	selfDeafen *gtk.ToggleButton
 	meter      *voiceMeter
-	idle       *idleMic // the microphone while not connected
-	dot        *gtk.Box
-	dotHolder  *gtk.Box
+	meterBtn   *gtk.MenuButton
+	// hold shows next to the meter why the server keeps the voice from
+	// being sent; the buttons only show the own choice.
+	hold      *holdHint
+	idle      *idleMic // the microphone while not connected
+	dot       *gtk.Box
+	dotHolder *gtk.Box
 
 	settings settings.Settings
 	bus      *bus.Bus
@@ -77,6 +81,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 
 	s.meter = newVoiceMeter()
 	meterBtn := gtk.NewMenuButton()
+	s.meterBtn = meterBtn
 	meterBtn.SetChild(s.meter.root)
 	meterBtn.SetPopover(newRefreshingPopover(s.fillThresholdPopover))
 	meterBtn.SetDirection(gtk.ArrowUp)
@@ -107,6 +112,8 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.root.Append(linked(s.selfDeafen, outMenu))
 	meterBtn.SetHExpand(true)
 	s.root.Append(meterBtn)
+	s.hold = newHoldHint()
+	s.root.Append(s.hold.image)
 	s.idle = newIdleMic(st, b, audio)
 	s.setDisconnected()
 	return s
@@ -364,6 +371,13 @@ func (s *statusBar) setInfo(ev bus.ConnectionInfo) {
 		lines = append(lines, fmt.Sprintf(i18n.Tr("Bandwidth limit: %d kbit/s"), ev.MaxBandwidth/1000))
 	}
 	s.setDot(true, strings.Join(lines, "\n"))
+}
+
+// showHold shows why the server keeps the voice from being sent, next to
+// the meter and in its description.
+func (s *statusBar) showHold(hold serverHold) {
+	s.hold.show(hold)
+	describeHold(s.meterBtn, hold)
 }
 
 func (s *statusBar) setDisconnected() {

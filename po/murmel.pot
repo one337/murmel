@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:10+0100\n"
+"POT-Creation-Date: 2026-12-04 18:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2652,6 +2652,18 @@ msgstr ""
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
+msgstr ""
+
+#: internal/ui/serverhold.go
+msgid "Deafened on the server"
+msgstr ""
+
+#: internal/ui/serverhold.go
+msgid "Muted on the server"
+msgstr ""
+
+#: internal/ui/serverhold.go
+msgid "Not allowed to speak in this channel"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go

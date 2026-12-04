@@ -100,6 +100,10 @@ type Window struct {
 	// narrowMute is a mute toggle for the chat header in the narrow
 	// layout, where the sidebar's voice controls are out of sight.
 	narrowMute *gtk.ToggleButton
+	// narrowVoice holds narrowMute and, next to it, why the server keeps
+	// the voice from being sent (the meter is out of sight there too).
+	narrowVoice *gtk.Box
+	narrowHold  *holdHint
 	// unmuteOnUndeaf is set when deafening muted the microphone, so
 	// undeafening unmutes it again.
 	unmuteOnUndeaf bool
@@ -185,7 +189,11 @@ func newWindow(app *App) *Window {
 	w.narrowMute = gtk.NewToggleButton()
 	w.narrowMute.SetIconName(muteIcon(false))
 	w.narrowMute.SetTooltipText(i18n.Tr("Mute microphone"))
-	w.narrowMute.SetVisible(false)
+	w.narrowHold = newHoldHint()
+	w.narrowVoice = gtk.NewBox(gtk.OrientationHorizontal, 6)
+	w.narrowVoice.Append(w.narrowMute)
+	w.narrowVoice.Append(w.narrowHold.image)
+	w.narrowVoice.SetVisible(false)
 	w.narrowMute.ConnectToggled(func() {
 		w.narrowMute.SetIconName(muteIcon(w.narrowMute.Active()))
 	})
@@ -364,12 +372,20 @@ func (w *Window) setCollapsed(collapsed bool) {
 		w.split.AddCSSClass("split-wide")
 	}
 	w.chatBtn.SetVisible(collapsed && w.connected)
-	w.narrowMute.SetVisible(collapsed)
+	w.narrowVoice.SetVisible(collapsed)
 }
 
-// NarrowMuteButton is the microphone toggle the chat shows in its header
-// while the window is narrow (sidebar voice controls out of sight).
-func (w *Window) NarrowMuteButton() gtk.Widgetter { return w.narrowMute }
+// NarrowVoiceControls are the microphone toggle and the server's hold on
+// the voice that the chat shows in its header while the window is narrow
+// (sidebar voice controls out of sight).
+func (w *Window) NarrowVoiceControls() gtk.Widgetter { return w.narrowVoice }
+
+// showHold shows why the server keeps the own voice from being sent.
+func (w *Window) showHold(hold serverHold) {
+	w.status.showHold(hold)
+	w.narrowHold.show(hold)
+	describeHold(w.narrowMute, hold)
+}
 
 // setServerTitle shows the server in the sidebar header ("Murmel" while
 // disconnected).
@@ -414,15 +430,25 @@ func (w *Window) subscribe() {
 		w.status.setInfo(ev)
 		w.setServerTitle(ev.Address)
 	}
-	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.Connected) {
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Connected) {
 		w.empty.notConnected() // for the next time it shows
 		w.stack.SetVisibleChildName("session")
 		w.status.setConnected()
 		w.connected = true
+		for _, u := range ev.Users {
+			if u.Session == ev.SelfSession {
+				w.showHold(serverHoldOf(u))
+			}
+		}
 		w.showPrimary()
 		if earlyInfo != nil {
 			showInfo(*earlyInfo)
 			earlyInfo = nil
+		}
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UserUpdated) {
+		if self := w.app.bus.State().SelfSession; self != 0 && ev.User.Session == self {
+			w.showHold(serverHoldOf(ev.User))
 		}
 	})
 	// An operator's removal of the user arrives just before the
@@ -463,6 +489,7 @@ func (w *Window) subscribe() {
 		removed = removal{}
 		w.stack.SetVisibleChildName("empty")
 		w.status.setDisconnected()
+		w.showHold(serverHold{})
 		w.connected = false
 		w.setServerTitle("")
 		w.showPrimary()
@@ -471,6 +498,7 @@ func (w *Window) subscribe() {
 		earlyInfo = nil
 		w.stack.SetVisibleChildName("empty")
 		w.status.setError(ev.Text)
+		w.showHold(serverHold{})
 		w.connected = false
 		w.setServerTitle("")
 		w.showPrimary()

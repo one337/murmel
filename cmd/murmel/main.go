@@ -70,7 +70,7 @@ func main() {
 		win.Sidebar().SetFocus(tree.FocusEntry)
 
 		chatView := chat.NewView(ctx, b, ctrl)
-		chatView.AddChannelHeaderWidget(win.NarrowMuteButton())
+		chatView.AddChannelHeaderWidget(win.NarrowVoiceControls())
 		chatView.UseSettings(st)
 		win.Chat().Set(chatView.Root())
 		win.Chat().SetFocus(chatView.FocusComposer)

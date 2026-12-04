@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:10+0100\n"
+"POT-Creation-Date: 2026-12-04 18:25+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2793,6 +2793,18 @@ msgstr "Vom Server geworfen"
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
 msgstr "Bild nicht angezeigt"
+
+#: internal/ui/serverhold.go
+msgid "Deafened on the server"
+msgstr "Vom Server taubgeschaltet"
+
+#: internal/ui/serverhold.go
+msgid "Muted on the server"
+msgstr "Vom Server stummgeschaltet"
+
+#: internal/ui/serverhold.go
+msgid "Not allowed to speak in this channel"
+msgstr "Kein Sprechrecht in diesem Kanal"
 
 #: internal/ui/shortcutsdialog.go
 msgid "Show keyboard shortcuts"
