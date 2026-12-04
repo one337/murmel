@@ -24,10 +24,44 @@ type startPage struct {
 	// cancel ends a reconnect; hidden otherwise.
 	cancel *gtk.Button
 	server string // the server a reconnect tries
+
+	clock countdownClock
+	// next is when the waiting attempt starts; stopTick ends the
+	// countdown to it (nil while none runs).
+	next     time.Time
+	stopTick func()
+	closed   bool // the window is gone: no more countdowns
+}
+
+// countdownClock tells the time and runs f once after d on the main loop; stop
+// cancels f unless it ran.
+type countdownClock interface {
+	Now() time.Time
+	AfterFunc(d time.Duration, f func()) (stop func())
+}
+
+// mainLoopClock is the real time, with timeouts of the GLib main loop.
+type mainLoopClock struct{}
+
+func (mainLoopClock) Now() time.Time { return time.Now() }
+
+func (mainLoopClock) AfterFunc(d time.Duration, f func()) func() {
+	ms := (d + time.Millisecond - 1) / time.Millisecond
+	ran := false
+	h := glib.TimeoutAdd(uint(max(ms, 0)), func() bool {
+		ran = true
+		f()
+		return false
+	})
+	return func() {
+		if !ran {
+			glib.SourceRemove(h)
+		}
+	}
 }
 
 func newStartPage() *startPage {
-	s := &startPage{page: adw.NewStatusPage()}
+	s := &startPage{page: adw.NewStatusPage(), clock: mainLoopClock{}}
 	s.main = gtk.NewButton()
 	s.main.AddCSSClass("suggested-action")
 	s.main.AddCSSClass("pill")
@@ -48,6 +82,7 @@ func newStartPage() *startPage {
 
 // notConnected shows how to connect.
 func (s *startPage) notConnected() {
+	s.stopCountdown()
 	s.page.SetTitle(i18n.Tr("Not connected"))
 	s.page.SetDescription(i18n.Tr("Join a Mumble server to start talking."))
 	s.setReconnecting(false)
@@ -63,6 +98,7 @@ type removal struct {
 // operator's name and the reason come from the server and are shown as
 // plain text.
 func (s *startPage) removed(banned bool, r removal) {
+	s.stopCountdown()
 	if banned {
 		s.page.SetTitle(i18n.Tr("Banned From the Server"))
 	} else {
@@ -81,23 +117,50 @@ func (s *startPage) removed(banned bool, r removal) {
 	s.setReconnecting(false)
 }
 
-// waiting shows a reconnect to server that tries again in d. The text
-// changes when the wait starts, not every second, so a screen reader is
-// not interrupted.
-func (s *startPage) waiting(server string, d time.Duration) {
+// waiting shows a reconnect to server whose next attempt starts at next,
+// counting down the seconds until then. The countdown changes only the
+// visible text: it is not announced, so a screen reader is not interrupted
+// every second, and the focus stays where it is.
+func (s *startPage) waiting(server string, next time.Time) {
+	s.stopCountdown()
 	s.server = server
+	s.next = next
 	s.page.SetTitle(i18n.Tr("Connection Lost"))
-	secs := int(math.Ceil(d.Seconds()))
-	if secs < 1 {
+	s.setReconnecting(true)
+	s.tick()
+}
+
+// tick shows the seconds left until the next attempt and plans the next
+// change, or shows the attempt once no time is left.
+func (s *startPage) tick() {
+	s.stopTick = nil
+	left := s.next.Sub(s.clock.Now())
+	secs := int(math.Ceil(left.Seconds()))
+	if secs < 1 || s.closed {
 		s.attempting()
 		return
 	}
 	s.page.SetDescription(fmt.Sprintf(i18n.TrN("Trying again in %d second.", "Trying again in %d seconds.", secs), secs))
-	s.setReconnecting(true)
+	s.stopTick = s.clock.AfterFunc(left-time.Duration(secs-1)*time.Second, s.tick)
+}
+
+// stopCountdown ends the countdown to the next attempt, if one runs.
+func (s *startPage) stopCountdown() {
+	if s.stopTick != nil {
+		s.stopTick()
+		s.stopTick = nil
+	}
+}
+
+// close ends the countdown for good: the window is gone.
+func (s *startPage) close() {
+	s.closed = true
+	s.stopCountdown()
 }
 
 // attempting shows a reconnect attempt that is under way.
 func (s *startPage) attempting() {
+	s.stopCountdown()
 	s.page.SetTitle(i18n.Tr("Connection Lost"))
 	// TRANSLATORS: %s is the server's address.
 	s.page.SetDescription(glib.MarkupEscapeText(fmt.Sprintf(i18n.Tr("Reconnecting to %s…"), s.server)))

@@ -38,7 +38,7 @@ import (
 //   - shows the connect dialog and wires the per-connection gumble client
 //   - handles the TOFU certificate trust dialog on first connect / cert change
 //   - shows actionable error dialogs classified by errorClass
-//   - auto-reconnects on drop (exponential backoff, settings-gated)
+//   - auto-reconnects on drop (fixed schedule, settings-gated)
 //   - translates bus.ChannelJoinRequested into client.Self.Move(channel)
 //
 // All GTK work is main-loop-only; dial work happens on a goroutine and
@@ -64,10 +64,10 @@ type Controller struct {
 	lastDial *dialParams // saved for auto-reconnect
 	// limit counts the connections to each server (see connLimit).
 	limit connLimit
-	// dialTimeout and backoffInitial/backoffMax replace dialTimeout and
-	// the reconnect schedule when set (tests).
-	dialTimeout                time.Duration
-	backoffInitial, backoffMax time.Duration
+	// dialTimeout and reconnectDelays replace dialTimeout and the
+	// reconnect schedule when set (tests).
+	dialTimeout     time.Duration
+	reconnectDelays []time.Duration
 
 	lastJoin joinAttempt // for the channel password prompt
 
@@ -648,7 +648,7 @@ func withoutPassword(p *dialParams) *dialParams {
 
 // continueReconnect decides how a failed attempt of the running reconnect
 // plan goes on: the attempt without the refused password, or another
-// attempt after the backoff for an error that may pass. It reports false
+// attempt after the schedule's wait for an error that may pass. It reports false
 // when the reconnect ends here and the error is handled like that of a
 // first connection. Main loop only.
 func (c *Controller) continueReconnect(err error, p *dialParams, plan *reconnectPlan) bool {
@@ -926,7 +926,7 @@ func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.Disconnect
 	}
 	c.mu.Lock()
 	plan := &reconnectPlan{addr: p.addr, limit: &c.limit,
-		boff: backoff{initial: c.backoffInitial, max: c.backoffMax}}
+		sched: retrySchedule{delays: c.reconnectDelays}}
 	c.chain = plan
 	when := plan.afterFailure(time.Now())
 	c.mu.Unlock()
@@ -1002,7 +1002,7 @@ type NetworkMonitor interface {
 
 // WatchNetwork lets a waiting reconnect try at once when the network is
 // available again, within the server's connection limit. Without it the
-// reconnect waits for its backoff. Main loop only.
+// reconnect waits for its schedule. Main loop only.
 func (c *Controller) WatchNetwork(m NetworkMonitor) {
 	h := m.ConnectNetworkChanged(c.onNetworkChanged)
 	context.AfterFunc(c.appCtx, func() {
@@ -1032,9 +1032,10 @@ func (c *Controller) onNetworkChanged(available bool) {
 	c.scheduleReconnect(w.p, when)
 }
 
-// onReconnectNowRequested starts the waiting reconnect attempt at once.
-// It counts like any attempt: toward the server's connection limit, and
-// the backoff after it goes on growing.
+// onReconnectNowRequested starts the waiting reconnect attempt at once,
+// even when the server's connection limit would make an automatic attempt
+// wait. It counts like any attempt: toward the limit, and as a step of the
+// schedule.
 func (c *Controller) onReconnectNowRequested(bus.ReconnectNowRequested) {
 	c.mu.Lock()
 	w, plan := c.wait, c.chain

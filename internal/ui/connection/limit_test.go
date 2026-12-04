@@ -40,33 +40,60 @@ func countIn(opened []time.Time, t time.Time) int {
 	return n
 }
 
+// firstFree returns the earliest time from t on at which fewer than
+// autoConnLimit of the opened times lie in the window.
+func firstFree(opened []time.Time, t time.Time) time.Time {
+	if countIn(opened, t) < autoConnLimit {
+		return t
+	}
+	var best time.Time
+	for _, o := range opened {
+		c := o.Add(autoConnWindow + autoConnMargin)
+		if c.After(t) && countIn(opened, c) < autoConnLimit && (best.IsZero() || c.Before(best)) {
+			best = c
+		}
+	}
+	return best
+}
+
 // A long reconnect against a server that keeps failing, with attempts
 // without the refused password, early triggers (network back) and the
-// user's "try now", never lets the automatic connections exceed the limit
-// in any window. Simulated time; nothing waits.
+// user's "try now" (at once, but counted), never lets the automatic
+// connections exceed the limit in any window, and waits after each failure exactly as the schedule says
+// (at once, at once, 10 s, 10 s, 30 s, 30 s, then 60 s) unless the limit
+// moves the attempt later. Simulated time; nothing waits.
 func TestReconnectStaysBelowTheServerBan(t *testing.T) {
+	schedule := []time.Duration{0, 0, 10 * time.Second, 10 * time.Second, 30 * time.Second, 30 * time.Second, 60 * time.Second}
 	for seed := range uint64(50) {
 		rng := rand.New(rand.NewPCG(seed, 7))
 		var l connLimit
 		plan := &reconnectPlan{addr: "srv:64738", limit: &l}
 		now := limitT0
-		var opened []time.Time
-		auto := 0
+		opened := []time.Time{now} // the connection that drops
+		plan.opened(now)
 		open := func(automatic bool) {
-			if automatic {
-				if n := countIn(opened, now); n >= autoConnLimit {
-					t.Fatalf("seed %d: automatic connection at +%v with %d others in the window",
-						seed, now.Sub(limitT0), n)
-				}
-				auto++
+			if n := countIn(opened, now); automatic && n >= autoConnLimit {
+				t.Fatalf("seed %d: automatic connection at +%v with %d others in the window",
+					seed, now.Sub(limitT0), n)
 			}
 			opened = append(opened, now)
 			plan.opened(now)
 		}
-		next := plan.afterFailure(now) // the connection dropped
+		step := 0
+		afterFailure := func() time.Time {
+			want := firstFree(opened, now.Add(schedule[min(step, len(schedule)-1)]))
+			step++
+			next := plan.afterFailure(now)
+			if !next.Equal(want) {
+				t.Fatalf("seed %d: wait %d at +%v ends at +%v, want +%v", seed, step,
+					now.Sub(limitT0), next.Sub(limitT0), want.Sub(limitT0))
+			}
+			return next
+		}
+		next := afterFailure() // the connection dropped
 		for now.Before(limitT0.Add(6 * time.Hour)) {
 			switch r := rng.IntN(10); {
-			case r == 0: // the user presses "try now" while waiting
+			case r == 0: // the user presses "try now" while waiting: at once, counted
 				now = now.Add(time.Duration(rng.IntN(int(next.Sub(now)) + 1)))
 				open(false)
 			case r <= 2: // the network comes back while waiting
@@ -81,13 +108,17 @@ func TestReconnectStaysBelowTheServerBan(t *testing.T) {
 			}
 			if rng.IntN(3) == 0 { // refused with the password: once more without it
 				next = plan.soon(now)
+				if want := firstFree(opened, now); !next.Equal(want) {
+					t.Fatalf("seed %d: attempt without the password at +%v, want +%v",
+						seed, next.Sub(limitT0), want.Sub(limitT0))
+				}
 				now = next
 				open(true)
 			}
-			next = plan.afterFailure(now)
+			next = afterFailure()
 		}
-		if auto < 100 {
-			t.Fatalf("seed %d: only %d automatic connections simulated", seed, auto)
+		if len(opened) < 300 {
+			t.Fatalf("seed %d: only %d connections simulated", seed, len(opened))
 		}
 	}
 }

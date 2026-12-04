@@ -116,8 +116,7 @@ func (l *connLog) freshStarts() int {
 // fast makes the session's reconnect wait milliseconds instead of seconds.
 func (s *session) fast() {
 	onMain(func() {
-		s.ctrl.backoffInitial = 20 * time.Millisecond
-		s.ctrl.backoffMax = 80 * time.Millisecond
+		s.ctrl.reconnectDelays = []time.Duration{20 * time.Millisecond, 40 * time.Millisecond, 80 * time.Millisecond}
 	})
 }
 
@@ -125,8 +124,7 @@ func (s *session) fast() {
 // test runs.
 func (s *session) slow() {
 	onMain(func() {
-		s.ctrl.backoffInitial = 10 * time.Minute
-		s.ctrl.backoffMax = 10 * time.Minute
+		s.ctrl.reconnectDelays = []time.Duration{10 * time.Minute}
 	})
 }
 
@@ -192,6 +190,28 @@ func TestGTKReconnectKeepsTryingUntilTheServerIsBack(t *testing.T) {
 	}
 	if n := log.count("ended"); n != 0 {
 		t.Errorf("the reconnect was reported ended %d times", n)
+	}
+}
+
+// After a successful reconnect the next drop starts the schedule over:
+// its first attempt does not wait for the second step.
+func TestGTKReconnectStartsOverAfterConnecting(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	onMain(func() { s.ctrl.reconnectDelays = []time.Duration{20 * time.Millisecond, 10 * time.Minute} })
+	log := s.watch(t)
+	m := startMurmur(t)
+	c := s.connect(t, m)
+	c.waitSynced(t)
+	for i := range 3 {
+		c.drop()
+		c = m.next(t)
+		c.waitSynced(t)
+		s.waitConnected(t)
+		waits := log.waited()
+		if len(waits) != i+1 {
+			t.Fatalf("drop %d: %d waits announced, want %d", i+1, len(waits), i+1)
+		}
 	}
 }
 
@@ -419,10 +439,40 @@ func TestGTKNoReconnectAfterKick(t *testing.T) {
 	}
 }
 
-// Try Now connects at once, even when the server's limit would make an
-// automatic attempt wait, and counts: the automatic attempt after it
-// waits for the limit.
+// Try Now starts the waiting attempt at once and counts toward the
+// server's connection limit.
 func TestGTKTryNowConnectsAtOnce(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.slow()
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	m.then(modeCloseAfterAuth)
+	c1.drop()
+	waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
+	pressed := time.Now()
+	onMain(func() { s.b.Emit(bus.ReconnectNowRequested{}) })
+	m.next(t)
+	if d := time.Since(pressed); d > 5*time.Second {
+		t.Errorf("Try Now connected after %v", d)
+	}
+	waitUntil(t, "the next wait", func() bool { return len(log.waited()) == 2 })
+	var counted int
+	onMain(func() { counted = len(s.ctrl.limit.recent(m.addr(), time.Now())) })
+	if counted != 2 {
+		t.Errorf("%d connections counted, want 2", counted)
+	}
+	if f := log.failures(); len(f) != 0 {
+		t.Errorf("the user was told of failed attempts: %+v", f)
+	}
+}
+
+// At the server's connection limit Try Now still connects at once, and
+// it counts: the automatic attempt after it waits until the limit has
+// room, and the wait announced (and shown) is that time.
+func TestGTKTryNowAtTheLimit(t *testing.T) {
 	needGTK(t)
 	s := newSession(t)
 	s.fast()
@@ -430,10 +480,11 @@ func TestGTKTryNowConnectsAtOnce(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	var filled time.Time
 	onMain(func() {
-		now := time.Now()
+		filled = time.Now()
 		for range autoConnLimit - 1 { // with the first connection: the limit
-			s.ctrl.limit.add(m.addr(), now)
+			s.ctrl.limit.add(m.addr(), filled)
 		}
 	})
 	m.then(modeCloseAfterAuth)
@@ -449,8 +500,10 @@ func TestGTKTryNowConnectsAtOnce(t *testing.T) {
 		t.Errorf("Try Now connected after %v", d)
 	}
 	waitUntil(t, "the next wait", func() bool { return len(log.waited()) == 2 })
-	if d := time.Until(log.waited()[1].Next); d < time.Minute {
-		t.Errorf("the automatic attempt after Try Now waits only %v", d)
+	// Nine connections stay in the window until the filled ones leave it.
+	free := filled.Add(autoConnWindow + autoConnMargin)
+	if next := log.waited()[1].Next; next.Before(free) || next.After(free.Add(time.Second)) {
+		t.Errorf("the automatic attempt after Try Now starts %v after the limit has room", next.Sub(free))
 	}
 	var counted int
 	onMain(func() { counted = len(s.ctrl.limit.recent(m.addr(), time.Now())) })

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"net"
-	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -398,6 +397,7 @@ func (w *Window) installPlaceholders() {
 func (w *Window) subscribe() {
 	context.AfterFunc(w.ctx, func() {
 		glib.IdleAdd(w.status.stopIdleMic)
+		glib.IdleAdd(w.empty.close)
 	})
 	// The first ConnectionInfo of a connection can overtake its Connected;
 	// it is kept until then (a new attempt or its end drops it).
@@ -435,7 +435,7 @@ func (w *Window) subscribe() {
 		}
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Reconnecting) {
-		w.empty.waiting(ev.Server, time.Until(ev.Next))
+		w.empty.waiting(ev.Server, ev.Next)
 		w.status.setDot(false, i18n.Tr("Reconnecting…"))
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ReconnectEnded) {

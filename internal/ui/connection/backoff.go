@@ -2,42 +2,34 @@ package connection
 
 import "time"
 
-// Reconnect schedule: exponential from 1s doubling to a 60s cap
-// (1, 2, 4, 8, 16, 32, 60, 60, …), reset on a successful connection.
-const (
-	reconnectInitial = 1 * time.Second
-	reconnectMax     = 60 * time.Second
-	// maxShift caps the shift count; 1s << 30 already far exceeds the
-	// 60s cap, so larger attempts saturate instead of overflowing.
-	maxShift = 30
-)
+// reconnectDelays is the wait before each attempt of an automatic
+// reconnect: the first two at once, then 10 s twice, 30 s twice, and 60 s
+// from then on. A new reconnect starts over.
+var reconnectDelays = []time.Duration{
+	0, 0,
+	10 * time.Second, 10 * time.Second,
+	30 * time.Second, 30 * time.Second,
+	60 * time.Second,
+}
 
-// backoff produces the auto-reconnect delay sequence. It is pure state;
-// the controller owns the timers and cancellation.
-type backoff struct {
+// retrySchedule produces the waits of one automatic reconnect. It is pure
+// state; the controller owns the timers and cancellation.
+type retrySchedule struct {
 	attempt int
-	// initial and max replace reconnectInitial and reconnectMax when set.
-	initial, max time.Duration
+	// delays replaces reconnectDelays when set (tests).
+	delays []time.Duration
 }
 
-// next returns the next delay and advances the sequence.
-func (b *backoff) next() time.Duration {
-	initial, limit := reconnectInitial, reconnectMax
-	if b.initial > 0 && b.max >= b.initial {
-		initial, limit = b.initial, b.max
+// next returns the wait before the next attempt and advances the schedule.
+// The last delay repeats.
+func (s *retrySchedule) next() time.Duration {
+	delays := s.delays
+	if len(delays) == 0 {
+		delays = reconnectDelays
 	}
-	var d time.Duration
-	if b.attempt >= maxShift {
-		d = limit
-	} else {
-		d = initial << uint(b.attempt)
+	i := min(s.attempt, len(delays)-1)
+	if s.attempt < len(delays) {
+		s.attempt++
 	}
-	if d > limit || d < initial {
-		d = limit
-	}
-	b.attempt++
-	return d
+	return delays[i]
 }
-
-// reset restarts the sequence at the initial delay.
-func (b *backoff) reset() { b.attempt = 0 }

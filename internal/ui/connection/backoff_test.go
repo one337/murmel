@@ -5,42 +5,21 @@ import (
 	"time"
 )
 
-func TestBackoffSequence(t *testing.T) {
+// The waits are fixed: at once twice, 10 s twice, 30 s twice, then 60 s.
+func TestRetryScheduleSequence(t *testing.T) {
 	want := []time.Duration{
-		1 * time.Second,
-		2 * time.Second,
-		4 * time.Second,
-		8 * time.Second,
-		16 * time.Second,
-		32 * time.Second,
-		60 * time.Second, // 64 capped
-		60 * time.Second,
+		0, 0,
+		10 * time.Second, 10 * time.Second,
+		30 * time.Second, 30 * time.Second,
+		60 * time.Second, 60 * time.Second,
 	}
-	var b backoff
+	for range 200 {
+		want = append(want, 60*time.Second)
+	}
+	var s retrySchedule
 	for i, w := range want {
-		if got := b.next(); got != w {
-			t.Fatalf("next #%d = %v, want %v", i, got, w)
+		if got := s.next(); got != w {
+			t.Fatalf("wait before attempt %d = %v, want %v", i+1, got, w)
 		}
-	}
-}
-
-func TestBackoffCapNeverExceeded(t *testing.T) {
-	var b backoff
-	for i := range 200 {
-		d := b.next()
-		if d > reconnectMax || d < reconnectInitial {
-			t.Fatalf("attempt %d produced out-of-range delay %v", i, d)
-		}
-	}
-}
-
-func TestBackoffReset(t *testing.T) {
-	var b backoff
-	b.next()
-	b.next()
-	b.next()
-	b.reset()
-	if got := b.next(); got != reconnectInitial {
-		t.Fatalf("after reset next = %v, want %v", got, reconnectInitial)
 	}
 }

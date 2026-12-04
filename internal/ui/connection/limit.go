@@ -57,21 +57,21 @@ func (l *connLimit) notBefore(addr string, t time.Time) time.Time {
 }
 
 // reconnectPlan times the attempts of one automatic reconnect: the
-// backoff after a failure, and in any case the connection limit.
+// schedule's wait after a failure, and in any case the connection limit.
 type reconnectPlan struct {
 	addr  string
-	boff  backoff
+	sched retrySchedule
 	limit *connLimit
 }
 
 // afterFailure returns when to try again after the connection dropped or
 // an attempt failed.
 func (p *reconnectPlan) afterFailure(now time.Time) time.Time {
-	return p.limit.notBefore(p.addr, now.Add(p.boff.next()))
+	return p.limit.notBefore(p.addr, now.Add(p.sched.next()))
 }
 
 // soon returns the earliest time for an attempt that does not wait for
-// the backoff (an attempt without the password the server refused).
+// the schedule (an attempt without the password the server refused).
 func (p *reconnectPlan) soon(now time.Time) time.Time {
 	return p.limit.notBefore(p.addr, now)
 }
