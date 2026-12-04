@@ -214,7 +214,7 @@ func (c *murmurConn) serve() {
 		return
 	}
 	for _, m := range []proto.Message{
-		&MumbleProto.Version{Version: proto.Uint32(1<<16 | 5<<8)},
+		&MumbleProto.Version{VersionV1: proto.Uint32(1<<16 | 5<<8)},
 		&MumbleProto.CodecVersion{Alpha: proto.Int32(0), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)},
 		&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
 		&MumbleProto.UserState{

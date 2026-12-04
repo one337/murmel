@@ -163,7 +163,7 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 
 	// Initial packets
 	versionPacket := MumbleProto.Version{
-		Version:   proto.Uint32(ClientVersion),
+		VersionV1: proto.Uint32(ClientVersion),
 		Release:   proto.String("Murmel"),
 		Os:        proto.String(runtime.GOOS),
 		OsVersion: proto.String(runtime.GOARCH),

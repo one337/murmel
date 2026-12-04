@@ -616,3 +616,27 @@ now only costs that connection.
 `gumble/event.go`, `gumble/listeners.go`, `gumbleutil/listener.go`,
 `gumbleutil/listenerfunc.go`; the audio dispatch goroutine and the UDP
 transport are Murmel's own.
+
+## P36 — Messages from the schema of Mumble 1.6
+
+**What**: `MumbleProto/Mumble.pb.go` is generated from `Mumble.proto` of
+Mumble 1.6.870 (commit `854c0d86`) instead of commit `5a4f5297` (2020);
+`generate_main.go` fetches that revision. The messages gain the fields of
+Mumble 1.4 to 1.6 (channel listeners in `UserState`, `version_v2` in
+`Version` and `SuggestConfig`, `client_type` in `Authenticate`,
+`NoNewConnections` in `Reject`, `ban_certificate` and `ban_ip` in
+`UserRemove`, `rolling_stats` in `UserStats`, `recording_allowed` in
+`ServerConfig`, the listener limits in `PermissionDenied`) and the
+message `PluginDataTransmission`. The old `version` fields are named
+`version_v1` now, so the code reads `VersionV1`; the listener limit
+constants use the generated names. `MumbleProto/wire_legacy_test.go` checks
+that every message as the old schema wrote it reads without unknown fields
+and encodes to the same bytes again.
+
+**Why**: The fork could not read what servers since Mumble 1.4 send, such
+as who listens to a channel. Nothing changes on the wire for the fields
+the client already used.
+
+**Upstream**: layeh/gumble `gumble/MumbleProto/Mumble.pb.go`,
+`generate_main.go`, `gumble/client.go`, `gumble/handlers.go`,
+`gumble/event.go`.

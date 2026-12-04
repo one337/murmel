@@ -158,10 +158,10 @@ const (
 	PermissionDeniedChannelCountLimit  PermissionDeniedType = PermissionDeniedType(MumbleProto.PermissionDenied_ChannelCountLimit)
 	// PermissionDeniedH9K answers a text message the server treats as a joke.
 	PermissionDeniedH9K PermissionDeniedType = PermissionDeniedType(MumbleProto.PermissionDenied_H9K)
-	// The listener limits came with Mumble 1.4; the generated protocol code
-	// has no names for them.
-	PermissionDeniedChannelListenerLimit PermissionDeniedType = 12
-	PermissionDeniedUserListenerLimit    PermissionDeniedType = 13
+
+	// The listener limits came with Mumble 1.4.
+	PermissionDeniedChannelListenerLimit PermissionDeniedType = PermissionDeniedType(MumbleProto.PermissionDenied_ChannelListenerLimit)
+	PermissionDeniedUserListenerLimit    PermissionDeniedType = PermissionDeniedType(MumbleProto.PermissionDenied_UserListenerLimit)
 )
 
 // Has returns true if the PermissionDeniedType has changeType part of its

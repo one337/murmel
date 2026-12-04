@@ -1,4 +1,4 @@
-// Copyright 2005-2020 The Mumble Developers. All rights reserved.
+// Copyright The Mumble Developers. All rights reserved.
 // Use of this source code is governed by a BSD-style license
 // that can be found in the LICENSE file at the root of the
 // Mumble source tree or at <https://www.mumble.info/LICENSE>.
@@ -49,6 +49,8 @@ const (
 	// The user did not provide a certificate but one is required.
 	Reject_NoCertificate     Reject_RejectType = 7
 	Reject_AuthenticatorFail Reject_RejectType = 8
+	// The server is currently not accepting new connections
+	Reject_NoNewConnections Reject_RejectType = 9
 )
 
 // Enum value maps for Reject_RejectType.
@@ -63,6 +65,7 @@ var (
 		6: "ServerFull",
 		7: "NoCertificate",
 		8: "AuthenticatorFail",
+		9: "NoNewConnections",
 	}
 	Reject_RejectType_value = map[string]int32{
 		"None":              0,
@@ -74,6 +77,7 @@ var (
 		"ServerFull":        6,
 		"NoCertificate":     7,
 		"AuthenticatorFail": 8,
+		"NoNewConnections":  9,
 	}
 )
 
@@ -137,10 +141,14 @@ const (
 	PermissionDenied_UserName PermissionDenied_DenyType = 8
 	// Channel is full.
 	PermissionDenied_ChannelFull PermissionDenied_DenyType = 9
-	// Channels are nested too deply.
+	// Channels are nested too deeply.
 	PermissionDenied_NestingLimit PermissionDenied_DenyType = 10
 	// Maximum channel count reached.
 	PermissionDenied_ChannelCountLimit PermissionDenied_DenyType = 11
+	// Amount of listener objects for this channel has been reached
+	PermissionDenied_ChannelListenerLimit PermissionDenied_DenyType = 12
+	// Amount of listener proxies for the user has been reached
+	PermissionDenied_UserListenerLimit PermissionDenied_DenyType = 13
 )
 
 // Enum value maps for PermissionDenied_DenyType.
@@ -158,20 +166,24 @@ var (
 		9:  "ChannelFull",
 		10: "NestingLimit",
 		11: "ChannelCountLimit",
+		12: "ChannelListenerLimit",
+		13: "UserListenerLimit",
 	}
 	PermissionDenied_DenyType_value = map[string]int32{
-		"Text":               0,
-		"Permission":         1,
-		"SuperUser":          2,
-		"ChannelName":        3,
-		"TextTooLong":        4,
-		"H9K":                5,
-		"TemporaryChannel":   6,
-		"MissingCertificate": 7,
-		"UserName":           8,
-		"ChannelFull":        9,
-		"NestingLimit":       10,
-		"ChannelCountLimit":  11,
+		"Text":                 0,
+		"Permission":           1,
+		"SuperUser":            2,
+		"ChannelName":          3,
+		"TextTooLong":          4,
+		"H9K":                  5,
+		"TemporaryChannel":     6,
+		"MissingCertificate":   7,
+		"UserName":             8,
+		"ChannelFull":          9,
+		"NestingLimit":         10,
+		"ChannelCountLimit":    11,
+		"ChannelListenerLimit": 12,
+		"UserListenerLimit":    13,
 	}
 )
 
@@ -332,8 +344,11 @@ func (ContextActionModify_Operation) EnumDescriptor() ([]byte, []int) {
 
 type Version struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 2-byte Major, 1-byte Minor and 1-byte Patch version number.
-	Version *uint32 `protobuf:"varint,1,opt,name=version" json:"version,omitempty"`
+	// Legacy version number format.
+	VersionV1 *uint32 `protobuf:"varint,1,opt,name=version_v1,json=versionV1" json:"version_v1,omitempty"`
+	// New version number format.
+	// Necessary since patch level may exceed 255. (See https://github.com/mumble-voip/mumble/issues/5827)
+	VersionV2 *uint64 `protobuf:"varint,5,opt,name=version_v2,json=versionV2" json:"version_v2,omitempty"`
 	// Client release name.
 	Release *string `protobuf:"bytes,2,opt,name=release" json:"release,omitempty"`
 	// Client OS name.
@@ -374,9 +389,16 @@ func (*Version) Descriptor() ([]byte, []int) {
 	return file_Mumble_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Version) GetVersion() uint32 {
-	if x != nil && x.Version != nil {
-		return *x.Version
+func (x *Version) GetVersionV1() uint32 {
+	if x != nil && x.VersionV1 != nil {
+		return *x.VersionV1
+	}
+	return 0
+}
+
+func (x *Version) GetVersionV2() uint64 {
+	if x != nil && x.VersionV2 != nil {
+		return *x.VersionV2
 	}
 	return 0
 }
@@ -458,15 +480,18 @@ type Authenticate struct {
 	// Additional access tokens for server ACL groups.
 	Tokens []string `protobuf:"bytes,3,rep,name=tokens" json:"tokens,omitempty"`
 	// A list of CELT bitstream version constants supported by the client.
-	CeltVersions  []int32 `protobuf:"varint,4,rep,name=celt_versions,json=celtVersions" json:"celt_versions,omitempty"`
-	Opus          *bool   `protobuf:"varint,5,opt,name=opus,def=0" json:"opus,omitempty"`
+	CeltVersions []int32 `protobuf:"varint,4,rep,name=celt_versions,json=celtVersions" json:"celt_versions,omitempty"`
+	Opus         *bool   `protobuf:"varint,5,opt,name=opus,def=0" json:"opus,omitempty"`
+	// 0 = REGULAR, 1 = BOT
+	ClientType    *int32 `protobuf:"varint,6,opt,name=client_type,json=clientType,def=0" json:"client_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 // Default values for Authenticate fields.
 const (
-	Default_Authenticate_Opus = bool(false)
+	Default_Authenticate_Opus       = bool(false)
+	Default_Authenticate_ClientType = int32(0)
 )
 
 func (x *Authenticate) Reset() {
@@ -532,6 +557,13 @@ func (x *Authenticate) GetOpus() bool {
 		return *x.Opus
 	}
 	return Default_Authenticate_Opus
+}
+
+func (x *Authenticate) GetClientType() int32 {
+	if x != nil && x.ClientType != nil {
+		return *x.ClientType
+	}
+	return Default_Authenticate_ClientType
 }
 
 // Sent by the client to notify the server that the client is still alive.
@@ -738,6 +770,9 @@ type ServerSync struct {
 	// Server welcome text.
 	WelcomeText *string `protobuf:"bytes,3,opt,name=welcome_text,json=welcomeText" json:"welcome_text,omitempty"`
 	// Current user permissions in the root channel.
+	// Note: The permissions data type usually is uin32 (e.g. in PermissionQuery and PermissionDenied messages). Here
+	// it is uint64 because of an oversight in the past. Nonetheless it should never exceed the uin32 range.
+	// See also: https://github.com/mumble-voip/mumble/issues/5139
 	Permissions   *uint64 `protobuf:"varint,4,opt,name=permissions" json:"permissions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1026,8 +1061,12 @@ type UserRemove struct {
 	Actor *uint32 `protobuf:"varint,2,opt,name=actor" json:"actor,omitempty"`
 	// Reason for the kick, stored as the ban reason if the user is banned.
 	Reason *string `protobuf:"bytes,3,opt,name=reason" json:"reason,omitempty"`
-	// True if the kick should result in a ban.
-	Ban           *bool `protobuf:"varint,4,opt,name=ban" json:"ban,omitempty"`
+	// True if the user shall be banned, false if the user shall be kicked
+	Ban *bool `protobuf:"varint,4,opt,name=ban" json:"ban,omitempty"`
+	// True if the user shall be banned by certificate.
+	BanCertificate *bool `protobuf:"varint,5,opt,name=ban_certificate,json=banCertificate" json:"ban_certificate,omitempty"`
+	// True if the user shall be banned by IP.
+	BanIp         *bool `protobuf:"varint,6,opt,name=ban_ip,json=banIp" json:"ban_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1090,6 +1129,20 @@ func (x *UserRemove) GetBan() bool {
 	return false
 }
 
+func (x *UserRemove) GetBanCertificate() bool {
+	if x != nil && x.BanCertificate != nil {
+		return *x.BanCertificate
+	}
+	return false
+}
+
+func (x *UserRemove) GetBanIp() bool {
+	if x != nil && x.BanIp != nil {
+		return *x.BanIp
+	}
+	return false
+}
+
 // Sent by the server when it communicates new and changed users to client.
 // First seen during login procedure. May be sent by the client when it wishes
 // to alter its state.
@@ -1123,7 +1176,7 @@ type UserState struct {
 	// Positional audio information is only sent to users who share
 	// identical plugin contexts.
 	//
-	// This value is not trasmitted to clients.
+	// This value is not transmitted to clients.
 	PluginContext []byte `protobuf:"bytes,12,opt,name=plugin_context,json=pluginContext" json:"plugin_context,omitempty"`
 	// The user's plugin-specific identity.
 	// This value is not transmitted to clients.
@@ -1140,10 +1193,16 @@ type UserState struct {
 	PrioritySpeaker *bool `protobuf:"varint,18,opt,name=priority_speaker,json=prioritySpeaker" json:"priority_speaker,omitempty"`
 	// True if the user is currently recording.
 	Recording *bool `protobuf:"varint,19,opt,name=recording" json:"recording,omitempty"`
-	// A list of temporary acces tokens to be respected when processing this request.
+	// A list of temporary access tokens to be respected when processing this request.
 	TemporaryAccessTokens []string `protobuf:"bytes,20,rep,name=temporary_access_tokens,json=temporaryAccessTokens" json:"temporary_access_tokens,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// A list of channels the user wants to start listening to.
+	ListeningChannelAdd []uint32 `protobuf:"varint,21,rep,name=listening_channel_add,json=listeningChannelAdd" json:"listening_channel_add,omitempty"`
+	// a list of channels the user does no longer want to listen to.
+	ListeningChannelRemove []uint32 `protobuf:"varint,22,rep,name=listening_channel_remove,json=listeningChannelRemove" json:"listening_channel_remove,omitempty"`
+	// A list of volume adjustments the user has applied to listeners
+	ListeningVolumeAdjustment []*UserState_VolumeAdjustment `protobuf:"bytes,23,rep,name=listening_volume_adjustment,json=listeningVolumeAdjustment" json:"listening_volume_adjustment,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *UserState) Reset() {
@@ -1312,6 +1371,27 @@ func (x *UserState) GetRecording() bool {
 func (x *UserState) GetTemporaryAccessTokens() []string {
 	if x != nil {
 		return x.TemporaryAccessTokens
+	}
+	return nil
+}
+
+func (x *UserState) GetListeningChannelAdd() []uint32 {
+	if x != nil {
+		return x.ListeningChannelAdd
+	}
+	return nil
+}
+
+func (x *UserState) GetListeningChannelRemove() []uint32 {
+	if x != nil {
+		return x.ListeningChannelRemove
+	}
+	return nil
+}
+
+func (x *UserState) GetListeningVolumeAdjustment() []*UserState_VolumeAdjustment {
+	if x != nil {
+		return x.ListeningVolumeAdjustment
 	}
 	return nil
 }
@@ -1765,14 +1845,20 @@ func (x *CryptSetup) GetServerNonce() []byte {
 	return nil
 }
 
+// Used to add or remove custom context menu item on client-side.
 type ContextActionModify struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The action name.
+	// The action identifier. Used later to initiate an action.
 	Action *string `protobuf:"bytes,1,req,name=action" json:"action,omitempty"`
 	// The display name of the action.
 	Text *string `protobuf:"bytes,2,opt,name=text" json:"text,omitempty"`
 	// Context bit flags defining where the action should be displayed.
-	Context       *uint32                        `protobuf:"varint,3,opt,name=context" json:"context,omitempty"`
+	// Flags can be OR-ed to combine different types.
+	Context *uint32 `protobuf:"varint,3,opt,name=context" json:"context,omitempty"`
+	// Choose either to add or to remove the context action.
+	// Note: This field only exists after Mumble 1.2.4-beta1 release.
+	//       The message will be recognized as Add regardless of this field
+	//       before said release.
 	Operation     *ContextActionModify_Operation `protobuf:"varint,4,opt,name=operation,enum=MumbleProto.ContextActionModify_Operation" json:"operation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2187,7 +2273,7 @@ type UserStats struct {
 	CeltVersions []int32 `protobuf:"varint,13,rep,name=celt_versions,json=celtVersions" json:"celt_versions,omitempty"`
 	// Client IP address.
 	Address []byte `protobuf:"bytes,14,opt,name=address" json:"address,omitempty"`
-	// Bandwith used by this client.
+	// Bandwidth used by this client.
 	Bandwidth *uint32 `protobuf:"varint,15,opt,name=bandwidth" json:"bandwidth,omitempty"`
 	// Connection duration.
 	Onlinesecs *uint32 `protobuf:"varint,16,opt,name=onlinesecs" json:"onlinesecs,omitempty"`
@@ -2196,8 +2282,10 @@ type UserStats struct {
 	// True if the user has a strong certificate.
 	StrongCertificate *bool `protobuf:"varint,18,opt,name=strong_certificate,json=strongCertificate,def=0" json:"strong_certificate,omitempty"`
 	Opus              *bool `protobuf:"varint,19,opt,name=opus,def=0" json:"opus,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Rolling packet statistics
+	RollingStats  *UserStats_RollingStats `protobuf:"bytes,20,opt,name=rolling_stats,json=rollingStats" json:"rolling_stats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 // Default values for UserStats fields.
@@ -2370,6 +2458,13 @@ func (x *UserStats) GetOpus() bool {
 	return Default_UserStats_Opus
 }
 
+func (x *UserStats) GetRollingStats() *UserStats_RollingStats {
+	if x != nil {
+		return x.RollingStats
+	}
+	return nil
+}
+
 // Used by the client to request binary data from the server. By default large
 // comments or textures are not sent within standard messages but instead the
 // hash is. If the client does not recognize the hash it may request the
@@ -2456,9 +2551,11 @@ type ServerConfig struct {
 	// Maximum image message length.
 	ImageMessageLength *uint32 `protobuf:"varint,5,opt,name=image_message_length,json=imageMessageLength" json:"image_message_length,omitempty"`
 	// The maximum number of users allowed on the server.
-	MaxUsers      *uint32 `protobuf:"varint,6,opt,name=max_users,json=maxUsers" json:"max_users,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MaxUsers *uint32 `protobuf:"varint,6,opt,name=max_users,json=maxUsers" json:"max_users,omitempty"`
+	// Whether using Mumble's recording feature is allowed on the server
+	RecordingAllowed *bool `protobuf:"varint,7,opt,name=recording_allowed,json=recordingAllowed" json:"recording_allowed,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ServerConfig) Reset() {
@@ -2533,12 +2630,22 @@ func (x *ServerConfig) GetMaxUsers() uint32 {
 	return 0
 }
 
+func (x *ServerConfig) GetRecordingAllowed() bool {
+	if x != nil && x.RecordingAllowed != nil {
+		return *x.RecordingAllowed
+	}
+	return false
+}
+
 // Sent by the server to inform the clients of suggested client configuration
 // specified by the server administrator.
 type SuggestConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Suggested client version.
-	Version *uint32 `protobuf:"varint,1,opt,name=version" json:"version,omitempty"`
+	// Suggested client version in the legacy format.
+	VersionV1 *uint32 `protobuf:"varint,1,opt,name=version_v1,json=versionV1" json:"version_v1,omitempty"`
+	// Suggested client version in the new format.
+	// Necessary since patch level may exceed 255. (See https://github.com/mumble-voip/mumble/issues/5827)
+	VersionV2 *uint64 `protobuf:"varint,4,opt,name=version_v2,json=versionV2" json:"version_v2,omitempty"`
 	// True if the administrator suggests positional audio to be used on this
 	// server.
 	Positional *bool `protobuf:"varint,2,opt,name=positional" json:"positional,omitempty"`
@@ -2578,9 +2685,16 @@ func (*SuggestConfig) Descriptor() ([]byte, []int) {
 	return file_Mumble_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *SuggestConfig) GetVersion() uint32 {
-	if x != nil && x.Version != nil {
-		return *x.Version
+func (x *SuggestConfig) GetVersionV1() uint32 {
+	if x != nil && x.VersionV1 != nil {
+		return *x.VersionV1
+	}
+	return 0
+}
+
+func (x *SuggestConfig) GetVersionV2() uint64 {
+	if x != nil && x.VersionV2 != nil {
+		return *x.VersionV2
 	}
 	return 0
 }
@@ -2597,6 +2711,132 @@ func (x *SuggestConfig) GetPushToTalk() bool {
 		return *x.PushToTalk
 	}
 	return false
+}
+
+// Used to send plugin messages between clients
+type PluginDataTransmission struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The session ID of the client this message was sent from
+	SenderSession *uint32 `protobuf:"varint,1,opt,name=senderSession" json:"senderSession,omitempty"`
+	// The session IDs of the clients that should receive this message
+	ReceiverSessions []uint32 `protobuf:"varint,2,rep,packed,name=receiverSessions" json:"receiverSessions,omitempty"`
+	// The data that is sent
+	Data []byte `protobuf:"bytes,3,opt,name=data" json:"data,omitempty"`
+	// The ID of the sent data. This will be used by plugins to check whether they will
+	// process it or not
+	DataID        *string `protobuf:"bytes,4,opt,name=dataID" json:"dataID,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginDataTransmission) Reset() {
+	*x = PluginDataTransmission{}
+	mi := &file_Mumble_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginDataTransmission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginDataTransmission) ProtoMessage() {}
+
+func (x *PluginDataTransmission) ProtoReflect() protoreflect.Message {
+	mi := &file_Mumble_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginDataTransmission.ProtoReflect.Descriptor instead.
+func (*PluginDataTransmission) Descriptor() ([]byte, []int) {
+	return file_Mumble_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PluginDataTransmission) GetSenderSession() uint32 {
+	if x != nil && x.SenderSession != nil {
+		return *x.SenderSession
+	}
+	return 0
+}
+
+func (x *PluginDataTransmission) GetReceiverSessions() []uint32 {
+	if x != nil {
+		return x.ReceiverSessions
+	}
+	return nil
+}
+
+func (x *PluginDataTransmission) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *PluginDataTransmission) GetDataID() string {
+	if x != nil && x.DataID != nil {
+		return *x.DataID
+	}
+	return ""
+}
+
+type UserState_VolumeAdjustment struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ListeningChannel *uint32                `protobuf:"varint,1,opt,name=listening_channel,json=listeningChannel" json:"listening_channel,omitempty"`
+	VolumeAdjustment *float32               `protobuf:"fixed32,2,opt,name=volume_adjustment,json=volumeAdjustment" json:"volume_adjustment,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UserState_VolumeAdjustment) Reset() {
+	*x = UserState_VolumeAdjustment{}
+	mi := &file_Mumble_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserState_VolumeAdjustment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserState_VolumeAdjustment) ProtoMessage() {}
+
+func (x *UserState_VolumeAdjustment) ProtoReflect() protoreflect.Message {
+	mi := &file_Mumble_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserState_VolumeAdjustment.ProtoReflect.Descriptor instead.
+func (*UserState_VolumeAdjustment) Descriptor() ([]byte, []int) {
+	return file_Mumble_proto_rawDescGZIP(), []int{9, 0}
+}
+
+func (x *UserState_VolumeAdjustment) GetListeningChannel() uint32 {
+	if x != nil && x.ListeningChannel != nil {
+		return *x.ListeningChannel
+	}
+	return 0
+}
+
+func (x *UserState_VolumeAdjustment) GetVolumeAdjustment() float32 {
+	if x != nil && x.VolumeAdjustment != nil {
+		return *x.VolumeAdjustment
+	}
+	return 0
 }
 
 type BanList_BanEntry struct {
@@ -2621,7 +2861,7 @@ type BanList_BanEntry struct {
 
 func (x *BanList_BanEntry) Reset() {
 	*x = BanList_BanEntry{}
-	mi := &file_Mumble_proto_msgTypes[26]
+	mi := &file_Mumble_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2633,7 +2873,7 @@ func (x *BanList_BanEntry) String() string {
 func (*BanList_BanEntry) ProtoMessage() {}
 
 func (x *BanList_BanEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[26]
+	mi := &file_Mumble_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2728,7 +2968,7 @@ const (
 
 func (x *ACL_ChanGroup) Reset() {
 	*x = ACL_ChanGroup{}
-	mi := &file_Mumble_proto_msgTypes[27]
+	mi := &file_Mumble_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2740,7 +2980,7 @@ func (x *ACL_ChanGroup) String() string {
 func (*ACL_ChanGroup) ProtoMessage() {}
 
 func (x *ACL_ChanGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[27]
+	mi := &file_Mumble_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +3074,7 @@ const (
 
 func (x *ACL_ChanACL) Reset() {
 	*x = ACL_ChanACL{}
-	mi := &file_Mumble_proto_msgTypes[28]
+	mi := &file_Mumble_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2846,7 +3086,7 @@ func (x *ACL_ChanACL) String() string {
 func (*ACL_ChanACL) ProtoMessage() {}
 
 func (x *ACL_ChanACL) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[28]
+	mi := &file_Mumble_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2925,7 +3165,7 @@ type UserList_User struct {
 
 func (x *UserList_User) Reset() {
 	*x = UserList_User{}
-	mi := &file_Mumble_proto_msgTypes[29]
+	mi := &file_Mumble_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2937,7 +3177,7 @@ func (x *UserList_User) String() string {
 func (*UserList_User) ProtoMessage() {}
 
 func (x *UserList_User) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[29]
+	mi := &file_Mumble_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3006,7 +3246,7 @@ const (
 
 func (x *VoiceTarget_Target) Reset() {
 	*x = VoiceTarget_Target{}
-	mi := &file_Mumble_proto_msgTypes[30]
+	mi := &file_Mumble_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3018,7 +3258,7 @@ func (x *VoiceTarget_Target) String() string {
 func (*VoiceTarget_Target) ProtoMessage() {}
 
 func (x *VoiceTarget_Target) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[30]
+	mi := &file_Mumble_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3085,7 +3325,7 @@ type UserStats_Stats struct {
 
 func (x *UserStats_Stats) Reset() {
 	*x = UserStats_Stats{}
-	mi := &file_Mumble_proto_msgTypes[31]
+	mi := &file_Mumble_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3097,7 +3337,7 @@ func (x *UserStats_Stats) String() string {
 func (*UserStats_Stats) ProtoMessage() {}
 
 func (x *UserStats_Stats) ProtoReflect() protoreflect.Message {
-	mi := &file_Mumble_proto_msgTypes[31]
+	mi := &file_Mumble_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3141,25 +3381,93 @@ func (x *UserStats_Stats) GetResync() uint32 {
 	return 0
 }
 
+type UserStats_RollingStats struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Rolling packet statistics time window as defined on the server.
+	TimeWindow *uint32 `protobuf:"varint,1,opt,name=time_window,json=timeWindow" json:"time_window,omitempty"`
+	// Rolling packet statistics for packets received from the client.
+	FromClient *UserStats_Stats `protobuf:"bytes,2,opt,name=from_client,json=fromClient" json:"from_client,omitempty"`
+	// Rolling packet statistics for packets sent by the server.
+	FromServer    *UserStats_Stats `protobuf:"bytes,3,opt,name=from_server,json=fromServer" json:"from_server,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserStats_RollingStats) Reset() {
+	*x = UserStats_RollingStats{}
+	mi := &file_Mumble_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserStats_RollingStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserStats_RollingStats) ProtoMessage() {}
+
+func (x *UserStats_RollingStats) ProtoReflect() protoreflect.Message {
+	mi := &file_Mumble_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserStats_RollingStats.ProtoReflect.Descriptor instead.
+func (*UserStats_RollingStats) Descriptor() ([]byte, []int) {
+	return file_Mumble_proto_rawDescGZIP(), []int{22, 1}
+}
+
+func (x *UserStats_RollingStats) GetTimeWindow() uint32 {
+	if x != nil && x.TimeWindow != nil {
+		return *x.TimeWindow
+	}
+	return 0
+}
+
+func (x *UserStats_RollingStats) GetFromClient() *UserStats_Stats {
+	if x != nil {
+		return x.FromClient
+	}
+	return nil
+}
+
+func (x *UserStats_RollingStats) GetFromServer() *UserStats_Stats {
+	if x != nil {
+		return x.FromServer
+	}
+	return nil
+}
+
 var File_Mumble_proto protoreflect.FileDescriptor
 
 const file_Mumble_proto_rawDesc = "" +
 	"\n" +
-	"\fMumble.proto\x12\vMumbleProto\"l\n" +
-	"\aVersion\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\rR\aversion\x12\x18\n" +
+	"\fMumble.proto\x12\vMumbleProto\"\x90\x01\n" +
+	"\aVersion\x12\x1d\n" +
+	"\n" +
+	"version_v1\x18\x01 \x01(\rR\tversionV1\x12\x1d\n" +
+	"\n" +
+	"version_v2\x18\x05 \x01(\x04R\tversionV2\x12\x18\n" +
 	"\arelease\x18\x02 \x01(\tR\arelease\x12\x0e\n" +
 	"\x02os\x18\x03 \x01(\tR\x02os\x12\x1d\n" +
 	"\n" +
 	"os_version\x18\x04 \x01(\tR\tosVersion\"#\n" +
 	"\tUDPTunnel\x12\x16\n" +
-	"\x06packet\x18\x01 \x02(\fR\x06packet\"\x9e\x01\n" +
+	"\x06packet\x18\x01 \x02(\fR\x06packet\"\xc2\x01\n" +
 	"\fAuthenticate\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x16\n" +
 	"\x06tokens\x18\x03 \x03(\tR\x06tokens\x12#\n" +
 	"\rcelt_versions\x18\x04 \x03(\x05R\fceltVersions\x12\x19\n" +
-	"\x04opus\x18\x05 \x01(\b:\x05falseR\x04opus\"\xc2\x02\n" +
+	"\x04opus\x18\x05 \x01(\b:\x05falseR\x04opus\x12\"\n" +
+	"\vclient_type\x18\x06 \x01(\x05:\x010R\n" +
+	"clientType\"\xc2\x02\n" +
 	"\x04Ping\x12\x1c\n" +
 	"\ttimestamp\x18\x01 \x01(\x04R\ttimestamp\x12\x12\n" +
 	"\x04good\x18\x02 \x01(\rR\x04good\x12\x12\n" +
@@ -3178,10 +3486,10 @@ const file_Mumble_proto_rawDesc = "" +
 	" \x01(\x02R\n" +
 	"tcpPingAvg\x12 \n" +
 	"\ftcp_ping_var\x18\v \x01(\x02R\n" +
-	"tcpPingVar\"\x85\x02\n" +
+	"tcpPingVar\"\x9b\x02\n" +
 	"\x06Reject\x122\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1e.MumbleProto.Reject.RejectTypeR\x04type\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xae\x01\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xc4\x01\n" +
 	"\n" +
 	"RejectType\x12\b\n" +
 	"\x04None\x10\x00\x12\x10\n" +
@@ -3193,7 +3501,8 @@ const file_Mumble_proto_rawDesc = "" +
 	"\n" +
 	"ServerFull\x10\x06\x12\x11\n" +
 	"\rNoCertificate\x10\a\x12\x15\n" +
-	"\x11AuthenticatorFail\x10\b\"\x90\x01\n" +
+	"\x11AuthenticatorFail\x10\b\x12\x14\n" +
+	"\x10NoNewConnections\x10\t\"\x90\x01\n" +
 	"\n" +
 	"ServerSync\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12#\n" +
@@ -3218,13 +3527,15 @@ const file_Mumble_proto_rawDesc = "" +
 	" \x01(\fR\x0fdescriptionHash\x12\x1b\n" +
 	"\tmax_users\x18\v \x01(\rR\bmaxUsers\x12.\n" +
 	"\x13is_enter_restricted\x18\f \x01(\bR\x11isEnterRestricted\x12\x1b\n" +
-	"\tcan_enter\x18\r \x01(\bR\bcanEnter\"f\n" +
+	"\tcan_enter\x18\r \x01(\bR\bcanEnter\"\xa6\x01\n" +
 	"\n" +
 	"UserRemove\x12\x18\n" +
 	"\asession\x18\x01 \x02(\rR\asession\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\rR\x05actor\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x10\n" +
-	"\x03ban\x18\x04 \x01(\bR\x03ban\"\xe4\x04\n" +
+	"\x03ban\x18\x04 \x01(\bR\x03ban\x12'\n" +
+	"\x0fban_certificate\x18\x05 \x01(\bR\x0ebanCertificate\x12\x15\n" +
+	"\x06ban_ip\x18\x06 \x01(\bR\x05banIp\"\xa9\a\n" +
 	"\tUserState\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\rR\x05actor\x12\x12\n" +
@@ -3247,7 +3558,13 @@ const file_Mumble_proto_rawDesc = "" +
 	"\ftexture_hash\x18\x11 \x01(\fR\vtextureHash\x12)\n" +
 	"\x10priority_speaker\x18\x12 \x01(\bR\x0fprioritySpeaker\x12\x1c\n" +
 	"\trecording\x18\x13 \x01(\bR\trecording\x126\n" +
-	"\x17temporary_access_tokens\x18\x14 \x03(\tR\x15temporaryAccessTokens\"\x86\x02\n" +
+	"\x17temporary_access_tokens\x18\x14 \x03(\tR\x15temporaryAccessTokens\x122\n" +
+	"\x15listening_channel_add\x18\x15 \x03(\rR\x13listeningChannelAdd\x128\n" +
+	"\x18listening_channel_remove\x18\x16 \x03(\rR\x16listeningChannelRemove\x12g\n" +
+	"\x1blistening_volume_adjustment\x18\x17 \x03(\v2'.MumbleProto.UserState.VolumeAdjustmentR\x19listeningVolumeAdjustment\x1al\n" +
+	"\x10VolumeAdjustment\x12+\n" +
+	"\x11listening_channel\x18\x01 \x01(\rR\x10listeningChannel\x12+\n" +
+	"\x11volume_adjustment\x18\x02 \x01(\x02R\x10volumeAdjustment\"\x86\x02\n" +
 	"\aBanList\x121\n" +
 	"\x04bans\x18\x01 \x03(\v2\x1d.MumbleProto.BanList.BanEntryR\x04bans\x12\x1b\n" +
 	"\x05query\x18\x02 \x01(\b:\x05falseR\x05query\x1a\xaa\x01\n" +
@@ -3265,7 +3582,7 @@ const file_Mumble_proto_rawDesc = "" +
 	"\n" +
 	"channel_id\x18\x03 \x03(\rR\tchannelId\x12\x17\n" +
 	"\atree_id\x18\x04 \x03(\rR\x06treeId\x12\x18\n" +
-	"\amessage\x18\x05 \x02(\tR\amessage\"\xaa\x03\n" +
+	"\amessage\x18\x05 \x02(\tR\amessage\"\xdb\x03\n" +
 	"\x10PermissionDenied\x12\x1e\n" +
 	"\n" +
 	"permission\x18\x01 \x01(\rR\n" +
@@ -3275,7 +3592,7 @@ const file_Mumble_proto_rawDesc = "" +
 	"\asession\x18\x03 \x01(\rR\asession\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12:\n" +
 	"\x04type\x18\x05 \x01(\x0e2&.MumbleProto.PermissionDenied.DenyTypeR\x04type\x12\x12\n" +
-	"\x04name\x18\x06 \x01(\tR\x04name\"\xd4\x01\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\"\x85\x02\n" +
 	"\bDenyType\x12\b\n" +
 	"\x04Text\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -3290,7 +3607,9 @@ const file_Mumble_proto_rawDesc = "" +
 	"\vChannelFull\x10\t\x12\x10\n" +
 	"\fNestingLimit\x10\n" +
 	"\x12\x15\n" +
-	"\x11ChannelCountLimit\x10\v\"\x84\x05\n" +
+	"\x11ChannelCountLimit\x10\v\x12\x18\n" +
+	"\x14ChannelListenerLimit\x10\f\x12\x15\n" +
+	"\x11UserListenerLimit\x10\r\"\x84\x05\n" +
 	"\x03ACL\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x02(\rR\tchannelId\x12'\n" +
@@ -3370,7 +3689,7 @@ const file_Mumble_proto_rawDesc = "" +
 	"\x05alpha\x18\x01 \x02(\x05R\x05alpha\x12\x12\n" +
 	"\x04beta\x18\x02 \x02(\x05R\x04beta\x12'\n" +
 	"\fprefer_alpha\x18\x03 \x02(\b:\x04trueR\vpreferAlpha\x12\x19\n" +
-	"\x04opus\x18\x04 \x01(\b:\x05falseR\x04opus\"\xae\x06\n" +
+	"\x04opus\x18\x04 \x01(\b:\x05falseR\x04opus\"\xa8\b\n" +
 	"\tUserStats\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12$\n" +
 	"\n" +
@@ -3402,16 +3721,24 @@ const file_Mumble_proto_rawDesc = "" +
 	"onlinesecs\x12\x1a\n" +
 	"\bidlesecs\x18\x11 \x01(\rR\bidlesecs\x124\n" +
 	"\x12strong_certificate\x18\x12 \x01(\b:\x05falseR\x11strongCertificate\x12\x19\n" +
-	"\x04opus\x18\x13 \x01(\b:\x05falseR\x04opus\x1a[\n" +
+	"\x04opus\x18\x13 \x01(\b:\x05falseR\x04opus\x12H\n" +
+	"\rrolling_stats\x18\x14 \x01(\v2#.MumbleProto.UserStats.RollingStatsR\frollingStats\x1a[\n" +
 	"\x05Stats\x12\x12\n" +
 	"\x04good\x18\x01 \x01(\rR\x04good\x12\x12\n" +
 	"\x04late\x18\x02 \x01(\rR\x04late\x12\x12\n" +
 	"\x04lost\x18\x03 \x01(\rR\x04lost\x12\x16\n" +
-	"\x06resync\x18\x04 \x01(\rR\x06resync\"\x90\x01\n" +
+	"\x06resync\x18\x04 \x01(\rR\x06resync\x1a\xad\x01\n" +
+	"\fRollingStats\x12\x1f\n" +
+	"\vtime_window\x18\x01 \x01(\rR\n" +
+	"timeWindow\x12=\n" +
+	"\vfrom_client\x18\x02 \x01(\v2\x1c.MumbleProto.UserStats.StatsR\n" +
+	"fromClient\x12=\n" +
+	"\vfrom_server\x18\x03 \x01(\v2\x1c.MumbleProto.UserStats.StatsR\n" +
+	"fromServer\"\x90\x01\n" +
 	"\vRequestBlob\x12'\n" +
 	"\x0fsession_texture\x18\x01 \x03(\rR\x0esessionTexture\x12'\n" +
 	"\x0fsession_comment\x18\x02 \x03(\rR\x0esessionComment\x12/\n" +
-	"\x13channel_description\x18\x03 \x03(\rR\x12channelDescription\"\xeb\x01\n" +
+	"\x13channel_description\x18\x03 \x03(\rR\x12channelDescription\"\x98\x02\n" +
 	"\fServerConfig\x12#\n" +
 	"\rmax_bandwidth\x18\x01 \x01(\rR\fmaxBandwidth\x12!\n" +
 	"\fwelcome_text\x18\x02 \x01(\tR\vwelcomeText\x12\x1d\n" +
@@ -3419,14 +3746,23 @@ const file_Mumble_proto_rawDesc = "" +
 	"allow_html\x18\x03 \x01(\bR\tallowHtml\x12%\n" +
 	"\x0emessage_length\x18\x04 \x01(\rR\rmessageLength\x120\n" +
 	"\x14image_message_length\x18\x05 \x01(\rR\x12imageMessageLength\x12\x1b\n" +
-	"\tmax_users\x18\x06 \x01(\rR\bmaxUsers\"k\n" +
-	"\rSuggestConfig\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\rR\aversion\x12\x1e\n" +
+	"\tmax_users\x18\x06 \x01(\rR\bmaxUsers\x12+\n" +
+	"\x11recording_allowed\x18\a \x01(\bR\x10recordingAllowed\"\x8f\x01\n" +
+	"\rSuggestConfig\x12\x1d\n" +
+	"\n" +
+	"version_v1\x18\x01 \x01(\rR\tversionV1\x12\x1d\n" +
+	"\n" +
+	"version_v2\x18\x04 \x01(\x04R\tversionV2\x12\x1e\n" +
 	"\n" +
 	"positional\x18\x02 \x01(\bR\n" +
 	"positional\x12 \n" +
 	"\fpush_to_talk\x18\x03 \x01(\bR\n" +
-	"pushToTalkB\x02H\x01"
+	"pushToTalk\"\x9a\x01\n" +
+	"\x16PluginDataTransmission\x12$\n" +
+	"\rsenderSession\x18\x01 \x01(\rR\rsenderSession\x12.\n" +
+	"\x10receiverSessions\x18\x02 \x03(\rB\x02\x10\x01R\x10receiverSessions\x12\x12\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data\x12\x16\n" +
+	"\x06dataID\x18\x04 \x01(\tR\x06dataIDB\x02H\x01"
 
 var (
 	file_Mumble_proto_rawDescOnce sync.Once
@@ -3441,7 +3777,7 @@ func file_Mumble_proto_rawDescGZIP() []byte {
 }
 
 var file_Mumble_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_Mumble_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_Mumble_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_Mumble_proto_goTypes = []any{
 	(Reject_RejectType)(0),             // 0: MumbleProto.Reject.RejectType
 	(PermissionDenied_DenyType)(0),     // 1: MumbleProto.PermissionDenied.DenyType
@@ -3473,30 +3809,37 @@ var file_Mumble_proto_goTypes = []any{
 	(*RequestBlob)(nil),                // 27: MumbleProto.RequestBlob
 	(*ServerConfig)(nil),               // 28: MumbleProto.ServerConfig
 	(*SuggestConfig)(nil),              // 29: MumbleProto.SuggestConfig
-	(*BanList_BanEntry)(nil),           // 30: MumbleProto.BanList.BanEntry
-	(*ACL_ChanGroup)(nil),              // 31: MumbleProto.ACL.ChanGroup
-	(*ACL_ChanACL)(nil),                // 32: MumbleProto.ACL.ChanACL
-	(*UserList_User)(nil),              // 33: MumbleProto.UserList.User
-	(*VoiceTarget_Target)(nil),         // 34: MumbleProto.VoiceTarget.Target
-	(*UserStats_Stats)(nil),            // 35: MumbleProto.UserStats.Stats
+	(*PluginDataTransmission)(nil),     // 30: MumbleProto.PluginDataTransmission
+	(*UserState_VolumeAdjustment)(nil), // 31: MumbleProto.UserState.VolumeAdjustment
+	(*BanList_BanEntry)(nil),           // 32: MumbleProto.BanList.BanEntry
+	(*ACL_ChanGroup)(nil),              // 33: MumbleProto.ACL.ChanGroup
+	(*ACL_ChanACL)(nil),                // 34: MumbleProto.ACL.ChanACL
+	(*UserList_User)(nil),              // 35: MumbleProto.UserList.User
+	(*VoiceTarget_Target)(nil),         // 36: MumbleProto.VoiceTarget.Target
+	(*UserStats_Stats)(nil),            // 37: MumbleProto.UserStats.Stats
+	(*UserStats_RollingStats)(nil),     // 38: MumbleProto.UserStats.RollingStats
 }
 var file_Mumble_proto_depIdxs = []int32{
 	0,  // 0: MumbleProto.Reject.type:type_name -> MumbleProto.Reject.RejectType
-	30, // 1: MumbleProto.BanList.bans:type_name -> MumbleProto.BanList.BanEntry
-	1,  // 2: MumbleProto.PermissionDenied.type:type_name -> MumbleProto.PermissionDenied.DenyType
-	31, // 3: MumbleProto.ACL.groups:type_name -> MumbleProto.ACL.ChanGroup
-	32, // 4: MumbleProto.ACL.acls:type_name -> MumbleProto.ACL.ChanACL
-	3,  // 5: MumbleProto.ContextActionModify.operation:type_name -> MumbleProto.ContextActionModify.Operation
-	33, // 6: MumbleProto.UserList.users:type_name -> MumbleProto.UserList.User
-	34, // 7: MumbleProto.VoiceTarget.targets:type_name -> MumbleProto.VoiceTarget.Target
-	35, // 8: MumbleProto.UserStats.from_client:type_name -> MumbleProto.UserStats.Stats
-	35, // 9: MumbleProto.UserStats.from_server:type_name -> MumbleProto.UserStats.Stats
-	4,  // 10: MumbleProto.UserStats.version:type_name -> MumbleProto.Version
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	31, // 1: MumbleProto.UserState.listening_volume_adjustment:type_name -> MumbleProto.UserState.VolumeAdjustment
+	32, // 2: MumbleProto.BanList.bans:type_name -> MumbleProto.BanList.BanEntry
+	1,  // 3: MumbleProto.PermissionDenied.type:type_name -> MumbleProto.PermissionDenied.DenyType
+	33, // 4: MumbleProto.ACL.groups:type_name -> MumbleProto.ACL.ChanGroup
+	34, // 5: MumbleProto.ACL.acls:type_name -> MumbleProto.ACL.ChanACL
+	3,  // 6: MumbleProto.ContextActionModify.operation:type_name -> MumbleProto.ContextActionModify.Operation
+	35, // 7: MumbleProto.UserList.users:type_name -> MumbleProto.UserList.User
+	36, // 8: MumbleProto.VoiceTarget.targets:type_name -> MumbleProto.VoiceTarget.Target
+	37, // 9: MumbleProto.UserStats.from_client:type_name -> MumbleProto.UserStats.Stats
+	37, // 10: MumbleProto.UserStats.from_server:type_name -> MumbleProto.UserStats.Stats
+	4,  // 11: MumbleProto.UserStats.version:type_name -> MumbleProto.Version
+	38, // 12: MumbleProto.UserStats.rolling_stats:type_name -> MumbleProto.UserStats.RollingStats
+	37, // 13: MumbleProto.UserStats.RollingStats.from_client:type_name -> MumbleProto.UserStats.Stats
+	37, // 14: MumbleProto.UserStats.RollingStats.from_server:type_name -> MumbleProto.UserStats.Stats
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_Mumble_proto_init() }
@@ -3510,7 +3853,7 @@ func file_Mumble_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_Mumble_proto_rawDesc), len(file_Mumble_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   32,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

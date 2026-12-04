@@ -106,7 +106,7 @@ func startVoiceServer(t *testing.T, initial *MumbleProto.UserState) (addr string
 		initial.Name = proto.String("Tester")
 		initial.ChannelId = proto.Uint32(0)
 		for _, m := range []proto.Message{
-			&MumbleProto.Version{Version: proto.Uint32(1<<16 | 4<<8)},
+			&MumbleProto.Version{VersionV1: proto.Uint32(1<<16 | 4<<8)},
 			&MumbleProto.CodecVersion{Alpha: proto.Int32(0), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)},
 			&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
 			initial,

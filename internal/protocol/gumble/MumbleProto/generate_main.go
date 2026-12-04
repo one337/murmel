@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	protoURL     = "https://raw.githubusercontent.com/mumble-voip/mumble/5a4f5297a37968b941a6ebee12b2778eb998b661/src/Mumble.proto"
+	protoURL     = "https://raw.githubusercontent.com/mumble-voip/mumble/854c0d86b793a45716a77f8bd1f0b2e952e31220/src/Mumble.proto"
 	protocGenGo  = "google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12"
 	importPath   = "github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 	pluginBinDir = "protoc-gen-go.bin"
