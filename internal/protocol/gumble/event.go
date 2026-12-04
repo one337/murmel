@@ -92,6 +92,8 @@ const (
 	UserChangePrioritySpeaker
 	UserChangeRecording
 	UserChangeStats
+	// UserChangeListening: the channels the user listens to changed.
+	UserChangeListening
 )
 
 // Has returns true if the UserChangeType has changeType part of its bitmask.

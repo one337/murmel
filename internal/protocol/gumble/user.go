@@ -1,6 +1,9 @@
 package gumble
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 	"google.golang.org/protobuf/proto"
 )
@@ -47,8 +50,22 @@ type User struct {
 	// The user's stats. Contains nil if the stats have not yet been requested.
 	Stats *UserStats
 
+	// The channels the user listens to without being in them, by ID.
+	listening map[uint32]*Channel
+
 	client  *Client
 	decoder AudioDecoder
+}
+
+// ListeningChannels returns the channels the user listens to without being
+// in them (channel listeners, servers since Mumble 1.4), ordered by ID.
+func (u *User) ListeningChannels() []*Channel {
+	channels := make([]*Channel, 0, len(u.listening))
+	for _, c := range u.listening {
+		channels = append(channels, c)
+	}
+	slices.SortFunc(channels, func(a, b *Channel) int { return cmp.Compare(a.ID, b.ID) })
+	return channels
 }
 
 // SetTexture sets the user's texture.

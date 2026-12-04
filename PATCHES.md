@@ -640,3 +640,20 @@ the client already used.
 **Upstream**: layeh/gumble `gumble/MumbleProto/Mumble.pb.go`,
 `generate_main.go`, `gumble/client.go`, `gumble/handlers.go`,
 `gumble/event.go`.
+
+## P37 — Keep track of who listens to which channel
+
+**What**: `User.ListeningChannels` returns the channels a user listens to
+without being in them (channel listeners). `handleUserState` applies
+`listening_channel_add` and `listening_channel_remove` and reports a change
+as the new `UserChangeListening`; a channel the client does not know is
+skipped on its own, the rest of the message still applies.
+`handleChannelRemove` drops the removed channel from every user.
+`listening_test.go` covers each case; `testdata/fuzz/FuzzHandleMessages`
+keeps a message that listens to an unknown channel.
+
+**Why**: Servers since Mumble 1.4 tell every client who listens to a
+channel; the application shows it.
+
+**Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`
+(`handleUserState`, `handleChannelRemove`), `gumble/event.go`.

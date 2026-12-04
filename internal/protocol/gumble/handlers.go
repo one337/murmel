@@ -333,6 +333,11 @@ func (c *Client) handleChannelRemove(buffer []byte) error {
 		for _, link := range channel.Links {
 			delete(link.Links, channelID)
 		}
+		// The server ends listening to a channel before removing it; a
+		// channel that goes without that is not listened to any longer.
+		for _, user := range c.Users {
+			delete(user.listening, channelID)
+		}
 		return nil
 	}(); err != nil {
 		return err
@@ -661,6 +666,27 @@ func (c *Client) handleUserState(buffer []byte) error {
 				event.Type |= UserChangeRecording
 			}
 			user.Recording = *packet.Recording
+		}
+		// A channel the client does not know is skipped on its own, as the
+		// official client does: the rest of the message still applies.
+		for _, id := range packet.ListeningChannelAdd {
+			channel := c.Channels[id]
+			if channel == nil {
+				continue
+			}
+			if _, ok := user.listening[id]; !ok {
+				if user.listening == nil {
+					user.listening = make(map[uint32]*Channel)
+				}
+				user.listening[id] = channel
+				event.Type |= UserChangeListening
+			}
+		}
+		for _, id := range packet.ListeningChannelRemove {
+			if _, ok := user.listening[id]; ok {
+				delete(user.listening, id)
+				event.Type |= UserChangeListening
+			}
 		}
 		return nil
 	}(); err != nil {
