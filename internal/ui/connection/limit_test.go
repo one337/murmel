@@ -71,7 +71,9 @@ func TestReconnectStaysBelowTheServerBan(t *testing.T) {
 				open(false)
 			case r <= 2: // the network comes back while waiting
 				now = now.Add(time.Duration(rng.IntN(int(next.Sub(now)) + 1)))
-				next = plan.soon(now)
+				if when, ok := plan.networkBack(now, next); ok {
+					next = when
+				}
 				continue
 			default:
 				now = next
@@ -87,5 +89,40 @@ func TestReconnectStaysBelowTheServerBan(t *testing.T) {
 		if auto < 100 {
 			t.Fatalf("seed %d: only %d automatic connections simulated", seed, auto)
 		}
+	}
+}
+
+// When the network comes back, the waiting attempt starts at once, or as
+// soon as the server's connection limit allows; a wait that ends sooner
+// anyway stays. Simulated time.
+func TestNetworkBackTriesAtOnce(t *testing.T) {
+	full := func() *connLimit {
+		var l connLimit
+		for i := range autoConnLimit {
+			l.add("a:1", limitT0.Add(time.Duration(i)*time.Second))
+		}
+		return &l
+	}
+	free := limitT0.Add(autoConnWindow + autoConnMargin) // the first of the full limit leaves
+	now := limitT0.Add(30 * time.Second)
+	for _, tc := range []struct {
+		name   string
+		limit  *connLimit
+		next   time.Time
+		want   time.Time
+		sooner bool
+	}{
+		{"long wait", &connLimit{}, now.Add(60 * time.Second), now, true},
+		{"wait ends now", &connLimit{}, now, now, false},
+		{"limit reached", full(), now.Add(10 * time.Minute), free, true},
+		{"limit later than the wait", full(), free.Add(-time.Second), free, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := &reconnectPlan{addr: "a:1", limit: tc.limit}
+			when, sooner := plan.networkBack(now, tc.next)
+			if sooner != tc.sooner || (sooner && !when.Equal(tc.want)) {
+				t.Errorf("networkBack = %v, %v; want %v, %v", when.Sub(limitT0), sooner, tc.want.Sub(limitT0), tc.sooner)
+			}
+		})
 	}
 }

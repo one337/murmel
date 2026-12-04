@@ -1,10 +1,13 @@
 package connection
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 
 	"google.golang.org/protobuf/proto"
 
@@ -524,4 +527,118 @@ func TestGTKReconnectCanBeStopped(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fakeNetwork stands in for the system's network monitor. Main loop only.
+type fakeNetwork struct {
+	handlers map[coreglib.SignalHandle]func(bool)
+	last     coreglib.SignalHandle
+}
+
+func (n *fakeNetwork) ConnectNetworkChanged(f func(networkAvailable bool)) coreglib.SignalHandle {
+	if n.handlers == nil {
+		n.handlers = make(map[coreglib.SignalHandle]func(bool))
+	}
+	n.last++
+	n.handlers[n.last] = f
+	return n.last
+}
+
+func (n *fakeNetwork) HandlerDisconnect(h coreglib.SignalHandle) { delete(n.handlers, h) }
+
+// change reports a network change on the main loop, as GIO does.
+func (n *fakeNetwork) change(available bool) {
+	onMain(func() {
+		for _, f := range n.handlers {
+			f(available)
+		}
+	})
+}
+
+// When the network comes back, a reconnect that waits starts its attempt
+// at once instead of after its wait; changes without a network, and any
+// change while connected, start nothing.
+func TestGTKNetworkBackTriesAtOnce(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.slow()
+	var net fakeNetwork
+	onMain(func() { s.ctrl.WatchNetwork(&net) })
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	s.waitConnected(t)
+	net.change(true)
+	m.noMoreConnections(t, 300*time.Millisecond)
+
+	c1.drop()
+	waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
+	net.change(false)
+	m.noMoreConnections(t, 300*time.Millisecond)
+	back := time.Now()
+	net.change(true)
+	m.next(t).waitSynced(t)
+	if d := time.Since(back); d > 5*time.Second {
+		t.Errorf("connected %v after the network came back", d)
+	}
+	s.waitConnected(t)
+	if n := log.freshStarts(); n != 1 {
+		t.Errorf("%d fresh connections, want 1 (the attempt belongs to the reconnect)", n)
+	}
+	if f := log.failures(); len(f) != 0 {
+		t.Errorf("the user was told of failed attempts: %+v", f)
+	}
+}
+
+// The network coming back does not start an attempt the server's
+// connection limit forbids: the attempt moves to when the limit allows.
+func TestGTKNetworkBackKeepsTheLimit(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.slow()
+	var net fakeNetwork
+	onMain(func() { s.ctrl.WatchNetwork(&net) })
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	var full time.Time
+	onMain(func() {
+		now := time.Now()
+		for range autoConnLimit - 1 { // with the first connection: the limit
+			s.ctrl.limit.add(m.addr(), now)
+		}
+		full = s.ctrl.limit.notBefore(m.addr(), now)
+	})
+	c1.drop()
+	waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
+	net.change(true)
+	waitUntil(t, "the earlier wait", func() bool { return len(log.waited()) == 2 })
+	next := log.waited()[1].Next
+	if next.Before(full) || next.After(full.Add(5*time.Second)) {
+		t.Errorf("the attempt waits until %v, the limit allows it at %v", next, full)
+	}
+	m.noMoreConnections(t, 300*time.Millisecond)
+}
+
+// The controller lets go of the network monitor when its context ends.
+func TestGTKNetworkWatchEndsWithTheContext(t *testing.T) {
+	needGTK(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := &Controller{appCtx: ctx}
+	var net fakeNetwork
+	onMain(func() { c.WatchNetwork(&net) })
+	var watched int
+	onMain(func() { watched = len(net.handlers) })
+	if watched != 1 {
+		t.Fatalf("%d handlers on the monitor, want 1", watched)
+	}
+	cancel()
+	waitUntil(t, "the handler to go", func() bool {
+		var n int
+		onMain(func() { n = len(net.handlers) })
+		return n == 0
+	})
 }

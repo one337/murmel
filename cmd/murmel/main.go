@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+
 	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
@@ -59,6 +61,9 @@ func main() {
 
 		ctrl := connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
+		if monitor := gio.NetworkMonitorGetDefault(); monitor != nil {
+			ctrl.WatchNetwork(monitor)
+		}
 
 		tree := channeltree.NewTree(ctx, b, win)
 		win.Sidebar().Set(tree.Root())

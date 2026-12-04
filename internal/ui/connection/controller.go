@@ -15,6 +15,7 @@ import (
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
@@ -937,6 +938,7 @@ type reconnectWait struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	p      *dialParams // the next attempt's parameters
+	when   time.Time   // when the next attempt starts
 }
 
 // stopWaitLocked ends the wait for the next reconnect attempt, if one
@@ -954,7 +956,7 @@ func (c *Controller) scheduleReconnect(p *dialParams, when time.Time) {
 	c.mu.Lock()
 	c.stopWaitLocked()
 	ctx, cancel := context.WithCancel(c.appCtx)
-	w := &reconnectWait{ctx: ctx, cancel: cancel, p: p}
+	w := &reconnectWait{ctx: ctx, cancel: cancel, p: p, when: when}
 	c.wait = w
 	plan := c.chain
 	c.mu.Unlock()
@@ -990,6 +992,44 @@ func (c *Controller) reconnectAttempt(w *reconnectWait, plan *reconnectPlan) {
 	c.mu.Unlock()
 	c.appBus.Emit(bus.ConnectionStarting{Reconnect: true})
 	go c.dial(w.p, a)
+}
+
+// NetworkMonitor reports changes of the network (gio.NetworkMonitor).
+type NetworkMonitor interface {
+	ConnectNetworkChanged(f func(networkAvailable bool)) coreglib.SignalHandle
+	HandlerDisconnect(handle coreglib.SignalHandle)
+}
+
+// WatchNetwork lets a waiting reconnect try at once when the network is
+// available again, within the server's connection limit. Without it the
+// reconnect waits for its backoff. Main loop only.
+func (c *Controller) WatchNetwork(m NetworkMonitor) {
+	h := m.ConnectNetworkChanged(c.onNetworkChanged)
+	context.AfterFunc(c.appCtx, func() {
+		glib.IdleAdd(func() { m.HandlerDisconnect(h) })
+	})
+}
+
+// onNetworkChanged moves the waiting reconnect attempt to now (or the
+// earliest time the connection limit allows) when the network is
+// available. Main loop only.
+func (c *Controller) onNetworkChanged(available bool) {
+	if !available {
+		return
+	}
+	c.mu.Lock()
+	w, plan := c.wait, c.chain
+	if w == nil || plan == nil {
+		c.mu.Unlock()
+		return // no reconnect waits
+	}
+	when, sooner := plan.networkBack(time.Now(), w.when)
+	c.mu.Unlock()
+	if !sooner {
+		return
+	}
+	slog.Info("reconnect: network available, trying sooner")
+	c.scheduleReconnect(w.p, when)
 }
 
 // onReconnectNowRequested starts the waiting reconnect attempt at once.

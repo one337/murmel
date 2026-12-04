@@ -76,5 +76,13 @@ func (p *reconnectPlan) soon(now time.Time) time.Time {
 	return p.limit.notBefore(p.addr, now)
 }
 
+// networkBack returns when to try again when the network comes back at
+// now while the next attempt waits until next: at once unless the
+// connection limit says later. ok is false when that is not sooner.
+func (p *reconnectPlan) networkBack(now, next time.Time) (when time.Time, ok bool) {
+	when = p.soon(now)
+	return when, when.Before(next)
+}
+
 // opened records an attempt's connection.
 func (p *reconnectPlan) opened(now time.Time) { p.limit.add(p.addr, now) }
