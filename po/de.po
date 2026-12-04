@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:21+0100\n"
+"POT-Creation-Date: 2026-12-05 00:28+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1605,6 +1605,11 @@ msgstr ""
 msgid "Trust and Connect"
 msgstr "Vertrauen und verbinden"
 
+#: internal/ui/connection/controller.go internal/ui/identities/create.go
+#: internal/ui/identities/files.go
+msgid "OK"
+msgstr "OK"
+
 #: internal/ui/connection/controller.go
 msgid "Authentication Failed"
 msgstr "Anmeldung fehlgeschlagen"
@@ -1628,6 +1633,22 @@ msgstr "Server voll"
 #: internal/ui/connection/controller.go
 msgid "The server has reached its maximum number of users."
 msgstr "Der Server hat seine maximale Benutzerzahl erreicht."
+
+#: internal/ui/connection/controller.go
+msgid "No New Connections"
+msgstr "Keine neuen Verbindungen"
+
+#: internal/ui/connection/controller.go
+msgid "The server is not accepting new connections right now."
+msgstr "Der Server nimmt gerade keine neuen Verbindungen an."
+
+#. TRANSLATORS: %s is the reason the server gave, in its own
+#. words.
+#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
+#: internal/ui/connection/controller.go internal/ui/startpage.go
+#, go-format
+msgid "Reason: %s"
+msgstr "Grund: %s"
 
 #: internal/ui/connection/controller.go
 msgid "TLS Handshake Failed"
@@ -1658,11 +1679,6 @@ msgid ""
 msgstr ""
 "Der Server konnte nicht erreicht werden:\n"
 "%s"
-
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/files.go
-msgid "OK"
-msgstr "OK"
 
 #: internal/ui/connection/controller.go internal/ui/startpage.go
 msgid ""
@@ -2919,12 +2935,6 @@ msgstr "Vom Server geworfen"
 #, go-format
 msgid "By %s"
 msgstr "Von %s"
-
-#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
-#: internal/ui/startpage.go
-#, go-format
-msgid "Reason: %s"
-msgstr "Grund: %s"
 
 #: internal/ui/startpage.go
 msgid "Connection Closed"

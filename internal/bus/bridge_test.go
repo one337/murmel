@@ -339,6 +339,10 @@ func TestTranslateReject(t *testing.T) {
 	if !ok || ev.Reason != RejectServerFull {
 		t.Fatalf("value-form RejectError not handled: %+v, %v", ev, ok)
 	}
+	ev, ok = TranslateReject(&gumble.RejectError{Type: gumble.RejectNoNewConnections, Reason: "read-only"})
+	if !ok || ev.Reason != RejectNoNewConnections || ev.Text != "read-only" {
+		t.Fatalf("no new connections: %+v, %v", ev, ok)
+	}
 	if _, ok := TranslateReject(errors.New("plain")); ok {
 		t.Fatal("plain error must not translate")
 	}

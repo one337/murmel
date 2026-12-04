@@ -668,3 +668,14 @@ client's own user.
 connect; the application lets one end listening one did not start in it.
 
 **Upstream**: layeh/gumble `gumble/user.go`.
+
+## P39 — Name the rejection of a server that takes no new connections
+
+**What**: `RejectNoNewConnections` names the rejection type that servers
+since Mumble 1.5 send while they take no new connections (for example in
+read-only mode); `RejectError.Error` says so instead of "unknown type 9".
+
+**Why**: The application tells this case apart: it shows its own text and
+tries again, as for a full server.
+
+**Upstream**: layeh/gumble `gumble/reject.go`.

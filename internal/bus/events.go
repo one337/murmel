@@ -131,6 +131,7 @@ const (
 	RejectServerFull
 	RejectNoCertificate
 	RejectAuthenticatorFail
+	RejectNoNewConnections
 )
 
 // ConnectError is emitted by the application layer when dialing a server

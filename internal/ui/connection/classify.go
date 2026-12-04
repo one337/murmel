@@ -26,6 +26,7 @@ const (
 	classWrongPassword
 	classBanned
 	classServerFull
+	classNoNewConnections // the server takes no new connections for now
 	classUnreachable
 	classTLSFailure
 	classServerData // data from the server could not be handled
@@ -93,6 +94,8 @@ func classifyReject(ev bus.ConnectError) errorClass {
 		return classWrongPassword
 	case bus.RejectServerFull:
 		return classServerFull
+	case bus.RejectNoNewConnections:
+		return classNoNewConnections
 	}
 	if strings.Contains(strings.ToLower(ev.Text), "ban") {
 		return classBanned
@@ -113,7 +116,7 @@ func retryable(err error) bool {
 	}
 	if ev, ok := bus.TranslateReject(err); ok {
 		switch ev.Reason {
-		case bus.RejectServerFull, bus.RejectAuthenticatorFail,
+		case bus.RejectServerFull, bus.RejectNoNewConnections, bus.RejectAuthenticatorFail,
 			// After a network change the server may still hold the
 			// dropped session, which keeps the name until it times out.
 			bus.RejectUsernameInUse:

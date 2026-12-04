@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:21+0100\n"
+"POT-Creation-Date: 2026-12-05 00:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1549,6 +1549,11 @@ msgstr ""
 msgid "Trust and Connect"
 msgstr ""
 
+#: internal/ui/connection/controller.go internal/ui/identities/create.go
+#: internal/ui/identities/files.go
+msgid "OK"
+msgstr ""
+
 #: internal/ui/connection/controller.go
 msgid "Authentication Failed"
 msgstr ""
@@ -1571,6 +1576,22 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "The server has reached its maximum number of users."
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "No New Connections"
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "The server is not accepting new connections right now."
+msgstr ""
+
+#. TRANSLATORS: %s is the reason the server gave, in its own
+#. words.
+#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
+#: internal/ui/connection/controller.go internal/ui/startpage.go
+#, go-format
+msgid "Reason: %s"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -1597,11 +1618,6 @@ msgstr ""
 msgid ""
 "The server could not be reached:\n"
 "%s"
-msgstr ""
-
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/files.go
-msgid "OK"
 msgstr ""
 
 #: internal/ui/connection/controller.go internal/ui/startpage.go
@@ -2778,12 +2794,6 @@ msgstr ""
 #: internal/ui/startpage.go
 #, go-format
 msgid "By %s"
-msgstr ""
-
-#. TRANSLATORS: %s is the reason the operator gave, as they typed it.
-#: internal/ui/startpage.go
-#, go-format
-msgid "Reason: %s"
 msgstr ""
 
 #: internal/ui/startpage.go

@@ -1716,7 +1716,15 @@ func channelName(ch *gumble.Channel) string {
 // --- Error dialogs ---------------------------------------------------------
 
 func (c *Controller) showErrorDialog(class errorClass, err error) {
-	var heading, body string
+	heading, body := errorText(class, err)
+	alert := adw.NewAlertDialog(heading, body)
+	alert.AddResponse("ok", i18n.Tr("OK"))
+	alert.SetDefaultResponse("ok")
+	alert.Present(c.win)
+}
+
+// errorText is the heading and body of the error dialog for class.
+func errorText(class errorClass, err error) (heading, body string) {
 	switch class {
 	case classWrongPassword:
 		heading = i18n.Tr("Authentication Failed")
@@ -1727,6 +1735,14 @@ func (c *Controller) showErrorDialog(class errorClass, err error) {
 	case classServerFull:
 		heading = i18n.Tr("Server Full")
 		body = i18n.Tr("The server has reached its maximum number of users.")
+	case classNoNewConnections:
+		heading = i18n.Tr("No New Connections")
+		body = i18n.Tr("The server is not accepting new connections right now.")
+		if ev, ok := bus.TranslateReject(err); ok && ev.Text != "" {
+			// TRANSLATORS: %s is the reason the server gave, in its own
+			// words.
+			body += "\n" + fmt.Sprintf(i18n.Tr("Reason: %s"), ev.Text)
+		}
 	case classTLSFailure:
 		heading = i18n.Tr("TLS Handshake Failed")
 		body = fmt.Sprintf(i18n.Tr("Could not establish a secure connection:\n%s"), err.Error())
@@ -1740,11 +1756,7 @@ func (c *Controller) showErrorDialog(class errorClass, err error) {
 		heading = i18n.Tr("Connection Failed")
 		body = err.Error()
 	}
-
-	alert := adw.NewAlertDialog(heading, body)
-	alert.AddResponse("ok", i18n.Tr("OK"))
-	alert.SetDefaultResponse("ok")
-	alert.Present(c.win)
+	return heading, body
 }
 
 // --- Helpers ---------------------------------------------------------------

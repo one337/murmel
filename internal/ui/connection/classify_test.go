@@ -27,6 +27,7 @@ func TestClassifyRejectTypes(t *testing.T) {
 		{"server password", &gumble.RejectError{Type: gumble.RejectServerPassword}, classWrongPassword},
 		{"user credentials", &gumble.RejectError{Type: gumble.RejectUserCredentials}, classWrongPassword},
 		{"server full", &gumble.RejectError{Type: gumble.RejectServerFull}, classServerFull},
+		{"no new connections", &gumble.RejectError{Type: gumble.RejectNoNewConnections}, classNoNewConnections},
 		{"banned string", &gumble.RejectError{Reason: "You are banned."}, classBanned},
 		{"username in use", &gumble.RejectError{Type: gumble.RejectUsernameInUse}, classOther},
 		{"wrapped reject", fmt.Errorf("gumble: dial: %w", gumble.RejectError{Type: gumble.RejectServerPassword}), classWrongPassword},
@@ -93,6 +94,7 @@ func TestClassifyBusConnectError(t *testing.T) {
 	}{
 		{bus.ConnectError{Reason: bus.RejectServerPassword}, classWrongPassword},
 		{bus.ConnectError{Reason: bus.RejectServerFull}, classServerFull},
+		{bus.ConnectError{Reason: bus.RejectNoNewConnections, Text: "read-only"}, classNoNewConnections},
 		{bus.ConnectError{Text: "banned: try again later"}, classBanned},
 		{bus.ConnectError{Reason: bus.RejectUserName, Text: "bad name"}, classOther},
 	}
@@ -129,6 +131,7 @@ func TestRetryable(t *testing.T) {
 		{"closed during sync", errors.New("gumble: connection closed by server during synchronization"), true},
 		{"sync timeout", errors.New("gumble: synchronization timeout"), true},
 		{"server full", &gumble.RejectError{Type: gumble.RejectServerFull}, true},
+		{"no new connections", &gumble.RejectError{Type: gumble.RejectNoNewConnections}, true},
 		{"authenticator", &gumble.RejectError{Type: gumble.RejectAuthenticatorFail}, true},
 		{"name in use", &gumble.RejectError{Type: gumble.RejectUsernameInUse}, true},
 		{"server password", &gumble.RejectError{Type: gumble.RejectServerPassword}, false},
@@ -163,5 +166,18 @@ func TestClassifyServerData(t *testing.T) {
 		if retryable(err) {
 			t.Errorf("retryable(%v) = true", err)
 		}
+	}
+}
+
+// A server that takes no new connections for now has its own dialog text;
+// the reason it gives is added in its own words.
+func TestNoNewConnectionsText(t *testing.T) {
+	heading, body := errorText(classNoNewConnections, &gumble.RejectError{Type: gumble.RejectNoNewConnections, Reason: "read-only"})
+	if heading != "No New Connections" || body != "The server is not accepting new connections right now.\nReason: read-only" {
+		t.Errorf("with a reason: %q, %q", heading, body)
+	}
+	_, body = errorText(classNoNewConnections, &gumble.RejectError{Type: gumble.RejectNoNewConnections})
+	if body != "The server is not accepting new connections right now." {
+		t.Errorf("without a reason: %q", body)
 	}
 }

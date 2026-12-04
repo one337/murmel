@@ -240,6 +240,25 @@ func TestGTKReconnectEndsOnRejection(t *testing.T) {
 	}
 }
 
+// A server that takes no new connections for now is tried again, as one
+// that is full; nothing is reported as an error.
+func TestGTKReconnectGoesOnWithoutNewConnections(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.fast()
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	m.then(modeReject(MumbleProto.Reject_NoNewConnections))
+	c1.drop()
+	m.next(t)
+	m.next(t).waitSynced(t)
+	if f := log.failures(); len(f) != 0 {
+		t.Errorf("reported %+v, want no error", f)
+	}
+}
+
 // A name registered with a certificate that the server refuses because of
 // the password gets one attempt without it, as part of the same reconnect.
 func TestGTKReconnectWithoutTheRefusedPassword(t *testing.T) {

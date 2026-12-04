@@ -20,6 +20,7 @@ const (
 	RejectServerFull        RejectType = RejectType(MumbleProto.Reject_ServerFull)
 	RejectNoCertificate     RejectType = RejectType(MumbleProto.Reject_NoCertificate)
 	RejectAuthenticatorFail RejectType = RejectType(MumbleProto.Reject_AuthenticatorFail)
+	RejectNoNewConnections  RejectType = RejectType(MumbleProto.Reject_NoNewConnections)
 )
 
 // RejectError is returned by DialWithDialer when the server rejects the client
@@ -51,6 +52,8 @@ func (e RejectError) Error() string {
 		msg = "no certificate"
 	case RejectAuthenticatorFail:
 		msg = "authenticator fail"
+	case RejectNoNewConnections:
+		msg = "not accepting new connections"
 	default:
 		msg = "unknown type " + strconv.Itoa(int(e.Type))
 	}

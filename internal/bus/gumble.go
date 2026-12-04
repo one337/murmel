@@ -299,6 +299,8 @@ func rejectReason(t gumble.RejectType) RejectReason {
 		return RejectNoCertificate
 	case gumble.RejectAuthenticatorFail:
 		return RejectAuthenticatorFail
+	case gumble.RejectNoNewConnections:
+		return RejectNoNewConnections
 	default:
 		return RejectNone
 	}
