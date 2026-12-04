@@ -72,10 +72,11 @@ func checkRows(t *testing.T, tree *Tree) {
 				// A kept row shows the user as the model has them, also
 				// after changes that came with a move.
 				u := tree.model.users[e.id]
-				muted := u.Muted || u.SelfMuted || u.Suppressed
-				if r.name.Text() != u.Name || r.text.name != u.Name || r.icons[iconMuted].Visible() != muted {
+				muted := u.Muted || u.SelfMuted || u.Suppressed || u.Deafened || u.SelfDeafened
+				shown := r.mic.root.Visible()
+				if r.name.Text() != u.Name || r.text.name != u.Name || shown != muted {
 					t.Errorf("user %d shown as %q (accessible %q, muted icon %v), want %q (muted %v)",
-						e.id, r.name.Text(), r.text.name, r.icons[iconMuted].Visible(), u.Name, muted)
+						e.id, r.name.Text(), r.text.name, shown, u.Name, muted)
 				}
 				if want := userDescription(u, r.local, r.text.shownUnread); !r.root.HasFocus() && r.text.desc != want {
 					t.Errorf("user %d described as %q, want %q", e.id, r.text.desc, want)

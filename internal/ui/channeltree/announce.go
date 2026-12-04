@@ -53,8 +53,9 @@ func (s userState) text() string {
 	case stateSuppressed:
 		// TRANSLATORS: Part of a comma-separated list that screen readers
 		// read after a user's name: the channel does not let the user speak.
-		// Also the status icon's tooltip, there with a capital first letter.
-		return i18n.Tr("not allowed to speak here")
+		// Also the status icon's tooltip and name, there with a capital
+		// first letter.
+		return i18n.Tr("not allowed to speak in this channel")
 	case statePrioritySpeaker:
 		// TRANSLATORS: Part of a comma-separated list that screen readers
 		// read after a user's name; same wording as the "Priority speaker"

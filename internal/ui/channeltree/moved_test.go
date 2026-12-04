@@ -16,8 +16,8 @@ func userRowState(t *testing.T, tree *Tree, session uint32) (muted bool, tip, de
 		if !ok {
 			t.Fatalf("user %d has no row", session)
 		}
-		muted = r.icons[iconMuted].Visible()
-		tip = r.icons[iconMuted].TooltipText()
+		muted = r.mic.root.Visible()
+		tip = r.mic.image.TooltipText()
 		desc = r.text.desc
 	})
 	return muted, tip, desc
@@ -41,9 +41,9 @@ func TestGTKMovedUserRowShowsNewState(t *testing.T) {
 	suppressedRow := func(when string) {
 		t.Helper()
 		muted, tip, desc := userRowState(t, tree, 20)
-		if !muted || tip != "Not allowed to speak here" || desc != "not allowed to speak here" {
+		if !muted || tip != "Not allowed to speak in this channel" || desc != "not allowed to speak in this channel" {
 			t.Errorf("%s: muted icon %v, tooltip %q, description %q; want shown, %q, %q", when,
-				muted, tip, desc, "Not allowed to speak here", "not allowed to speak here")
+				muted, tip, desc, "Not allowed to speak in this channel", "not allowed to speak in this channel")
 		}
 	}
 	freeRow := func(when string) {

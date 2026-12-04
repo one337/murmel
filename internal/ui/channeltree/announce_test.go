@@ -23,8 +23,8 @@ func TestUserDescription(t *testing.T) {
 		{bus.UserInfo{Deafened: true, Muted: true}, plain, 0, "deafened on the server"},
 		{bus.UserInfo{SelfDeafened: true, SelfMuted: true, Muted: true}, plain, 0, "deafened themselves, muted on the server"},
 		// Suppressed is told apart from muted.
-		{bus.UserInfo{Suppressed: true}, plain, 0, "not allowed to speak here"},
-		{bus.UserInfo{Muted: true, Suppressed: true}, plain, 0, "muted on the server, not allowed to speak here"},
+		{bus.UserInfo{Suppressed: true}, plain, 0, "not allowed to speak in this channel"},
+		{bus.UserInfo{Muted: true, Suppressed: true}, plain, 0, "muted on the server, not allowed to speak in this channel"},
 		{bus.UserInfo{PrioritySpeaker: true, Recording: true}, plain, 0, "priority speaker, recording"},
 		{bus.UserInfo{}, localAudio{volume: 1, muted: true}, 0, "muted for you"},
 		{bus.UserInfo{}, localAudio{volume: 1.5, muted: true}, 0, "muted for you"},

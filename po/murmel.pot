@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 08:11+0100\n"
+"POT-Creation-Date: 2026-12-04 12:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -659,9 +659,10 @@ msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name: the channel does not let the user speak.
-#. Also the status icon's tooltip, there with a capital first letter.
+#. Also the status icon's tooltip and name, there with a capital
+#. first letter.
 #: internal/ui/channeltree/announce.go
-msgid "not allowed to speak here"
+msgid "not allowed to speak in this channel"
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers

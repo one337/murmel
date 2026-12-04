@@ -10,6 +10,7 @@ import (
 	"time"
 	"weak"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -31,6 +32,8 @@ func TestMain(m *testing.M) {
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
 		os.Exit(m.Run())
 	}
+	// The app's look: libadwaita's stylesheet, as in the app.
+	adw.Init()
 	gtkReady = true
 	bus.SetMainLoop(func(f func() bool) { glib.IdleAdd(f) })
 	loop := glib.NewMainLoop(nil, false)

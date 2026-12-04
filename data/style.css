@@ -258,6 +258,41 @@ image.muted-speaking {
   -gtk-icon-shadow: 0 0 4px alpha(var(--warning-bg-color), 0.6);
 }
 
+/* Channel tree: the lock of a state set by the server has a 1 px outline
+   in the row's own colour, following its shape (eight unblurred shadows,
+   straight and diagonal), so it stands apart from the corner of the icon
+   below it. The row's colour follows libadwaita 1.10's navigation-sidebar
+   list style: the sidebar pane's background (backdrop colour while the
+   window is unfocused; outside a sidebar pane the window's), tinted with
+   the text colour by 7 % on hover, 16 % pressed, 10 % selected, 13 %
+   selected and hovered, 19 % selected and pressed. */
+.state-emblem {
+  --state-emblem-base: var(--window-bg-color);
+  --state-emblem-row: var(--state-emblem-base);
+  -gtk-icon-shadow: 1px 0 var(--state-emblem-row), -1px 0 var(--state-emblem-row), 0 1px var(--state-emblem-row), 0 -1px var(--state-emblem-row), 1px 1px var(--state-emblem-row), 1px -1px var(--state-emblem-row), -1px 1px var(--state-emblem-row), -1px -1px var(--state-emblem-row);
+}
+.sidebar-pane .state-emblem {
+  --state-emblem-base: var(--sidebar-bg-color);
+}
+.sidebar-pane:backdrop .state-emblem {
+  --state-emblem-base: var(--sidebar-backdrop-color);
+}
+.navigation-sidebar row.activatable:hover .state-emblem {
+  --state-emblem-row: color-mix(in srgb, currentColor 7%, var(--state-emblem-base));
+}
+.navigation-sidebar row.activatable:active .state-emblem {
+  --state-emblem-row: color-mix(in srgb, currentColor 16%, var(--state-emblem-base));
+}
+.navigation-sidebar row:selected .state-emblem {
+  --state-emblem-row: color-mix(in srgb, currentColor 10%, var(--state-emblem-base));
+}
+.navigation-sidebar row.activatable:selected:hover .state-emblem {
+  --state-emblem-row: color-mix(in srgb, currentColor 13%, var(--state-emblem-base));
+}
+.navigation-sidebar row.activatable:selected:active .state-emblem {
+  --state-emblem-row: color-mix(in srgb, currentColor 19%, var(--state-emblem-base));
+}
+
 /* Connect dialog: the saved connections fade out at the bottom edge while
    the list continues below. */
 .saved-connections-fade {

@@ -27,6 +27,15 @@ const (
 	iconRecording         = "media-record-symbolic"
 	iconCurrentChannel    = "mark-location-symbolic"
 	iconDragHandle        = "list-drag-handle-symbolic"
+	// The emblem on a mute or deafen icon when the server keeps the user
+	// from speaking or hearing.
+	emblemServer = "changes-prevent-symbolic"
+	// A mute or deafen icon is a 20 px square: the 16 px icon in its upper
+	// left corner, the 9 px lock in its lower right one, so the lock covers
+	// only the icon's outermost corner.
+	stateUnitPx     = 20
+	emblemSizePx    = 9
+	emblemOutlinePx = 1
 	// Volume set for oneself (shipped in the GResource, see
 	// data/icons/symbolic).
 	iconLocalVolume = "user-volume-symbolic"
@@ -78,6 +87,9 @@ type userRowWidgets struct {
 	name   *gtk.Label
 	badge  *unreadBadge
 	icons  map[string]*gtk.Image
+	// mic and speaker show being muted and deafened, with a lock when
+	// the server is (one of) the reason(s).
+	mic, speaker *stateIcon
 	// localAudio shows a volume changed or muted for oneself.
 	localAudio *gtk.Image
 
@@ -314,12 +326,11 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	r.name.SetHExpand(false)
 	r.name.SetEllipsize(pango.EllipsizeEnd)
 
+	r.mic, r.speaker = newStateIcon(iconMuted), newStateIcon(iconDeafened)
 	for _, ic := range []struct {
 		name string
 		on   func(bus.UserInfo) bool
 	}{
-		{iconMuted, func(u bus.UserInfo) bool { return u.Muted || u.SelfMuted || u.Suppressed }},
-		{iconDeafened, func(u bus.UserInfo) bool { return u.Deafened || u.SelfDeafened }},
 		{iconPrioritySpeaker, func(u bus.UserInfo) bool { return u.PrioritySpeaker }},
 		{iconRecording, func(u bus.UserInfo) bool { return u.Recording }},
 	} {
@@ -350,9 +361,11 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	box.Append(r.badge.Label)
 	box.Append(expander())
 	box.Append(r.localAudio)
-	for _, k := range []string{iconSpeaking, iconPrioritySpeaker, iconRecording, iconMuted, iconDeafened} {
+	for _, k := range []string{iconSpeaking, iconPrioritySpeaker, iconRecording} {
 		box.Append(r.icons[k])
 	}
+	box.Append(r.mic.root)
+	box.Append(r.speaker.root)
 	r.box = box
 	r.root = newTreeRow()
 	r.depth = -1
@@ -549,29 +562,122 @@ func (r *channelRowWidgets) setUnread(n int) {
 func (r *userRowWidgets) update(u bus.UserInfo, speaking bool) {
 	r.name.SetText(u.Name)
 	r.avatar.SetText(u.Name)
-	muted := u.Muted || u.SelfMuted || u.Suppressed
-	r.icons[iconMuted].SetVisible(muted)
-	r.icons[iconDeafened].SetVisible(u.Deafened || u.SelfDeafened)
+	mic := micState(u)
+	muted := mic.on
+	r.mic.show(mic, speaking)
+	r.speaker.show(speakerState(u), false)
 	r.icons[iconPrioritySpeaker].SetVisible(u.PrioritySpeaker)
 	r.icons[iconRecording].SetVisible(u.Recording)
-	setTooltip(r.icons[iconMuted], iconTooltip(stateIf{u.SelfMuted, stateSelfMuted},
-		stateIf{u.Muted, stateServerMuted}, stateIf{u.Suppressed, stateSuppressed}))
-	setTooltip(r.icons[iconDeafened], iconTooltip(stateIf{u.SelfDeafened, stateSelfDeafened},
-		stateIf{u.Deafened, stateServerDeafened}))
 	setTooltip(r.icons[iconPrioritySpeaker], iconTooltip(stateIf{u.PrioritySpeaker, statePrioritySpeaker}))
 	setTooltip(r.icons[iconRecording], iconTooltip(stateIf{u.Recording, stateRecording}))
 	// Speech while muted (the own microphone's voice detection) is not
 	// transmitted: the crossed-out microphone lights up yellow instead of a
 	// second, misleading microphone icon, and the name stays regular.
 	r.icons[iconSpeaking].SetVisible(speaking && !muted)
-	if speaking && muted {
-		r.icons[iconMuted].AddCSSClass("muted-speaking")
-	} else {
-		r.icons[iconMuted].RemoveCSSClass("muted-speaking")
-	}
 	setBold(r.name, speaking && !muted)
 	r.user = u
 	r.announce()
+}
+
+// iconState is what a mute or deafen icon shows: whether it is shown,
+// whether it carries the lock, and its tooltip naming every reason.
+type iconState struct {
+	on, locked bool
+	tip        string
+}
+
+// micState is the crossed-out microphone: shown when the user is muted
+// for any reason, locked when the server is among them. Being deafened
+// comes with being muted the same way.
+func micState(u bus.UserInfo) iconState {
+	self, server := u.SelfMuted || u.SelfDeafened, u.Muted || u.Deafened
+	return iconState{
+		on:     self || server || u.Suppressed,
+		locked: server || u.Suppressed,
+		tip: iconTooltip(stateIf{self, stateSelfMuted}, stateIf{server, stateServerMuted},
+			stateIf{u.Suppressed, stateSuppressed}),
+	}
+}
+
+// speakerState is the muted speaker: shown when the user is deafened,
+// locked when the server deafened them.
+func speakerState(u bus.UserInfo) iconState {
+	return iconState{
+		on:     u.SelfDeafened || u.Deafened,
+		locked: u.Deafened,
+		tip:    iconTooltip(stateIf{u.SelfDeafened, stateSelfDeafened}, stateIf{u.Deafened, stateServerDeafened}),
+	}
+}
+
+// stateIcon is a user row's mute or deafen icon, named for assistive
+// technologies like its tooltip, with the lock at its lower right corner;
+// the lock has no name of its own.
+type stateIcon struct {
+	root   *gtk.Overlay
+	image  *gtk.Image
+	emblem *gtk.Image
+	state  iconState
+}
+
+func newStateIcon(icon string) *stateIcon {
+	s := &stateIcon{image: gtk.NewImageFromIconName(icon), emblem: presentationImage(emblemServer)}
+	s.root = gtk.NewOverlay()
+	s.root.SetChild(s.image)
+	s.root.SetSizeRequest(stateUnitPx, stateUnitPx)
+	s.root.SetVAlign(gtk.AlignCenter)
+	s.image.SetHAlign(gtk.AlignStart)
+	s.image.SetVAlign(gtk.AlignStart)
+	s.emblem.SetPixelSize(emblemSizePx)
+	s.emblem.SetHAlign(gtk.AlignEnd)
+	s.emblem.SetVAlign(gtk.AlignEnd)
+	// Room for the lock's 1 px outline (style.css) inside the unit.
+	s.emblem.SetMarginEnd(emblemOutlinePx)
+	s.emblem.SetMarginBottom(emblemOutlinePx)
+	// Hovering the emblem shows the icon's tooltip.
+	s.emblem.SetCanTarget(false)
+	s.emblem.AddCSSClass("state-emblem")
+	s.emblem.SetVisible(false)
+	s.root.AddOverlay(s.emblem)
+	s.root.SetVisible(false)
+	return s
+}
+
+// presentationImage is an icon that assistive technologies skip; the role
+// can only be given when the image is created.
+func presentationImage(icon string) *gtk.Image {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkImage" id="img">
+<property name="accessible-role">presentation</property></object></interface>`)
+	img := b.GetObject("img").Cast().(*gtk.Image)
+	img.SetFromIconName(icon)
+	return img
+}
+
+// show applies the state; a shown microphone lights up while the user's
+// voice is detected (see update).
+func (s *stateIcon) show(st iconState, speaking bool) {
+	if st == s.state {
+		s.light(st.on && speaking)
+		return
+	}
+	s.state = st
+	s.root.SetVisible(st.on)
+	s.emblem.SetVisible(st.on && st.locked)
+	setTooltip(s.image, st.tip)
+	if st.tip == "" {
+		s.image.ResetProperty(gtk.AccessiblePropertyLabel)
+	} else {
+		s.image.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+			[]coreglib.Value{*coreglib.NewValue(st.tip)})
+	}
+	s.light(st.on && speaking)
+}
+
+func (s *stateIcon) light(on bool) {
+	if on {
+		s.image.AddCSSClass("muted-speaking")
+	} else {
+		s.image.RemoveCSSClass("muted-speaking")
+	}
 }
 
 // setTooltip leaves an unchanged tooltip alone: rows update on every word

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 08:11+0100\n"
+"POT-Creation-Date: 2026-12-04 12:10+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -677,10 +677,11 @@ msgstr "vom Server stummgeschaltet"
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name: the channel does not let the user speak.
-#. Also the status icon's tooltip, there with a capital first letter.
+#. Also the status icon's tooltip and name, there with a capital
+#. first letter.
 #: internal/ui/channeltree/announce.go
-msgid "not allowed to speak here"
-msgstr "darf hier nicht sprechen"
+msgid "not allowed to speak in this channel"
+msgstr "kein Sprechrecht in diesem Kanal"
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name; same wording as the "Priority speaker"
@@ -1242,8 +1243,8 @@ msgstr "Noch keine Nachrichten"
 msgid ""
 "Voice now goes over TCP because a UDP packet from the server was faulty."
 msgstr ""
-"Sprachdaten laufen jetzt über TCP, weil ein UDP-Paket des Servers "
-"fehlerhaft war."
+"Sprachdaten laufen jetzt über TCP, weil ein UDP-Paket des Servers fehlerhaft "
+"war."
 
 #: internal/ui/chat/view.go
 msgid "Welcome message"
@@ -1622,8 +1623,7 @@ msgstr "OK"
 #: internal/ui/connection/controller.go internal/ui/startpage.go
 msgid ""
 "The connection was closed because of an error in the data from the server."
-msgstr ""
-"Die Verbindung wurde wegen eines Fehlers in den Serverdaten getrennt."
+msgstr "Die Verbindung wurde wegen eines Fehlers in den Serverdaten getrennt."
 
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
@@ -3070,6 +3070,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "not allowed to speak here"
+#~ msgstr "darf hier nicht sprechen"
 
 #~ msgid ""
 #~ "Voice input: grey = below threshold, green = transmitting, yellow = voice "
