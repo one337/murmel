@@ -172,7 +172,7 @@ func TestGTKServerReportIsNotTakenAsChoice(t *testing.T) {
 }
 
 // Deafening also mutes and unmuting also undeafens, as the server applies
-// them; undeafening leaves the microphone muted.
+// them; undeafening unmutes only when deafening was what muted.
 func TestGTKDeafenAndMuteGoTogether(t *testing.T) {
 	needGTK(t)
 	app, b := testApp(t)
@@ -186,7 +186,16 @@ func TestGTKDeafenAndMuteGoTogether(t *testing.T) {
 		{"deafen", func() { app.window.status.selfDeafen.SetActive(true) }, []string{"mute", "deafen"}, true, true},
 		{"unmute", func() { app.window.status.selfMute.SetActive(false) }, []string{"undeafen", "unmute"}, false, false},
 		{"deafen again", func() { app.window.status.selfDeafen.SetActive(true) }, []string{"mute", "deafen"}, true, true},
-		{"undeafen", func() { app.window.status.selfDeafen.SetActive(false) }, []string{"undeafen"}, true, false},
+		{"undeafen", func() { app.window.status.selfDeafen.SetActive(false) }, []string{"undeafen", "unmute"}, false, false},
+		{"mute", func() { app.window.status.selfMute.SetActive(true) }, []string{"mute"}, true, false},
+		{"deafen while muted", func() { app.window.status.selfDeafen.SetActive(true) }, []string{"deafen"}, true, true},
+		{"undeafen stays muted", func() { app.window.status.selfDeafen.SetActive(false) }, []string{"undeafen"}, true, false},
+		{"unmute", func() { app.window.status.selfMute.SetActive(false) }, []string{"unmute"}, false, false},
+		{"deafen from open", func() { app.window.status.selfDeafen.SetActive(true) }, []string{"mute", "deafen"}, true, true},
+		{"unmute via the narrow button", func() { app.window.narrowMute.SetActive(false) }, []string{"undeafen", "unmute"}, false, false},
+		{"mute after that", func() { app.window.status.selfMute.SetActive(true) }, []string{"mute"}, true, false},
+		{"deafen while muted again", func() { app.window.status.selfDeafen.SetActive(true) }, []string{"deafen"}, true, true},
+		{"undeafen stays muted again", func() { app.window.status.selfDeafen.SetActive(false) }, []string{"undeafen"}, true, false},
 	}
 	for _, st := range steps {
 		onMain(st.do)
@@ -258,5 +267,59 @@ func TestGTKMuteButtonsShowState(t *testing.T) {
 	})
 	if !pressed[0] || !pressed[1] {
 		t.Errorf("pressed state after toggling: sidebar %v, narrow %v; want both", pressed[0], pressed[1])
+	}
+}
+
+// Whether undeafening unmutes holds across lost connections, reconnects
+// and other servers, and does not follow what the server reports about
+// the own user, a server mute included.
+func TestGTKUndeafenUnmutesAcrossConnections(t *testing.T) {
+	needGTK(t)
+	serverMuted := selfUpdate(true, true)
+	serverMuted.User.Muted = true
+	for _, tc := range []struct {
+		name      string
+		press     func(app *App)
+		want      []string
+		stayMuted bool
+	}{
+		{"deafened from open", func(app *App) { app.window.status.selfDeafen.SetActive(true) },
+			[]string{"undeafen", "unmute"}, false},
+		{"deafened while muted", func(app *App) {
+			app.window.status.selfMute.SetActive(true)
+			app.window.status.selfDeafen.SetActive(true)
+		}, []string{"undeafen"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app, b := testApp(t)
+			log := recordToggles(t, b)
+			b.Emit(bus.Connected{SelfSession: testSelf})
+			onMain(func() { tc.press(app) })
+			log.take(t, b)
+			for _, ev := range []bus.Event{
+				selfUpdate(false, false),
+				bus.Disconnected{Reason: bus.DisconnectError},
+				bus.Reconnecting{Server: "localhost:64738", Next: time.Now().Add(time.Second)},
+				bus.ConnectionStarting{Reconnect: true},
+				bus.Connected{SelfSession: testSelf},
+				selfUpdate(true, false),
+				bus.Disconnected{Reason: bus.DisconnectUser},
+				bus.ConnectionStarting{},
+				bus.Connected{SelfSession: testSelf},
+				serverMuted,
+			} {
+				b.Emit(ev)
+			}
+			if got := log.take(t, b); len(got) != 0 {
+				t.Fatalf("connection changes and reports sent %v", got)
+			}
+			onMain(func() { app.window.status.selfDeafen.SetActive(false) })
+			if got := log.take(t, b); !sameEvents(got, tc.want) {
+				t.Fatalf("undeafen sent %v, want %v", got, tc.want)
+			}
+			if m, d := buttons(app); m != tc.stayMuted || d {
+				t.Fatalf("after undeafen: muted %v deafened %v, want %v false", m, d, tc.stayMuted)
+			}
+		})
 	}
 }

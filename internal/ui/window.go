@@ -100,6 +100,9 @@ type Window struct {
 	// narrowMute is a mute toggle for the chat header in the narrow
 	// layout, where the sidebar's voice controls are out of sight.
 	narrowMute *gtk.ToggleButton
+	// unmuteOnUndeaf is set when deafening muted the microphone, so
+	// undeafening unmutes it again.
+	unmuteOnUndeaf bool
 
 	sidebar *Slot
 	chat    *Slot
@@ -503,7 +506,8 @@ func (w *Window) subscribe() {
 	// The mute and deafen buttons are the user's choice: it holds while
 	// Murmel runs, across reconnects and other servers, and what a server
 	// reports about the own user never changes it. Deafening also mutes
-	// and unmuting also undeafens, as servers apply them.
+	// and unmuting also undeafens, as servers apply them; undeafening
+	// unmutes only when deafening was what muted.
 	w.status.selfMute.ConnectToggled(func() {
 		muted := w.status.SelfMuted()
 		if !muted && w.status.SelfDeafened() {
@@ -513,10 +517,20 @@ func (w *Window) subscribe() {
 	})
 	w.status.selfDeafen.ConnectToggled(func() {
 		deafened := w.status.SelfDeafened()
-		if deafened && !w.status.SelfMuted() {
-			w.status.SetSelfMuted(true)
+		unmute := false
+		if deafened {
+			w.unmuteOnUndeaf = !w.status.SelfMuted()
+			if w.unmuteOnUndeaf {
+				w.status.SetSelfMuted(true)
+			}
+		} else {
+			unmute = w.unmuteOnUndeaf && w.status.SelfMuted()
+			w.unmuteOnUndeaf = false
 		}
 		w.app.bus.Emit(bus.SelfDeafenToggle{Deafened: deafened})
+		if unmute {
+			w.status.SetSelfMuted(false)
+		}
 	})
 }
 
