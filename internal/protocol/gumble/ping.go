@@ -56,9 +56,11 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 			return
 		}
 		id := string(packet[4:])
-		idsLock.Lock()
-		ids[id] = time.Now()
-		idsLock.Unlock()
+		func() {
+			idsLock.Lock()
+			defer idsLock.Unlock()
+			ids[id] = time.Now()
+		}()
 		_, _ = conn.Write(packet[:]) // a lost ping gets no reply and ends in the timeout
 	}
 
@@ -86,9 +88,13 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 		if _, err := io.ReadFull(conn, incoming[:]); err != nil {
 			return nil, err
 		}
-		idsLock.Lock()
-		sendTime, ok := ids[string(incoming[4:12])]
-		idsLock.Unlock()
+		var sendTime time.Time
+		var ok bool
+		func() {
+			idsLock.Lock()
+			defer idsLock.Unlock()
+			sendTime, ok = ids[string(incoming[4:12])]
+		}()
 		if !ok {
 			continue
 		}

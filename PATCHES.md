@@ -579,3 +579,18 @@ time instead of releasing it, so the read loop hung and every later
 channel, and an unknown actor left a half-created user behind.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleUserState`).
+
+## P34 — Release every lock with defer
+
+**What**: Each place that takes `Client.volatile`, the UDP transport's
+mutex or the ping ID lock releases it with `defer` right after taking it;
+the message handlers hold the lock in a function literal and fire their
+listeners after it returns, as before. `locks_test.go` checks this for
+every lock in the package. The listener loops (`listeners.go`,
+`dispatchAudio`) keep releasing the lock around each listener call.
+
+**Why**: A panic while a lock was held left it locked, and the next
+`Client.Do` blocked for good.
+
+**Upstream**: layeh/gumble `gumble/handlers.go`, `gumble/ping.go`; the UDP
+transport is Murmel's own.

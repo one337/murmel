@@ -109,12 +109,17 @@ func newUDPTransport(client *Client, conn net.Conn) *udpTransport {
 // state.
 func (t *udpTransport) cryptReady() {
 	t.startOnce.Do(func() {
-		t.mu.Lock()
-		t.startedAt = time.Now()
-		t.mu.Unlock()
+		t.locked(func() { t.startedAt = time.Now() })
 		go t.pingLoop()
 		go t.readLoop()
 	})
+}
+
+// locked runs f while holding t.mu.
+func (t *udpTransport) locked(f func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f()
 }
 
 func (t *udpTransport) isActive() bool {
@@ -124,9 +129,8 @@ func (t *udpTransport) isActive() bool {
 }
 
 func (t *udpTransport) statsSnapshot() UDPVoiceStats {
-	t.mu.Lock()
-	s := t.stats
-	t.mu.Unlock()
+	var s UDPVoiceStats
+	t.locked(func() { s = t.stats })
 	s.Crypt = t.client.cryptStats()
 	return s
 }
@@ -137,12 +141,11 @@ func (t *udpTransport) statsSnapshot() UDPVoiceStats {
 // must send the packet through the TCP tunnel instead; voice is never
 // dropped by transport switching.
 func (t *udpTransport) sendVoicePacket(packet []byte) bool {
-	t.mu.Lock()
-	if !t.active || t.fellBack {
-		t.mu.Unlock()
+	var usable bool
+	t.locked(func() { usable = t.active && !t.fellBack })
+	if !usable {
 		return false
 	}
-	t.mu.Unlock()
 
 	datagram, err := t.client.cryptEncrypt(packet)
 	if err != nil {
@@ -153,9 +156,7 @@ func (t *udpTransport) sendVoicePacket(packet []byte) bool {
 		return false
 	}
 
-	t.mu.Lock()
-	t.stats.VoiceSent++
-	t.mu.Unlock()
+	t.locked(func() { t.stats.VoiceSent++ })
 	return true
 }
 
@@ -168,9 +169,7 @@ func (t *udpTransport) sendPing() {
 		t.fallback()
 		return
 	}
-	t.mu.Lock()
-	t.stats.PingsSent++
-	t.mu.Unlock()
+	t.locked(func() { t.stats.PingsSent++ })
 }
 
 func (t *udpTransport) pingLoop() {
@@ -182,9 +181,8 @@ func (t *udpTransport) pingLoop() {
 		case <-t.closed:
 			return
 		case <-ticker.C:
-			t.mu.Lock()
-			done := t.fellBack
-			t.mu.Unlock()
+			var done bool
+			t.locked(func() { done = t.fellBack })
 			if done {
 				return
 			}
@@ -278,9 +276,7 @@ func (t *udpTransport) shutdown() {
 func (t *udpTransport) handleDatagram(datagram []byte) {
 	plain, err := t.client.cryptDecrypt(datagram)
 	if err != nil {
-		t.mu.Lock()
-		t.stats.DecryptFailed++
-		t.mu.Unlock()
+		t.locked(func() { t.stats.DecryptFailed++ })
 		if t.client.cryptResyncNeeded() {
 			t.requestResync()
 		}
@@ -290,20 +286,18 @@ func (t *udpTransport) handleDatagram(datagram []byte) {
 		return
 	}
 
-	t.mu.Lock()
-	t.lastGood = time.Now()
-	if !t.active {
-		t.active = true
-	}
 	voice := (plain[0]>>5)&0x7 == udpMessageTypeOpus
 	ping := (plain[0]>>5)&0x7 == udpMessageTypePing
-	if ping {
-		t.stats.PingsReceived++
-	}
-	if voice {
-		t.stats.VoiceReceived++
-	}
-	t.mu.Unlock()
+	t.locked(func() {
+		t.lastGood = time.Now()
+		t.active = true
+		if ping {
+			t.stats.PingsReceived++
+		}
+		if voice {
+			t.stats.VoiceReceived++
+		}
+	})
 
 	if voice {
 		// Same standalone bytes as a UDPTunnel body (framing contract).
@@ -316,15 +310,19 @@ func (t *udpTransport) handleDatagram(datagram []byte) {
 // failure-count limit inside crypt.CryptState (official client: at most one
 // request per 5 s).
 func (t *udpTransport) requestResync() {
-	t.mu.Lock()
-	now := time.Now()
-	if now.Sub(t.lastResync) < t.resyncEvery {
-		t.mu.Unlock()
+	due := false
+	t.locked(func() {
+		now := time.Now()
+		if now.Sub(t.lastResync) < t.resyncEvery {
+			return
+		}
+		due = true
+		t.lastResync = now
+		t.stats.ResyncsRequested++
+	})
+	if !due {
 		return
 	}
-	t.lastResync = now
-	t.stats.ResyncsRequested++
-	t.mu.Unlock()
 
 	t.client.requestCryptResync()
 }

@@ -112,9 +112,11 @@ func (c *Client) handleVoicePacket(buffer []byte) error {
 	}
 	buffer = buffer[n:]
 	var user *User
-	c.volatile.RLock()
-	user = c.Users[uint32(session)]
-	c.volatile.RUnlock()
+	func() {
+		c.volatile.RLock()
+		defer c.volatile.RUnlock()
+		user = c.Users[uint32(session)]
+	}()
 	if user == nil {
 		return errInvalidProtobuf
 	}
@@ -149,9 +151,11 @@ func (c *Client) handleVoicePacket(buffer []byte) error {
 	// loop; AudioDropped() counts the drops. UDP datagrams take the same
 	// path from the transport's receive loop.
 	var codec AudioCodec
-	c.volatile.RLock()
-	codec = c.audioCodec
-	c.volatile.RUnlock()
+	func() {
+		c.volatile.RLock()
+		defer c.volatile.RUnlock()
+		codec = c.audioCodec
+	}()
 
 	job := audioJob{
 		user:        user,
@@ -255,13 +259,11 @@ func (c *Client) handleServerSync(buffer []byte) error {
 	}
 
 	if packet.Session != nil {
-		{
+		func() {
 			c.volatile.Lock()
-
+			defer c.volatile.Unlock()
 			c.Self = c.Users[*packet.Session]
-
-			c.volatile.Unlock()
-		}
+		}()
 	}
 	if packet.WelcomeText != nil {
 		event.WelcomeMessage = packet.WelcomeText
@@ -276,9 +278,11 @@ func (c *Client) handleServerSync(buffer []byte) error {
 	// answer (P14).
 	if packet.Permissions != nil {
 		p := Permission(*packet.Permissions)
-		c.volatile.Lock()
-		c.permissions[0] = &p
-		c.volatile.Unlock()
+		func() {
+			c.volatile.Lock()
+			defer c.volatile.Unlock()
+			c.permissions[0] = &p
+		}()
 	}
 	atomic.StoreUint32(&c.state, uint32(StateSynced))
 	c.Config.Listeners.onConnect(&event)
@@ -311,13 +315,13 @@ func (c *Client) handleChannelRemove(buffer []byte) error {
 	}
 
 	var channel *Channel
-	{
+	if err := func() error {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		channelID := *packet.ChannelId
 		channel = c.Channels[channelID]
 		if channel == nil {
-			c.volatile.Unlock()
 			return errInvalidProtobuf
 		}
 		channel.client = nil
@@ -329,8 +333,9 @@ func (c *Client) handleChannelRemove(buffer []byte) error {
 		for _, link := range channel.Links {
 			delete(link.Links, channelID)
 		}
-
-		c.volatile.Unlock()
+		return nil
+	}(); err != nil {
+		return err
 	}
 
 	if c.State() == StateSynced {
@@ -357,8 +362,9 @@ func (c *Client) handleChannelState(buffer []byte) error {
 		Client: c,
 	}
 
-	{
+	func() {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		channelID := *packet.ChannelId
 		channel := c.Channels[channelID]
@@ -436,9 +442,7 @@ func (c *Client) handleChannelState(buffer []byte) error {
 			event.Type |= ChannelChangeMaxUsers
 			channel.MaxUsers = *packet.MaxUsers
 		}
-
-		c.volatile.Unlock()
-	}
+	}()
 
 	if c.State() == StateSynced {
 		c.Config.Listeners.onChannelChange(&event)
@@ -460,19 +464,18 @@ func (c *Client) handleUserRemove(buffer []byte) error {
 		Type:   UserChangeDisconnected,
 	}
 
-	{
+	if err := func() error {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		session := *packet.Session
 		event.User = c.Users[session]
 		if event.User == nil {
-			c.volatile.Unlock()
 			return errInvalidProtobuf
 		}
 		if packet.Actor != nil {
 			event.Actor = c.Users[*packet.Actor]
 			if event.Actor == nil {
-				c.volatile.Unlock()
 				return errInvalidProtobuf
 			}
 			event.Type |= UserChangeKicked
@@ -496,8 +499,9 @@ func (c *Client) handleUserRemove(buffer []byte) error {
 				c.disconnectEvent.Type = DisconnectKicked
 			}
 		}
-
-		c.volatile.Unlock()
+		return nil
+	}(); err != nil {
+		return err
 	}
 
 	// P5: release the user's audio streams and decoder. Enqueued onto the
@@ -531,8 +535,9 @@ func (c *Client) handleUserState(buffer []byte) error {
 		Client: c,
 	}
 	var user, actor *User
-	{
+	if err := func() error {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		session := *packet.Session
 		user = c.Users[session]
@@ -545,7 +550,6 @@ func (c *Client) handleUserState(buffer []byte) error {
 		if (user == nil && c.Channels[0] == nil) ||
 			(packet.ChannelId != nil && newChannel == nil) ||
 			(packet.Actor != nil && *packet.Actor != session && c.Users[*packet.Actor] == nil) {
-			c.volatile.Unlock()
 			return errInvalidProtobuf
 		}
 		if user == nil {
@@ -658,8 +662,9 @@ func (c *Client) handleUserState(buffer []byte) error {
 			}
 			user.Recording = *packet.Recording
 		}
-
-		c.volatile.Unlock()
+		return nil
+	}(); err != nil {
+		return err
 	}
 
 	if c.State() == StateSynced {
@@ -971,14 +976,14 @@ func (c *Client) handleContextActionModify(buffer []byte) error {
 		Client: c,
 	}
 
-	{
+	changed, err := func() (bool, error) {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		switch *packet.Operation {
 		case MumbleProto.ContextActionModify_Add:
 			if ca := c.ContextActions[*packet.Action]; ca != nil {
-				c.volatile.Unlock()
-				return nil
+				return false, nil // nothing changes
 			}
 			event.Type = ContextActionAdd
 			contextAction := c.ContextActions.create(*packet.Action)
@@ -992,18 +997,18 @@ func (c *Client) handleContextActionModify(buffer []byte) error {
 		case MumbleProto.ContextActionModify_Remove:
 			contextAction := c.ContextActions[*packet.Action]
 			if contextAction == nil {
-				c.volatile.Unlock()
-				return nil
+				return false, nil // nothing changes
 			}
 			event.Type = ContextActionRemove
 			delete(c.ContextActions, *packet.Action)
 			event.ContextAction = contextAction
 		default:
-			c.volatile.Unlock()
-			return errInvalidProtobuf
+			return false, errInvalidProtobuf
 		}
-
-		c.volatile.Unlock()
+		return true, nil
+	}()
+	if !changed {
+		return err
 	}
 
 	c.Config.Listeners.onContextActionChange(&event)
@@ -1067,8 +1072,9 @@ func (c *Client) handlePermissionQuery(buffer []byte) error {
 
 	var changedChannels []*Channel
 
-	{
+	func() {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		if packet.GetFlush() {
 			oldPermissions := c.permissions
@@ -1084,9 +1090,7 @@ func (c *Client) handlePermissionQuery(buffer []byte) error {
 			c.permissions[singleChannel.ID] = &p
 			changedChannels = append(changedChannels, singleChannel)
 		}
-
-		c.volatile.Unlock()
-	}
+	}()
 
 	for _, channel := range changedChannels {
 		event := ChannelChangeEvent{
@@ -1125,12 +1129,12 @@ func (c *Client) handleCodecVersion(buffer []byte) error {
 		codec = getAudioCodec(audioCodecIDOpus)
 	}
 	if codec != nil {
-		c.volatile.Lock()
-
-		c.audioCodec = codec
-		c.AudioEncoder = codec.NewEncoder()
-
-		c.volatile.Unlock()
+		func() {
+			c.volatile.Lock()
+			defer c.volatile.Unlock()
+			c.audioCodec = codec
+			c.AudioEncoder = codec.NewEncoder()
+		}()
 	}
 
 	c.Config.Listeners.onServerConfig(&event)
@@ -1151,8 +1155,9 @@ func (c *Client) handleUserStats(buffer []byte) error {
 		return errInvalidProtobuf
 	}
 
-	{
+	func() {
 		c.volatile.Lock()
+		defer c.volatile.Unlock()
 
 		if user.Stats == nil {
 			user.Stats = &UserStats{}
@@ -1240,9 +1245,7 @@ func (c *Client) handleUserStats(buffer []byte) error {
 		if packet.Opus != nil {
 			stats.Opus = *packet.Opus
 		}
-
-		c.volatile.Unlock()
-	}
+	}()
 
 	event := UserChangeEvent{
 		Client: c,

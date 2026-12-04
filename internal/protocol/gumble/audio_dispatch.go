@@ -67,13 +67,13 @@ func (c *Client) closeUserAudio(user *User) {
 	// listener observing the closed stream also observes decoder == nil.
 	user.decoder = nil
 	c.volatile.Lock()
+	defer c.volatile.Unlock()
 	for item := c.Config.AudioListeners.head; item != nil; item = item.next {
 		if ch, ok := item.streams[user]; ok {
 			delete(item.streams, user)
 			close(ch)
 		}
 	}
-	c.volatile.Unlock()
 }
 
 // dispatchAudio decodes a single queued packet and hands it to the audio
