@@ -104,6 +104,68 @@ func TestContextActionAddAndRemove(t *testing.T) {
 	}
 }
 
+// lockFree fails unless the client's state lock can be taken.
+func lockFree(t *testing.T, c *Client) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c.volatile.Lock()
+		defer c.volatile.Unlock()
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the client's state lock is still held")
+	}
+}
+
+// A UserState naming a channel or an actor the client does not know is
+// dropped: the handler returns, the lock is free, and nothing changed. A
+// new user acting on themselves is not such a case.
+func TestUserStateWithUnknownReferences(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		msg     *MumbleProto.UserState
+		created bool
+	}{
+		{"move to an unknown channel", &MumbleProto.UserState{Session: proto.Uint32(1), ChannelId: proto.Uint32(99)}, false},
+		{"new user in an unknown channel", &MumbleProto.UserState{Session: proto.Uint32(2), ChannelId: proto.Uint32(99)}, false},
+		{"unknown actor", &MumbleProto.UserState{Session: proto.Uint32(2), Actor: proto.Uint32(77)}, false},
+		{"new user acting on themselves", &MumbleProto.UserState{Session: proto.Uint32(2), Actor: proto.Uint32(2)}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newHandlerTestClient(t)
+			runHandler(t, "root", c.handleChannelState, marshal(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(0)}))
+			runHandler(t, "lobby", c.handleChannelState, marshal(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(1), Parent: proto.Uint32(0)}))
+			runHandler(t, "user", c.handleUserState, marshal(t, &MumbleProto.UserState{Session: proto.Uint32(1), ChannelId: proto.Uint32(1)}))
+			runHandler(t, tc.name, c.handleUserState, marshal(t, tc.msg))
+			lockFree(t, c)
+			if u := c.Users[1]; u == nil || u.Channel != c.Channels[1] || c.Channels[1].Users[1] != u {
+				t.Errorf("user 1 is no longer in channel 1: %+v", u)
+			}
+			want := 1
+			if tc.created {
+				want = 2
+			}
+			if len(c.Users) != want || len(c.Channels[0].Users) != want-1 {
+				t.Errorf("%d users, %d in the root channel; want %d, %d", len(c.Users), len(c.Channels[0].Users), want, want-1)
+			}
+		})
+	}
+}
+
+// Before the server described the root channel, a UserState for a new
+// user is dropped instead of leaving a user without a channel.
+func TestUserStateBeforeTheRootChannel(t *testing.T) {
+	c := newHandlerTestClient(t)
+	runHandler(t, "UserState", c.handleUserState, marshal(t, &MumbleProto.UserState{Session: proto.Uint32(1)}))
+	lockFree(t, c)
+	if len(c.Users) != 0 {
+		t.Errorf("users %v created without a root channel", c.Users)
+	}
+}
+
 // FuzzHandleMessages feeds a sequence of server messages to the message
 // handlers; none may panic or block. Each message is a type byte, a length
 // byte and that many bytes of body.

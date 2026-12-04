@@ -564,3 +564,18 @@ the server handles it once the authentication is done.
 map, and the panic in the read loop ended the program.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`).
+
+## P33 — Drop a UserState that names an unknown channel or user
+
+**What**: `handleUserState` checks the channel, the actor and, for a new
+user, the root channel before it changes anything, and releases the state
+lock when it drops the message. `connect_test.go` covers each case;
+`testdata/fuzz/FuzzHandleMessages` keeps a message that moves a user to an
+unknown channel.
+
+**Why**: For an unknown channel the handler took the state lock a second
+time instead of releasing it, so the read loop hung and every later
+`Client.Do` blocked. It had also already removed the user from the old
+channel, and an unknown actor left a half-created user behind.
+
+**Upstream**: layeh/gumble `gumble/handlers.go` (`handleUserState`).

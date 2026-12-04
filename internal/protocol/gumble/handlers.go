@@ -536,28 +536,30 @@ func (c *Client) handleUserState(buffer []byte) error {
 
 		session := *packet.Session
 		user = c.Users[session]
+		// Check every user and channel the message names before changing
+		// anything, so a rejected message leaves the state as it was.
+		var newChannel *Channel
+		if packet.ChannelId != nil {
+			newChannel = c.Channels[*packet.ChannelId]
+		}
+		if (user == nil && c.Channels[0] == nil) ||
+			(packet.ChannelId != nil && newChannel == nil) ||
+			(packet.Actor != nil && *packet.Actor != session && c.Users[*packet.Actor] == nil) {
+			c.volatile.Unlock()
+			return errInvalidProtobuf
+		}
 		if user == nil {
 			user = c.Users.create(session)
 			user.Channel = c.Channels[0]
 			user.client = c
 
-			event.Type |= UserChangeConnected
-
-			if user.Channel == nil {
-				c.volatile.Unlock()
-				return errInvalidProtobuf
-			}
-			event.Type |= UserChangeChannel
+			event.Type |= UserChangeConnected | UserChangeChannel
 			user.Channel.Users[session] = user
 		}
 
 		event.User = user
 		if packet.Actor != nil {
 			actor = c.Users[*packet.Actor]
-			if actor == nil {
-				c.volatile.Unlock()
-				return errInvalidProtobuf
-			}
 			event.Actor = actor
 		}
 		if packet.Name != nil {
@@ -579,14 +581,9 @@ func (c *Client) handleUserState(buffer []byte) error {
 				user.UserID = *packet.UserId
 			}
 		}
-		if packet.ChannelId != nil {
+		if newChannel != nil {
 			if user.Channel != nil {
 				delete(user.Channel.Users, user.Session)
-			}
-			newChannel := c.Channels[*packet.ChannelId]
-			if newChannel == nil {
-				c.volatile.Lock()
-				return errInvalidProtobuf
 			}
 			if newChannel != user.Channel {
 				event.Type |= UserChangeChannel
