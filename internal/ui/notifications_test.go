@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/one337/murmel/internal/bus"
@@ -147,6 +148,70 @@ func TestNotifierReconnectAfterDrop(t *testing.T) {
 	n.onConnected(bus.Connected{})
 	if len(*sent) != 1 {
 		t.Fatalf("reconnect notification must fire once per drop, got %v", *sent)
+	}
+}
+
+// "Reconnected" is only for a connection restored on its own: after the
+// user stopped the reconnect (or it gave up, or was off) and connected by
+// hand, nothing is announced.
+func TestNotifierNoReconnectedAfterConnectingByHand(t *testing.T) {
+	n, sent := newTestNotifier(t)
+	seedState(n, 1)
+
+	n.onConnected(bus.Connected{})
+	n.onDisconnected(bus.Disconnected{Reason: bus.DisconnectError, Text: "reset by peer"})
+	n.onConnectionStarting(bus.ConnectionStarting{Reconnect: true}) // an attempt fails
+	n.onConnectionStarting(bus.ConnectionStarting{Reconnect: false})
+	n.onConnected(bus.Connected{})
+	if len(*sent) != 0 {
+		t.Fatalf("connecting by hand after a drop announced %v", *sent)
+	}
+
+	// The automatic reconnect itself still announces.
+	n.onDisconnected(bus.Disconnected{Reason: bus.DisconnectError, Text: "reset by peer"})
+	n.onConnectionStarting(bus.ConnectionStarting{Reconnect: true})
+	n.onConnected(bus.Connected{})
+	if len(*sent) != 1 || !strings.Contains((*sent)[0], "reconnect|") {
+		t.Fatalf("want 1 reconnect notification, got %v", *sent)
+	}
+}
+
+// The same through the application's bus: the notifier hears the start
+// of a connection.
+func TestGTKNoReconnectedAfterConnectingByHand(t *testing.T) {
+	needGTK(t)
+	app, b := testApp(t)
+	var sent []string
+	onMain(func() {
+		app.notifier.windowActive = func() bool { return false }
+		app.notifier.sendNotification = func(id, title, body, target string) {
+			sent = append(sent, id)
+		}
+	})
+	// The bus delivers in order: once the last event is in, all are.
+	var done atomic.Bool
+	stop := bus.Subscribe(b, func(bus.ConnectError) { done.Store(true) })
+	defer stop()
+	for _, ev := range []bus.Event{
+		bus.Connected{},
+		bus.Disconnected{Reason: bus.DisconnectError},
+		bus.ConnectionStarting{Reconnect: true},
+		bus.ReconnectEnded{},
+		bus.Disconnected{Reason: bus.DisconnectUser},
+		bus.ConnectionStarting{Reconnect: false}, // connected by hand
+		bus.Connected{},
+		bus.Disconnected{Reason: bus.DisconnectError},
+		bus.ConnectionStarting{Reconnect: true},
+		bus.Connected{}, // restored on its own: announced
+		bus.ConnectError{Text: "end of test"},
+	} {
+		b.Emit(ev)
+	}
+	waitMain(t, "the events to arrive", done.Load)
+	var got []string
+	onMain(func() { got = append(got, sent...) })
+	if len(got) != 1 || got[0] != notificationIDReconnect {
+		t.Fatalf("notifications %v, want only the one for the restored connection", got)
 	}
 }
 

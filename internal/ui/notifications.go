@@ -58,7 +58,8 @@ type notifier struct {
 	windowActive func() bool
 
 	// wasDropped is true between an error-disconnect and the next
-	// Connected event; that transition is the "reconnected" trigger.
+	// Connected event, unless the user starts a connection meanwhile;
+	// that transition is the "reconnected" trigger.
 	wasDropped bool
 }
 
@@ -80,9 +81,10 @@ func newNotifier(app *App) *notifier {
 	return n
 }
 
-// subscribe wires the three triggers; the app context tears them down.
+// subscribe wires the triggers; the app context tears them down.
 func (n *notifier) subscribe() {
 	bus.SubscribeCtx(n.app.ctx, n.bus, n.onTextMessage)
+	bus.SubscribeCtx(n.app.ctx, n.bus, n.onConnectionStarting)
 	bus.SubscribeCtx(n.app.ctx, n.bus, n.onConnected)
 	bus.SubscribeCtx(n.app.ctx, n.bus, n.onDisconnected)
 	n.app.presence.Listen(n.onPresence)
@@ -115,6 +117,14 @@ func (n *notifier) onTextMessage(ev bus.TextMessage) {
 		messagePreview(ev.Message),
 		target,
 	)
+}
+
+// onConnectionStarting clears the drop marker for a connection the user
+// started: it is no reconnect.
+func (n *notifier) onConnectionStarting(ev bus.ConnectionStarting) {
+	if !ev.Reconnect {
+		n.wasDropped = false
+	}
 }
 
 // onConnected clears the drop marker and — after a drop — announces the
