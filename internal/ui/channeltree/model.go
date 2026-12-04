@@ -10,12 +10,14 @@ import (
 	"github.com/one337/murmel/internal/protocol/gumble"
 )
 
-// channelNode is one channel with its ordered child channels and users.
+// channelNode is one channel with its ordered child channels, users and
+// listeners (users who listen to it without being in it).
 type channelNode struct {
-	info     bus.ChannelInfo
-	children []uint32
-	users    []uint32
-	expanded bool
+	info      bus.ChannelInfo
+	children  []uint32
+	users     []uint32
+	listeners []uint32
+	expanded  bool
 }
 
 // entryKind discriminates flat-walk entries.
@@ -24,13 +26,17 @@ type entryKind uint8
 const (
 	entryChannel entryKind = iota
 	entryUser
+	entryListener
 )
 
-// entry is one row position in the flattened visible tree.
+// entry is one row position in the flattened visible tree: a channel (id
+// is its ID), a user or a listener (id is the session; channel is the
+// channel listened to).
 type entry struct {
-	kind  entryKind
-	id    uint32
-	depth int
+	kind    entryKind
+	id      uint32
+	depth   int
+	channel uint32
 }
 
 // treeModel is the widget's ordered view over the bus world state. It is
@@ -95,6 +101,18 @@ func (m *treeModel) apply(ev bus.Event) bool {
 		if !isRoot(e.ID) {
 			m.sortChildren(parent)
 		}
+		// Nobody listens to a channel that is gone (the server ends that
+		// first, the client forgets it with the channel).
+		for session, u := range m.users {
+			kept := slices.DeleteFunc(slices.Clone(u.Listening), func(id uint32) bool {
+				_, ok := m.channels[id]
+				return !ok
+			})
+			if len(kept) != len(u.Listening) {
+				u.Listening = kept
+				m.users[session] = u
+			}
+		}
 		return true
 	case bus.ChannelUpdated:
 		node, ok := m.channels[e.Channel.ID]
@@ -129,6 +147,7 @@ func (m *treeModel) apply(ev bus.Event) bool {
 		delete(m.speaking, e.Session)
 		for _, n := range m.channels {
 			removeOrdered(&n.users, e.Session)
+			removeOrdered(&n.listeners, e.Session)
 		}
 		return true
 	case bus.UserUpdated:
@@ -137,6 +156,16 @@ func (m *treeModel) apply(ev bus.Event) bool {
 			return m.addUser(e.User)
 		}
 		m.users[e.User.Session] = e.User
+		structural := false
+		if !slices.Equal(old.Listening, e.User.Listening) {
+			for _, id := range old.Listening {
+				if n, ok := m.channels[id]; ok {
+					removeOrdered(&n.listeners, e.User.Session)
+				}
+			}
+			m.addListening(e.User)
+			structural = true
+		}
 		if old.Channel != e.User.Channel {
 			for _, n := range m.channels {
 				removeOrdered(&n.users, e.User.Session)
@@ -144,9 +173,9 @@ func (m *treeModel) apply(ev bus.Event) bool {
 			if n, ok := m.channels[e.User.Channel]; ok {
 				insertOrdered(&n.users, e.User.Session, m.lessUser)
 			}
-			return true
+			structural = true
 		}
-		return false
+		return structural
 	case bus.VoiceActivity:
 		if _, ok := m.users[e.Session]; !ok {
 			return false
@@ -183,6 +212,9 @@ func (m *treeModel) addChannel(ch bus.ChannelInfo) bool {
 	for session, u := range m.users {
 		if u.Channel == ch.ID {
 			insertOrdered(&m.channels[ch.ID].users, session, m.lessUser)
+		}
+		if slices.Contains(u.Listening, ch.ID) {
+			insertOrdered(&m.channels[ch.ID].listeners, session, m.lessUser)
 		}
 	}
 	if isRoot(ch.ID) {
@@ -233,11 +265,25 @@ func (m *treeModel) addUser(u bus.UserInfo) bool {
 		return false
 	}
 	m.users[u.Session] = u
+	shown := m.addListening(u)
 	if n, ok := m.channels[u.Channel]; ok {
 		insertOrdered(&n.users, u.Session, m.lessUser)
 		return true
 	}
-	return false
+	return shown
+}
+
+// addListening lists u as a listener in each known channel u listens to;
+// it reports whether there was one.
+func (m *treeModel) addListening(u bus.UserInfo) bool {
+	added := false
+	for _, id := range u.Listening {
+		if n, ok := m.channels[id]; ok && !containsOrdered(n.listeners, u.Session) {
+			insertOrdered(&n.listeners, u.Session, m.lessUser)
+			added = true
+		}
+	}
+	return added
 }
 
 func (m *treeModel) parentOf(id uint32) uint32 {
@@ -272,6 +318,13 @@ func (m *treeModel) lessUser(a, b uint32) bool {
 	return ua.Session < ub.Session
 }
 
+// isListening reports whether the model shows session as a listener in
+// channel.
+func (m *treeModel) isListening(session, channel uint32) bool {
+	n, ok := m.channels[channel]
+	return ok && containsOrdered(n.listeners, session)
+}
+
 // hasSelf reports whether the local user is known (connected and synced).
 func (m *treeModel) hasSelf() bool {
 	_, ok := m.users[m.self]
@@ -302,7 +355,7 @@ func (m *treeModel) selfChannel() uint32 {
 }
 
 // walk flattens the visible (expanded) tree depth-first: each channel, then
-// (if expanded) its users and its sub-channels.
+// (if expanded) its listeners, its users and its sub-channels.
 func (m *treeModel) walk() []entry {
 	var out []entry
 	var rec func(id uint32, depth int)
@@ -314,6 +367,9 @@ func (m *treeModel) walk() []entry {
 		out = append(out, entry{kind: entryChannel, id: id, depth: depth})
 		if !n.expanded {
 			return // a collapsed channel hides its users and sub-channels
+		}
+		for _, s := range n.listeners {
+			out = append(out, entry{kind: entryListener, id: s, channel: id, depth: depth + 1})
 		}
 		for _, s := range n.users {
 			out = append(out, entry{kind: entryUser, id: s, depth: depth + 1})

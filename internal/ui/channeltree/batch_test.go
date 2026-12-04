@@ -152,6 +152,10 @@ func checkListMatchesModel(t *testing.T, tree *Tree) {
 				if r, ok := tree.channelRows[e.id]; ok {
 					want = r.root
 				}
+			} else if e.kind == entryListener {
+				if r, ok := tree.listenerRows[listenerKey{e.id, e.channel}]; ok {
+					want = r.root
+				}
 			} else if r, ok := tree.userRows[e.id]; ok {
 				want = r.root
 			}

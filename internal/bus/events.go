@@ -227,6 +227,9 @@ type UserInfo struct {
 	// TexturePending: the server announced an avatar (by hash) that has
 	// not been fetched yet (UserTextureRequested).
 	TexturePending bool
+	// Listening lists the channels the user listens to without being in
+	// them (channel listeners), by ID in increasing order.
+	Listening []uint32
 }
 
 // UserAdded is emitted when a user connected (gumble UserChangeConnected).
@@ -265,6 +268,8 @@ const (
 	UserChangeRecording
 	UserChangeTexture
 	UserChangeStats
+	// UserChangeListening: the channels the user listens to changed.
+	UserChangeListening
 )
 
 // Has reports whether u contains all bits of other.

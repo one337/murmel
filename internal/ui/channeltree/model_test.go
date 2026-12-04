@@ -30,11 +30,11 @@ func TestRootChildrenAllVisible(t *testing.T) {
 
 	got := walkIDs(m)
 	want := []entry{
-		{entryChannel, 0, 0},
-		{entryChannel, 1, 1},
-		{entryChannel, 2, 1},
-		{entryChannel, 3, 2},
-		{entryUser, 7, 3},
+		{entryChannel, 0, 0, 0},
+		{entryChannel, 1, 1, 0},
+		{entryChannel, 2, 1, 0},
+		{entryChannel, 3, 2, 0},
+		{entryUser, 7, 3, 0},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("walk = %+v, want %+v", got, want)
@@ -140,11 +140,11 @@ func TestChannelMovedLeavesItsOldPlace(t *testing.T) {
 	}
 	got := m.walk()
 	want := []entry{
-		{entryChannel, 0, 0},
-		{entryChannel, 2, 1},
-		{entryChannel, 1, 2},
-		{entryChannel, 3, 3},
-		{entryUser, 7, 4},
+		{entryChannel, 0, 0, 0},
+		{entryChannel, 2, 1, 0},
+		{entryChannel, 1, 2, 0},
+		{entryChannel, 3, 3, 0},
+		{entryUser, 7, 4, 0},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("walk = %+v, want %+v", got, want)

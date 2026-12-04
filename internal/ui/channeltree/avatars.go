@@ -1,6 +1,7 @@
 package channeltree
 
 import (
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
@@ -23,7 +24,7 @@ type avatarEntry struct {
 // it to a square and rounds it like the initials it replaces), fetching it
 // first if the server announced only its hash. Without one, or if it
 // cannot be decoded, the row keeps the initials.
-func (t *Tree) applyAvatar(r *userRowWidgets, u bus.UserInfo) {
+func (t *Tree) applyAvatar(avatar *adw.Avatar, u bus.UserInfo) {
 	if u.TexturePending && !t.textureRequested[u.Session] {
 		if t.textureRequested == nil {
 			t.textureRequested = map[uint32]bool{}
@@ -33,10 +34,10 @@ func (t *Tree) applyAvatar(r *userRowWidgets, u bus.UserInfo) {
 	}
 	tex := t.avatarFor(u)
 	if tex == nil {
-		r.avatar.SetCustomImage(nil)
+		avatar.SetCustomImage(nil)
 		return
 	}
-	r.avatar.SetCustomImage(tex)
+	avatar.SetCustomImage(tex)
 }
 
 // avatarFor returns the decoded avatar for u, decoding only when its image

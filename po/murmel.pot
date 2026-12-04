@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 18:25+0100\n"
+"POT-Creation-Date: 2026-12-04 22:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -775,6 +775,25 @@ msgstr ""
 #. that has the keyboard focus.
 #: internal/ui/channeltree/announce.go
 msgid "you are no longer in this channel"
+msgstr ""
+
+#. TRANSLATORS: Tooltip and screen reader description of one's own
+#. row in a channel one listens to without being in it.
+#: internal/ui/channeltree/listener.go
+msgid "You are listening in on this channel"
+msgstr ""
+
+#. TRANSLATORS: Tooltip and screen reader description of a user's row
+#. in a channel they listen to without being in it; %s is the name.
+#: internal/ui/channeltree/listener.go
+#, go-format
+msgid "%s is listening in on this channel"
+msgstr ""
+
+#. TRANSLATORS: Context menu entry on one's own row in a channel one
+#. listens to without being in it.
+#: internal/ui/channeltree/listener.go
+msgid "Stop Listening"
 msgstr ""
 
 #: internal/ui/channeltree/rows.go

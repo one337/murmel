@@ -375,6 +375,9 @@ func userChanges(t gumble.UserChangeType) (c UserChanges) {
 	if t.Has(gumble.UserChangeStats) {
 		c |= UserChangeStats
 	}
+	if t.Has(gumble.UserChangeListening) {
+		c |= UserChangeListening
+	}
 	return c
 }
 
@@ -425,6 +428,9 @@ func copyUser(u *gumble.User) UserInfo {
 	}
 	if u.Channel != nil {
 		info.Channel = u.Channel.ID
+	}
+	for _, c := range u.ListeningChannels() {
+		info.Listening = append(info.Listening, c.ID)
 	}
 	return info
 }

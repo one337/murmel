@@ -105,6 +105,7 @@ type murmurConn struct {
 	reported []*MumbleProto.UserState // the client's own UserState messages
 	voice    int                      // voice packets received
 	closed   bool
+	stopped  []uint32 // the channels the client stopped listening to
 }
 
 func (c *murmurConn) state() (selfMute, selfDeaf bool, voice int, closed bool) {
@@ -245,6 +246,16 @@ func (c *murmurConn) serve() {
 			if proto.Unmarshal(body, &st) != nil || (st.Session != nil && st.GetSession() != murmurSession) {
 				continue
 			}
+			if len(st.ListeningChannelRemove) > 0 {
+				c.mu.Lock()
+				c.stopped = append(c.stopped, st.ListeningChannelRemove...)
+				c.mu.Unlock()
+				if err := c.conn.WriteProto(&MumbleProto.UserState{
+					Session: proto.Uint32(murmurSession), ListeningChannelRemove: st.ListeningChannelRemove,
+				}); err != nil {
+					return
+				}
+			}
 			if st.SelfMute == nil && st.SelfDeaf == nil {
 				continue
 			}
@@ -273,6 +284,22 @@ func (c *murmurConn) serve() {
 			}
 		}
 	}
+}
+
+// send writes m to the client once it is synced.
+func (c *murmurConn) send(t *testing.T, m proto.Message) {
+	t.Helper()
+	waitUntil(t, "the server sync", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.synced })
+	if err := c.conn.WriteProto(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// stoppedListening lists the channels the client stopped listening to.
+func (c *murmurConn) stoppedListening() []uint32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]uint32(nil), c.stopped...)
 }
 
 // drop ends the connection from the server side, as a server restart or

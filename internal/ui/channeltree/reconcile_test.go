@@ -42,7 +42,8 @@ func checkRows(t *testing.T, tree *Tree) {
 		for _, e := range tree.model.walk() {
 			var box *gtk.Box
 			depth := e.depth
-			if e.kind == entryChannel {
+			switch e.kind {
+			case entryChannel:
 				r := tree.channelRows[e.id]
 				box = r.box
 				current := e.id == self && tree.model.hasSelf()
@@ -60,12 +61,20 @@ func checkRows(t *testing.T, tree *Tree) {
 				if got := r.count.Text(); r.count.Visible() != (count != "") || (count != "" && got != count) {
 					t.Errorf("channel %d shows %q users (shown %v), want %q", e.id, got, r.count.Visible(), count)
 				}
-				kids := len(n.users) > 0 || len(n.children) > 0
+				kids := len(n.users) > 0 || len(n.children) > 0 || len(n.listeners) > 0
 				// The focused row keeps its description until the focus leaves.
 				if want := channelDescription(len(n.users), kids, current, r.text.shownUnread); !r.root.HasFocus() && r.text.desc != want {
 					t.Errorf("channel %d described as %q, want %q", e.id, r.text.desc, want)
 				}
-			} else {
+			case entryListener:
+				r := tree.listenerRows[listenerKey{e.id, e.channel}]
+				box = r.box
+				depth--
+				u := tree.model.users[e.id]
+				if r.name.Text() != u.Name || r.text.name != u.Name {
+					t.Errorf("listener %d in %d shown as %q (accessible %q), want %q", e.id, e.channel, r.name.Text(), r.text.name, u.Name)
+				}
+			default:
 				r := tree.userRows[e.id]
 				box = r.box
 				depth--

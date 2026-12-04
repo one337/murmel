@@ -28,9 +28,10 @@ type Tree struct {
 	root *gtk.ScrolledWindow
 	list *gtk.ListBox
 
-	model       *treeModel
-	channelRows map[uint32]*channelRowWidgets
-	userRows    map[uint32]*userRowWidgets
+	model        *treeModel
+	channelRows  map[uint32]*channelRowWidgets
+	userRows     map[uint32]*userRowWidgets
+	listenerRows map[listenerKey]*listenerRowWidgets
 
 	b      *bus.Bus
 	parent gtk.Widgetter // dialog parent for admin actions
@@ -105,11 +106,10 @@ type Tree struct {
 	releaseIdle  int
 }
 
-// openMenu is the shown context menu, of a channel or (user) of a user.
+// openMenu is the shown context menu and the row it belongs to.
 type openMenu struct {
 	popover *gtk.PopoverMenu
-	user    bool
-	id      uint32
+	row     rowID
 	// keyboard: opened with the Menu key or Shift+F10; the focus goes
 	// back to the row when it closes.
 	keyboard bool
@@ -137,11 +137,12 @@ func (t *Tree) localAudioOf(session uint32) localAudio {
 // application window used as the transient parent for admin dialogs.
 func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	t := &Tree{
-		model:       newTreeModel(),
-		channelRows: map[uint32]*channelRowWidgets{},
-		userRows:    map[uint32]*userRowWidgets{},
-		b:           b,
-		parent:      parent,
+		model:        newTreeModel(),
+		channelRows:  map[uint32]*channelRowWidgets{},
+		userRows:     map[uint32]*userRowWidgets{},
+		listenerRows: map[listenerKey]*listenerRowWidgets{},
+		b:            b,
+		parent:       parent,
 	}
 
 	// Assistive technologies know the list as a tree (the rows tell their
@@ -288,11 +289,14 @@ func (t *Tree) closeOrphanedMenu() {
 		return
 	}
 	gone := false
-	if m.user {
-		_, ok := t.model.users[m.id]
+	switch {
+	case m.row.listener:
+		gone = !t.model.isListening(m.row.id, m.row.channel)
+	case m.row.user:
+		_, ok := t.model.users[m.row.id]
 		gone = !ok
-	} else {
-		_, ok := t.model.channels[m.id]
+	default:
+		_, ok := t.model.channels[m.row.id]
 		gone = !ok
 	}
 	if gone {
@@ -402,17 +406,16 @@ func (t *Tree) rebuild() {
 }
 
 // rowID names the row of a walk entry.
-func (e entry) rowID() rowID { return rowID{user: e.kind != entryChannel, id: e.id} }
+func (e entry) rowID() rowID {
+	if e.kind == entryListener {
+		return listenerRowID(e.id, e.channel)
+	}
+	return rowID{user: e.kind != entryChannel, id: e.id}
+}
 
 // listOrder lists the rows in the order the list shows them.
 func (t *Tree) listOrder() []rowID {
-	ids := make(map[uintptr]rowID, len(t.channelRows)+len(t.userRows))
-	for id, r := range t.channelRows {
-		ids[coreglib.BaseObject(r.root).Native()] = rowID{id: id}
-	}
-	for session, r := range t.userRows {
-		ids[coreglib.BaseObject(r.root).Native()] = rowID{user: true, id: session}
-	}
+	ids := t.rowIdentities()
 	order := make([]rowID, 0, len(ids))
 	for c := t.list.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 		if id, ok := ids[coreglib.BaseObject(c).Native()]; ok {
@@ -424,6 +427,13 @@ func (t *Tree) listOrder() []rowID {
 
 // removeRow takes a row out of the list and forgets it; it returns the row.
 func (t *Tree) removeRow(id rowID) gtk.Widgetter {
+	if id.listener {
+		k := listenerKey{id.id, id.channel}
+		r := t.listenerRows[k]
+		t.list.Remove(r.root)
+		delete(t.listenerRows, k)
+		return r.name
+	}
 	if id.user {
 		r := t.userRows[id.id]
 		t.list.Remove(r.root)
@@ -440,6 +450,15 @@ func (t *Tree) removeRow(id rowID) gtk.Widgetter {
 // no-op where nothing changed). A kept row may have missed changes that
 // came with a move, e.g. being suppressed in the new channel.
 func (t *Tree) refreshRow(e entry) {
+	if e.kind == entryListener {
+		r := t.listenerRows[listenerKey{e.id, e.channel}]
+		r.setDepth(e.depth - 1)
+		if u, ok := t.model.users[e.id]; ok {
+			r.update(u)
+			t.applyAvatar(r.avatar, u)
+		}
+		return
+	}
 	if e.kind != entryChannel {
 		r := t.userRows[e.id]
 		// A user row is indented like its channel's row; the chevron's
@@ -447,7 +466,7 @@ func (t *Tree) refreshRow(e entry) {
 		r.setDepth(e.depth - 1)
 		if u, ok := t.model.users[e.id]; ok {
 			r.update(u, t.model.speaking[e.id])
-			t.applyAvatar(r, u)
+			t.applyAvatar(r.avatar, u)
 		}
 		return
 	}
@@ -516,6 +535,22 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 		})
 		t.acceptDrops(r.root, func() (uint32, bool) { return id, true }, id)
 		return r.root
+	case entryListener:
+		key := listenerKey{e.id, e.channel}
+		id := e.rowID()
+		r := newListenerRow(t.model, key,
+			func(x, y float64) { t.showListenerMenu(key, x, y) },
+			func() {
+				// The row may outlive the user until the pending rebuild.
+				if _, ok := t.model.users[key.session]; ok {
+					t.markTarget(id)
+					t.b.Emit(bus.ChatTargetChanged{Session: key.session})
+				}
+			})
+		t.listenerRows[key] = r
+		t.applyAvatar(r.avatar, t.model.users[key.session])
+		t.acceptDrops(r.root, func() (uint32, bool) { return key.channel, true }, noExpand)
+		return r.root
 	default:
 		session := e.id
 		r := newUserRow(t.model, session,
@@ -533,7 +568,7 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 				r.announce()
 			}
 		})
-		t.applyAvatar(r, t.model.users[session])
+		t.applyAvatar(r.avatar, t.model.users[session])
 		r.setLocalAudio(t.localAudioOf(session))
 		t.dragUser(r, session)
 		t.acceptDrops(r.root, func() (uint32, bool) {
@@ -556,7 +591,13 @@ func (t *Tree) updateInPlace(ev bus.Event) {
 	case bus.UserUpdated:
 		if r, ok := t.userRows[e.User.Session]; ok {
 			r.update(e.User, t.model.speaking[e.User.Session])
-			t.applyAvatar(r, e.User)
+			t.applyAvatar(r.avatar, e.User)
+		}
+		for k, r := range t.listenerRows {
+			if k.session == e.User.Session {
+				r.update(e.User)
+				t.applyAvatar(r.avatar, e.User)
+			}
 		}
 	case bus.ChannelUpdated:
 		if r, ok := t.channelRows[e.Channel.ID]; ok {
@@ -625,11 +666,17 @@ func (t *Tree) removeRowsBelow(id uint32) {
 				t.list.Remove(r.root)
 				delete(t.channelRows, e.id)
 			}
+		} else if e.kind == entryListener {
+			k := listenerKey{e.id, e.channel}
+			if r, ok := t.listenerRows[k]; ok {
+				t.list.Remove(r.root)
+				delete(t.listenerRows, k)
+			}
 		} else if r, ok := t.userRows[e.id]; ok {
 			t.list.Remove(r.root)
 			delete(t.userRows, e.id)
 		}
-		lost = lost || (hasFocus && focused == rowID{user: e.kind != entryChannel, id: e.id})
+		lost = lost || (hasFocus && focused == e.rowID())
 	}
 	if r, ok := t.channelRows[id]; ok && lost {
 		r.root.GrabFocus()
@@ -670,7 +717,7 @@ func (t *Tree) channelMenu(id uint32, at gdk.Rectangle, keyboard bool) {
 		},
 	}
 	menu, refresh := buildChannelMenu(t.model, id, a)
-	t.openMenu(&openMenu{popover: menu, id: id, keyboard: keyboard}, refresh, permissionChannels(t.model, id, 0))
+	t.openMenu(&openMenu{popover: menu, row: rowID{id: id}, keyboard: keyboard}, refresh, permissionChannels(t.model, id, 0))
 	popupAt(r.root, menu, at)
 }
 
@@ -687,6 +734,12 @@ func (t *Tree) userMenu(session uint32, at gdk.Rectangle, keyboard bool) {
 	if _, known := t.model.users[session]; !ok || !known {
 		return
 	}
+	t.openUserMenu(session, rowID{user: true, id: session}, r.root, at, keyboard)
+}
+
+// openUserMenu opens a user's menu pointing at the area at of row, the
+// row id names.
+func (t *Tree) openUserMenu(session uint32, id rowID, row *gtk.ListBoxRow, at gdk.Rectangle, keyboard bool) {
 	u, hasUser := t.model.users[session]
 
 	var isMuted, isDeafened bool
@@ -729,7 +782,30 @@ func (t *Tree) userMenu(session uint32, at gdk.Rectangle, keyboard bool) {
 		}
 	}
 	menu, refresh := buildUserMenu(t.model, session, a)
-	t.openMenu(&openMenu{popover: menu, user: true, id: session, keyboard: keyboard}, refresh, permissionChannels(t.model, 0, session))
+	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, refresh, permissionChannels(t.model, 0, session))
+	popupAt(row, menu, at)
+}
+
+func (t *Tree) showListenerMenu(key listenerKey, x, y float64) {
+	t.listenerMenu(key, gdk.NewRectangle(int(x), int(y), 1, 1), false)
+}
+
+// listenerMenu opens the menu of a listener's row pointing at the area at
+// of it: one's own offers to stop listening, another user's is that user's
+// menu.
+func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
+	t.flushRebuild()
+	r, ok := t.listenerRows[key]
+	if !ok || !t.model.isListening(key.session, key.channel) {
+		return
+	}
+	id := listenerRowID(key.session, key.channel)
+	if key.session != t.model.self {
+		t.openUserMenu(key.session, id, r.root, at, keyboard)
+		return
+	}
+	menu := buildListenerMenu(func() { t.b.Emit(bus.ListeningStopRequested{ChannelID: key.channel}) })
+	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, nil, nil)
 	popupAt(r.root, menu, at)
 }
 
@@ -811,7 +887,7 @@ func (t *Tree) sideways(right bool) bool {
 	}
 	if id.user {
 		if !right {
-			if ch, ok := t.channelRows[t.model.users[id.id].Channel]; ok {
+			if ch, ok := t.channelRows[t.channelOf(id)]; ok {
 				ch.root.GrabFocus()
 			}
 		}
@@ -821,7 +897,7 @@ func (t *Tree) sideways(right bool) bool {
 	if !ok {
 		return true
 	}
-	hasContent := len(n.children) > 0 || len(n.users) > 0
+	hasContent := len(n.children) > 0 || len(n.users) > 0 || len(n.listeners) > 0
 	switch {
 	case right && hasContent && !n.expanded:
 		t.setExpanded(id.id, true)
@@ -854,7 +930,9 @@ func (t *Tree) menuForFocused() bool {
 		return false
 	}
 	at := gdk.NewRectangle(0, 0, row.Width(), row.Height())
-	if id.user {
+	if id.listener {
+		t.listenerMenu(listenerKey{id.id, id.channel}, at, true)
+	} else if id.user {
 		t.userMenu(id.id, at, true)
 	} else {
 		t.channelMenu(id.id, at, true)
@@ -875,7 +953,7 @@ func (t *Tree) openMenu(m *openMenu, refresh func(), channels []uint32) {
 		t.menu, t.menuRefresh = nil, nil
 		t.flushRebuild()
 		if m.keyboard {
-			t.focusAfterMenu(rowID{user: m.user, id: m.id})
+			t.focusAfterMenu(m.row)
 		}
 	})
 	for _, id := range channels {
@@ -935,6 +1013,15 @@ func (t *Tree) onActivate(row *gtk.ListBoxRow) {
 			if _, ok := t.model.users[session]; ok {
 				t.markTarget(rowID{user: true, id: session})
 				t.b.Emit(bus.ChatTargetChanged{Session: session})
+			}
+			return
+		}
+	}
+	for k, r := range t.listenerRows {
+		if sameRow(r.root, row) {
+			if _, ok := t.model.users[k.session]; ok {
+				t.markTarget(listenerRowID(k.session, k.channel))
+				t.b.Emit(bus.ChatTargetChanged{Session: k.session})
 			}
 			return
 		}

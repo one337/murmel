@@ -7,11 +7,36 @@ import (
 )
 
 // rowID names a row by what it shows: a channel by its ID, a user by
-// their session. A rebuild may move or replace rows, so focus and the
-// chat target mark are carried over by this identity, not by position.
+// their session, a listener by their session and the channel listened to
+// (user is set for both kinds of user rows). A rebuild may move or replace
+// rows, so focus and the chat target mark are carried over by this
+// identity, not by position.
 type rowID struct {
-	user bool
-	id   uint32
+	user     bool
+	id       uint32
+	listener bool
+	channel  uint32
+}
+
+// listenerRowID names the row of session listening to channel.
+func listenerRowID(session, channel uint32) rowID {
+	return rowID{user: true, id: session, listener: true, channel: channel}
+}
+
+// rowIdentities maps the rows of the list, by their GObject, to what
+// they show.
+func (t *Tree) rowIdentities() map[uintptr]rowID {
+	ids := make(map[uintptr]rowID, len(t.channelRows)+len(t.userRows)+len(t.listenerRows))
+	for id, r := range t.channelRows {
+		ids[coreglib.BaseObject(r.root).Native()] = rowID{id: id}
+	}
+	for session, r := range t.userRows {
+		ids[coreglib.BaseObject(r.root).Native()] = rowID{user: true, id: session}
+	}
+	for k, r := range t.listenerRows {
+		ids[coreglib.BaseObject(r.root).Native()] = listenerRowID(k.session, k.channel)
+	}
+	return ids
 }
 
 // listState is what a rebuild must keep: keyboard focus, the chat target
@@ -98,11 +123,22 @@ func (t *Tree) rowIDOf(row *gtk.ListBoxRow) (rowID, bool) {
 			return rowID{user: true, id: session}, true
 		}
 	}
+	for k, r := range t.listenerRows {
+		if sameRow(r.root, row) {
+			return listenerRowID(k.session, k.channel), true
+		}
+	}
 	return rowID{}, false
 }
 
 // rowFor returns the current row of id, nil if there is none.
 func (t *Tree) rowFor(id rowID) *gtk.ListBoxRow {
+	if id.listener {
+		if r, ok := t.listenerRows[listenerKey{id.id, id.channel}]; ok {
+			return r.root
+		}
+		return nil
+	}
 	if id.user {
 		if r, ok := t.userRows[id.id]; ok {
 			return r.root
@@ -123,13 +159,7 @@ func (t *Tree) saveListState() listState {
 	s.target, s.hasTarget = t.target, t.hasTarget
 
 	// The rows in their current order, as identities.
-	ids := make(map[uintptr]rowID, len(t.channelRows)+len(t.userRows))
-	for id, r := range t.channelRows {
-		ids[coreglib.BaseObject(r.root).Native()] = rowID{id: id}
-	}
-	for session, r := range t.userRows {
-		ids[coreglib.BaseObject(r.root).Native()] = rowID{user: true, id: session}
-	}
+	ids := t.rowIdentities()
 	var focused *gtk.ListBoxRow
 	focusVisible := false
 	if root := t.list.Root(); root != nil {
@@ -403,6 +433,9 @@ func focusChildRow(list *gtk.ListBox) *gtk.ListBoxRow {
 
 // channelOf is the channel a row is in (or, for a channel row, is).
 func (t *Tree) channelOf(id rowID) uint32 {
+	if id.listener {
+		return id.channel
+	}
 	if id.user {
 		return t.model.users[id.id].Channel
 	}
@@ -483,7 +516,7 @@ func (t *Tree) applyAnchor(p *pendingAnchor) {
 	value := t.heldScroll
 	for _, c := range p.anchor {
 		row := t.rowFor(c.row)
-		if row == nil || (c.row.user && t.channelOf(c.row) != c.channel) {
+		if row == nil || (c.row.user && !c.row.listener && t.channelOf(c.row) != c.channel) {
 			continue
 		}
 		if top, _, ok := t.contentBounds(row); ok {
@@ -539,7 +572,7 @@ func (t *Tree) focusTarget(cands []focusCandidate) *gtk.ListBoxRow {
 		if row == nil {
 			continue
 		}
-		if c.row.user && !c.anyChannel {
+		if c.row.user && !c.row.listener && !c.anyChannel {
 			if u, ok := t.model.users[c.row.id]; !ok || u.Channel != c.channel {
 				continue
 			}

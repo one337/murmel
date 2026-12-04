@@ -278,4 +278,4 @@ Flatpak `share/licenses/io.github.one337.murmel`); the list is
 | [hraban/opus](https://github.com/hraban/opus) Go bindings, in `third_party/hraban-opus` | MIT |
 | [oggvorbis](https://github.com/jfreymuth/oggvorbis) and [vorbis](https://github.com/jfreymuth/vorbis) | MIT |
 | [gotext](https://github.com/leonelquinteros/gotext) | MIT |
-| The two user icons in `data/icons/symbolic`, from the [GNOME Icon Development Kit](https://gitlab.gnome.org/Teams/Design/icon-development-kit) | CC0-1.0 |
+| The two user icons and the ear in `data/icons/symbolic`, from the [GNOME Icon Development Kit](https://gitlab.gnome.org/Teams/Design/icon-development-kit) | CC0-1.0 |

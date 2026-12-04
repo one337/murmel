@@ -23,6 +23,17 @@ row.self-user label.user-name {
   font-weight: bold;
 }
 
+/* The row of a user who listens to a channel without being in it: the
+   avatar greyed out, the name in italics (dimmed by .dimmed, bold on
+   one's own row like above); the ear keeps its full colour. */
+row.listener-row .listener-avatar {
+  filter: grayscale(1) opacity(0.5);
+}
+
+row.listener-row label.user-name {
+  font-style: italic;
+}
+
 /* Voice level meter in the status bar: a pill as tall as the buttons. */
 .voice-meter {
   padding: 4px 10px;

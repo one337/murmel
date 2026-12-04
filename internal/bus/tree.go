@@ -77,6 +77,12 @@ type UserPriorityRequested struct {
 	Priority bool
 }
 
+// ListeningStopRequested asks the controller to stop listening to a
+// channel oneself.
+type ListeningStopRequested struct {
+	ChannelID uint32
+}
+
 // UserRegisterRequested asks the controller to register an unregistered user.
 type UserRegisterRequested struct {
 	Session uint32
@@ -227,6 +233,7 @@ func (UserUnsuppressRequested) isBusEvent()     {}
 func (UserDeafenRequested) isBusEvent()         {}
 func (UserPriorityRequested) isBusEvent()       {}
 func (UserRegisterRequested) isBusEvent()       {}
+func (ListeningStopRequested) isBusEvent()      {}
 func (UserStatsRequested) isBusEvent()          {}
 func (UserVolumeChanged) isBusEvent()           {}
 func (UserKickRequested) isBusEvent()           {}

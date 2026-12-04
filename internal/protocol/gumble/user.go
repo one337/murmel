@@ -187,6 +187,17 @@ func (u *User) SetSelfMuted(muted bool) {
 	u.client.Conn.WriteProto(&packet)
 }
 
+// StopListening ends listening to channel (see ListeningChannels).
+//
+// This method should only be called on Client.Self().
+func (u *User) StopListening(channel *Channel) {
+	packet := MumbleProto.UserState{
+		Session:                &u.Session,
+		ListeningChannelRemove: []uint32{channel.ID},
+	}
+	u.client.Conn.WriteProto(&packet)
+}
+
 // SetSelfDeafened sets whether the user can receive audio or not.
 //
 // This method should only be called on Client.Self().

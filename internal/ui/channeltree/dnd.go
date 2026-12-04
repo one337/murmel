@@ -291,12 +291,19 @@ func (t *Tree) cancelExpand(d *treeDrag) {
 // without rebuilding the rows that exist (the dragged one among them).
 func (t *Tree) insertMissingRows() {
 	for i, e := range t.model.walk() {
-		if e.kind == entryChannel {
+		switch e.kind {
+		case entryChannel:
 			if _, ok := t.channelRows[e.id]; ok {
 				continue
 			}
-		} else if _, ok := t.userRows[e.id]; ok {
-			continue
+		case entryListener:
+			if _, ok := t.listenerRows[listenerKey{e.id, e.channel}]; ok {
+				continue
+			}
+		default:
+			if _, ok := t.userRows[e.id]; ok {
+				continue
+			}
 		}
 		t.list.Insert(t.newRowFor(e), i)
 	}

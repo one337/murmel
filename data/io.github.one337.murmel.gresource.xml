@@ -8,6 +8,7 @@
   <gresource prefix="/io/github/one337/murmel/icons/scalable/actions">
     <file alias="user-volume-symbolic.svg">icons/symbolic/user-volume-symbolic.svg</file>
     <file alias="user-local-muted-symbolic.svg">icons/symbolic/user-local-muted-symbolic.svg</file>
+    <file alias="listen-symbolic.svg">icons/symbolic/listen-symbolic.svg</file>
   </gresource>
   <gresource prefix="/io/github/one337/murmel">
     <file>style.css</file>

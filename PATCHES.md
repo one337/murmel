@@ -657,3 +657,14 @@ channel; the application shows it.
 
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`
 (`handleUserState`, `handleChannelRemove`), `gumble/event.go`.
+
+## P38 — Stop listening to a channel
+
+**What**: `User.StopListening` sends a `UserState` with
+`listening_channel_remove` for the given channel; it is meant for the
+client's own user.
+
+**Why**: The server restores a registered user's listeners when they
+connect; the application lets one end listening one did not start in it.
+
+**Upstream**: layeh/gumble `gumble/user.go`.

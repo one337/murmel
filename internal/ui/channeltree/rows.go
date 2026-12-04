@@ -491,7 +491,7 @@ func depthOf(m *treeModel, channelID uint32) int {
 }
 
 func (r *channelRowWidgets) update(n *channelNode) {
-	hasKids := len(n.children) > 0 || len(n.users) > 0
+	hasKids := len(n.children) > 0 || len(n.users) > 0 || len(n.listeners) > 0
 	shown := channelShown{name: n.info.Name, users: len(n.users), kids: hasKids, expanded: n.expanded}
 	if r.hasShown && shown == r.shown {
 		return
