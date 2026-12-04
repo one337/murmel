@@ -447,6 +447,8 @@ func (w *Window) subscribe() {
 		switch ev.Reason {
 		case bus.DisconnectKicked, bus.DisconnectBanned:
 			w.empty.removed(ev.Reason == bus.DisconnectBanned, removed)
+		case bus.DisconnectServerData:
+			w.empty.serverDataError()
 		default:
 			w.empty.notConnected()
 		}

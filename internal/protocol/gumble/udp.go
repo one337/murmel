@@ -213,8 +213,9 @@ func (t *udpTransport) readLoop() {
 			t.fallback()
 			return
 		}
-		if n > 0 {
-			t.handleDatagram(buffer[:n])
+		if n > 0 && !t.receiveDatagram(buffer[:n]) {
+			t.client.Config.Listeners.onVoiceFallback(&VoiceFallbackEvent{Client: t.client})
+			return
 		}
 		t.checkWindows()
 	}

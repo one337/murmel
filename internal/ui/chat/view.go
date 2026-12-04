@@ -157,6 +157,10 @@ func (v *View) trackWindow() {
 
 func (v *View) subscribe(ctx context.Context) {
 	bus.SubscribeCtx(ctx, v.bus, v.onTextMessage)
+	bus.SubscribeCtx(ctx, v.bus, func(bus.VoiceFallback) {
+		v.channel.append(rowStyle{kind: rowLog, at: time.Now(),
+			content: i18n.Tr("Voice now goes over TCP because a UDP packet from the server was faulty.")})
+	})
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ServerConfigUpdated) {
 		if ev.MaxMessageLength != nil {
 			v.maxLen = *ev.MaxMessageLength

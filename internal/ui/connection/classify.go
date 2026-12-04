@@ -14,6 +14,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
+	"github.com/one337/murmel/internal/protocol/gumble"
 )
 
 // errorClass selects which distinct error dialog a connection failure
@@ -27,6 +28,7 @@ const (
 	classServerFull
 	classUnreachable
 	classTLSFailure
+	classServerData // data from the server could not be handled
 	classOther
 )
 
@@ -45,6 +47,8 @@ func classifyDialError(err error) errorClass {
 		return classNone
 	case errors.Is(err, certs.ErrServerCertChanged):
 		return classTLSFailure
+	case errors.Is(err, gumble.ErrServerData):
+		return classServerData
 	}
 
 	if ev, ok := bus.TranslateReject(err); ok {

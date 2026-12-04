@@ -79,3 +79,8 @@ func (lf ListenerFunc) OnContextActionChange(e *gumble.ContextActionChangeEvent)
 func (lf ListenerFunc) OnServerConfig(e *gumble.ServerConfigEvent) {
 	lf(e)
 }
+
+// OnVoiceFallback implements gumble.EventListener.OnVoiceFallback.
+func (lf ListenerFunc) OnVoiceFallback(e *gumble.VoiceFallbackEvent) {
+	lf(e)
+}

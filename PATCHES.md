@@ -594,3 +594,25 @@ every lock in the package. The listener loops (`listeners.go`,
 
 **Upstream**: layeh/gumble `gumble/handlers.go`, `gumble/ping.go`; the UDP
 transport is Murmel's own.
+
+## P35 — End the connection, not the program, on a panic
+
+**What**: `recover.go` catches a panic in a message handler or in a
+listener it calls (`handleMessage`, read loop), in audio decoding or an
+audio listener (`runAudioJob`, dispatch goroutine) and in handling a UDP
+datagram (`receiveDatagram`, UDP read loop). It logs the message type and
+the stack, never the message itself. The read loop and the dispatch
+goroutine close the connection, which ends with the new
+`DisconnectServerData` (or `ErrServerData` from Dial before the sync); after
+a failure the dispatch goroutine drops the remaining jobs until the queue
+closes. A UDP failure moves voice to TCP and reports the new
+`EventListener.OnVoiceFallback`. `recover_test.go` covers each case.
+
+**Why**: A panic on any of these goroutines ended Murmel, as the
+`ContextActionModify` crash (P32) did; a faulty message from one server
+now only costs that connection.
+
+**Upstream**: layeh/gumble `gumble/client.go` (`readRoutine`),
+`gumble/event.go`, `gumble/listeners.go`, `gumbleutil/listener.go`,
+`gumbleutil/listenerfunc.go`; the audio dispatch goroutine and the UDP
+transport are Murmel's own.

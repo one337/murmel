@@ -906,8 +906,9 @@ func (c *Controller) onSettingChanged(key string) {
 
 // onConnectionDropped is called on the main loop after the gumble connection
 // is lost (not by the user). It starts the auto-reconnect loop if the setting
-// is enabled, unless an operator kicked or banned the user: the server meant
-// them to leave.
+// is enabled, unless an operator kicked or banned the user (the server meant
+// them to leave) or data from the server could not be handled (it would
+// most likely fail the same way again).
 func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.DisconnectReason) {
 	c.mu.Lock()
 	if c.connBus != connBus {
@@ -921,7 +922,8 @@ func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.Disconnect
 	c.disconnectLocked()
 	c.mu.Unlock()
 
-	if !enabled || p == nil || reason == bus.DisconnectKicked || reason == bus.DisconnectBanned {
+	if !enabled || p == nil || reason == bus.DisconnectKicked || reason == bus.DisconnectBanned ||
+		reason == bus.DisconnectServerData {
 		return
 	}
 	c.mu.Lock()
@@ -1715,6 +1717,9 @@ func (c *Controller) showErrorDialog(class errorClass, err error) {
 	case classTLSFailure:
 		heading = i18n.Tr("TLS Handshake Failed")
 		body = fmt.Sprintf(i18n.Tr("Could not establish a secure connection:\n%s"), err.Error())
+	case classServerData:
+		heading = i18n.Tr("Connection Failed")
+		body = serverDataText()
 	case classUnreachable:
 		heading = i18n.Tr("Server Unreachable")
 		body = fmt.Sprintf(i18n.Tr("The server could not be reached:\n%s"), unreachableDetail(err))
@@ -1730,6 +1735,12 @@ func (c *Controller) showErrorDialog(class errorClass, err error) {
 }
 
 // --- Helpers ---------------------------------------------------------------
+
+// serverDataText explains a connection that ended because data from the
+// server could not be handled.
+func serverDataText() string {
+	return i18n.Tr("The connection was closed because of an error in the data from the server.")
+}
 
 // fingerprintLines breaks a colon-separated fingerprint ("aa:bb:…") into
 // lines of 8 bytes, so the 32 bytes of a SHA-256 fingerprint read as four

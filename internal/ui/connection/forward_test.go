@@ -48,6 +48,25 @@ func TestForwardBusDeliversEvents(t *testing.T) {
 	})
 }
 
+// The window learns that voice moved to TCP (for its chat line).
+func TestForwardBusDeliversVoiceFallback(t *testing.T) {
+	withMainLoop(t, func() {
+		src, dst := bus.New(nil), bus.New(nil)
+		t.Cleanup(dst.Close)
+		t.Cleanup(src.Close)
+
+		got := make(chan struct{}, 1)
+		unsub := bus.Subscribe(dst, func(bus.VoiceFallback) { got <- struct{}{} })
+		t.Cleanup(unsub)
+
+		stop := forwardBus(src, dst, nil, nil)
+		t.Cleanup(stop)
+
+		src.Emit(bus.VoiceFallback{})
+		waitFor(t, got)
+	})
+}
+
 func TestForwardBusOrder(t *testing.T) {
 	withMainLoop(t, func() {
 		src, dst := bus.New(nil), bus.New(nil)

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:18+0100\n"
+"POT-Creation-Date: 2026-12-04 08:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1217,6 +1217,11 @@ msgid "No messages yet"
 msgstr ""
 
 #: internal/ui/chat/view.go
+msgid ""
+"Voice now goes over TCP because a UDP packet from the server was faulty."
+msgstr ""
+
+#: internal/ui/chat/view.go
 msgid "Welcome message"
 msgstr ""
 
@@ -1535,6 +1540,10 @@ msgid ""
 msgstr ""
 
 #: internal/ui/connection/controller.go
+msgid "Connection Failed"
+msgstr ""
+
+#: internal/ui/connection/controller.go
 msgid "Server Unreachable"
 msgstr ""
 
@@ -1545,13 +1554,14 @@ msgid ""
 "%s"
 msgstr ""
 
-#: internal/ui/connection/controller.go
-msgid "Connection Failed"
-msgstr ""
-
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/files.go
 msgid "OK"
+msgstr ""
+
+#: internal/ui/connection/controller.go internal/ui/startpage.go
+msgid ""
+"The connection was closed because of an error in the data from the server."
 msgstr ""
 
 #: internal/ui/connection/passwords.go
@@ -2717,6 +2727,10 @@ msgstr ""
 #: internal/ui/startpage.go
 #, go-format
 msgid "Reason: %s"
+msgstr ""
+
+#: internal/ui/startpage.go
+msgid "Connection Closed"
 msgstr ""
 
 #: internal/ui/startpage.go

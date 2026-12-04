@@ -36,12 +36,13 @@ type audioJob struct {
 // TCP control-channel reads — gumble listener callbacks used to run on, and
 // stall, the network read loop (upstream issue #38).
 func (c *Client) audioDispatchRoutine() {
+	failed := false
 	for job := range c.audioQueue {
-		if job.gone {
-			c.closeUserAudio(job.user)
-			continue
+		// After a failure the connection is closing: the remaining jobs
+		// are dropped, since a listener that failed reads no stream.
+		if !failed {
+			failed = !c.runAudioJob(job)
 		}
-		c.dispatchAudio(job)
 	}
 	// The connection is over, so no further packets can arrive: close
 	// every remaining per-user stream so listener range loops terminate

@@ -72,6 +72,13 @@ func TestGTKStartPageShowsKickOrBan(t *testing.T) {
 			wantTitle: i18n.Tr("Kicked From the Server"),
 			wantDesc:  "",
 		},
+		{
+			name:      "data from the server could not be handled",
+			removed:   bus.UserRemoved{Session: self + 1, Actor: 9, ActorName: "Op", Reason: "spam", Kicked: true},
+			reason:    bus.DisconnectServerData,
+			wantTitle: i18n.Tr("Connection Closed"),
+			wantDesc:  i18n.Tr("The connection was closed because of an error in the data from the server."),
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			needGTK(t)

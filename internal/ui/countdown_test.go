@@ -168,6 +168,7 @@ func TestGTKStartPageCountdownStops(t *testing.T) {
 		{"ended", func(_ *testing.T, _ *App, b *bus.Bus) { b.Emit(bus.ReconnectEnded{}) }},
 		{"connected", func(_ *testing.T, _ *App, b *bus.Bus) { b.Emit(bus.Connected{SelfSession: 5}) }},
 		{"kicked", func(_ *testing.T, _ *App, b *bus.Bus) { b.Emit(bus.Disconnected{Reason: bus.DisconnectKicked}) }},
+		{"server data", func(_ *testing.T, _ *App, b *bus.Bus) { b.Emit(bus.Disconnected{Reason: bus.DisconnectServerData}) }},
 		{"window destroyed", func(t *testing.T, app *App, _ *bus.Bus) { removeWindow(t, app, (*Window).Destroy) }},
 		{"window closed", func(t *testing.T, app *App, _ *bus.Bus) { removeWindow(t, app, (*Window).Close) }},
 	} {

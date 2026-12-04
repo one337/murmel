@@ -89,6 +89,7 @@ func TestBridgeDisconnect(t *testing.T) {
 		{gumble.DisconnectKicked, DisconnectKicked},
 		{gumble.DisconnectBanned, DisconnectBanned},
 		{gumble.DisconnectUser, DisconnectUser},
+		{gumble.DisconnectServerData, DisconnectServerData},
 	} {
 		bridge.OnDisconnect(&gumble.DisconnectEvent{Type: tc.typ, String: "s"})
 		ev := waitEvent[Disconnected](t, ch, "Disconnected")
@@ -96,6 +97,15 @@ func TestBridgeDisconnect(t *testing.T) {
 			t.Fatalf("DisconnectType %d → %+v, want reason %d", tc.typ, ev, tc.want)
 		}
 	}
+}
+
+// Voice moving to TCP because of a faulty datagram reaches the bus.
+func TestBridgeVoiceFallback(t *testing.T) {
+	b, bridge, _ := newBridgeBus(t)
+	ch, unsub := signal[VoiceFallback](t, b)
+	defer unsub()
+	bridge.OnVoiceFallback(&gumble.VoiceFallbackEvent{})
+	waitEvent[VoiceFallback](t, ch, "VoiceFallback")
 }
 
 func TestBridgeUserChange(t *testing.T) {

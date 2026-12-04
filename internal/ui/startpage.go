@@ -117,6 +117,15 @@ func (s *startPage) removed(banned bool, r removal) {
 	s.setReconnecting(false)
 }
 
+// serverDataError tells the user that Murmel closed the connection because
+// data from the server could not be handled.
+func (s *startPage) serverDataError() {
+	s.stopCountdown()
+	s.page.SetTitle(i18n.Tr("Connection Closed"))
+	s.page.SetDescription(i18n.Tr("The connection was closed because of an error in the data from the server."))
+	s.setReconnecting(false)
+}
+
 // waiting shows a reconnect to server whose next attempt starts at next,
 // counting down the seconds until then. The countdown changes only the
 // visible text: it is not announced, so a screen reader is not interrupted

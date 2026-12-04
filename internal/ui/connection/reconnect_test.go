@@ -439,6 +439,50 @@ func TestGTKNoReconnectAfterKick(t *testing.T) {
 	}
 }
 
+// When data from the server could not be handled, Murmel does not connect
+// again by itself: the same data would most likely end it again.
+func TestGTKNoReconnectAfterServerDataError(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	s.fast()
+	var mu sync.Mutex
+	var reasons []bus.DisconnectReason
+	stop := bus.Subscribe(s.b, func(ev bus.Disconnected) {
+		mu.Lock()
+		defer mu.Unlock()
+		reasons = append(reasons, ev.Reason)
+	})
+	t.Cleanup(stop)
+	log := s.watch(t)
+	m := startMurmur(t)
+	c1 := s.connect(t, m)
+	c1.waitSynced(t)
+	s.waitConnected(t)
+	// What the gumble bridge emits when the client closed the connection
+	// because of the server's data.
+	onMain(func() {
+		s.ctrl.mu.Lock()
+		cb := s.ctrl.connBus
+		s.ctrl.mu.Unlock()
+		cb.Emit(bus.Disconnected{Reason: bus.DisconnectServerData})
+	})
+	waitUntil(t, "the window to see the disconnect", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(reasons) > 0
+	})
+	mu.Lock()
+	got := reasons[0]
+	mu.Unlock()
+	if got != bus.DisconnectServerData {
+		t.Errorf("disconnect reason %v, want %v", got, bus.DisconnectServerData)
+	}
+	m.noMoreConnections(t, 600*time.Millisecond)
+	if w := log.waited(); len(w) != 0 {
+		t.Errorf("reconnect waits announced: %+v", w)
+	}
+}
+
 // Try Now starts the waiting attempt at once and counts toward the
 // server's connection limit.
 func TestGTKTryNowConnectsAtOnce(t *testing.T) {

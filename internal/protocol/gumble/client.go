@@ -75,6 +75,10 @@ type Client struct {
 	// because the queue was full.
 	audioQueue   chan *audioJob
 	audioDropped atomic.Uint32
+	// serverDataFault is set when a message or voice data from the server
+	// could not be handled; the connection then ends with
+	// DisconnectServerData (ErrServerData before the sync).
+	serverDataFault atomic.Bool
 	// To whom transmitted audio will be sent. The VoiceTarget must have already
 	// been sent to the server for targeting to work correctly. Setting to nil
 	// will disable voice targeting (i.e. switch back to regular speaking).
@@ -212,6 +216,9 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 	case <-client.end:
 		// Murmel patch: the server closed the connection before ServerSync
 		// or Reject; without this case Dial blocked forever.
+		if client.serverDataFault.Load() {
+			return nil, ErrServerData
+		}
 		return nil, errors.New("gumble: connection closed by server during synchronization")
 	case err := <-client.connect:
 		if err != nil {
@@ -359,9 +366,13 @@ func (c *Client) readRoutine() {
 		if c.tmpACL != nil && pType != queryUsersType {
 			c.flushPendingACL()
 		}
-		if int(pType) < len(handlers) {
-			_ = handlers[pType](c, data) // a message the handler rejects is dropped
+		if int(pType) < len(handlers) && !c.handleMessage(pType, data) {
+			break
 		}
+	}
+	if c.serverDataFault.Load() {
+		c.disconnectEvent.Type = DisconnectServerData
+		_ = c.Conn.Close()
 	}
 
 	wasSynced := c.State() == StateSynced

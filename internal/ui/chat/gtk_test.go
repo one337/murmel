@@ -228,3 +228,30 @@ func TestGTKErrorRowsAreLogLines(t *testing.T) {
 		}
 	}
 }
+
+// When voice moves to TCP because of a faulty UDP packet, the channel chat
+// says so in one log line.
+func TestGTKVoiceFallbackShowsInTheChat(t *testing.T) {
+	needGTK(t)
+	v, b := chatWindow(t)
+	b.Emit(bus.VoiceFallback{})
+	waitUntil(t, "the log line", func() bool { return len(v.channel.hist.items) >= 1 })
+	time.Sleep(100 * time.Millisecond)
+	var n int
+	var log bool
+	var text string
+	onMain(func() {
+		n = len(v.channel.hist.items)
+		_, classes, labels := rowShape(v.channel.hist.items[0].row)
+		for _, c := range classes {
+			log = log || c == "log-line"
+		}
+		if len(labels) > 0 {
+			text = labels[len(labels)-1]
+		}
+	})
+	want := "Voice now goes over TCP because a UDP packet from the server was faulty."
+	if n != 1 || !log || text != want {
+		t.Errorf("%d rows, log line %v, text %q; want 1 log line %q", n, log, text, want)
+	}
+}

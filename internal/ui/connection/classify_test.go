@@ -152,3 +152,16 @@ func TestRetryable(t *testing.T) {
 		})
 	}
 }
+
+// Data from the server that Murmel could not handle has its own dialog
+// text and is not tried again.
+func TestClassifyServerData(t *testing.T) {
+	for _, err := range []error{gumble.ErrServerData, fmt.Errorf("dial: %w", gumble.ErrServerData)} {
+		if got := classifyDialError(err); got != classServerData {
+			t.Errorf("classifyDialError(%v) = %v, want classServerData", err, got)
+		}
+		if retryable(err) {
+			t.Errorf("retryable(%v) = true", err)
+		}
+	}
+}

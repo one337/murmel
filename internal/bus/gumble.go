@@ -243,6 +243,10 @@ func (g *gumbleBridge) OnACL(e *gumble.ACLEvent) {
 	g.bus.Emit(ev)
 }
 
+func (g *gumbleBridge) OnVoiceFallback(*gumble.VoiceFallbackEvent) {
+	g.bus.Emit(VoiceFallback{})
+}
+
 // ContextActionChange has no bus event.
 func (g *gumbleBridge) OnContextActionChange(*gumble.ContextActionChangeEvent) {}
 
@@ -270,6 +274,8 @@ func disconnectReason(t gumble.DisconnectType) DisconnectReason {
 		return DisconnectKicked
 	case gumble.DisconnectBanned:
 		return DisconnectBanned
+	case gumble.DisconnectServerData:
+		return DisconnectServerData
 	default:
 		return DisconnectError
 	}

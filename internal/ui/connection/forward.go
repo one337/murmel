@@ -40,6 +40,7 @@ func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected fun
 	sub(bus.Subscribe(src, func(ev bus.ChannelUpdated) { emit(ev) }))
 	sub(bus.Subscribe(src, func(ev bus.PermissionDenied) { emit(ev) }))
 	sub(bus.Subscribe(src, func(ev bus.ServerConfigUpdated) { emit(ev) }))
+	sub(bus.Subscribe(src, func(ev bus.VoiceFallback) { emit(ev) }))
 	// Replies to admin requests (ban list, registered users, channel ACL).
 	sub(bus.Subscribe(src, func(ev bus.BanListFetched) { emit(ev) }))
 	sub(bus.Subscribe(src, func(ev bus.UserListFetched) { emit(ev) }))

@@ -23,6 +23,14 @@ type EventListener interface {
 	OnBanList(e *BanListEvent)
 	OnContextActionChange(e *ContextActionChangeEvent)
 	OnServerConfig(e *ServerConfigEvent)
+	OnVoiceFallback(e *VoiceFallbackEvent)
+}
+
+// VoiceFallbackEvent is the event that is passed to
+// EventListener.OnVoiceFallback when voice moves from UDP to the TCP
+// connection because a datagram from the server could not be handled.
+type VoiceFallbackEvent struct {
+	Client *Client
 }
 
 // ConnectEvent is the event that is passed to EventListener.OnConnect.
@@ -41,6 +49,9 @@ const (
 	DisconnectKicked
 	DisconnectBanned
 	DisconnectUser
+	// DisconnectServerData means a message or voice data from the server
+	// could not be handled, and the client closed the connection.
+	DisconnectServerData
 )
 
 // Has returns true if the DisconnectType has changeType part of its bitmask.

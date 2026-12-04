@@ -85,6 +85,9 @@ const (
 	DisconnectKicked
 	// DisconnectBanned means the local user was banned by an operator.
 	DisconnectBanned
+	// DisconnectServerData means data from the server could not be
+	// handled, and Murmel closed the connection.
+	DisconnectServerData
 )
 
 // String returns a short stable name for the reason.
@@ -96,10 +99,16 @@ func (r DisconnectReason) String() string {
 		return "kicked"
 	case DisconnectBanned:
 		return "banned"
+	case DisconnectServerData:
+		return "server-data"
 	default:
 		return "error"
 	}
 }
+
+// VoiceFallback is emitted when voice moved from UDP to the TCP connection
+// because a UDP datagram from the server could not be handled.
+type VoiceFallback struct{}
 
 // Disconnected is emitted when an established connection ended.
 type Disconnected struct {
@@ -558,3 +567,4 @@ type UnreadChanged struct {
 }
 
 func (UnreadChanged) isBusEvent() {}
+func (VoiceFallback) isBusEvent() {}

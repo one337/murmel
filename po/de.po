@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:18+0100\n"
+"POT-Creation-Date: 2026-12-04 08:11+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1239,6 +1239,13 @@ msgid "No messages yet"
 msgstr "Noch keine Nachrichten"
 
 #: internal/ui/chat/view.go
+msgid ""
+"Voice now goes over TCP because a UDP packet from the server was faulty."
+msgstr ""
+"Sprachdaten laufen jetzt über TCP, weil ein UDP-Paket des Servers "
+"fehlerhaft war."
+
+#: internal/ui/chat/view.go
 msgid "Welcome message"
 msgstr "Willkommensnachricht"
 
@@ -1591,6 +1598,10 @@ msgstr ""
 "%s"
 
 #: internal/ui/connection/controller.go
+msgid "Connection Failed"
+msgstr "Verbindung fehlgeschlagen"
+
+#: internal/ui/connection/controller.go
 msgid "Server Unreachable"
 msgstr "Server nicht erreichbar"
 
@@ -1603,14 +1614,16 @@ msgstr ""
 "Der Server konnte nicht erreicht werden:\n"
 "%s"
 
-#: internal/ui/connection/controller.go
-msgid "Connection Failed"
-msgstr "Verbindung fehlgeschlagen"
-
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/files.go
 msgid "OK"
 msgstr "OK"
+
+#: internal/ui/connection/controller.go internal/ui/startpage.go
+msgid ""
+"The connection was closed because of an error in the data from the server."
+msgstr ""
+"Die Verbindung wurde wegen eines Fehlers in den Serverdaten getrennt."
 
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
@@ -2856,6 +2869,10 @@ msgstr "Von %s"
 #, go-format
 msgid "Reason: %s"
 msgstr "Grund: %s"
+
+#: internal/ui/startpage.go
+msgid "Connection Closed"
+msgstr "Verbindung getrennt"
 
 #: internal/ui/startpage.go
 msgid "Connection Lost"
