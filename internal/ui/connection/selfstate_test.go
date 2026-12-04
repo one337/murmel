@@ -290,6 +290,13 @@ type session struct {
 
 func newSession(t *testing.T) *session {
 	t.Helper()
+	return newSessionStored(t, "")
+}
+
+// newSessionStored is newSession with the mute and deafen choice stored by
+// an earlier run ("" = none).
+func newSessionStored(t *testing.T, stored string) *session {
+	t.Helper()
 	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +304,9 @@ func newSession(t *testing.T) *session {
 	s := &session{b: bus.New(nil), st: settings.NewMemory(), mgr: mgr}
 	s.st.SetTransmissionMode("continuous")
 	s.st.SetAutoReconnect(true)
+	if stored != "" {
+		s.st.SetSelfMuteState(stored)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	onMain(func() {
 		s.app = ui.NewApp(s.st, s.b, audiotest.Opener{})
@@ -501,6 +511,26 @@ func TestGTKSelfStateSurvivesServerSwitch(t *testing.T) {
 			c1 := s.connect(t, startMurmur(t))
 			s.choose(t, c1, st)
 			s.check(t, s.connect(t, startMurmur(t)), st)
+		})
+	}
+}
+
+// The choice stored by the last run goes with the login of the very first
+// connection, made right after the start without touching a button.
+func TestGTKSelfStateFromLastRun(t *testing.T) {
+	needGTK(t)
+	for _, tc := range []struct {
+		stored string
+		want   choice
+	}{
+		{"muted", choice{name: "muted", muted: true}},
+		{"deafened", choice{name: "deafened", muted: true, deafened: true}},
+		{"muted-deafened", choice{name: "muted-deafened", muted: true, deafened: true}},
+		{"unmuted", choice{name: "open"}},
+	} {
+		t.Run(tc.stored, func(t *testing.T) {
+			s := newSessionStored(t, tc.stored)
+			s.check(t, s.connect(t, startMurmur(t)), tc.want)
 		})
 	}
 }

@@ -133,6 +133,7 @@ func newWindow(app *App) *Window {
 	w.SetSizeRequest(minWindowWidth, minWindowHeight)
 
 	w.status = newStatusBar(app.settings, app.bus, app.audio)
+	w.unmuteOnUndeaf = settings.ParseSelfMute(app.settings.SelfMuteState()).UnmuteOnUndeaf
 	w.shortcuts = newGlobalShortcuts(w)
 	w.sidebar = newSlot()
 	w.chat = newSlot()
@@ -503,8 +504,8 @@ func (w *Window) subscribe() {
 			earlyInfo = &ev
 		}
 	})
-	// The mute and deafen buttons are the user's choice: it holds while
-	// Murmel runs, across reconnects and other servers, and what a server
+	// The mute and deafen buttons are the user's choice: it holds across
+	// reconnects, other servers and restarts, and what a server
 	// reports about the own user never changes it. Deafening also mutes
 	// and unmuting also undeafens, as servers apply them; undeafening
 	// unmutes only when deafening was what muted.
@@ -514,6 +515,7 @@ func (w *Window) subscribe() {
 			w.status.SetSelfDeafened(false)
 		}
 		w.app.bus.Emit(bus.SelfMuteToggle{Muted: muted})
+		w.saveSelfMute()
 	})
 	w.status.selfDeafen.ConnectToggled(func() {
 		deafened := w.status.SelfDeafened()
@@ -531,7 +533,21 @@ func (w *Window) subscribe() {
 		if unmute {
 			w.status.SetSelfMuted(false)
 		}
+		w.saveSelfMute()
 	})
+}
+
+// saveSelfMute stores the mute and deafen choice right away, so it holds
+// over a restart and also after a crash.
+func (w *Window) saveSelfMute() {
+	v := settings.SelfMute{
+		Muted:          w.status.SelfMuted(),
+		Deafened:       w.status.SelfDeafened(),
+		UnmuteOnUndeaf: w.unmuteOnUndeaf,
+	}.String()
+	if w.app.settings.SelfMuteState() != v {
+		w.app.settings.SetSelfMuteState(v)
+	}
 }
 
 func (w *Window) registerActions() {

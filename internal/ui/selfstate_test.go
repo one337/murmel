@@ -8,6 +8,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/settings"
 )
 
 // toggleLog records the mute and deafen choices the window sends.
@@ -321,5 +322,99 @@ func TestGTKUndeafenUnmutesAcrossConnections(t *testing.T) {
 				t.Fatalf("after undeafen: muted %v deafened %v, want %v false", m, d, tc.stayMuted)
 			}
 		})
+	}
+}
+
+// The mute and deafen choice of the last run is back at start: buttons and
+// icons as they were, and nothing sent (the connection reads it itself).
+func TestGTKSelfStateAtStart(t *testing.T) {
+	needGTK(t)
+	for _, tc := range []struct {
+		stored       string
+		muted, deafd bool
+		undeafen     []string // what undeafening sends afterwards
+		afterMuted   bool
+	}{
+		{"unmuted", false, false, nil, false},
+		{"muted", true, false, nil, true},
+		{"deafened", true, true, []string{"undeafen", "unmute"}, false},
+		{"muted-deafened", true, true, []string{"undeafen"}, true},
+		{"garbage", true, false, nil, true},
+	} {
+		t.Run(tc.stored, func(t *testing.T) {
+			st := settings.NewMemory()
+			st.SetSelfMuteState(tc.stored)
+			b := bus.New(nil)
+			log := recordToggles(t, b)
+			app, _ := testAppOn(t, st, b)
+			if got := log.take(t, b); len(got) != 0 {
+				t.Fatalf("the window sent %v at start", got)
+			}
+			if m, d := buttons(app); m != tc.muted || d != tc.deafd {
+				t.Fatalf("buttons muted %v deafened %v, want %v %v", m, d, tc.muted, tc.deafd)
+			}
+			s, n, si, ni := muteButtons(app)
+			if want := muteIcon(tc.muted); s != tc.muted || n != tc.muted || si != want || ni != want {
+				t.Fatalf("mute buttons: sidebar %v %q, narrow %v %q; want %v %q", s, si, n, ni, tc.muted, want)
+			}
+			var deafIcon string
+			onMain(func() { deafIcon = app.window.status.selfDeafen.IconName() })
+			if want := map[bool]string{true: iconDeafened, false: iconHeadphones}[tc.deafd]; deafIcon != want {
+				t.Fatalf("deafen icon %q, want %q", deafIcon, want)
+			}
+			if !tc.deafd {
+				return
+			}
+			onMain(func() { app.window.status.selfDeafen.SetActive(false) })
+			if got := log.take(t, b); !sameEvents(got, tc.undeafen) {
+				t.Fatalf("undeafen sent %v, want %v", got, tc.undeafen)
+			}
+			if m, _ := buttons(app); m != tc.afterMuted {
+				t.Fatalf("after undeafen muted %v, want %v", m, tc.afterMuted)
+			}
+		})
+	}
+}
+
+// Every change is stored right away, and a new start brings it back.
+func TestGTKSelfStateIsStored(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	app, _ := testAppWith(t, st)
+	for _, step := range []struct {
+		name string
+		do   func()
+		want string
+	}{
+		{"mute", func() { app.window.status.selfMute.SetActive(true) }, "muted"},
+		{"deafen while muted", func() { app.window.status.selfDeafen.SetActive(true) }, "muted-deafened"},
+		{"undeafen", func() { app.window.status.selfDeafen.SetActive(false) }, "muted"},
+		{"unmute", func() { app.window.narrowMute.SetActive(false) }, "unmuted"},
+		{"deafen", func() { app.window.status.selfDeafen.SetActive(true) }, "deafened"},
+		{"unmute while deafened", func() { app.window.status.selfMute.SetActive(false) }, "unmuted"},
+		{"deafen again", func() { app.window.status.selfDeafen.SetActive(true) }, "deafened"},
+	} {
+		var got string
+		onMain(func() {
+			step.do()
+			got = st.SelfMuteState()
+		})
+		if got != step.want {
+			t.Fatalf("%s: stored %q, want %q", step.name, got, step.want)
+		}
+	}
+	// Start again with the same settings: deafened, and undeafening
+	// unmutes because deafening was what muted.
+	again, b := testAppWith(t, st)
+	log := recordToggles(t, b)
+	if m, d := buttons(again); !m || !d {
+		t.Fatalf("after the restart muted %v deafened %v, want both", m, d)
+	}
+	onMain(func() { again.window.status.selfDeafen.SetActive(false) })
+	if got := log.take(t, b); !sameEvents(got, []string{"undeafen", "unmute"}) {
+		t.Fatalf("undeafen after the restart sent %v, want [undeafen unmute]", got)
+	}
+	if got := st.SelfMuteState(); got != "unmuted" {
+		t.Fatalf("stored %q after undeafening, want unmuted", got)
 	}
 }

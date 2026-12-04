@@ -66,6 +66,11 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.selfDeafen.ConnectToggled(func() {
 		s.updateSelfDeafenIcon()
 	})
+	// The choice from the last run; nothing is sent yet (the window
+	// connects its handlers later, the connection reads it itself).
+	last := settings.ParseSelfMute(st.SelfMuteState())
+	s.selfMute.SetActive(last.Muted)
+	s.selfDeafen.SetActive(last.Deafened)
 
 	micMenu := s.newDropdown(i18n.Tr("Input device"), s.fillInputPopover)
 	outMenu := s.newDropdown(i18n.Tr("Output device"), s.fillOutputPopover)

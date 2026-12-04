@@ -140,6 +140,10 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 		devices:   devices,
 		appCtx:    ctx,
 	}
+	// The mute and deafen choice from the last run applies from the first
+	// connection on, also one started right away (mumble:// link).
+	last := settings.ParseSelfMute(st.SelfMuteState())
+	c.selfMuted, c.selfDeafened = last.Muted, last.Deafened
 	// Channel-join and user actions flow through the app bus.
 	bus.SubscribeCtx(ctx, appBus, c.onJoinRequested)
 	c.subscribeLocalAudio()

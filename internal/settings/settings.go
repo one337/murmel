@@ -132,6 +132,10 @@ type Settings interface {
 	AutoReconnect() bool
 	SetAutoReconnect(v bool)
 
+	// SelfMuteState is the own mute and deafen choice (see SelfMute).
+	SelfMuteState() string
+	SetSelfMuteState(v string)
+
 	WindowWidth() int
 	SetWindowWidth(v int)
 

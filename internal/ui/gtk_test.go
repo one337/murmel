@@ -89,10 +89,22 @@ func waitMain(t *testing.T, what string, cond func() bool) {
 // as GTK only takes windows of a registered application.
 func testApp(t *testing.T) (*App, *bus.Bus) {
 	t.Helper()
-	b := bus.New(nil)
+	return testAppWith(t, settings.NewMemory())
+}
+
+// testAppWith is testApp with the given settings.
+func testAppWith(t *testing.T, st settings.Settings) (*App, *bus.Bus) {
+	t.Helper()
+	return testAppOn(t, st, bus.New(nil))
+}
+
+// testAppOn is testAppWith on the given bus (subscribed before the
+// window exists).
+func testAppOn(t *testing.T, st settings.Settings, b *bus.Bus) (*App, *bus.Bus) {
+	t.Helper()
 	var app *App
 	onMain(func() {
-		app = NewApp(settings.NewMemory(), b, audiotest.Opener{})
+		app = NewApp(st, b, audiotest.Opener{})
 		app.SetFlags(app.Flags() | gio.ApplicationNonUnique)
 		if err := app.Register(context.Background()); err != nil {
 			t.Errorf("register: %v", err)

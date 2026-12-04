@@ -165,5 +165,10 @@
       <summary>Password storage</summary>
       <description>Where saved passwords are kept: "auto" uses the keyring, or the unencrypted file that can be turned on in the preferences when there is no keyring; "file" always uses the unencrypted file and never the keyring, also when a keyring is available. Read when Murmel starts.</description>
     </key>
+    <key name="self-mute-state" type="s">
+      <default>'unmuted'</default>
+      <summary>Own mute and deafen</summary>
+      <description>The own mute and deafen choice, kept across restarts: "unmuted", "muted", "deafened" (deafening also muted, so undeafening unmutes) or "muted-deafened" (muted before deafening, so undeafening keeps the microphone muted). Any other value counts as "muted".</description>
+    </key>
   </schema>
 </schemalist>

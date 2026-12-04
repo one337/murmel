@@ -169,6 +169,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Settings) any { return s.WindowHeight() },
 		set: func(s Settings, v any) { s.SetWindowHeight(v.(int)) },
 	},
+	"self-mute-state": {
+		key: "self-mute-state", gtype: "s", def: "unmuted", sample: "deafened",
+		get: func(s Settings) any { return s.SelfMuteState() },
+		set: func(s Settings, v any) { s.SetSelfMuteState(v.(string)) },
+	},
 	"window-maximized": {
 		key: "window-maximized", gtype: "b", def: false, sample: true,
 		get: func(s Settings) any { return s.WindowMaximized() },

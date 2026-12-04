@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 
@@ -98,6 +99,15 @@ func (g *GSettings) SetWindowHeight(v int)   { g.gs.SetInt("window-height", v) }
 func (g *GSettings) WindowMaximized() bool   { return g.gs.Boolean("window-maximized") }
 func (g *GSettings) SetWindowMaximized(v bool) {
 	g.gs.SetBoolean("window-maximized", v)
+}
+func (g *GSettings) SelfMuteState() string { return g.gs.String("self-mute-state") }
+
+// SetSelfMuteState logs when the value cannot be stored (key locked):
+// Murmel then starts with the value that is kept there.
+func (g *GSettings) SetSelfMuteState(v string) {
+	if !g.gs.SetString("self-mute-state", v) {
+		slog.Warn("settings: own mute state not saved (key not writable)", "state", v)
+	}
 }
 
 func (g *GSettings) Servers() []ServerEntry {

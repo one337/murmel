@@ -77,6 +77,7 @@
 //	window-width         WindowWidth / SetWindowWidth              (none: saved on close)
 //	window-height        WindowHeight / SetWindowHeight            (none: saved on close)
 //	window-maximized     WindowMaximized / SetWindowMaximized      (none: saved on close)
+//	self-mute-state      SelfMuteState / SetSelfMuteState          (none: the mute and deafen buttons)
 //
 // In GSettings, server-list entries were [ServerEntry] values serialized
 // as compact JSON strings inside the string array.
