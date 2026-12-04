@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
@@ -22,11 +23,12 @@ const (
 	LogKickBan          LogEvent = "kick-ban"
 	LogServerMute       LogEvent = "server-mute"
 	LogSelfMute         LogEvent = "self-mute"
+	LogListening        LogEvent = "channel-listen"
 )
 
 // LogEvents lists every log event in display order.
 var LogEvents = []LogEvent{
-	LogChannelJoin, LogChannelLeave, LogSelfMove,
+	LogChannelJoin, LogChannelLeave, LogListening, LogSelfMove,
 	LogServerConnect, LogServerDisconnect, LogKickBan,
 	LogServerMute, LogSelfMute,
 }
@@ -69,6 +71,8 @@ func LogLabel(e LogEvent) string {
 		return i18n.Tr("User is muted or deafened by the server")
 	case LogSelfMute:
 		return i18n.Tr("User mutes or deafens themselves")
+	case LogListening:
+		return i18n.Tr("User listens in on your channel")
 	}
 	return string(e)
 }
@@ -128,6 +132,22 @@ func logLines(ev presence.Event, enabled func(LogEvent) bool, self uint32, chann
 			return nil
 		}
 		return audioLines(ev.Before, ev.User, enabled, ev.User.Session == self, ev.Moved)
+	case presence.ListeningStarted:
+		if enabled(LogListening) {
+			return []string{fmt.Sprintf(i18n.Tr("%s is now listening in on your channel"), name)}
+		}
+	case presence.ListeningStopped:
+		if enabled(LogListening) {
+			return []string{fmt.Sprintf(i18n.Tr("%s stopped listening in on your channel"), name)}
+		}
+	case presence.ChannelListeners:
+		if enabled(LogListening) {
+			// TRANSLATORS: %s is a comma-separated list of names.
+			return []string{fmt.Sprintf(i18n.Tr("Listening in on this channel: %s"), strings.Join(ev.Names, ", "))}
+		}
+	case presence.SelfListening:
+		// Always told: one may not know one still listens somewhere.
+		return []string{fmt.Sprintf(i18n.Tr("You are listening in on %s"), channel(ev.To))}
 	}
 	return nil
 }

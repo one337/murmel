@@ -2,6 +2,7 @@ package presence
 
 import (
 	"context"
+	"slices"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
@@ -26,6 +27,16 @@ const (
 	// channel into another), after a move out of one, and when it changes
 	// where one is (Moved false). Allowed is whether one may speak now.
 	SelfSpeakChanged
+	// ListeningStarted, ListeningStopped: another user started or stopped
+	// listening to our channel (To) without being in it.
+	ListeningStarted
+	ListeningStopped
+	// SelfListening: we listen to channel To without being in it; the
+	// server restores this for a registered user when they connect.
+	SelfListening
+	// ChannelListeners: we connected into or moved to channel To, which
+	// others (Names, by name) listen to.
+	ChannelListeners
 )
 
 // Event is one presence change. For connects/disconnects,
@@ -44,6 +55,8 @@ type Event struct {
 	Moved bool
 	// Allowed: whether one may speak now (SelfSpeakChanged).
 	Allowed bool
+	// Names lists the users who listen (ChannelListeners).
+	Names []string
 }
 
 // Tracker turns raw bus user events into presence events for the
@@ -98,6 +111,52 @@ func (t *Tracker) OnConnected(ev bus.Connected) {
 		t.users[u.Session] = u
 	}
 	t.emit(Event{Kind: SelfConnected, User: t.users[t.self]})
+	if mine, ok := t.myChannel(); ok {
+		t.emitChannelListeners(mine)
+	}
+	for _, id := range t.users[t.self].Listening {
+		t.emit(Event{Kind: SelfListening, User: t.users[t.self], To: id})
+	}
+}
+
+// emitChannelListeners tells who listens to channel, if anyone does.
+func (t *Tracker) emitChannelListeners(channel uint32) {
+	var names []string
+	for _, u := range t.users {
+		if u.Session != t.self && u.Name != "" && slices.Contains(u.Listening, channel) {
+			names = append(names, u.Name)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	slices.Sort(names)
+	t.emit(Event{Kind: ChannelListeners, User: t.users[t.self], To: channel, Names: names})
+}
+
+// emitListening tells how a user's listening changed from prev to u: for
+// oneself each channel one began to listen to, for others starting and
+// stopping to listen to our channel.
+func (t *Tracker) emitListening(prev, u bus.UserInfo) {
+	if u.Session == t.self {
+		for _, id := range u.Listening {
+			if !slices.Contains(prev.Listening, id) {
+				t.emit(Event{Kind: SelfListening, User: u, To: id})
+			}
+		}
+		return
+	}
+	mine, ok := t.myChannel()
+	if !ok {
+		return
+	}
+	was, is := slices.Contains(prev.Listening, mine), slices.Contains(u.Listening, mine)
+	switch {
+	case is && !was:
+		t.emit(Event{Kind: ListeningStarted, User: u, To: mine})
+	case was && !is:
+		t.emit(Event{Kind: ListeningStopped, User: u, To: mine})
+	}
 }
 
 func (t *Tracker) OnDisconnected(bus.Disconnected) {
@@ -180,6 +239,12 @@ func (t *Tracker) OnUserUpdated(ev bus.UserUpdated) {
 	moved := ev.Changed.Has(bus.UserChangeChannel) && prev.Channel != ev.User.Channel
 	if moved {
 		t.emitMove(prev, ev.User)
+		if ev.User.Session == t.self {
+			t.emitChannelListeners(ev.User.Channel)
+		}
+	}
+	if ev.Changed.Has(bus.UserChangeListening) {
+		t.emitListening(prev, ev.User)
 	}
 	if ev.Changed.Has(bus.UserChangeAudio) {
 		mine, ok := t.myChannel()

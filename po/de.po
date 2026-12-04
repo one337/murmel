@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:07+0100\n"
+"POT-Creation-Date: 2026-12-05 00:21+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1113,6 +1113,10 @@ msgid "User mutes or deafens themselves"
 msgstr "Jemand schaltet sich stumm oder taub"
 
 #: internal/ui/chat/logevents.go
+msgid "User listens in on your channel"
+msgstr "Jemand hört in deinem Kanal mit"
+
+#: internal/ui/chat/logevents.go
 #, go-format
 msgid "You moved to %s"
 msgstr "Du bist in %s gewechselt"
@@ -1151,6 +1155,27 @@ msgstr "%s hat sich vom Server getrennt"
 #, go-format
 msgid "%s left the channel"
 msgstr "%s hat den Kanal verlassen"
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "%s is now listening in on your channel"
+msgstr "%s hört jetzt in deinem Kanal mit"
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "%s stopped listening in on your channel"
+msgstr "%s hört nicht mehr in deinem Kanal mit"
+
+#. TRANSLATORS: %s is a comma-separated list of names.
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "Listening in on this channel: %s"
+msgstr "In diesem Kanal hören mit: %s"
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "You are listening in on %s"
+msgstr "Du hörst in %s mit"
 
 #: internal/ui/chat/logevents.go
 msgid "You're allowed to speak again"

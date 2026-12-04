@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:07+0100\n"
+"POT-Creation-Date: 2026-12-05 00:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1091,6 +1091,10 @@ msgid "User mutes or deafens themselves"
 msgstr ""
 
 #: internal/ui/chat/logevents.go
+msgid "User listens in on your channel"
+msgstr ""
+
+#: internal/ui/chat/logevents.go
 #, go-format
 msgid "You moved to %s"
 msgstr ""
@@ -1128,6 +1132,27 @@ msgstr ""
 #: internal/ui/chat/logevents.go
 #, go-format
 msgid "%s left the channel"
+msgstr ""
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "%s is now listening in on your channel"
+msgstr ""
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "%s stopped listening in on your channel"
+msgstr ""
+
+#. TRANSLATORS: %s is a comma-separated list of names.
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "Listening in on this channel: %s"
+msgstr ""
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "You are listening in on %s"
 msgstr ""
 
 #: internal/ui/chat/logevents.go
