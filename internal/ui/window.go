@@ -89,6 +89,8 @@ type Window struct {
 	app    *App
 	ctx    context.Context
 	cancel context.CancelFunc
+	// removed is the app's window-removed handler that ends ctx.
+	removed coreglib.SignalHandle
 
 	split       *adw.NavigationSplitView
 	toasts      *adw.ToastOverlay
@@ -222,6 +224,19 @@ func newWindow(app *App) *Window {
 		cancel()
 		return false
 	})
+	// A window destroyed directly, without close-request, must not keep
+	// its subscriptions and the microphone either. The handler holds no
+	// reference to the window and goes with it.
+	self := coreglib.BaseObject(w.ApplicationWindow).Native()
+	var removed coreglib.SignalHandle
+	removed = app.ConnectWindowRemoved(func(win *gtk.Window) {
+		if coreglib.BaseObject(win).Native() != self {
+			return
+		}
+		app.HandlerDisconnect(removed)
+		cancel()
+	})
+	w.removed = removed
 	return w
 }
 
