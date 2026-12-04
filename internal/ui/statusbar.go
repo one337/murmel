@@ -54,7 +54,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s := &statusBar{settings: st, bus: b, audio: audio}
 
 	s.selfMute = gtk.NewToggleButton()
-	s.selfMute.SetIconName(iconMicOn)
+	s.selfMute.SetIconName(muteIcon(false))
 	s.selfMute.SetTooltipText(i18n.Tr("Mute microphone"))
 	s.selfMute.ConnectToggled(func() {
 		s.updateSelfMuteIcon()
@@ -277,12 +277,17 @@ func deviceChoices(infos []device.Info, current string, store func(string)) gtk.
 	return scroll
 }
 
-func (s *statusBar) updateSelfMuteIcon() {
-	if s.selfMute.Active() {
-		s.selfMute.SetIconName(iconMicOff)
-	} else {
-		s.selfMute.SetIconName(iconMicOn)
+// muteIcon is the icon of a mute toggle: a crossed-out microphone while
+// muted.
+func muteIcon(muted bool) string {
+	if muted {
+		return iconMicOff
 	}
+	return iconMicOn
+}
+
+func (s *statusBar) updateSelfMuteIcon() {
+	s.selfMute.SetIconName(muteIcon(s.selfMute.Active()))
 }
 
 func (s *statusBar) updateSelfDeafenIcon() {

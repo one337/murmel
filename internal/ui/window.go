@@ -177,16 +177,20 @@ func newWindow(app *App) *Window {
 
 	// Narrow layout: a mute toggle for the chat header, mirroring the
 	// sidebar's microphone button.
+	// Each button shows the icon for its own state.
 	w.narrowMute = gtk.NewToggleButton()
-	w.narrowMute.SetIconName("audio-input-microphone-symbolic")
+	w.narrowMute.SetIconName(muteIcon(false))
 	w.narrowMute.SetTooltipText(i18n.Tr("Mute microphone"))
 	w.narrowMute.SetVisible(false)
+	w.narrowMute.ConnectToggled(func() {
+		w.narrowMute.SetIconName(muteIcon(w.narrowMute.Active()))
+	})
 	syncMute := func(from, to *gtk.ToggleButton) {
 		if to.Active() != from.Active() {
 			to.SetActive(from.Active())
 		}
-		to.SetIconName(from.IconName())
 	}
+	syncMute(w.status.selfMute, w.narrowMute)
 	w.status.selfMute.ConnectToggled(func() { syncMute(w.status.selfMute, w.narrowMute) })
 	w.narrowMute.ConnectToggled(func() { syncMute(w.narrowMute, w.status.selfMute) })
 

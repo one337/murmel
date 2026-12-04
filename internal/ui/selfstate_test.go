@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
 	"github.com/one337/murmel/internal/bus"
 )
 
@@ -194,5 +196,67 @@ func TestGTKDeafenAndMuteGoTogether(t *testing.T) {
 		if m, d := buttons(app); m != st.muted || d != st.deafd {
 			t.Fatalf("%s: muted %v deafened %v, want %v %v", st.name, m, d, st.muted, st.deafd)
 		}
+	}
+}
+
+// muteButtons reports the state and icon of the sidebar's mute button and
+// of the one in the narrow layout's header.
+func muteButtons(app *App) (status, narrow bool, statusIcon, narrowIcon string) {
+	onMain(func() {
+		s, n := app.window.status.selfMute, app.window.narrowMute
+		status, narrow, statusIcon, narrowIcon = s.Active(), n.Active(), s.IconName(), n.IconName()
+	})
+	return
+}
+
+// Both mute buttons show a crossed-out microphone while muted, whichever
+// way the state changed, and are toggle buttons with a pressed state for
+// screen readers.
+func TestGTKMuteButtonsShowState(t *testing.T) {
+	needGTK(t)
+	app, b := testApp(t)
+	recordToggles(t, b)
+	var roles [2]gtk.AccessibleRole
+	onMain(func() {
+		roles = [2]gtk.AccessibleRole{app.window.status.selfMute.AccessibleRole(), app.window.narrowMute.AccessibleRole()}
+	})
+	for i, name := range []string{"sidebar", "narrow"} {
+		if roles[i] != gtk.AccessibleRoleToggleButton {
+			t.Errorf("%s mute button: role %v, want a toggle button", name, roles[i])
+		}
+	}
+	for _, st := range []struct {
+		name  string
+		do    func()
+		muted bool
+	}{
+		{"start", func() {}, false},
+		{"sidebar mute", func() { app.window.status.selfMute.SetActive(true) }, true},
+		{"sidebar unmute", func() { app.window.status.selfMute.SetActive(false) }, false},
+		{"narrow mute", func() { app.window.narrowMute.SetActive(true) }, true},
+		{"narrow unmute", func() { app.window.narrowMute.SetActive(false) }, false},
+		// The global shortcut flips the sidebar button.
+		{"shortcut mute", func() { app.window.status.selfMute.SetActive(!app.window.status.SelfMuted()) }, true},
+		{"shortcut unmute", func() { app.window.status.selfMute.SetActive(!app.window.status.SelfMuted()) }, false},
+		{"deafen", func() { app.window.status.selfDeafen.SetActive(true) }, true},
+		{"unmute while deafened", func() { app.window.narrowMute.SetActive(false) }, false},
+	} {
+		onMain(st.do)
+		s, n, si, ni := muteButtons(app)
+		want := muteIcon(st.muted)
+		if s != st.muted || n != st.muted || si != want || ni != want {
+			t.Errorf("%s: sidebar %v %q, narrow %v %q; want %v %q", st.name, s, si, n, ni, st.muted, want)
+		}
+	}
+	// GTK sets the pressed state once a button was toggled (unset reads
+	// as not pressed); its value is not readable here (AT-SPI probe).
+	var pressed [2]bool
+	onMain(func() {
+		for i, btn := range []*gtk.ToggleButton{app.window.status.selfMute, app.window.narrowMute} {
+			pressed[i] = gtk.TestAccessibleHasState(btn, gtk.AccessibleStatePressed)
+		}
+	})
+	if !pressed[0] || !pressed[1] {
+		t.Errorf("pressed state after toggling: sidebar %v, narrow %v; want both", pressed[0], pressed[1])
 	}
 }
