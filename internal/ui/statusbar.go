@@ -19,7 +19,7 @@ import (
 const (
 	iconMicOn      = "audio-input-microphone-symbolic"
 	iconMicOff     = "microphone-disabled-symbolic"
-	iconHeadphones = "audio-headphones-symbolic"
+	iconUndeafened = "audio-volume-high-symbolic"
 	iconDeafened   = "audio-volume-muted-symbolic"
 	iconDropdown   = "pan-down-symbolic"
 
@@ -61,7 +61,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	})
 
 	s.selfDeafen = gtk.NewToggleButton()
-	s.selfDeafen.SetIconName(iconHeadphones)
+	s.selfDeafen.SetIconName(deafenIcon(false))
 	s.selfDeafen.SetTooltipText(i18n.Tr("Deafen"))
 	s.selfDeafen.ConnectToggled(func() {
 		s.updateSelfDeafenIcon()
@@ -291,16 +291,21 @@ func muteIcon(muted bool) string {
 	return iconMicOn
 }
 
+// deafenIcon is the icon of the deafen toggle, the speaker pair of GNOME's
+// quick settings: a muted speaker while deafened.
+func deafenIcon(deafened bool) string {
+	if deafened {
+		return iconDeafened
+	}
+	return iconUndeafened
+}
+
 func (s *statusBar) updateSelfMuteIcon() {
 	s.selfMute.SetIconName(muteIcon(s.selfMute.Active()))
 }
 
 func (s *statusBar) updateSelfDeafenIcon() {
-	if s.selfDeafen.Active() {
-		s.selfDeafen.SetIconName(iconDeafened)
-	} else {
-		s.selfDeafen.SetIconName(iconHeadphones)
-	}
+	s.selfDeafen.SetIconName(deafenIcon(s.selfDeafen.Active()))
 }
 
 // SetSelfMuted and SelfMuted are the user's own mute choice.

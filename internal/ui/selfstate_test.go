@@ -271,6 +271,49 @@ func TestGTKMuteButtonsShowState(t *testing.T) {
 	}
 }
 
+// The deafen button shows the speaker pair of GNOME's quick settings,
+// whichever way the state changed: a speaker while hearing, a muted
+// speaker while deafened. GTK ships both icons itself, so they resolve
+// with every icon theme.
+func TestGTKDeafenButtonShowsState(t *testing.T) {
+	needGTK(t)
+	app, b := testApp(t)
+	recordToggles(t, b)
+	const hearing, deafened = "audio-volume-high-symbolic", "audio-volume-muted-symbolic"
+	var missing []string
+	onMain(func() {
+		theme := gtk.IconThemeGetForDisplay(app.window.status.selfDeafen.Display())
+		for _, name := range []string{hearing, deafened} {
+			if !theme.HasIcon(name) {
+				missing = append(missing, name)
+			}
+		}
+	})
+	if len(missing) != 0 {
+		t.Fatalf("the icon theme lacks %v", missing)
+	}
+	for _, st := range []struct {
+		name string
+		do   func()
+		want string
+	}{
+		{"start", func() {}, hearing},
+		{"deafen", func() { app.window.status.selfDeafen.SetActive(true) }, deafened},
+		{"mute while deafened", func() { app.window.narrowMute.SetActive(true) }, deafened},
+		{"undeafen", func() { app.window.status.selfDeafen.SetActive(false) }, hearing},
+		// The global shortcut flips the button.
+		{"shortcut deafen", func() { app.window.status.selfDeafen.SetActive(!app.window.status.SelfDeafened()) }, deafened},
+		{"shortcut undeafen", func() { app.window.status.selfDeafen.SetActive(!app.window.status.SelfDeafened()) }, hearing},
+	} {
+		onMain(st.do)
+		var got string
+		onMain(func() { got = app.window.status.selfDeafen.IconName() })
+		if got != st.want {
+			t.Errorf("%s: deafen icon %q, want %q", st.name, got, st.want)
+		}
+	}
+}
+
 // Whether undeafening unmutes holds across lost connections, reconnects
 // and other servers, and does not follow what the server reports about
 // the own user, a server mute included.
@@ -359,7 +402,7 @@ func TestGTKSelfStateAtStart(t *testing.T) {
 			}
 			var deafIcon string
 			onMain(func() { deafIcon = app.window.status.selfDeafen.IconName() })
-			if want := map[bool]string{true: iconDeafened, false: iconHeadphones}[tc.deafd]; deafIcon != want {
+			if want := deafenIcon(tc.deafd); deafIcon != want {
 				t.Fatalf("deafen icon %q, want %q", deafIcon, want)
 			}
 			if !tc.deafd {

@@ -49,3 +49,35 @@ func TestGTKStatusIconsNameTheirState(t *testing.T) {
 		})
 	}
 }
+
+// A deafened user shows the muted speaker that the deafen button below the
+// channel list shows, in the own row and in other users' rows, whether
+// deafened by themselves or on the server; nothing while hearing.
+func TestGTKDeafenedIconIsMutedSpeaker(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := focusTree(t, 5, 40)
+	for _, session := range []uint32{self.id, 20} {
+		var base bus.UserInfo
+		onMain(func() { base = tree.model.users[session] })
+		for _, c := range []struct {
+			name string
+			set  func(*bus.UserInfo)
+			deaf bool
+		}{
+			{"self deafened", func(u *bus.UserInfo) { u.SelfDeafened, u.SelfMuted = true, true }, true},
+			{"server deafened", func(u *bus.UserInfo) { u.Deafened, u.Muted = true, true }, true},
+			{"hearing", func(*bus.UserInfo) {}, false},
+		} {
+			u := base
+			c.set(&u)
+			b.Emit(bus.UserUpdated{User: u, Changed: bus.UserChangeAudio})
+			icon := func() *gtk.Image { return tree.userRows[session].icons[iconDeafened] }
+			waitFor(t, c.name+": the deafened icon's visibility", func() bool { return icon().Visible() == c.deaf })
+			var name string
+			onMain(func() { name = icon().IconName() })
+			if name != "audio-volume-muted-symbolic" {
+				t.Errorf("user %d, %s: deafened icon %q, want audio-volume-muted-symbolic", session, c.name, name)
+			}
+		}
+	}
+}
