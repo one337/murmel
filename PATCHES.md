@@ -715,3 +715,17 @@ TCP and reported a faulty datagram on a connection that was ending anyway.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`readRoutine`); the UDP
 transport is Murmel's own.
+
+## P43 — The UDP message schema of Mumble 1.5
+
+**What**: `protoc-gen-go` v1.36.12 produces `MumbleUDP/MumbleUDP.pb.go`
+from `MumbleUDP.proto` of Mumble 1.6.870 (commit `854c0d86`, unchanged
+since 1.5 apart from the copyright line); `generate_main.go`
+fetches that revision, as for `MumbleProto`. `MumbleUDP/wire_test.go`
+reads the audio and ping messages laid out as Mumble's own encoder writes
+them.
+
+**Why**: Servers since Mumble 1.5 send voice and UDP pings as these
+messages to clients that announce 1.5 or newer.
+
+**Upstream**: none; layeh/gumble knows only the older format.
