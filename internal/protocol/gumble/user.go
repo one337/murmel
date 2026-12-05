@@ -201,13 +201,21 @@ func (u *User) Listen(channel *Channel) {
 	u.client.Conn.WriteProto(&packet)
 }
 
-// StopListening ends listening to channel (see ListeningChannels).
+// StopListening ends listening to the channels (see ListeningChannels),
+// all in one message.
 //
 // This method should only be called on Client.Self().
-func (u *User) StopListening(channel *Channel) {
+func (u *User) StopListening(channels ...*Channel) {
+	if len(channels) == 0 {
+		return
+	}
+	ids := make([]uint32, len(channels))
+	for i, c := range channels {
+		ids[i] = c.ID
+	}
 	packet := MumbleProto.UserState{
 		Session:                &u.Session,
-		ListeningChannelRemove: []uint32{channel.ID},
+		ListeningChannelRemove: ids,
 	}
 	u.client.Conn.WriteProto(&packet)
 }

@@ -22,6 +22,7 @@ func TestListenSendsUserState(t *testing.T) {
 	}{
 		{"listen", func() { self.Listen(ch) }, []uint32{3}, nil},
 		{"stop", func() { self.StopListening(ch) }, nil, []uint32{3}},
+		{"stop several in one message", func() { self.StopListening(ch, &Channel{ID: 5}) }, nil, []uint32{3, 5}},
 	} {
 		tc.send()
 		var p rawPacket
@@ -48,5 +49,25 @@ func TestListenSendsUserState(t *testing.T) {
 func TestPermissionListenBit(t *testing.T) {
 	if PermissionListen != 0x800 {
 		t.Errorf("PermissionListen = %#x, want 0x800", int(PermissionListen))
+	}
+}
+
+// Stopping no channel sends nothing.
+func TestStopListeningNothing(t *testing.T) {
+	client, packets := framingConn(t)
+	self := &User{client: client, Session: 7}
+	self.StopListening()
+	self.Listen(&Channel{ID: 3})
+	select {
+	case p := <-packets:
+		var st MumbleProto.UserState
+		if err := proto.Unmarshal(p.body, &st); err != nil {
+			t.Fatal(err)
+		}
+		if len(st.ListeningChannelRemove) != 0 || len(st.ListeningChannelAdd) != 1 {
+			t.Errorf("first message %v, want only the Listen", &st)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing sent")
 	}
 }
