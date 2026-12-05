@@ -16,6 +16,9 @@ const (
 	PermissionWhisper
 	PermissionTextMessage
 	PermissionMakeTemporaryChannel
+	// PermissionListen allows listening in on a channel without being in it
+	// (Mumble 1.4 and newer).
+	PermissionListen
 )
 
 // Permissions that can only be applied in the root channel.

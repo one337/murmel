@@ -187,6 +187,20 @@ func (u *User) SetSelfMuted(muted bool) {
 	u.client.Conn.WriteProto(&packet)
 }
 
+// Listen asks the server to let the user listen in on channel without
+// being in it (Mumble 1.4 and newer; see ListeningChannels). The server
+// answers with a UserState, or with a PermissionDenied when the user lacks
+// PermissionListen or a listener limit is reached.
+//
+// This method should only be called on Client.Self().
+func (u *User) Listen(channel *Channel) {
+	packet := MumbleProto.UserState{
+		Session:             &u.Session,
+		ListeningChannelAdd: []uint32{channel.ID},
+	}
+	u.client.Conn.WriteProto(&packet)
+}
+
 // StopListening ends listening to channel (see ListeningChannels).
 //
 // This method should only be called on Client.Self().

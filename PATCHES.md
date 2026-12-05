@@ -679,3 +679,14 @@ read-only mode); `RejectError.Error` says so instead of "unknown type 9".
 tries again, as for a full server.
 
 **Upstream**: layeh/gumble `gumble/reject.go`.
+
+## P40 — Listen in on a channel
+
+**What**: `User.Listen` sends a `UserState` with `listening_channel_add`
+for the given channel; it is meant for the client's own user.
+`PermissionListen` names Mumble's Listen permission (0x800).
+
+**Why**: The application lets one listen in on a channel from its menu
+and greys the entry out where the server denies the permission.
+
+**Upstream**: layeh/gumble `gumble/user.go`, `gumble/permission.go`.
