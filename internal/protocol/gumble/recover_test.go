@@ -237,8 +237,9 @@ func TestUDPPanicFallsBackToTCP(t *testing.T) {
 	client, _, fake := udpVoiceClient(t, false)
 	rec := &eventRecorder{}
 
-	// A voice datagram for a known user, while the audio queue is already
-	// closed: queueing it panics.
+	// A voice datagram for a known user, queued into a closed channel: a
+	// state the client itself never reaches, used here only to make the
+	// hand-over panic.
 	func() {
 		client.volatile.Lock()
 		defer client.volatile.Unlock()

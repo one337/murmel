@@ -421,3 +421,80 @@ func parsePingPacket(packet []byte) (timestamp int64, ok bool) {
 	}
 	return value, true
 }
+
+// TestConnectionEndWaitsForUDPReceive pins the order at the end of a
+// connection: a voice datagram the UDP read loop is still handing to the
+// client is queued normally, because the audio queue is closed only after
+// the loop has ended. Holding the client's state lock keeps the loop inside
+// the hand-over while the TCP connection ends.
+func TestConnectionEndWaitsForUDPReceive(t *testing.T) {
+	client, _, fake := udpVoiceClient(t, false)
+	rec := &eventRecorder{}
+
+	client.volatile.Lock()
+	locked := true
+	defer func() {
+		if locked {
+			client.volatile.Unlock()
+		}
+	}()
+	client.Config.Listeners.Attach(rec)
+	client.Users = Users{42: &User{Session: 42, client: client}}
+	client.end = make(chan struct{})
+	client.audioQueue = make(chan *audioJob, audioDispatchQueueSize)
+
+	fake.sendEncrypted(t, buildUDPTunnelPacket(42, 0, []byte{0xAA, 0xBB}, nil))
+	deadline := time.Now().Add(2 * time.Second)
+	for client.UDPVoiceStats().VoiceReceived != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the read loop did not receive the voice datagram")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		client.readRoutine()
+		close(done)
+	}()
+	_ = client.Conn.Close()
+	select {
+	case <-client.end:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the connection did not end")
+	}
+	select {
+	case <-client.udpVoice.closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the UDP transport was not closed")
+	}
+	// The read loop is still busy, so the connection end must not finish.
+	select {
+	case <-done:
+		t.Fatal("the connection end finished before the UDP read loop")
+	case <-time.After(50 * time.Millisecond):
+	}
+	client.volatile.Unlock()
+	locked = false
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the connection end did not finish")
+	}
+	client.udpVoice.reading.Wait()
+
+	if _, f := rec.seen(); f != 0 {
+		t.Errorf("%d fallback events at the connection end, want 0", f)
+	}
+	if s := client.UDPVoiceStats(); s.Fallbacks != 0 {
+		t.Errorf("Fallbacks = %d, want 0", s.Fallbacks)
+	}
+	jobs := 0
+	for range client.audioQueue {
+		jobs++
+	}
+	if jobs != 1 {
+		t.Errorf("%d audio jobs queued, want 1", jobs)
+	}
+}

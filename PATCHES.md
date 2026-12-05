@@ -701,3 +701,17 @@ permission (0x100000, root channel only).
 **Why**: The permission editor lists it, so it can be seen and set.
 
 **Upstream**: layeh/gumble `gumble/permission.go`.
+
+## P42 — End UDP receiving before the audio queue closes
+
+**What**: At the end of a connection `readRoutine` closes the UDP
+transport before the audio queue, and `udpTransport.close` returns only
+after the UDP read loop has ended. `udp_test.go` covers a datagram that is
+being handed over while the connection ends.
+
+**Why**: A voice datagram the read loop handled in the moment between the
+two steps was sent on the closed queue; since P35 that only moved voice to
+TCP and reported a faulty datagram on a connection that was ending anyway.
+
+**Upstream**: layeh/gumble `gumble/client.go` (`readRoutine`); the UDP
+transport is Murmel's own.

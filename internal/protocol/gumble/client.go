@@ -378,10 +378,11 @@ func (c *Client) readRoutine() {
 	wasSynced := c.State() == StateSynced
 	atomic.StoreUint32(&c.state, uint32(StateDisconnected))
 	close(c.end)
-	close(c.audioQueue) // drains and exits the audio dispatch goroutine
+	// The UDP read loop queues audio too: end it before closing the queue.
 	if c.udpVoice != nil {
 		c.udpVoice.close()
 	}
+	close(c.audioQueue) // drains and exits the audio dispatch goroutine
 	if wasSynced {
 		c.Config.Listeners.onDisconnect(&c.disconnectEvent)
 	}

@@ -88,6 +88,7 @@ type udpTransport struct {
 	startOnce  sync.Once
 	closed     chan struct{}
 	closeOnce  sync.Once
+	reading    sync.WaitGroup // the read loop, so close can wait for it
 }
 
 func newUDPTransport(client *Client, conn net.Conn) *udpTransport {
@@ -111,7 +112,11 @@ func (t *udpTransport) cryptReady() {
 	t.startOnce.Do(func() {
 		t.locked(func() { t.startedAt = time.Now() })
 		go t.pingLoop()
-		go t.readLoop()
+		t.reading.Add(1)
+		go func() {
+			defer t.reading.Done()
+			t.readLoop()
+		}()
 	})
 }
 
@@ -258,10 +263,11 @@ func (t *udpTransport) fallback() {
 	t.fallbackLocked(time.Now())
 }
 
+// close releases the socket and returns once the read loop has ended, so
+// no datagram is handed to the client after it.
 func (t *udpTransport) close() {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.shutdown()
+	t.locked(t.shutdown)
+	t.reading.Wait()
 }
 
 // shutdown releases the socket and signals both loops to exit. Called with
