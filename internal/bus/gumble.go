@@ -60,7 +60,7 @@ func (g *gumbleBridge) OnConnect(e *gumble.ConnectEvent) {
 // listen in on channels: Mumble 1.4.0 and newer, like the official client
 // decides whether to offer it.
 func listenersSupported(v gumble.ServerVersion) bool {
-	return v.Version >= 1<<16|4<<8
+	return v.Full() >= 1<<48|4<<32
 }
 
 func (g *gumbleBridge) OnDisconnect(e *gumble.DisconnectEvent) {
@@ -590,7 +590,7 @@ func statsEvent(u *gumble.User) UserStatsFetched {
 		FromClient:        PacketStats(st.FromClient),
 		FromServer:        PacketStats(st.FromServer),
 	}
-	if st.Version.Version != 0 {
+	if st.Version.Full() != 0 {
 		major, minor, patch := st.Version.SemanticVersion()
 		ev.Version = fmt.Sprintf("%d.%d.%d", major, minor, patch)
 	}

@@ -368,4 +368,38 @@ func TestListenersSupported(t *testing.T) {
 			t.Errorf("%#x: %v, want %v", c.version, got, c.want)
 		}
 	}
+	// The format of Mumble 1.5 wins over the legacy one.
+	for _, c := range []struct {
+		v1   uint32
+		v2   uint64
+		want bool
+	}{
+		{0, 1<<48 | 4<<32, true},
+		{0, 1<<48 | 3<<32 | 999<<16, false},
+		{1<<16 | 4<<8, 1<<48 | 3<<32, false},
+		{1<<16 | 3<<8, 1<<48 | 6<<32 | 870<<16, true},
+	} {
+		if got := listenersSupported(gumble.ServerVersion{Version: c.v1, V2: c.v2}); got != c.want {
+			t.Errorf("v1 %#x v2 %#x: %v, want %v", c.v1, c.v2, got, c.want)
+		}
+	}
+}
+
+// The user information names the version of another user's client with
+// its full patch number.
+func TestStatsEventVersion(t *testing.T) {
+	for _, c := range []struct {
+		version gumble.Version
+		want    string
+	}{
+		{gumble.Version{Version: 1<<16 | 6<<8 | 255, V2: 1<<48 | 6<<32 | 870<<16}, "1.6.870"},
+		{gumble.Version{Version: 1<<16 | 4<<8 | 255}, "1.4.255"},
+		{gumble.Version{V2: 1<<48 | 5<<32 | 939<<16}, "1.5.939"},
+		{gumble.Version{}, ""},
+	} {
+		u := &gumble.User{Session: 3, Stats: &gumble.UserStats{Version: c.version}}
+		if got := statsEvent(u).Version; got != c.want {
+			t.Errorf("%+v: %q, want %q", c.version, got, c.want)
+		}
+	}
 }

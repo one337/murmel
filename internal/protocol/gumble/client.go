@@ -431,17 +431,25 @@ func (c *Client) Send(message Message) {
 // ServerVersion is the version the server announced.
 type ServerVersion struct {
 	Version   uint32 // legacy encoding: major<<16 | minor<<8 | patch
+	V2        uint64 // encoding of Mumble 1.5: major<<48 | minor<<32 | patch<<16; 0 if not sent
 	Release   string
 	OS        string
 	OSVersion string
 }
 
-// String prefers the release string (the legacy numeric field caps the
-// patch level at 255), followed by the server's OS.
+// Full returns the version in the encoding of Mumble 1.5: V2 if the
+// server sent it, otherwise Version converted (0 before the server's
+// Version message).
+func (v ServerVersion) Full() uint64 {
+	return fullVersion(v.V2, v.Version)
+}
+
+// String prefers the release string, followed by the server's OS.
 func (v ServerVersion) String() string {
 	ver := v.Release
 	if ver == "" {
-		ver = fmt.Sprintf("%d.%d.%d", v.Version>>16, (v.Version>>8)&0xff, v.Version&0xff)
+		major, minor, patch := versionComponents(v.Full())
+		ver = fmt.Sprintf("%d.%d.%d", major, minor, patch)
 	}
 	if v.OS == "" {
 		return ver

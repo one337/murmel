@@ -729,3 +729,18 @@ them.
 messages to clients that announce 1.5 or newer.
 
 **Upstream**: none; layeh/gumble knows only the older format.
+
+## P44 — Read versions in the format of Mumble 1.5
+
+**What**: `Version` and `ServerVersion` keep `version_v2` as `V2` next to
+the legacy `Version` field; `Full` returns `V2`, or the legacy value
+converted when the peer sent no `V2`, as Mumble's `getVersion` does.
+`SemanticVersion` returns the components from `Full`, with a 16-bit patch
+number. `ServerVersion.String` shows the full patch number when the server
+names no release.
+
+**Why**: The legacy format caps the patch number at 255, so Mumble 1.6.870
+read as 1.6.255 (for example in the user information of another user).
+
+**Upstream**: layeh/gumble `gumble/version.go`, `gumble/handlers.go`
+(`parseVersion`); `ServerVersion` is the fork's own (P12).

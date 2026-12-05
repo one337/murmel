@@ -54,9 +54,8 @@ var handlers = [...]func(*Client, []byte) error{
 
 func parseVersion(packet *MumbleProto.Version) Version {
 	var version Version
-	if packet.VersionV1 != nil {
-		version.Version = *packet.VersionV1
-	}
+	version.Version = packet.GetVersionV1()
+	version.V2 = packet.GetVersionV2()
 	if packet.Release != nil {
 		version.Release = *packet.Release
 	}
@@ -77,6 +76,7 @@ func (c *Client) handleVersion(buffer []byte) error {
 	// Murmel patch (P12): keep the server's version for diagnostics.
 	c.serverVersion.Store(ServerVersion{
 		Version:   packet.GetVersionV1(),
+		V2:        packet.GetVersionV2(),
 		Release:   packet.GetRelease(),
 		OS:        packet.GetOs(),
 		OSVersion: packet.GetOsVersion(),
