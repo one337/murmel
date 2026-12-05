@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleUDP"
 	"github.com/one337/murmel/internal/protocol/gumble/varint"
 	"google.golang.org/protobuf/proto"
 )
@@ -270,5 +271,51 @@ func TestDispatchSweepClosesStreamsOnDisconnect(t *testing.T) {
 	}
 	if user.decoder == nil {
 		t.Fatal("sweep must not run before the decoder was created by dispatch")
+	}
+}
+
+// TestHandleUDPTunnelQueuesAudioProtobuf: voice from a server since Mumble
+// 1.5 reaches the audio listener decoded, with its context, its volume
+// adjustment and its position.
+func TestHandleUDPTunnelQueuesAudioProtobuf(t *testing.T) {
+	client, user, rec := newDispatchTestClient(t)
+	client.serverVersion.Store(server16)
+
+	packet := protobufVoice(t, &MumbleUDP.Audio{
+		Header:           &MumbleUDP.Audio_Context{Context: 3},
+		SenderSession:    user.Session,
+		OpusData:         sineFrame(t),
+		PositionalData:   []float32{1.5, -2.25, 100.125},
+		VolumeAdjustment: 0.5,
+	})
+	if err := client.handleUDPTunnel(packet); err != nil {
+		t.Fatalf("handleUDPTunnel: %v", err)
+	}
+	go client.audioDispatchRoutine()
+	waitFor(t, func() bool { return rec.count() == 1 })
+
+	pkt := rec.packet(0)
+	if pkt.Sender != user || len(pkt.AudioBuffer) != AudioDefaultFrameSize {
+		t.Fatalf("sender %v, %d samples", pkt.Sender, len(pkt.AudioBuffer))
+	}
+	if pkt.Target.ID != 3 || pkt.VolumeAdjustment != 0.5 {
+		t.Fatalf("context %d, volume %v", pkt.Target.ID, pkt.VolumeAdjustment)
+	}
+	if !pkt.HasPosition || pkt.X != 1.5 || pkt.Y != -2.25 || pkt.Z != 100.125 {
+		t.Fatalf("position %v (%v, %v, %v)", pkt.HasPosition, pkt.X, pkt.Y, pkt.Z)
+	}
+}
+
+// TestHandleUDPTunnelLegacyVolume: legacy voice carries no volume
+// adjustment; the listener gets 1.
+func TestHandleUDPTunnelLegacyVolume(t *testing.T) {
+	client, user, rec := newDispatchTestClient(t)
+	if err := client.handleUDPTunnel(buildUDPTunnelPacket(user.Session, 0, sineFrame(t), nil)); err != nil {
+		t.Fatalf("handleUDPTunnel: %v", err)
+	}
+	go client.audioDispatchRoutine()
+	waitFor(t, func() bool { return rec.count() == 1 })
+	if pkt := rec.packet(0); pkt.VolumeAdjustment != 1 || pkt.Target.ID != 0 {
+		t.Fatalf("volume %v, context %d", pkt.VolumeAdjustment, pkt.Target.ID)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/one337/murmel/internal/protocol/crypt"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleUDP"
 	"github.com/one337/murmel/internal/protocol/gumble/varint"
 	"google.golang.org/protobuf/proto"
 )
@@ -31,6 +32,9 @@ type fakeMurmurUDP struct {
 
 	replyPings atomic.Bool
 	voice      chan []byte
+
+	// pings counts the client's pings by format.
+	legacyPings, protobufPings atomic.Int32
 
 	lastAddr  atomic.Value // net.Addr of the client's connected socket
 	closeOnce sync.Once
@@ -75,8 +79,28 @@ func (f *fakeMurmurUDP) loop() {
 		if len(plain) == 0 {
 			continue
 		}
+		switch plain[0] {
+		case udpProtobufPing:
+			f.protobufPings.Add(1)
+			if f.replyPings.Load() {
+				reply, err := f.cs.Encrypt(plain)
+				if err == nil {
+					_, _ = f.conn.WriteTo(reply, from)
+				}
+			}
+			continue
+		case udpProtobufAudio:
+			packet := make([]byte, len(plain))
+			copy(packet, plain)
+			select {
+			case f.voice <- packet:
+			default:
+			}
+			continue
+		}
 		switch (plain[0] >> 5) & 0x7 {
 		case udpMessageTypePing:
+			f.legacyPings.Add(1)
 			if f.replyPings.Load() {
 				reply, err := f.cs.Encrypt(plain)
 				if err == nil {
@@ -149,7 +173,15 @@ func (f *fakeMurmurUDP) clientAddr(t *testing.T) net.Addr {
 // (which also starts the transport: handleCryptSetup → cryptReady).
 func udpVoiceClient(t *testing.T, replyPings bool) (*Client, <-chan rawPacket, *fakeMurmurUDP) {
 	t.Helper()
+	return udpVoiceClientAt(t, replyPings, ServerVersion{})
+}
+
+// udpVoiceClientAt is udpVoiceClient for a server that announced version
+// (the zero value: no Version message yet).
+func udpVoiceClientAt(t *testing.T, replyPings bool, version ServerVersion) (*Client, <-chan rawPacket, *fakeMurmurUDP) {
+	t.Helper()
 	client, packets := framingConn(t)
+	client.serverVersion.Store(version)
 	key, clientNonce, serverNonce, _ := cryptSetupMaterial(t)
 	fake := newFakeMurmurUDP(t, key, clientNonce, serverNonce)
 	fake.replyPings.Store(replyPings)
@@ -496,5 +528,72 @@ func TestConnectionEndWaitsForUDPReceive(t *testing.T) {
 	}
 	if jobs != 1 {
 		t.Errorf("%d audio jobs queued, want 1", jobs)
+	}
+}
+
+// With a server since Mumble 1.5 the transport speaks the MumbleUDP
+// format: its pings activate it, voice goes out as MumbleUDP audio, voice
+// from the server is read from it, and after a fallback the TCP tunnel
+// carries the same bytes.
+func TestUDPProtobufVoiceAndPing(t *testing.T) {
+	client, wire, fake := udpVoiceClientAt(t, true, server16)
+	client.Users = Users{42: {Session: 42, client: client}}
+	client.audioCodec = getAudioCodec(audioCodecIDOpus)
+	client.audioQueue = make(chan *audioJob, 4)
+	waitTransport(t, client, "udp", 2*time.Second)
+	if n := fake.legacyPings.Load(); n != 0 {
+		t.Fatalf("%d legacy pings to a server since 1.5", n)
+	}
+	if fake.protobufPings.Load() == 0 {
+		t.Fatal("no MumbleUDP ping")
+	}
+
+	frame := []byte{0xAA, 0xBB, 0xCC}
+	want, err := buildVoicePacketProtobuf(0, 7, true, frame, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.writeAudioPacket(4, 0, 7, true, frame, nil, nil, nil); err != nil {
+		t.Fatalf("writeAudioPacket over UDP: %v", err)
+	}
+	select {
+	case plain := <-fake.voice:
+		if !bytes.Equal(plain, want) {
+			t.Fatalf("UDP datagram plaintext = % x, want % x", plain, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the voice datagram on the fake server")
+	}
+
+	fake.sendEncrypted(t, protobufVoice(t, &MumbleUDP.Audio{
+		Header: &MumbleUDP.Audio_Context{Context: 3}, SenderSession: 42, OpusData: frame, VolumeAdjustment: 0.25,
+	}))
+	select {
+	case job := <-client.audioQueue:
+		if job.target != 3 || job.volume != 0.25 || !bytes.Equal(job.payload, frame) {
+			t.Fatalf("job %+v", job)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the voice datagram from the server was not queued")
+	}
+
+	client.udpVoice.fallback()
+	if err := client.writeAudioPacket(4, 0, 7, true, frame, nil, nil, nil); err != nil {
+		t.Fatalf("writeAudioPacket over TCP: %v", err)
+	}
+	if typ, body := readPacket(t, wire); typ != 1 || !bytes.Equal(body, want) {
+		t.Fatalf("TCP packet %d % x, want UDPTunnel % x", typ, body, want)
+	}
+}
+
+// Before the server's version is known and with servers before 1.5 the
+// transport pings in the legacy format.
+func TestUDPLegacyPingStays(t *testing.T) {
+	for _, v := range []ServerVersion{{}, server14} {
+		client, _, fake := udpVoiceClientAt(t, true, v)
+		waitTransport(t, client, "udp", 2*time.Second)
+		if fake.legacyPings.Load() == 0 || fake.protobufPings.Load() != 0 {
+			t.Fatalf("%+v: %d legacy, %d MumbleUDP pings", v, fake.legacyPings.Load(), fake.protobufPings.Load())
+		}
 	}
 }

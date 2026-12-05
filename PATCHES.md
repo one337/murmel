@@ -288,6 +288,9 @@ does not support it" text message on connect. 1.4 is the highest version
 that keeps the legacy UDP audio format; 1.5.0 would make murmur switch to
 protobuf UDP audio packets, which this fork does not speak.
 
+**Since P45**: `ClientVersion` is 1.5.0, and the fork speaks the protobuf
+format with servers since 1.5.
+
 **Upstream**: layeh/gumble `gumble/client.go` (`ClientVersion = 1<<16 | 3<<8 | 0`).
 
 ## P12 — Expose server version, bandwidth limit and server-side crypt stats
@@ -744,3 +747,40 @@ read as 1.6.255 (for example in the user information of another user).
 
 **Upstream**: layeh/gumble `gumble/version.go`, `gumble/handlers.go`
 (`parseVersion`); `ServerVersion` is the fork's own (P12).
+
+## P45 — Voice and UDP pings in the format of Mumble 1.5
+
+**What**: The client announces 1.5.0 in both fields of its Version
+message (`ClientVersion`, `ClientVersionV2`). Once the server announced
+1.5 or newer (`Client.protobufUDP`), voice and UDP connectivity pings take
+the MumbleUDP format: a header byte (audio 0, ping 1) and the message.
+Outgoing voice carries target, frame number, Opus data, position and the
+terminator flag; voice from the server is read with its sender, context,
+position and `volume_adjustment` (`AudioPacket.VolumeAdjustment`, 1 when
+the server sent none or a factor that is not a positive finite number).
+UDP and the TCP tunnel carry the same bytes. Before the server's Version
+message and with older servers the legacy format stays; in it a datagram
+with header byte 1 counts as a ping in the new format, as in Mumble's
+decoder. `audioJob.target` is 32 bits wide for the context.
+
+**Why**: The official clients speak this format with current servers;
+servers convert voice between the formats for each receiver.
+
+**Upstream**: layeh/gumble `gumble/client.go`, `gumble/conn.go`,
+`gumble/handlers.go` (`handleUDPTunnel`), `gumble/audio.go`; the UDP
+transport (`udp.go`) is the fork's own.
+
+## P46 — Ping saved servers in the format of their version
+
+**What**: `PingVersion` pings as the connection dialog of the official
+client does: every ping asks for the server's details; a server whose
+version is not known yet gets the ping in the legacy format and in the
+format of Mumble 1.5, a known one only in the format of its version.
+Replies are read in both formats; one in the new format carries the full
+version (`PingResponse.Version.V2`). `Ping` is `PingVersion` for an
+unknown version.
+
+**Why**: The list of saved servers passes the version of the last reply
+on to the next ping, so servers since 1.5 are pinged in their own format.
+
+**Upstream**: layeh/gumble `gumble/ping.go`.

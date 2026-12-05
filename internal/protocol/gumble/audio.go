@@ -78,12 +78,20 @@ func (a AudioBuffer) writeAudio(client *Client, seq int64, final bool, X, Y, Z *
 type AudioPacket struct {
 	Client *Client
 	Sender *User
+	// Target.ID is the context the server sent the packet in: 0 normal
+	// speech, 1 shout to a channel, 2 whisper, 3 a channel the client
+	// listens to (MumbleUDP.proto).
 	Target *VoiceTarget
 
 	AudioBuffer
 
 	HasPosition bool
 	X, Y, Z     float32
+
+	// VolumeAdjustment is the factor the server asks the client to apply
+	// to the packet (MumbleUDP volume_adjustment, servers since Mumble 1.5);
+	// 1 when it sent none.
+	VolumeAdjustment float32
 }
 
 // AudioMaxPacketBytes caps one encoded voice packet so the whole UDP

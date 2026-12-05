@@ -4,10 +4,12 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
-	"io"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleUDP"
+	"google.golang.org/protobuf/proto"
 )
 
 // PingResponse contains information about a server that responded to a UDP
@@ -17,8 +19,8 @@ type PingResponse struct {
 	Address *net.UDPAddr
 	// The round-trip time from the client to the server.
 	Ping time.Duration
-	// The server's version. Only the Version field and SemanticVersion method of
-	// the value will be valid.
+	// The server's version. Only the Version and V2 fields and the Full
+	// and SemanticVersion methods of the value will be valid.
 	Version Version
 	// The number users currently connected to the server.
 	ConnectedUsers int
@@ -28,12 +30,23 @@ type PingResponse struct {
 	MaximumBitrate int
 }
 
-// Ping sends a UDP ping packet to the given server. If interval is positive,
-// the packet is retransmitted at every interval.
+// Ping is PingVersion for a server whose version is not known.
+func Ping(address string, interval, timeout time.Duration) (*PingResponse, error) {
+	return PingVersion(address, 0, interval, timeout)
+}
+
+// PingVersion sends a UDP ping packet to the given server, asking for its
+// details, as the connection dialog of the official client does
+// (ConnectDialog.cpp sendPing, udpReply). serverVersion is the version an
+// earlier reply reported (PingResponse.Version.Full()), or 0 if it is not
+// known: then the ping goes out in the legacy format and in the format of
+// Mumble 1.5, for a server that knows only the newer one; otherwise in the
+// format of that version. Replies are read in both formats. If interval is
+// positive, the ping is retransmitted at every interval.
 //
 // Returns a PingResponse and nil on success. The function will return nil and
 // an error if a valid response is not received after the given timeout.
-func Ping(address string, interval, timeout time.Duration) (*PingResponse, error) {
+func PingVersion(address string, serverVersion uint64, interval, timeout time.Duration) (*PingResponse, error) {
 	if timeout < 0 {
 		return nil, errors.New("gumble: timeout must be positive")
 	}
@@ -47,21 +60,27 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 
 	var (
 		idsLock sync.Mutex
-		ids     = make(map[string]time.Time)
+		ids     = make(map[uint64]time.Time)
 	)
 
 	buildSendPacket := func() {
-		var packet [12]byte
-		if _, err := rand.Read(packet[4:]); err != nil {
+		var id [8]byte
+		if _, err := rand.Read(id[:]); err != nil {
 			return
 		}
-		id := string(packet[4:])
+		stamp := binary.LittleEndian.Uint64(id[:])
 		func() {
 			idsLock.Lock()
 			defer idsLock.Unlock()
-			ids[id] = time.Now()
+			ids[stamp] = time.Now()
 		}()
-		_, _ = conn.Write(packet[:]) // a lost ping gets no reply and ends in the timeout
+		// A lost ping gets no reply and ends in the timeout.
+		if serverVersion < protobufUDPVersion {
+			_, _ = conn.Write(buildPingRequestLegacy(stamp))
+		}
+		if serverVersion == 0 || serverVersion >= protobufUDPVersion {
+			_, _ = conn.Write(buildPingPacketProtobuf(stamp, true))
+		}
 	}
 
 	if interval > 0 {
@@ -83,31 +102,65 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 
 	buildSendPacket()
 
+	buffer := make([]byte, udpReadBufferSize)
 	for {
-		var incoming [24]byte
-		if _, err := io.ReadFull(conn, incoming[:]); err != nil {
+		n, err := conn.Read(buffer)
+		if err != nil {
 			return nil, err
 		}
+		stamp, resp, ok := parsePingReply(buffer[:n])
+		if !ok {
+			continue
+		}
 		var sendTime time.Time
-		var ok bool
 		func() {
 			idsLock.Lock()
 			defer idsLock.Unlock()
-			sendTime, ok = ids[string(incoming[4:12])]
+			sendTime, ok = ids[stamp]
 		}()
 		if !ok {
 			continue
 		}
-
-		return &PingResponse{
-			Address: conn.RemoteAddr().(*net.UDPAddr),
-			Ping:    time.Since(sendTime),
-			Version: Version{
-				Version: binary.BigEndian.Uint32(incoming[0:]),
-			},
-			ConnectedUsers: int(binary.BigEndian.Uint32(incoming[12:])),
-			MaximumUsers:   int(binary.BigEndian.Uint32(incoming[16:])),
-			MaximumBitrate: int(binary.BigEndian.Uint32(incoming[20:])),
-		}, nil
+		resp.Address = conn.RemoteAddr().(*net.UDPAddr)
+		resp.Ping = time.Since(sendTime)
+		return resp, nil
 	}
+}
+
+// buildPingRequestLegacy frames a legacy ping that asks for the server's
+// details: four zero bytes, where the server puts its version, and the
+// timestamp the server sends back unchanged.
+func buildPingRequestLegacy(stamp uint64) []byte {
+	packet := make([]byte, 12)
+	binary.LittleEndian.PutUint64(packet[4:], stamp)
+	return packet
+}
+
+// parsePingReply reads a server's reply to a ping that asked for its
+// details, in either format (UDPDecoder::decodePing with an unknown
+// version): a MumbleUDP Ping behind header byte 1, or the 24 bytes of the
+// legacy reply.
+func parsePingReply(packet []byte) (stamp uint64, resp *PingResponse, ok bool) {
+	if len(packet) > 1 && packet[0] == udpProtobufPing {
+		var msg MumbleUDP.Ping
+		if proto.Unmarshal(packet[1:], &msg) != nil {
+			return 0, nil, false
+		}
+		v2 := msg.GetServerVersionV2()
+		return msg.GetTimestamp(), &PingResponse{
+			Version:        Version{V2: v2, Version: legacyVersion(v2)},
+			ConnectedUsers: int(msg.GetUserCount()),
+			MaximumUsers:   int(msg.GetMaxUserCount()),
+			MaximumBitrate: int(msg.GetMaxBandwidthPerUser()),
+		}, true
+	}
+	if len(packet) != 24 {
+		return 0, nil, false
+	}
+	return binary.LittleEndian.Uint64(packet[4:]), &PingResponse{
+		Version:        Version{Version: binary.BigEndian.Uint32(packet[0:])},
+		ConnectedUsers: int(binary.BigEndian.Uint32(packet[12:])),
+		MaximumUsers:   int(binary.BigEndian.Uint32(packet[16:])),
+		MaximumBitrate: int(binary.BigEndian.Uint32(packet[20:])),
+	}, true
 }

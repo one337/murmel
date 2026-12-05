@@ -1,10 +1,12 @@
-// Native UDP voice transport. The client speaks the legacy (< 1.5.0) UDP
-// wire format it advertises via its protocol version: every datagram payload
-// is OCB2-AES128-encrypted by crypt.CryptState (keys from P7's CryptSetup
-// handling) and decrypts to a standalone packet whose header byte carries
-// the message type in its top three bits — ping = 1 (header byte 0x20) or
-// Opus voice = 4 (0x80), byte-identical to the UDPTunnel body framed for TCP
-// (MumbleProtocol.h LegacyUDPMessageType, pinned by the framing golden tests).
+// Native UDP voice transport. Every datagram payload is
+// OCB2-AES128-encrypted by crypt.CryptState (keys from P7's CryptSetup
+// handling) and decrypts to a standalone packet, byte-identical to the
+// UDPTunnel body framed for TCP. Its format follows the server's version
+// (protobufUDP): with servers since Mumble 1.5 a header byte names the
+// MumbleUDP message that follows — audio = 0, ping = 1; with older servers
+// the header byte carries the message type in its top three bits — ping =
+// 1 (header byte 0x20) or Opus voice = 4 (0x80) (MumbleProtocol.h
+// UDPMessageType, LegacyUDPMessageType; pinned by the framing golden tests).
 //
 // Lifecycle: UDP is the primary voice path. Once a full CryptSetup installs
 // key material, the transport probes with encrypted pings; the first
@@ -166,7 +168,7 @@ func (t *udpTransport) sendVoicePacket(packet []byte) bool {
 }
 
 func (t *udpTransport) sendPing() {
-	datagram, err := t.client.cryptEncrypt(buildPingPacket(uint64(time.Now().UnixNano())))
+	datagram, err := t.client.cryptEncrypt(t.client.pingPacket(uint64(time.Now().UnixNano())))
 	if err != nil {
 		return
 	}
@@ -293,8 +295,7 @@ func (t *udpTransport) handleDatagram(datagram []byte) {
 		return
 	}
 
-	voice := (plain[0]>>5)&0x7 == udpMessageTypeOpus
-	ping := (plain[0]>>5)&0x7 == udpMessageTypePing
+	voice, ping := datagramKind(plain, t.client.protobufUDP())
 	t.locked(func() {
 		t.lastGood = time.Now()
 		t.active = true

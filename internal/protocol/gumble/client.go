@@ -33,14 +33,18 @@ const (
 	StateSynced
 )
 
-// ClientVersion is the protocol version that Client announces.
+// ClientVersion is the protocol version that Client announces in the
+// legacy format (version_v1), ClientVersionV2 the same version in the
+// format of Mumble 1.5 (version_v2).
 //
-// Murmel patch: 1.4.0 instead of upstream's 1.3.0. Servers warn clients
-// older than 1.4 that ChannelListener is unsupported; 1.4 clients tolerate
-// listener state they do not display. 1.5.0 must not be announced — murmur
-// then switches the client to the protobuf UDP audio format, which this
-// fork does not implement.
-const ClientVersion = 1<<16 | 4<<8 // 1.4.0
+// Murmel patch: 1.5.0 instead of upstream's 1.3.0. Servers since 1.5 send
+// voice and UDP pings in the protobuf format (MumbleUDP) to clients that
+// announce 1.5 or newer; the client speaks it with them and keeps the
+// legacy format with older servers.
+const (
+	ClientVersion   = 1<<16 | 5<<8 // 1.5.0
+	ClientVersionV2 = 1<<48 | 5<<32
+)
 
 // Client is the type used to create a connection to a server.
 type Client struct {
@@ -164,6 +168,7 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 	// Initial packets
 	versionPacket := MumbleProto.Version{
 		VersionV1: proto.Uint32(ClientVersion),
+		VersionV2: proto.Uint64(ClientVersionV2),
 		Release:   proto.String("Murmel"),
 		Os:        proto.String(runtime.GOOS),
 		OsVersion: proto.String(runtime.GOARCH),
@@ -266,16 +271,17 @@ func (c *Client) AudioOutgoing() chan<- AudioBuffer {
 
 // writeAudioPacket routes one framed voice packet: over the encrypted UDP
 // transport while it is active, otherwise (and after any fallback) through
-// the TCP UDPTunnel. Both paths carry the same standalone packet bytes.
+// the TCP UDPTunnel. Both paths carry the same standalone packet bytes, in
+// the format the server expects (voicePacket).
 func (c *Client) writeAudioPacket(format, target byte, sequence int64, final bool, data []byte, X, Y, Z *float32) error {
-	if t := c.udpVoice; t != nil {
-		if packet, err := buildVoicePacket(format, target, sequence, final, data, X, Y, Z); err != nil {
-			return err
-		} else if t.sendVoicePacket(packet) {
-			return nil
-		}
+	packet, err := c.voicePacket(format, target, sequence, final, data, X, Y, Z)
+	if err != nil {
+		return err
 	}
-	return c.Conn.WriteAudio(format, target, sequence, final, data, X, Y, Z)
+	if t := c.udpVoice; t != nil && t.sendVoicePacket(packet) {
+		return nil
+	}
+	return c.Conn.WritePacket(1, packet)
 }
 
 // VoiceTransport reports the transport outgoing voice packets currently

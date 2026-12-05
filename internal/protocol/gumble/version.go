@@ -48,3 +48,10 @@ func fullVersion(v2 uint64, v1 uint32) uint64 {
 	}
 	return versionFromComponents(uint16(v1>>16), uint16(v1>>8&0xFF), uint16(v1&0xFF))
 }
+
+// legacyVersion encodes a version in the legacy format; minor and patch
+// above 255 are capped, like Mumble's toLegacyVersion (Version.h).
+func legacyVersion(v uint64) uint32 {
+	major, minor, patch := versionComponents(v)
+	return uint32(major)<<16 | uint32(min(minor, 0xFF))<<8 | uint32(min(patch, 0xFF))
+}

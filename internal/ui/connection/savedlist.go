@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"sync/atomic"
 	"time"
 	"weak"
 
@@ -65,6 +66,9 @@ type savedRow struct {
 	active *gtk.Image // shown on the account connected right now
 	dot    *gtk.Box   // green: answers, red: no answer, grey: checking
 	status *gtk.Box
+	// version is the server version the last ping answer reported (0
+	// before one): the next ping takes that version's format.
+	version atomic.Uint64
 }
 
 // Servers are pinged (Mumble's UDP ping, which also reports the user
@@ -209,7 +213,10 @@ func (s *savedList) pingLoop(ctx context.Context) {
 
 func (s *savedList) pingRow(ctx context.Context, r *savedRow) {
 	addr := net.JoinHostPort(r.entry.Host, strconv.Itoa(r.entry.Port))
-	resp, err := gumble.Ping(addr, savedPingInterval, savedPingTimeout)
+	resp, err := gumble.PingVersion(addr, r.version.Load(), savedPingInterval, savedPingTimeout)
+	if err == nil {
+		r.version.Store(resp.Version.Full())
+	}
 	glib.IdleAdd(func() bool {
 		if ctx.Err() == nil {
 			r.showPing(resp, err)

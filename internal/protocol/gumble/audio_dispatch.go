@@ -20,7 +20,8 @@ type audioJob struct {
 
 	user   *User
 	codec  AudioCodec // codec resolved on the read loop when the job was queued
-	target byte
+	target uint32     // the context the server sent the packet in
+	volume float32    // the volume adjustment the server asks for; 1 for none
 
 	// payload holds the Opus frame bytes optionally followed by 3x
 	// little-endian float32 positional data; audioLength is the length of
@@ -100,9 +101,10 @@ func (c *Client) dispatchAudio(job *audioJob) {
 		Client: c,
 		Sender: job.user,
 		Target: &VoiceTarget{
-			ID: uint32(job.target),
+			ID: job.target,
 		},
-		AudioBuffer: AudioBuffer(pcm),
+		AudioBuffer:      AudioBuffer(pcm),
+		VolumeAdjustment: job.volume,
 	}
 
 	if len(job.payload)-job.audioLength == 3*4 {

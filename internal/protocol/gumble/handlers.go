@@ -90,8 +90,17 @@ func (c *Client) handleUDPTunnel(buffer []byte) error {
 
 // handleVoicePacket parses one standalone voice packet — the body of a TCP
 // UDPTunnel message, or a decrypted native-UDP datagram, which carry the
-// same bytes — and queues it for the audio dispatch goroutine.
+// same bytes — in the format the server sends (protobufUDP) and queues it
+// for the audio dispatch goroutine.
 func (c *Client) handleVoicePacket(buffer []byte) error {
+	if c.protobufUDP() {
+		return c.handleVoicePacketProtobuf(buffer)
+	}
+	return c.handleVoicePacketLegacy(buffer)
+}
+
+// handleVoicePacketLegacy parses one voice packet in the legacy format.
+func (c *Client) handleVoicePacketLegacy(buffer []byte) error {
 	if len(buffer) < 1 {
 		return errInvalidProtobuf
 	}
@@ -111,12 +120,7 @@ func (c *Client) handleVoicePacket(buffer []byte) error {
 		return errInvalidProtobuf
 	}
 	buffer = buffer[n:]
-	var user *User
-	func() {
-		c.volatile.RLock()
-		defer c.volatile.RUnlock()
-		user = c.Users[uint32(session)]
-	}()
+	user := c.voiceSender(uint32(session))
 	if user == nil {
 		return errInvalidProtobuf
 	}
@@ -144,33 +148,44 @@ func (c *Client) handleVoicePacket(buffer []byte) error {
 		return errInvalidProtobuf
 	}
 
-	// P3: decode off the TCP read loop (upstream issue #38). The read
-	// buffer is reused by Conn.ReadPacket, so the payload (Opus frame plus
-	// optional positional bytes) is copied before queueing. If the bounded
-	// queue is full, the packet is dropped instead of blocking the read
-	// loop; AudioDropped() counts the drops. UDP datagrams take the same
-	// path from the transport's receive loop.
-	var codec AudioCodec
+	// P3: the read buffer is reused by Conn.ReadPacket, so the payload
+	// (Opus frame plus optional positional bytes) is copied before
+	// queueing.
+	job := audioJob{
+		user:        user,
+		target:      uint32(audioTarget),
+		audioLength: audioLength,
+		payload:     make([]byte, len(buffer)),
+		volume:      1,
+	}
+	copy(job.payload, buffer)
+	c.queueAudio(&job)
+	return nil
+}
+
+// voiceSender returns the user with the given session, or nil.
+func (c *Client) voiceSender(session uint32) *User {
+	c.volatile.RLock()
+	defer c.volatile.RUnlock()
+	return c.Users[session]
+}
+
+// queueAudio hands a parsed voice packet to the audio dispatch goroutine.
+// P3: decoding runs off the TCP read loop (upstream issue #38). If the
+// bounded queue is full, the packet is dropped instead of blocking the
+// read loop; AudioDropped() counts the drops. UDP datagrams take the same
+// path from the transport's receive loop.
+func (c *Client) queueAudio(job *audioJob) {
 	func() {
 		c.volatile.RLock()
 		defer c.volatile.RUnlock()
-		codec = c.audioCodec
+		job.codec = c.audioCodec
 	}()
-
-	job := audioJob{
-		user:        user,
-		codec:       codec,
-		target:      audioTarget,
-		audioLength: audioLength,
-		payload:     make([]byte, len(buffer)),
-	}
-	copy(job.payload, buffer)
 	select {
-	case c.audioQueue <- &job:
+	case c.audioQueue <- job:
 	default:
 		c.audioDropped.Add(1)
 	}
-	return nil
 }
 
 func (c *Client) handleAuthenticate(buffer []byte) error {
