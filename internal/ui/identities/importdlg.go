@@ -65,7 +65,7 @@ func newImportDialog(m *certs.Manager, data []byte, fileName string, bundle *cer
 	d.spinner = adw.NewSpinner()
 	d.spinner.SetVisible(false)
 	d.status = gtk.NewLabel("")
-	d.status.AddCSSClass("dim-label")
+	d.status.AddCSSClass("dimmed")
 	d.status.SetWrap(true)
 	d.status.SetXAlign(0)
 	d.status.SetHExpand(true)

@@ -36,7 +36,7 @@ func ShowCreate(parent gtk.Widgetter, m *certs.Manager, name string, done func(c
 	spinner := adw.NewSpinner()
 	spinner.SetVisible(false)
 	status := gtk.NewLabel("")
-	status.AddCSSClass("dim-label")
+	status.AddCSSClass("dimmed")
 	status.SetWrap(true)
 	status.SetXAlign(0)
 	status.SetHExpand(true)

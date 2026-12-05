@@ -158,7 +158,7 @@ func New(st settings.Settings, b *bus.Bus, audio device.Opener) *Meter {
 	m.value.AddCSSClass("numeric")
 	m.state = gtk.NewLabel("")
 	m.state.SetXAlign(1)
-	m.state.AddCSSClass("dim-label")
+	m.state.AddCSSClass("dimmed")
 	m.state.AddCSSClass("numeric")
 	info := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	info.Append(m.value)
@@ -191,7 +191,7 @@ func (m *Meter) Root() *gtk.Box {
 func scaleLabel(text string) *gtk.Label {
 	l := gtk.NewLabel(text)
 	l.AddCSSClass("caption")
-	l.AddCSSClass("dim-label")
+	l.AddCSSClass("dimmed")
 	l.AddCSSClass("numeric")
 	return l
 }

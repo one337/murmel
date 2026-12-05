@@ -31,7 +31,7 @@ func ShowUserStats(parent gtk.Widgetter, b *bus.Bus, session uint32, name string
 	stack.AddNamed(spinner, "loading")
 	stack.AddNamed(page, "stats")
 	msg := gtk.NewLabel("")
-	msg.AddCSSClass("dim-label")
+	msg.AddCSSClass("dimmed")
 	msg.SetWrap(true)
 	msg.SetMarginTop(48)
 	msg.SetMarginStart(24)

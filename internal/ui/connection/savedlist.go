@@ -261,7 +261,7 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.users = gtk.NewLabel("")
 	r.users.AddCSSClass("caption")
 	r.users.AddCSSClass("numeric")
-	r.users.AddCSSClass("dim-label")
+	r.users.AddCSSClass("dimmed")
 	r.users.SetVisible(false)
 	r.dot = gtk.NewBox(gtk.OrientationHorizontal, 0)
 	r.dot.AddCSSClass("status-dot")

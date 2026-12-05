@@ -206,7 +206,7 @@ func (p *groupsPage) render() {
 	if len(p.w.groups) == 0 {
 		empty := adw.NewActionRow()
 		empty.SetTitle(i18n.Tr("No groups in this channel"))
-		empty.AddCSSClass("dim-label")
+		empty.AddCSSClass("dimmed")
 		groups.Add(empty)
 	}
 	for i := range p.w.groups {
@@ -317,7 +317,7 @@ func (p *groupsPage) groupRow(i int) *adw.ExpanderRow {
 			excluded := hasUser(g.UsersRemove, id)
 			if excluded {
 				row.SetSubtitle(i18n.Tr("Inherited, excluded here"))
-				row.AddCSSClass("dim-label")
+				row.AddCSSClass("dimmed")
 			} else {
 				row.SetSubtitle(i18n.Tr("Inherited from the parent channel"))
 			}
@@ -443,7 +443,7 @@ func (p *permsPage) render() {
 			row.SetTitle(ruleTarget(r, p.w.users))
 			row.SetSubtitle(ruleSummary(r))
 			row.SetSubtitleLines(2)
-			row.AddCSSClass("dim-label")
+			row.AddCSSClass("dimmed")
 			inh.Add(row)
 		}
 		p.box.Append(inh)
@@ -464,7 +464,7 @@ func (p *permsPage) render() {
 	if visible == 0 {
 		empty := adw.NewActionRow()
 		empty.SetTitle(i18n.Tr("No rules in this channel"))
-		empty.AddCSSClass("dim-label")
+		empty.AddCSSClass("dimmed")
 		own.Add(empty)
 	}
 	p.box.Append(own)

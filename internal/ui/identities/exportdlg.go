@@ -42,7 +42,7 @@ func newExportDialog(m *certs.Manager, meta certs.IdentityMeta, rsaKey bool, don
 	d.spin = adw.NewSpinner()
 	d.spin.SetVisible(false)
 	d.status = gtk.NewLabel("")
-	d.status.AddCSSClass("dim-label")
+	d.status.AddCSSClass("dimmed")
 	d.status.SetWrap(true)
 	d.status.SetXAlign(0)
 	d.status.SetHExpand(true)

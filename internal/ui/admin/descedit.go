@@ -196,7 +196,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	panes.Append(preview)
 
 	hint := gtk.NewLabel(i18n.Tr("An image at the very start that is at least 480 px wide is shown as a banner across the channel header."))
-	hint.AddCSSClass("dim-label")
+	hint.AddCSSClass("dimmed")
 	hint.AddCSSClass("caption")
 	hint.SetWrap(true)
 	hint.SetXAlign(0)
@@ -463,7 +463,7 @@ func (e *descEditor) linkButton() *gtk.MenuButton {
 	apply.AddCSSClass("suggested-action")
 	remove := gtk.NewButtonWithLabel(i18n.Tr("Remove Link"))
 	hint := gtk.NewLabel(i18n.Tr("Select the text to link first."))
-	hint.AddCSSClass("dim-label")
+	hint.AddCSSClass("dimmed")
 	hint.AddCSSClass("caption")
 
 	box := gtk.NewBox(gtk.OrientationVertical, 8)
@@ -749,7 +749,7 @@ func (e *descEditor) renderPreview() {
 	html := e.HTML()
 	if html == "" {
 		empty := gtk.NewLabel(i18n.Tr("No description"))
-		empty.AddCSSClass("dim-label")
+		empty.AddCSSClass("dimmed")
 		e.preview.Append(empty)
 	} else {
 		e.preview.Append(richtext.Build(richtext.Parse(html), richtext.Options{MaxImageWidth: 360, MaxImageHeight: 360}))

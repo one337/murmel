@@ -276,7 +276,7 @@ func (e *channelEditor) aclLoaded() {
 		e.accessGroup.SetDescription(i18n.Tr("You may not view this channel's permissions, so its password cannot be changed here."))
 		for _, box := range []*gtk.Box{e.groupsBox, e.permsBox} {
 			msg := gtk.NewLabel(i18n.Tr("You do not have permission to view this channel's groups and permissions."))
-			msg.AddCSSClass("dim-label")
+			msg.AddCSSClass("dimmed")
 			msg.SetWrap(true)
 			box.Append(msg)
 		}

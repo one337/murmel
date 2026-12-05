@@ -575,7 +575,7 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 		row := adw.NewActionRow()
 		row.SetTitle(s.Description)
 		key := gtk.NewLabel("")
-		key.AddCSSClass("dim-label")
+		key.AddCSSClass("dimmed")
 		row.AddSuffix(key)
 		rows[s.ID] = key
 		group.Add(row)
@@ -599,9 +599,9 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 		for id, l := range rows {
 			if k := keys[id]; k != "" {
 				l.SetText(k)
-				l.RemoveCSSClass("dim-label")
+				l.RemoveCSSClass("dimmed")
 			} else {
-				l.AddCSSClass("dim-label")
+				l.AddCSSClass("dimmed")
 				l.SetText(i18n.Tr("Not assigned"))
 			}
 		}

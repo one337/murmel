@@ -66,7 +66,7 @@ func paragraph(markup string, opt Options) *gtk.Label {
 func imageNotShown() gtk.Widgetter {
 	l := gtk.NewLabel(i18n.Tr("Image not shown"))
 	l.SetXAlign(0)
-	l.AddCSSClass("dim-label")
+	l.AddCSSClass("dimmed")
 	return l
 }
 

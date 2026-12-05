@@ -10,7 +10,7 @@ func TestRowCSSClass(t *testing.T) {
 		{rowMessage, ""},
 		{rowPrivate, ""},
 		{rowError, "error"},
-		{rowNotice, "dim-label"},
+		{rowNotice, "dimmed"},
 	}
 	for _, tc := range cases {
 		if got := rowCSSClass(tc.kind); got != tc.want {

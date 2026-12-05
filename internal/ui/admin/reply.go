@@ -52,7 +52,7 @@ func messageRow(text string) *gtk.ListBoxRow {
 	row.SetSelectable(false)
 	row.SetActivatable(false)
 	lbl := gtk.NewLabel(text)
-	lbl.AddCSSClass("dim-label")
+	lbl.AddCSSClass("dimmed")
 	lbl.SetWrap(true)
 	lbl.SetMarginTop(24)
 	lbl.SetMarginBottom(24)

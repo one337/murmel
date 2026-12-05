@@ -166,7 +166,7 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	t.list.ConnectRealize(t.watchFocus)
 	t.list.ConnectUnrealize(t.unwatchFocus)
 	placeholder := gtk.NewLabel(i18n.Tr("Not connected"))
-	placeholder.AddCSSClass("dim-label")
+	placeholder.AddCSSClass("dimmed")
 	t.list.SetPlaceholder(placeholder)
 	t.list.ConnectRowActivated(func(row *gtk.ListBoxRow) { t.onActivate(row) })
 	keys := gtk.NewEventControllerKey()

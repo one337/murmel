@@ -51,7 +51,7 @@ var technicalAllowlist = []string{
 	"destructive-action",
 	"pill",
 	"flat",
-	"dim-label",
+	"dimmed",
 	"osd",
 	"empty", "session", "wide", "narrow", // stack child names
 	"mumble://",

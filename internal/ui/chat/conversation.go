@@ -37,7 +37,7 @@ func newConversation(tag, title, emptyText string) *conversation {
 	c.list.SetSelectionMode(gtk.SelectionNone)
 	c.list.AddCSSClass("chat-list")
 	empty := gtk.NewLabel(emptyText)
-	empty.AddCSSClass("dim-label")
+	empty.AddCSSClass("dimmed")
 	empty.SetMarginTop(24)
 	c.list.SetPlaceholder(empty)
 

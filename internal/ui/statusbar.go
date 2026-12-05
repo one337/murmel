@@ -195,7 +195,7 @@ func (s *statusBar) fillThresholdPopover(box *gtk.Box) {
 	hint.SetMaxWidthChars(36)
 	hint.SetXAlign(0)
 	hint.AddCSSClass("caption")
-	hint.AddCSSClass("dim-label")
+	hint.AddCSSClass("dimmed")
 	box.Append(hint)
 
 	box.Append(gtk.NewSeparator(gtk.OrientationHorizontal))

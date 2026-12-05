@@ -280,7 +280,7 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	r.name.SetEllipsize(pango.EllipsizeEnd)
 
 	r.count = gtk.NewLabel("")
-	r.count.AddCSSClass("dim-label")
+	r.count.AddCSSClass("dimmed")
 	r.badge = newBadge()
 
 	// "You are here" marker for the channel the local user is in.

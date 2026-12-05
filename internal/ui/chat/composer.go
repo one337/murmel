@@ -167,7 +167,7 @@ func newComposer() *composer {
 
 	c.counter = gtk.NewLabel("")
 	c.counter.AddCSSClass("caption")
-	c.counter.AddCSSClass("dim-label")
+	c.counter.AddCSSClass("dimmed")
 	c.counter.AddCSSClass("numeric")
 	c.counter.SetVisible(false)
 

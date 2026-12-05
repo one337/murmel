@@ -86,7 +86,7 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 			emptyRow.SetSelectable(false)
 			emptyRow.SetActivatable(false)
 			lbl := gtk.NewLabel(i18n.Tr("No bans"))
-			lbl.AddCSSClass("dim-label")
+			lbl.AddCSSClass("dimmed")
 			lbl.SetMarginTop(24)
 			lbl.SetMarginBottom(24)
 			emptyRow.SetChild(lbl)

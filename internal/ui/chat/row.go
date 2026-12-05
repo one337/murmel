@@ -70,7 +70,7 @@ func newRow(st rowStyle) *chatRow {
 
 	stamp := gtk.NewLabel(clock.Time(st.at))
 	stamp.AddCSSClass("caption")
-	stamp.AddCSSClass("dim-label")
+	stamp.AddCSSClass("dimmed")
 
 	header := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	header.Append(sender)
@@ -129,7 +129,7 @@ func rowCSSClass(k rowKind) string {
 	case rowError:
 		return "error"
 	case rowNotice:
-		return "dim-label"
+		return "dimmed"
 	case rowServer:
 		return "server-message"
 	default:
