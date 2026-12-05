@@ -1,6 +1,7 @@
 package gumble
 
 import (
+	"math"
 	"testing"
 
 	"github.com/one337/murmel/internal/protocol/gumble/varint"
@@ -82,5 +83,45 @@ func FuzzHandleVoicePacket(f *testing.F) {
 			return
 		}
 		c.dispatchAudio(<-c.audioQueue)
+	})
+}
+
+// FuzzHandleVoicePacketProtobuf feeds arbitrary voice packets from a
+// server since Mumble 1.5 through parsing and decoding; neither may
+// panic, and a queued packet carries a usable volume factor.
+func FuzzHandleVoicePacketProtobuf(f *testing.F) {
+	f.Add([]byte{udpProtobufAudio, 0x18, 42, 0x2a, 3, 0xf8, 0xff, 0xfe})
+	f.Add([]byte{udpProtobufAudio, 0x18, 42, 0x2a, 1, 0xf8, 0x32, 0x0c, 0, 0, 0x80, 0x3f, 0, 0, 0, 0x40, 0, 0, 0x40, 0x40, 0x3d, 0, 0, 0, 0x3f, 0x10, 3})
+	f.Fuzz(func(t *testing.T, packet []byte) {
+		c := newVoicePacketTestClient()
+		c.serverVersion.Store(ServerVersion{V2: protobufUDPVersion})
+		if c.handleVoicePacket(packet) != nil {
+			return
+		}
+		job := <-c.audioQueue
+		if !(job.volume > 0) || math.IsInf(float64(job.volume), 0) {
+			t.Fatalf("volume %v", job.volume)
+		}
+		if p := len(job.payload) - job.audioLength; p != 0 && p != 3*4 {
+			t.Fatalf("%d bytes after the Opus frame", p)
+		}
+		c.dispatchAudio(job)
+	})
+}
+
+// FuzzParsePingReply feeds arbitrary datagrams to the server list's reply
+// parser; it may not panic and accepts only the two reply formats.
+func FuzzParsePingReply(f *testing.F) {
+	f.Add(make([]byte, 24))
+	f.Add([]byte{udpProtobufPing, 0x08, 0xb9, 0x60, 0x18, 0x80, 0x80, 0x98, 0x9b, 0xe0, 0x80, 0x40, 0x20, 3})
+	f.Fuzz(func(t *testing.T, packet []byte) {
+		_, resp, ok := parsePingReply(packet)
+		if !ok {
+			return
+		}
+		if len(packet) != 24 && packet[0] != udpProtobufPing {
+			t.Fatalf("accepted % x", packet)
+		}
+		resp.Version.SemanticVersion()
 	})
 }

@@ -66,6 +66,8 @@ jobs:
           ./internal/protocol/crypt FuzzEncryptDecrypt
           ./internal/protocol/gumble FuzzReadPacket
           ./internal/protocol/gumble FuzzHandleVoicePacket
+          ./internal/protocol/gumble FuzzHandleVoicePacketProtobuf
+          ./internal/protocol/gumble FuzzParsePingReply
           ./internal/protocol/gumble FuzzHandleMessages
           ./internal/audio/effects FuzzDecode
           ./internal/certs FuzzReadIdentity
