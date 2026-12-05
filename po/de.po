@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:28+0100\n"
+"POT-Creation-Date: 2026-12-05 00:52+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -810,7 +810,9 @@ msgstr "%s hört in diesem Kanal mit"
 
 #. TRANSLATORS: Context menu entry on one's own row in a channel one
 #. listens to without being in it.
-#: internal/ui/channeltree/listener.go
+#. TRANSLATORS: Context menu entry on a channel one listens to
+#. without being in it.
+#: internal/ui/channeltree/listener.go internal/ui/channeltree/rows.go
 msgid "Stop Listening"
 msgstr "Mithören beenden"
 
@@ -849,6 +851,14 @@ msgstr "Lautstärke für dich: %d %%"
 #: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
 msgid "Join"
 msgstr "Betreten"
+
+#. TRANSLATORS: Context menu entry: listen in on this channel
+#. without joining it.
+#. TRANSLATORS: Permission: listen in on the channel without being
+#. in it.
+#: internal/ui/channeltree/rows.go internal/ui/permname/permname.go
+msgid "Listen"
+msgstr "Mithören"
 
 #: internal/ui/channeltree/rows.go
 msgid "Create sub-channel…"
@@ -1025,11 +1035,11 @@ msgstr "Dieser Server erlaubt keine weiteren Kanäle."
 
 #: internal/ui/chat/deny.go
 msgid "This channel allows no more listeners."
-msgstr "Dieser Kanal erlaubt keine weiteren Zuhörer."
+msgstr "Dieser Kanal erlaubt keine weiteren Mithörer."
 
 #: internal/ui/chat/deny.go
 msgid "You cannot listen to any more channels."
-msgstr "Du kannst keinen weiteren Kanälen zuhören."
+msgstr "Du kannst in keinen weiteren Kanälen mithören."
 
 #. TRANSLATORS: The server's answer to the text message "Open the pod
 #. bay doors, HAL." in the root channel; the reply from the film.
@@ -1176,6 +1186,11 @@ msgstr "In diesem Kanal hören mit: %s"
 #, go-format
 msgid "You are listening in on %s"
 msgstr "Du hörst in %s mit"
+
+#: internal/ui/chat/logevents.go
+#, go-format
+msgid "You stopped listening in on %s"
+msgstr "Du hörst nicht mehr in %s mit"
 
 #: internal/ui/chat/logevents.go
 msgid "You're allowed to speak again"

@@ -739,10 +739,12 @@ func setBold(lbl *gtk.Label, bold bool) {
 
 // ChannelMenuActions bundles the action callbacks used by buildChannelMenu.
 type ChannelMenuActions struct {
-	Join      func(uint32)
-	CreateSub func(uint32)
-	Edit      func(uint32)
-	Delete    func(uint32)
+	Join          func(uint32)
+	Listen        func(uint32)
+	StopListening func(uint32)
+	CreateSub     func(uint32)
+	Edit          func(uint32)
+	Delete        func(uint32)
 }
 
 // buildChannelMenu assembles the channel context menu. Entries are enabled
@@ -762,6 +764,8 @@ func buildChannelMenu(m *treeModel, id uint32, a ChannelMenuActions) (*gtk.Popov
 		acts[name] = act
 	}
 	add("join", a.Join)
+	add("listen", a.Listen)
+	add("stop-listening", a.StopListening)
 	add("create-sub", a.CreateSub)
 	add("edit", a.Edit)
 	add("remove", a.Delete)
@@ -769,6 +773,8 @@ func buildChannelMenu(m *treeModel, id uint32, a ChannelMenuActions) (*gtk.Popov
 	refresh := func() {
 		st := channelMenuPerms(m, id)
 		acts["join"].SetEnabled(a.Join != nil && st.join)
+		acts["listen"].SetEnabled(a.Listen != nil && st.listenEntry == listenStart && st.listen)
+		acts["stop-listening"].SetEnabled(a.StopListening != nil && st.listenEntry == listenStop)
 		acts["create-sub"].SetEnabled(a.CreateSub != nil && st.createSub)
 		acts["edit"].SetEnabled(a.Edit != nil && st.edit)
 		acts["remove"].SetEnabled(a.Delete != nil && st.remove)
@@ -778,6 +784,17 @@ func buildChannelMenu(m *treeModel, id uint32, a ChannelMenuActions) (*gtk.Popov
 	menu := gio.NewMenu()
 	// TRANSLATORS: Context menu entry: move yourself into this channel.
 	menu.Append(i18n.Tr("Join"), "ctx.join")
+	// The entry is chosen when the menu opens; a refresh only greys it.
+	switch channelMenuPerms(m, id).listenEntry {
+	case listenStart:
+		// TRANSLATORS: Context menu entry: listen in on this channel
+		// without joining it.
+		menu.Append(i18n.Tr("Listen"), "ctx.listen")
+	case listenStop:
+		// TRANSLATORS: Context menu entry on a channel one listens to
+		// without being in it.
+		menu.Append(i18n.Tr("Stop Listening"), "ctx.stop-listening")
+	}
 	menu.Append(i18n.Tr("Create sub-channel…"), "ctx.create-sub")
 	menu.Append(i18n.Tr("Edit…"), "ctx.edit")
 	menu.Append(i18n.Tr("Remove…"), "ctx.remove")

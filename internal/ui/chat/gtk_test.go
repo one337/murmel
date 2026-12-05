@@ -143,10 +143,13 @@ func TestGTKRefusalsShowInTheChat(t *testing.T) {
 		Permission: int(gumble.PermissionEnter)})
 	b.Emit(bus.PermissionDenied{Reason: bus.DenyText, Text: "Not now"})
 	b.Emit(bus.PermissionDenied{Reason: bus.DenyChannelFull})
+	b.Emit(bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4,
+		Permission: int(gumble.PermissionListen)})
 	want := []string{
 		"You do not have the “Mute/Deafen” permission in Quiet.",
 		"Refused by the server: Not now",
 		"The channel is full.",
+		"You do not have the “Listen” permission in Quiet.",
 	}
 	var got []string
 	waitUntil(t, "the error rows", func() bool { got = errorRows(v); return len(got) >= len(want) })

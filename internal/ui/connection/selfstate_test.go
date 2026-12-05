@@ -62,6 +62,8 @@ type connMode struct {
 	late   time.Duration
 	// reject refuses the login with this type.
 	reject *MumbleProto.Reject_RejectType
+	// version is the server version announced (0: Mumble 1.5.0).
+	version uint32
 }
 
 var (
@@ -106,6 +108,7 @@ type murmurConn struct {
 	voice    int                      // voice packets received
 	closed   bool
 	stopped  []uint32 // the channels the client stopped listening to
+	started  []uint32 // the channels the client asked to listen in on
 }
 
 func (c *murmurConn) state() (selfMute, selfDeaf bool, voice int, closed bool) {
@@ -214,8 +217,12 @@ func (c *murmurConn) serve() {
 		_ = c.nc.Close()
 		return
 	}
+	version := c.mode.version
+	if version == 0 {
+		version = 1<<16 | 5<<8
+	}
 	for _, m := range []proto.Message{
-		&MumbleProto.Version{VersionV1: proto.Uint32(1<<16 | 5<<8)},
+		&MumbleProto.Version{VersionV1: proto.Uint32(version)},
 		&MumbleProto.CodecVersion{Alpha: proto.Int32(0), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)},
 		&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
 		&MumbleProto.UserState{
@@ -245,6 +252,16 @@ func (c *murmurConn) serve() {
 			var st MumbleProto.UserState
 			if proto.Unmarshal(body, &st) != nil || (st.Session != nil && st.GetSession() != murmurSession) {
 				continue
+			}
+			if len(st.ListeningChannelAdd) > 0 {
+				c.mu.Lock()
+				c.started = append(c.started, st.ListeningChannelAdd...)
+				c.mu.Unlock()
+				if err := c.conn.WriteProto(&MumbleProto.UserState{
+					Session: proto.Uint32(murmurSession), ListeningChannelAdd: st.ListeningChannelAdd,
+				}); err != nil {
+					return
+				}
 			}
 			if len(st.ListeningChannelRemove) > 0 {
 				c.mu.Lock()
@@ -293,6 +310,13 @@ func (c *murmurConn) send(t *testing.T, m proto.Message) {
 	if err := c.conn.WriteProto(m); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// startedListening lists the channels the client asked to listen in on.
+func (c *murmurConn) startedListening() []uint32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]uint32(nil), c.started...)
 }
 
 // stoppedListening lists the channels the client stopped listening to.

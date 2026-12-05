@@ -77,6 +77,12 @@ type UserPriorityRequested struct {
 	Priority bool
 }
 
+// ListeningStartRequested asks the controller to listen in on a channel
+// oneself.
+type ListeningStartRequested struct {
+	ChannelID uint32
+}
+
 // ListeningStopRequested asks the controller to stop listening to a
 // channel oneself.
 type ListeningStopRequested struct {
@@ -233,6 +239,7 @@ func (UserUnsuppressRequested) isBusEvent()     {}
 func (UserDeafenRequested) isBusEvent()         {}
 func (UserPriorityRequested) isBusEvent()       {}
 func (UserRegisterRequested) isBusEvent()       {}
+func (ListeningStartRequested) isBusEvent()     {}
 func (ListeningStopRequested) isBusEvent()      {}
 func (UserStatsRequested) isBusEvent()          {}
 func (UserVolumeChanged) isBusEvent()           {}

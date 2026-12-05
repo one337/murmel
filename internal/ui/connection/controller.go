@@ -155,6 +155,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	bus.SubscribeCtx(ctx, appBus, c.onUserDeafenRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onUserPriorityRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onUserRegisterRequested)
+	bus.SubscribeCtx(ctx, appBus, c.onListeningStartRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onListeningStopRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onUserStatsRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onUserKickRequested)
@@ -1223,6 +1224,14 @@ func (c *Controller) onUserPriorityRequested(ev bus.UserPriorityRequested) {
 	c.withClient(func(client *gumble.Client) {
 		if u := client.Users[ev.Session]; u != nil {
 			u.SetPrioritySpeaker(ev.Priority)
+		}
+	})
+}
+
+func (c *Controller) onListeningStartRequested(ev bus.ListeningStartRequested) {
+	c.withClient(func(client *gumble.Client) {
+		if ch := client.Channels[ev.ChannelID]; ch != nil && client.Self != nil {
+			client.Self.Listen(ch)
 		}
 	})
 }

@@ -52,10 +52,22 @@ func (m *treeModel) allowed(id uint32, perms ...gumble.Permission) bool {
 	return slices.ContainsFunc(perms, p.Has)
 }
 
-// channelMenuState is which channel menu entries are enabled.
+// channelMenuState is which channel menu entries are enabled, and which
+// listen entry the menu shows.
 type channelMenuState struct {
 	join, createSub, edit, remove bool
+	listenEntry                   listenEntry
+	listen                        bool // the listen entry is enabled
 }
+
+// listenEntry is the channel menu's entry about listening in.
+type listenEntry int
+
+const (
+	listenNone  listenEntry = iota
+	listenStart             // "Listen"
+	listenStop              // "Stop Listening"
+)
 
 func channelMenuPerms(m *treeModel, id uint32) channelMenuState {
 	here := false
@@ -63,12 +75,31 @@ func channelMenuPerms(m *treeModel, id uint32) channelMenuState {
 		here = self.Channel == id
 	}
 	write := m.allowed(id, gumble.PermissionWrite)
-	return channelMenuState{
+	st := channelMenuState{
 		join:      !here && m.allowed(id, gumble.PermissionEnter),
 		createSub: m.allowed(id, gumble.PermissionMakeChannel, gumble.PermissionMakeTemporaryChannel),
 		edit:      write,
 		remove:    write && id != 0, // the root channel cannot be removed
 	}
+	st.listenEntry, st.listen = listenMenu(m, id, here)
+	return st
+}
+
+// listenMenu decides the channel menu's listen entry: stopping where one
+// listens already (always possible); otherwise starting, on servers that
+// support it and not in one's own channel. Unlike the other entries,
+// starting stays enabled while the permissions are unknown: only a known
+// lack of Listen greys it out, and a refusal from the server still shows
+// in the chat.
+func listenMenu(m *treeModel, id uint32, here bool) (listenEntry, bool) {
+	switch {
+	case m.hasSelf() && m.isListening(m.self, id):
+		return listenStop, true
+	case !m.listeners || here || !m.hasSelf():
+		return listenNone, false
+	}
+	p, known := m.channelPerm(id)
+	return listenStart, !known || p.Has(gumble.PermissionListen)
 }
 
 // userMenuState is which user menu entries are enabled.

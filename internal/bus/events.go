@@ -70,6 +70,9 @@ type Connected struct {
 	Channels []ChannelInfo
 	// Users is every user on the server at connect time.
 	Users []UserInfo
+	// ChannelListeners is whether the server lets users listen in on
+	// channels without being in them (Mumble 1.4 and newer).
+	ChannelListeners bool
 }
 
 // DisconnectReason categorizes why an established connection ended.

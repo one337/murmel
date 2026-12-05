@@ -46,6 +46,9 @@ func TestBridgeConnectSeedsTree(t *testing.T) {
 	if ev.SelfSession != 7 || ev.Welcome != "hello" || ev.MaxBitrate == nil || *ev.MaxBitrate != 72000 {
 		t.Fatalf("Connected = %+v", ev)
 	}
+	if ev.ChannelListeners {
+		t.Error("a server without a version lets users listen in")
+	}
 	if len(ev.Channels) != 3 || len(ev.Users) != 1 {
 		t.Fatalf("tree not seeded: %d channels, %d users", len(ev.Channels), len(ev.Users))
 	}
@@ -345,5 +348,24 @@ func TestTranslateReject(t *testing.T) {
 	}
 	if _, ok := TranslateReject(errors.New("plain")); ok {
 		t.Fatal("plain error must not translate")
+	}
+}
+
+// Users can listen in on channels on servers since Mumble 1.4.0, as the
+// official client decides.
+func TestListenersSupported(t *testing.T) {
+	for _, c := range []struct {
+		version uint32
+		want    bool
+	}{
+		{0, false},
+		{1<<16 | 3<<8 | 255, false},
+		{1<<16 | 4<<8, true},
+		{1<<16 | 6<<8 | 255, true},
+		{2 << 16, true},
+	} {
+		if got := listenersSupported(gumble.ServerVersion{Version: c.version}); got != c.want {
+			t.Errorf("%#x: %v, want %v", c.version, got, c.want)
+		}
 	}
 }

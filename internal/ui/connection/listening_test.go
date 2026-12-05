@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -43,4 +44,66 @@ func TestGTKListeningReachesTheBusAndStops(t *testing.T) {
 	s.b.Emit(bus.ListeningStopRequested{ChannelID: 0})
 	waitUntil(t, "the server to be asked to stop", func() bool { return slices.Equal(c.stoppedListening(), []uint32{0}) })
 	waitUntil(t, "the bus to learn that one stopped", func() bool { got, n := last(); return n == 2 && len(got) == 0 })
+}
+
+// Asked to listen in on a channel, the client tells the server, and the
+// bus learns that one listens.
+func TestGTKListeningStarts(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	m := startMurmur(t)
+	var mu sync.Mutex
+	var listening []uint32
+	t.Cleanup(bus.Subscribe(s.b, func(ev bus.UserUpdated) {
+		if ev.User.Session == murmurSession && ev.Changed.Has(bus.UserChangeListening) {
+			mu.Lock()
+			listening = ev.User.Listening
+			mu.Unlock()
+		}
+	}))
+	c := s.connect(t, m)
+	waitUntil(t, "the server sync", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.synced })
+	s.b.Emit(bus.ListeningStartRequested{ChannelID: 0})
+	waitUntil(t, "the server to be asked to listen", func() bool { return slices.Equal(c.startedListening(), []uint32{0}) })
+	waitUntil(t, "the bus to learn that one listens", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Equal(listening, []uint32{0})
+	})
+	if got := c.stoppedListening(); len(got) != 0 {
+		t.Errorf("stopped listening to %v", got)
+	}
+}
+
+// The window learns whether the server lets users listen in: since
+// Mumble 1.4.0.
+func TestGTKConnectedTellsIfListeningIsSupported(t *testing.T) {
+	needGTK(t)
+	for _, c := range []struct {
+		version uint32
+		want    bool
+	}{
+		{1<<16 | 3<<8 | 255, false},
+		{1<<16 | 4<<8, true},
+	} {
+		s := newSession(t)
+		m := startMurmur(t)
+		m.then(connMode{version: c.version})
+		got := make(chan bool, 1)
+		t.Cleanup(bus.Subscribe(s.b, func(ev bus.Connected) {
+			select {
+			case got <- ev.ChannelListeners:
+			default:
+			}
+		}))
+		s.connect(t, m)
+		select {
+		case v := <-got:
+			if v != c.want {
+				t.Errorf("version %#x: ChannelListeners %v, want %v", c.version, v, c.want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("version %#x: not connected", c.version)
+		}
+	}
 }

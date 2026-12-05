@@ -44,6 +44,10 @@ func Name(p gumble.Permission) string {
 		return i18n.Tr("Link Channel")
 	case gumble.PermissionTextMessage:
 		return i18n.Tr("Text Message")
+	case gumble.PermissionListen:
+		// TRANSLATORS: Permission: listen in on the channel without being
+		// in it.
+		return i18n.Tr("Listen")
 	case gumble.PermissionKick:
 		return i18n.Tr("Kick")
 	case gumble.PermissionBan:

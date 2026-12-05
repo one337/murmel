@@ -24,8 +24,8 @@ func denyState() bus.State {
 // Every kind of refusal from the server has its own line, except those
 // answered elsewhere: one's own Enter and a missing certificate.
 func TestDenialText(t *testing.T) {
-	enter, muteDeafen := int(gumble.PermissionEnter), int(gumble.PermissionMuteDeafen)
-	unnamed := 0x800 // Listen: Murmel does not offer it
+	enter, muteDeafen, listen := int(gumble.PermissionEnter), int(gumble.PermissionMuteDeafen), int(gumble.PermissionListen)
+	unnamed := 0x1000 // no Mumble permission
 	for _, tt := range []struct {
 		name string
 		ev   bus.PermissionDenied
@@ -37,6 +37,8 @@ func TestDenialText(t *testing.T) {
 			"You do not have the “Mute/Deafen” permission in Root."},
 		{"own permission without a name", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: unnamed},
 			"You are not allowed to do that in Quiet."},
+		{"own Listen", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: listen},
+			"You do not have the “Listen” permission in Quiet."},
 		{"own Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: enter}, ""},
 		{"another user's Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 4, Permission: enter},
 			"anna does not have the “Enter” permission in Quiet."},

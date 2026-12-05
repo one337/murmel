@@ -148,6 +148,8 @@ func logLines(ev presence.Event, enabled func(LogEvent) bool, self uint32, chann
 	case presence.SelfListening:
 		// Always told: one may not know one still listens somewhere.
 		return []string{fmt.Sprintf(i18n.Tr("You are listening in on %s"), channel(ev.To))}
+	case presence.SelfListeningStopped:
+		return []string{fmt.Sprintf(i18n.Tr("You stopped listening in on %s"), channel(ev.To))}
 	}
 	return nil
 }

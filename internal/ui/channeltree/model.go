@@ -51,6 +51,8 @@ type treeModel struct {
 	speaking map[uint32]bool
 	root     uint32
 	hasRoot  bool
+	// listeners: the server lets users listen in on channels.
+	listeners bool
 }
 
 func newTreeModel() *treeModel {
@@ -68,6 +70,7 @@ func (m *treeModel) reset() {
 	m.speaking = map[uint32]bool{}
 	m.root = 0
 	m.hasRoot = false
+	m.listeners = false
 }
 
 // apply folds one bus event into the model, mirroring the bus store's
@@ -79,6 +82,7 @@ func (m *treeModel) apply(ev bus.Event) bool {
 	case bus.Connected:
 		m.reset()
 		m.self = e.SelfSession
+		m.listeners = e.ChannelListeners
 		for _, ch := range e.Channels {
 			m.addChannel(ch)
 		}

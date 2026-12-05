@@ -37,8 +37,9 @@ func (g *gumbleBridge) OnConnect(e *gumble.ConnectEvent) {
 		return
 	}
 	ev := Connected{
-		Welcome:    derefOr(e.WelcomeMessage, ""),
-		MaxBitrate: copyIntPtr(e.MaximumBitrate),
+		Welcome:          derefOr(e.WelcomeMessage, ""),
+		MaxBitrate:       copyIntPtr(e.MaximumBitrate),
+		ChannelListeners: listenersSupported(e.Client.ServerVersion()),
 	}
 	if e.Client.Self != nil {
 		ev.SelfSession = e.Client.Self.Session
@@ -53,6 +54,13 @@ func (g *gumbleBridge) OnConnect(e *gumble.ConnectEvent) {
 		ev.Users = append(ev.Users, copyUser(u))
 	}
 	g.bus.Emit(ev)
+}
+
+// listenersSupported reports whether a server of version v lets users
+// listen in on channels: Mumble 1.4.0 and newer, like the official client
+// decides whether to offer it.
+func listenersSupported(v gumble.ServerVersion) bool {
+	return v.Version >= 1<<16|4<<8
 }
 
 func (g *gumbleBridge) OnDisconnect(e *gumble.DisconnectEvent) {

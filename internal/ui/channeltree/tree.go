@@ -704,6 +704,12 @@ func (t *Tree) channelMenu(id uint32, at gdk.Rectangle, keyboard bool) {
 		Join: func(chID uint32) {
 			t.b.Emit(bus.ChannelJoinRequested{ChannelID: chID})
 		},
+		Listen: func(chID uint32) {
+			t.b.Emit(bus.ListeningStartRequested{ChannelID: chID})
+		},
+		StopListening: func(chID uint32) {
+			t.b.Emit(bus.ListeningStopRequested{ChannelID: chID})
+		},
 		CreateSub: func(chID uint32) {
 			admin.ShowCreateSub(t.parent, t.b, chID)
 		},

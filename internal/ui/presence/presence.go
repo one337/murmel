@@ -34,6 +34,8 @@ const (
 	// SelfListening: we listen to channel To without being in it; the
 	// server restores this for a registered user when they connect.
 	SelfListening
+	// SelfListeningStopped: we no longer listen to channel To.
+	SelfListeningStopped
 	// ChannelListeners: we connected into or moved to channel To, which
 	// others (Names, by name) listen to.
 	ChannelListeners
@@ -135,13 +137,18 @@ func (t *Tracker) emitChannelListeners(channel uint32) {
 }
 
 // emitListening tells how a user's listening changed from prev to u: for
-// oneself each channel one began to listen to, for others starting and
-// stopping to listen to our channel.
+// oneself each channel one began or stopped to listen to, for others
+// starting and stopping to listen to our channel.
 func (t *Tracker) emitListening(prev, u bus.UserInfo) {
 	if u.Session == t.self {
 		for _, id := range u.Listening {
 			if !slices.Contains(prev.Listening, id) {
 				t.emit(Event{Kind: SelfListening, User: u, To: id})
+			}
+		}
+		for _, id := range prev.Listening {
+			if !slices.Contains(u.Listening, id) {
+				t.emit(Event{Kind: SelfListeningStopped, User: u, To: id})
 			}
 		}
 		return

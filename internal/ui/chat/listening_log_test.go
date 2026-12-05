@@ -92,7 +92,8 @@ func TestLogListenersOfMyChannel(t *testing.T) {
 }
 
 // One's own listening is always told, also with every log switch off:
-// when the server restores it after connecting, and when it starts.
+// when the server restores it after connecting, when it starts and when
+// it stops.
 func TestLogOwnListening(t *testing.T) {
 	off := map[string]bool{}
 	for _, e := range LogEvents {
@@ -107,8 +108,14 @@ func TestLogOwnListening(t *testing.T) {
 	if got := listenLog(off, []bus.UserInfo{listening(me, 2)}, listenUpdate(listening(me, 2, 3))); got != "You are listening in on Games | You are listening in on Quiet" {
 		t.Errorf("a second channel: %q", got)
 	}
-	if got := listenLog(off, []bus.UserInfo{listening(me, 2)}, listenUpdate(me)); got != "You are listening in on Games" {
-		t.Errorf("stopping told something: %q", got)
+	if got := listenLog(off, []bus.UserInfo{listening(me, 2)}, listenUpdate(me)); got != "You are listening in on Games | You stopped listening in on Games" {
+		t.Errorf("stopping: %q", got)
+	}
+	if got := listenLog(off, []bus.UserInfo{listening(me, 2, 3)}, listenUpdate(listening(me, 3))); got != "You are listening in on Games | You are listening in on Quiet | You stopped listening in on Games" {
+		t.Errorf("stopping one of two: %q", got)
+	}
+	if got := listenLog(off, []bus.UserInfo{listening(me, 2), listening(anna, 2)}, listenUpdate(listening(anna))); got != "You are listening in on Games" {
+		t.Errorf("another user stopping told: %q", got)
 	}
 }
 
