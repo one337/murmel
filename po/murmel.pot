@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:52+0100\n"
+"POT-Creation-Date: 2026-12-05 10:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1990,6 +1990,24 @@ msgstr ""
 
 #: internal/ui/levelmeter/levelmeter.go
 msgid "Below threshold"
+msgstr ""
+
+#. TRANSLATORS: Menu entry of the ear in the status bar; %s is a
+#. channel one listens in on.
+#: internal/ui/listenhint.go
+#, go-format
+msgid "Stop Listening: %s"
+msgstr ""
+
+#: internal/ui/listenhint.go
+msgid "Stop Listening in All Channels"
+msgstr ""
+
+#. TRANSLATORS: Tooltip and screen reader name of the ear in the status
+#. bar; %s is a comma-separated list of channels.
+#: internal/ui/listenhint.go
+#, go-format
+msgid "You are listening in on: %s"
 msgstr ""
 
 #: internal/ui/notifications.go

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:52+0100\n"
+"POT-Creation-Date: 2026-12-05 10:02+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2090,6 +2090,24 @@ msgstr "Sprache erkannt"
 #: internal/ui/levelmeter/levelmeter.go
 msgid "Below threshold"
 msgstr "Unter der Schwelle"
+
+#. TRANSLATORS: Menu entry of the ear in the status bar; %s is a
+#. channel one listens in on.
+#: internal/ui/listenhint.go
+#, go-format
+msgid "Stop Listening: %s"
+msgstr "Mithören beenden: %s"
+
+#: internal/ui/listenhint.go
+msgid "Stop Listening in All Channels"
+msgstr "In allen Kanälen beenden"
+
+#. TRANSLATORS: Tooltip and screen reader name of the ear in the status
+#. bar; %s is a comma-separated list of channels.
+#: internal/ui/listenhint.go
+#, go-format
+msgid "You are listening in on: %s"
+msgstr "Du hörst mit in: %s"
 
 #: internal/ui/notifications.go
 #, go-format

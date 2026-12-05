@@ -83,10 +83,10 @@ type ListeningStartRequested struct {
 	ChannelID uint32
 }
 
-// ListeningStopRequested asks the controller to stop listening to a
-// channel oneself.
+// ListeningStopRequested asks the controller to stop listening to
+// channels oneself (all in one request).
 type ListeningStopRequested struct {
-	ChannelID uint32
+	ChannelIDs []uint32
 }
 
 // UserRegisterRequested asks the controller to register an unregistered user.

@@ -708,7 +708,7 @@ func (t *Tree) channelMenu(id uint32, at gdk.Rectangle, keyboard bool) {
 			t.b.Emit(bus.ListeningStartRequested{ChannelID: chID})
 		},
 		StopListening: func(chID uint32) {
-			t.b.Emit(bus.ListeningStopRequested{ChannelID: chID})
+			t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{chID}})
 		},
 		CreateSub: func(chID uint32) {
 			admin.ShowCreateSub(t.parent, t.b, chID)
@@ -810,7 +810,7 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 		t.openUserMenu(key.session, id, r.root, at, keyboard)
 		return
 	}
-	menu := buildListenerMenu(func() { t.b.Emit(bus.ListeningStopRequested{ChannelID: key.channel}) })
+	menu := buildListenerMenu(func() { t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{key.channel}}) })
 	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, nil, nil)
 	popupAt(r.root, menu, at)
 }

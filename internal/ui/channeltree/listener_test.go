@@ -2,6 +2,7 @@ package channeltree
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -179,7 +180,7 @@ func TestGTKListenerMenus(t *testing.T) {
 			t.Error("one's own listener menu has no stop-listening entry")
 		}
 	})
-	if got := stops(1); len(got) != 1 || got[0].ChannelID != 2 {
+	if got := stops(1); len(got) != 1 || !slices.Equal(got[0].ChannelIDs, []uint32{2}) {
 		t.Errorf("stop listening sent %+v, want channel 2", got)
 	}
 	onMain(func() { pop.Popdown() })

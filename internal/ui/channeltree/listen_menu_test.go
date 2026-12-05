@@ -195,7 +195,7 @@ func TestGTKChannelMenuStopAndNone(t *testing.T) {
 		t.Errorf("menu of a channel one listens to: %v", acts)
 	}
 	onMain(func() { pop.ActivateAction("ctx.stop-listening", nil) })
-	if got := stops(1); len(got) != 1 || got[0].ChannelID != 2 {
+	if got := stops(1); len(got) != 1 || !slices.Equal(got[0].ChannelIDs, []uint32{2}) {
 		t.Errorf("Stop Listening sent %+v, want channel 2", got)
 	}
 	closeMenu(t, tree, pop)

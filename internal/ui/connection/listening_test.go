@@ -13,8 +13,8 @@ import (
 )
 
 // The server tells that one listens to a channel: the window's bus learns
-// it with the user. Asked to stop, the client tells the server, and the
-// bus learns that one no longer listens.
+// it with the user. Asked to stop, the client tells the server about the
+// channels it knows, and the bus learns that one no longer listens.
 func TestGTKListeningReachesTheBusAndStops(t *testing.T) {
 	needGTK(t)
 	s := newSession(t)
@@ -41,7 +41,8 @@ func TestGTKListeningReachesTheBusAndStops(t *testing.T) {
 	c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ListeningChannelAdd: []uint32{0}})
 	waitUntil(t, "the bus to learn that one listens", func() bool { got, n := last(); return n == 1 && slices.Equal(got, []uint32{0}) })
 
-	s.b.Emit(bus.ListeningStopRequested{ChannelID: 0})
+	// A channel the client does not know (gone meanwhile) is left out.
+	s.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{99, 0}})
 	waitUntil(t, "the server to be asked to stop", func() bool { return slices.Equal(c.stoppedListening(), []uint32{0}) })
 	waitUntil(t, "the bus to learn that one stopped", func() bool { got, n := last(); return n == 2 && len(got) == 0 })
 }

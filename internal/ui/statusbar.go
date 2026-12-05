@@ -45,7 +45,8 @@ type statusBar struct {
 	// hold shows next to the meter why the server keeps the voice from
 	// being sent; the buttons only show the own choice.
 	hold      *holdHint
-	idle      *idleMic // the microphone while not connected
+	listen    *listenHint // the channels one listens in on
+	idle      *idleMic    // the microphone while not connected
 	dot       *gtk.Box
 	dotHolder *gtk.Box
 
@@ -114,9 +115,16 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.root.Append(meterBtn)
 	s.hold = newHoldHint()
 	s.root.Append(s.hold.image)
+	s.listen = newListenHint(gtk.ArrowUp, s.stopListening)
+	s.root.Append(s.listen.button)
 	s.idle = newIdleMic(st, b, audio)
 	s.setDisconnected()
 	return s
+}
+
+// stopListening asks to stop listening in on channels.
+func (s *statusBar) stopListening(channels []uint32) {
+	s.bus.Emit(bus.ListeningStopRequested{ChannelIDs: channels})
 }
 
 // linked groups a toggle and its dropdown arrow into one split button.

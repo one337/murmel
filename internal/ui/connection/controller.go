@@ -1238,9 +1238,16 @@ func (c *Controller) onListeningStartRequested(ev bus.ListeningStartRequested) {
 
 func (c *Controller) onListeningStopRequested(ev bus.ListeningStopRequested) {
 	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil && client.Self != nil {
-			client.Self.StopListening(ch)
+		if client.Self == nil {
+			return
 		}
+		var chs []*gumble.Channel
+		for _, id := range ev.ChannelIDs {
+			if ch := client.Channels[id]; ch != nil {
+				chs = append(chs, ch)
+			}
+		}
+		client.Self.StopListening(chs...)
 	})
 }
 

@@ -104,6 +104,8 @@ type Window struct {
 	// the voice from being sent (the meter is out of sight there too).
 	narrowVoice *gtk.Box
 	narrowHold  *holdHint
+	// narrowListen is the ear of the narrow header (see listenHint).
+	narrowListen *listenHint
 	// unmuteOnUndeaf is set when deafening muted the microphone, so
 	// undeafening unmutes it again.
 	unmuteOnUndeaf bool
@@ -193,6 +195,8 @@ func newWindow(app *App) *Window {
 	w.narrowVoice = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	w.narrowVoice.Append(w.narrowMute)
 	w.narrowVoice.Append(w.narrowHold.image)
+	w.narrowListen = newListenHint(gtk.ArrowDown, w.status.stopListening)
+	w.narrowVoice.Append(w.narrowListen.button)
 	w.narrowVoice.SetVisible(false)
 	w.narrowMute.ConnectToggled(func() {
 		w.narrowMute.SetIconName(muteIcon(w.narrowMute.Active()))
@@ -387,6 +391,13 @@ func (w *Window) showHold(hold serverHold) {
 	describeHold(w.narrowMute, hold)
 }
 
+// showListening shows the ear for the channels one listens in on, or
+// hides it.
+func (w *Window) showListening(channels []listenedChannel) {
+	w.status.listen.show(channels)
+	w.narrowListen.show(channels)
+}
+
 // setServerTitle shows the server in the sidebar header ("Murmel" while
 // disconnected).
 func (w *Window) setServerTitle(address string) {
@@ -440,6 +451,7 @@ func (w *Window) subscribe() {
 				w.showHold(serverHoldOf(u))
 			}
 		}
+		w.showListening(listenedChannels(w.app.bus.State()))
 		w.showPrimary()
 		if earlyInfo != nil {
 			showInfo(*earlyInfo)
@@ -449,7 +461,17 @@ func (w *Window) subscribe() {
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UserUpdated) {
 		if self := w.app.bus.State().SelfSession; self != 0 && ev.User.Session == self {
 			w.showHold(serverHoldOf(ev.User))
+			w.showListening(listenedChannels(w.app.bus.State()))
 		}
+	})
+	// The ear names the channels: it follows their names and removal.
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.ChannelUpdated) {
+		if ev.Changed.Has(bus.ChannelChangeName) {
+			w.showListening(listenedChannels(w.app.bus.State()))
+		}
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ChannelRemoved) {
+		w.showListening(listenedChannels(w.app.bus.State()))
 	})
 	// An operator's removal of the user arrives just before the
 	// Disconnected it causes.
@@ -490,6 +512,7 @@ func (w *Window) subscribe() {
 		w.stack.SetVisibleChildName("empty")
 		w.status.setDisconnected()
 		w.showHold(serverHold{})
+		w.showListening(nil)
 		w.connected = false
 		w.setServerTitle("")
 		w.showPrimary()
@@ -499,6 +522,7 @@ func (w *Window) subscribe() {
 		w.stack.SetVisibleChildName("empty")
 		w.status.setError(ev.Text)
 		w.showHold(serverHold{})
+		w.showListening(nil)
 		w.connected = false
 		w.setServerTitle("")
 		w.showPrimary()
