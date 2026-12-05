@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 12:00+0100\n"
+"POT-Creation-Date: 2026-12-05 12:07+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -406,11 +406,11 @@ msgstr ""
 
 #: internal/ui/admin/channeledit.go
 msgid ""
-"Users need this password to enter the channel. Leave it empty for an open "
-"channel."
+"Users need this password to enter or listen in on the channel. Leave it "
+"empty for an open channel."
 msgstr ""
-"Benutzer brauchen dieses Passwort, um den Kanal zu betreten. Leer lassen für "
-"einen offenen Kanal."
+"Benutzer brauchen dieses Passwort, um den Kanal zu betreten oder darin "
+"mitzuhören. Leer lassen für einen offenen Kanal."
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
 msgid "Bold (Ctrl+B)"
@@ -3188,6 +3188,13 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid ""
+#~ "Users need this password to enter the channel. Leave it empty for an open "
+#~ "channel."
+#~ msgstr ""
+#~ "Benutzer brauchen dieses Passwort, um den Kanal zu betreten. Leer lassen "
+#~ "für einen offenen Kanal."
 
 #~ msgid "not allowed to speak here"
 #~ msgstr "darf hier nicht sprechen"

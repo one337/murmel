@@ -294,7 +294,7 @@ func (e *channelEditor) aclLoaded() {
 	}
 	e.password.SetText(e.origPW)
 	e.password.SetSensitive(true)
-	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter the channel. Leave it empty for an open channel."))
+	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter or listen in on the channel. Leave it empty for an open channel."))
 }
 
 // --- Save ------------------------------------------------------------------

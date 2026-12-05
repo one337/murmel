@@ -137,6 +137,9 @@ func TestGTKOlderPasswordHintAndSave(t *testing.T) {
 		if !e.pwHint.Visible() || e.pwHint.Label() != hintText {
 			t.Errorf("hint visible %v, text %q", e.pwHint.Visible(), e.pwHint.Label())
 		}
+		if d := e.accessGroup.Description(); d != "Users need this password to enter or listen in on the channel. Leave it empty for an open channel." {
+			t.Errorf("access description %q", d)
+		}
 		if !gtk.TestAccessibleHasProperty(e.password, gtk.AccessiblePropertyDescription) {
 			t.Error("the password field does not describe the hint for screen readers")
 		}
