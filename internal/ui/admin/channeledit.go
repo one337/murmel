@@ -271,7 +271,7 @@ func (e *channelEditor) aclLoaded() {
 	}
 	e.work = newACLWork(e.acl, userCatalog(e.acl, e.b.State().Users, e.registered))
 	e.groups = newGroupsPage(e.work, e.groupsBox)
-	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0)
+	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners)
 	e.origPW = channelPassword(e.acl.Rules)
 	e.password.SetText(e.origPW)
 	e.password.SetSensitive(true)

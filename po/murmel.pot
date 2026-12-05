@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:02+0100\n"
+"POT-Creation-Date: 2026-12-05 11:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -179,6 +179,11 @@ msgstr ""
 
 #: internal/ui/admin/aclpages.go
 msgid "Applies to sub-channels"
+msgstr ""
+
+#. TRANSLATORS: Subtitle of the permission Listen in a rule.
+#: internal/ui/admin/aclpages.go
+msgid "Follows Enter when you allow or deny it; can be changed afterwards"
 msgstr ""
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
@@ -2113,6 +2118,12 @@ msgstr ""
 
 #: internal/ui/permname/permname.go
 msgid "Register Self"
+msgstr ""
+
+#. TRANSLATORS: Permission (root channel): reset other users'
+#. comments and avatars.
+#: internal/ui/permname/permname.go
+msgid "Reset User Content"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go

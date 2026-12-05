@@ -463,3 +463,21 @@ func TestNewNilClientSmoke(t *testing.T) {
 	b.Emit(Connected{})
 	b.Close()
 }
+
+// Whether the server lets users listen in is kept from Connected until the
+// connection ends.
+func TestStateKeepsChannelListeners(t *testing.T) {
+	s := newStore()
+	s.apply(Connected{SelfSession: 1, ChannelListeners: true})
+	if !s.snapshot().ChannelListeners {
+		t.Error("not kept from Connected")
+	}
+	s.apply(Disconnected{})
+	if s.snapshot().ChannelListeners {
+		t.Error("kept after Disconnected")
+	}
+	s.apply(Connected{SelfSession: 1})
+	if s.snapshot().ChannelListeners {
+		t.Error("kept into a connection to an older server")
+	}
+}

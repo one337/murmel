@@ -692,3 +692,12 @@ for the given channel; it is meant for the client's own user.
 and greys the entry out where the server denies the permission.
 
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/permission.go`.
+
+## P41 — Name the permission to reset user content
+
+**What**: `PermissionResetUserContent` names Mumble's Reset User Content
+permission (0x100000, root channel only).
+
+**Why**: The permission editor lists it, so it can be seen and set.
+
+**Upstream**: layeh/gumble `gumble/permission.go`.

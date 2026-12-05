@@ -16,6 +16,9 @@ import (
 type aclPerm struct {
 	bit  int
 	root bool // only meaningful on the root channel
+	// new14 marks permissions servers know since Mumble 1.4; the editor
+	// leaves them out on older servers, like the official client.
+	new14 bool
 }
 
 // name is the permission's translated name.
@@ -23,21 +26,48 @@ func (p aclPerm) name() string { return permname.Name(gumble.Permission(p.bit)) 
 
 // aclPerms lists the permissions in Mumble's order.
 var aclPerms = []aclPerm{
-	{int(gumble.PermissionWrite), false},
-	{int(gumble.PermissionTraverse), false},
-	{int(gumble.PermissionEnter), false},
-	{int(gumble.PermissionSpeak), false},
-	{int(gumble.PermissionWhisper), false},
-	{int(gumble.PermissionMuteDeafen), false},
-	{int(gumble.PermissionMove), false},
-	{int(gumble.PermissionMakeChannel), false},
-	{int(gumble.PermissionMakeTemporaryChannel), false},
-	{int(gumble.PermissionLinkChannel), false},
-	{int(gumble.PermissionTextMessage), false},
-	{int(gumble.PermissionKick), true},
-	{int(gumble.PermissionBan), true},
-	{int(gumble.PermissionRegister), true},
-	{int(gumble.PermissionRegisterSelf), true},
+	{int(gumble.PermissionWrite), false, false},
+	{int(gumble.PermissionTraverse), false, false},
+	{int(gumble.PermissionEnter), false, false},
+	{int(gumble.PermissionSpeak), false, false},
+	{int(gumble.PermissionWhisper), false, false},
+	{int(gumble.PermissionMuteDeafen), false, false},
+	{int(gumble.PermissionMove), false, false},
+	{int(gumble.PermissionMakeChannel), false, false},
+	{int(gumble.PermissionMakeTemporaryChannel), false, false},
+	{int(gumble.PermissionLinkChannel), false, false},
+	{int(gumble.PermissionTextMessage), false, false},
+	{int(gumble.PermissionListen), false, true},
+	{int(gumble.PermissionKick), true, false},
+	{int(gumble.PermissionBan), true, false},
+	{int(gumble.PermissionRegister), true, false},
+	{int(gumble.PermissionRegisterSelf), true, false},
+	{int(gumble.PermissionResetUserContent), true, true},
+}
+
+// editorPerms are the permissions the editor shows for a channel: the
+// root's server-wide ones only on the root, the newer ones only on
+// servers that know them.
+func editorPerms(root, listeners bool) []aclPerm {
+	var out []aclPerm
+	for _, p := range aclPerms {
+		if p.root && !root || p.new14 && !listeners {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// coupledListen is what Listen follows when Enter changes to st: allowing
+// or denying Enter does the same to Listen (as the official client does,
+// so a channel one may not enter cannot be listened to by mistake); back
+// to Inherit leaves Listen as it is.
+func coupledListen(bit int, st permState) (permState, bool) {
+	if bit != int(gumble.PermissionEnter) || st == permInherit {
+		return permInherit, false
+	}
+	return st, true
 }
 
 // builtinGroups are the groups Mumble computes itself.

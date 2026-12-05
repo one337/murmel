@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:02+0100\n"
+"POT-Creation-Date: 2026-12-05 11:48+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -188,6 +188,11 @@ msgstr "Gilt für diesen Kanal"
 #: internal/ui/admin/aclpages.go
 msgid "Applies to sub-channels"
 msgstr "Gilt für Unterkanäle"
+
+#. TRANSLATORS: Subtitle of the permission Listen in a rule.
+#: internal/ui/admin/aclpages.go
+msgid "Follows Enter when you allow or deny it; can be changed afterwards"
+msgstr "Folgt „Betreten“, wenn du es erlaubst oder verbietest; danach einzeln änderbar"
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
 #: internal/ui/admin/aclpages.go
@@ -2213,6 +2218,12 @@ msgstr "Benutzer registrieren"
 #: internal/ui/permname/permname.go
 msgid "Register Self"
 msgstr "Selbst registrieren"
+
+#. TRANSLATORS: Permission (root channel): reset other users'
+#. comments and avatars.
+#: internal/ui/permname/permname.go
+msgid "Reset User Content"
+msgstr "Nutzerinhalte zurücksetzen"
 
 #: internal/ui/prefs/passwords.go
 msgid "Passwords"

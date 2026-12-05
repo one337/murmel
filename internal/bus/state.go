@@ -33,6 +33,9 @@ type State struct {
 	// bytes; 0 while the server has not announced them.
 	MaxMessageLength      int
 	MaxImageMessageLength int
+	// ChannelListeners is whether the server lets users listen in on
+	// channels (see Connected).
+	ChannelListeners bool
 }
 
 // store is the single-writer state store. The bus pump goroutine (fed by
@@ -64,6 +67,7 @@ func (s *store) apply(ev Event) {
 	case Connected:
 		s.state.Connection = StateConnected
 		s.state.SelfSession = e.SelfSession
+		s.state.ChannelListeners = e.ChannelListeners
 		s.state.LastError = ""
 		s.state.Channels = make(map[uint32]ChannelInfo, len(e.Channels))
 		for _, ch := range e.Channels {
@@ -81,6 +85,7 @@ func (s *store) apply(ev Event) {
 		s.state.Channels = make(map[uint32]ChannelInfo)
 		s.state.Users = make(map[uint32]UserInfo)
 		s.state.MaxMessageLength, s.state.MaxImageMessageLength = 0, 0
+		s.state.ChannelListeners = false
 	case ServerConfigUpdated:
 		if e.MaxMessageLength != nil {
 			s.state.MaxMessageLength = *e.MaxMessageLength
@@ -127,6 +132,7 @@ func (s *store) snapshot() State {
 
 		MaxMessageLength:      s.state.MaxMessageLength,
 		MaxImageMessageLength: s.state.MaxImageMessageLength,
+		ChannelListeners:      s.state.ChannelListeners,
 	}
 	for id, ch := range s.state.Channels {
 		if len(ch.Links) > 0 {

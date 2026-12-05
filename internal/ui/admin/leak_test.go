@@ -126,11 +126,18 @@ func testWindow(t *testing.T) *adw.Window {
 const cycles = 50
 
 // Opening and closing the channel editor 50 times frees every editor:
-// the dialog, the editor struct and its description and ACL pages.
+// the dialog, the editor struct and its description and ACL pages (with
+// the Listen row that follows Enter).
 func TestGTKChannelEditorIsFreed(t *testing.T) {
 	needGTK(t)
 	win := testWindow(t)
 	b := bus.New(nil)
+	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true})
+	for deadline := time.Now().Add(2 * time.Second); !b.State().ChannelListeners; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("not connected")
+		}
+	}
 	var w leakWatch
 	for range cycles {
 		var d *adw.Dialog

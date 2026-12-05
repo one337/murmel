@@ -45,10 +45,14 @@ func TestListenSendsUserState(t *testing.T) {
 	}
 }
 
-// PermissionListen is Mumble's Listen bit (src/ACL.h).
+// PermissionListen and PermissionResetUserContent are Mumble's bits
+// (src/ACL.h).
 func TestPermissionListenBit(t *testing.T) {
 	if PermissionListen != 0x800 {
 		t.Errorf("PermissionListen = %#x, want 0x800", int(PermissionListen))
+	}
+	if PermissionResetUserContent != 0x100000 {
+		t.Errorf("PermissionResetUserContent = %#x, want 0x100000", int(PermissionResetUserContent))
 	}
 }
 

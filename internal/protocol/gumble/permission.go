@@ -27,6 +27,9 @@ const (
 	PermissionBan
 	PermissionRegister
 	PermissionRegisterSelf
+	// PermissionResetUserContent allows resetting other users' comments
+	// and avatars (Mumble 1.4 and newer).
+	PermissionResetUserContent
 )
 
 // Has returns true if the Permission p contains Permission o has part of its

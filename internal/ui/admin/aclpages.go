@@ -13,6 +13,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -381,15 +382,17 @@ func (p *groupsPage) userName(u bus.ACLUserInfo) string {
 // permsPage is held by the channel editor; the closures of its widgets
 // reach it through a weak pointer (see internal/ui/weakref).
 type permsPage struct {
-	self     weak.Pointer[permsPage]
-	w        *aclWork
-	box      *gtk.Box
-	root     bool // the root channel: server-wide permissions apply
-	expanded map[int]bool
+	self weak.Pointer[permsPage]
+	w    *aclWork
+	box  *gtk.Box
+	root bool // the root channel: server-wide permissions apply
+	// listeners: the server knows Listen and Reset User Content.
+	listeners bool
+	expanded  map[int]bool
 }
 
-func newPermsPage(w *aclWork, box *gtk.Box, root bool) *permsPage {
-	p := &permsPage{w: w, box: box, root: root, expanded: map[int]bool{}}
+func newPermsPage(w *aclWork, box *gtk.Box, root, listeners bool) *permsPage {
+	p := &permsPage{w: w, box: box, root: root, listeners: listeners, expanded: map[int]bool{}}
 	p.self = weak.Make(p)
 	p.render()
 	return p
@@ -540,15 +543,14 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	exp.AddRow(here)
 	exp.AddRow(subs)
 
-	for _, perm := range aclPerms {
-		if perm.root && !p.root {
-			continue
-		}
+	// setListen switches the rule's Listen row (nil without one).
+	var setListen func(permState)
+	for _, perm := range editorPerms(p.root, p.listeners) {
 		row := adw.NewActionRow()
 		row.SetTitle(perm.name())
 		bit := perm.bit
 		ws := p.self
-		row.AddSuffix(stateSwitch(ruleState(*r, bit), func(st permState) {
+		sw, set := stateSwitch(ruleState(*r, bit), func(st permState) {
 			p := ws.Value()
 			if p == nil {
 				return
@@ -556,14 +558,25 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 			setRuleState(&p.w.ownRules[i], bit, st)
 			p.w.dirty = true
 			expRef.Do(func(exp *adw.ExpanderRow) { exp.SetSubtitle(ruleSummary(p.w.ownRules[i])) })
-		}))
+			if follow, ok := coupledListen(bit, st); ok && setListen != nil {
+				setListen(follow)
+			}
+		})
+		if bit == int(gumble.PermissionListen) {
+			setListen = set
+			// TRANSLATORS: Subtitle of the permission Listen in a rule.
+			row.SetSubtitle(i18n.Tr("Follows Enter when you allow or deny it; can be changed afterwards"))
+		}
+		row.AddSuffix(sw)
 		exp.AddRow(row)
 	}
 	return exp
 }
 
-// stateSwitch is a linked Inherit / Allow / Deny toggle group.
-func stateSwitch(st permState, set func(permState)) *gtk.Box {
+// stateSwitch is a linked Inherit / Allow / Deny toggle group; the
+// returned function switches it (and so calls set) from elsewhere.
+func stateSwitch(st permState, set func(permState)) (*gtk.Box, func(permState)) {
+	buttons := map[permState]weakref.Ref[*gtk.ToggleButton]{}
 	box := gtk.NewBox(gtk.OrientationHorizontal, 0)
 	box.AddCSSClass("linked")
 	box.SetVAlign(gtk.AlignCenter)
@@ -591,6 +604,7 @@ func stateSwitch(st permState, set func(permState)) *gtk.Box {
 		}
 		ost, class := o.st, o.class
 		self := weakref.New(b)
+		buttons[ost] = self
 		b.ConnectToggled(func() {
 			b, ok := self.Get()
 			if !ok {
@@ -609,7 +623,9 @@ func stateSwitch(st permState, set func(permState)) *gtk.Box {
 		})
 		box.Append(b)
 	}
-	return box
+	return box, func(st permState) {
+		buttons[st].Do(func(b *gtk.ToggleButton) { b.SetActive(true) })
+	}
 }
 
 // addRuleButton offers a new rule for a group or a registered user.

@@ -56,6 +56,10 @@ func Name(p gumble.Permission) string {
 		return i18n.Tr("Register User")
 	case gumble.PermissionRegisterSelf:
 		return i18n.Tr("Register Self")
+	case gumble.PermissionResetUserContent:
+		// TRANSLATORS: Permission (root channel): reset other users'
+		// comments and avatars.
+		return i18n.Tr("Reset User Content")
 	}
 	return ""
 }
