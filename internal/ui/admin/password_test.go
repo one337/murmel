@@ -15,7 +15,7 @@ func TestChannelPasswordRoundTrip(t *testing.T) {
 		t.Fatalf("no password expected, got %q", pw)
 	}
 
-	set := withPassword(rules, "geheim")
+	set := withPassword(rules, "geheim", false)
 	if len(set) != 3 {
 		t.Fatalf("set: want own rule + pair (inherited dropped), got %+v", set)
 	}
@@ -29,12 +29,12 @@ func TestChannelPasswordRoundTrip(t *testing.T) {
 		t.Fatalf("channelPassword = %q", pw)
 	}
 
-	changed := withPassword(set, "neu")
+	changed := withPassword(set, "neu", false)
 	if len(changed) != 3 || channelPassword(changed) != "neu" {
 		t.Fatalf("change: %+v", changed)
 	}
 
-	cleared := withPassword(changed, "")
+	cleared := withPassword(changed, "", false)
 	if len(cleared) != 1 || cleared[0] != own {
 		t.Fatalf("clear must leave only the own rule: %+v", cleared)
 	}
@@ -44,8 +44,8 @@ func TestChannelPasswordRoundTrip(t *testing.T) {
 // sub-channels too) is not part of a password and survives clearing.
 func TestClearPasswordKeepsUnrelatedDeny(t *testing.T) {
 	deny := bus.ACLRuleInfo{AppliesCurrent: true, AppliesChildren: true, GroupName: "all", Denied: permEnter}
-	rules := withPassword([]bus.ACLRuleInfo{deny}, "x")
-	got := withPassword(rules, "")
+	rules := withPassword([]bus.ACLRuleInfo{deny}, "x", false)
+	got := withPassword(rules, "", false)
 	if len(got) != 1 || got[0] != deny {
 		t.Fatalf("got %+v", got)
 	}

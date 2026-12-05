@@ -5,6 +5,7 @@ import (
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
@@ -48,6 +49,10 @@ type channelEditor struct {
 	maxUsers    *adw.SpinRow
 	password    *adw.PasswordEntryRow
 	accessGroup *adw.PreferencesGroup
+	// pwHint says below the password that it still lets others listen
+	// in; upgradePW: saving writes the pair that keeps them out.
+	pwHint    *gtk.Label
+	upgradePW bool
 
 	// Description page; desc is nil until the description is known.
 	desc     *descEditor
@@ -247,6 +252,14 @@ func (e *channelEditor) generalPage() gtk.Widgetter {
 	access.SetTitle(i18n.Tr("Access"))
 	access.SetDescription(i18n.Tr("Loading the channel's permissions…"))
 	access.Add(e.password)
+	e.pwHint = gtk.NewLabel(i18n.Tr("Listening in is still possible without the password. Saving protects it too."))
+	e.pwHint.SetWrap(true)
+	e.pwHint.SetXAlign(0)
+	e.pwHint.SetMarginTop(6)
+	e.pwHint.AddCSSClass("caption")
+	e.pwHint.AddCSSClass("dimmed")
+	e.pwHint.SetVisible(false)
+	access.Add(e.pwHint)
 	e.accessGroup = access
 
 	box := pageBox()
@@ -273,6 +286,12 @@ func (e *channelEditor) aclLoaded() {
 	e.groups = newGroupsPage(e.work, e.groupsBox)
 	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners)
 	e.origPW = channelPassword(e.acl.Rules)
+	e.upgradePW = e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules)
+	e.pwHint.SetVisible(e.upgradePW)
+	if e.upgradePW {
+		e.password.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
+			[]coreglib.Value{*coreglib.NewValue(e.pwHint.Label())})
+	}
 	e.password.SetText(e.origPW)
 	e.password.SetSensitive(true)
 	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter the channel. Leave it empty for an open channel."))
@@ -312,12 +331,12 @@ func (e *channelEditor) save() {
 	}
 
 	if w := e.work; w != nil {
-		if pw := e.password.Text(); w.dirty || pw != e.origPW {
+		if pw := e.password.Text(); w.dirty || pw != e.origPW || e.upgradePW && pw != "" {
 			e.b.Emit(bus.ACLSaveRequested{
 				ChannelID: e.info.ID,
 				Inherits:  w.inherits,
 				Groups:    ownGroups(w.groups),
-				Rules:     withPassword(w.ownRules, pw),
+				Rules:     withPassword(w.ownRules, pw, e.b.State().ChannelListeners),
 			})
 		}
 	}

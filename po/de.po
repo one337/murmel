@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 11:48+0100\n"
+"POT-Creation-Date: 2026-12-05 12:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -192,7 +192,9 @@ msgstr "Gilt für Unterkanäle"
 #. TRANSLATORS: Subtitle of the permission Listen in a rule.
 #: internal/ui/admin/aclpages.go
 msgid "Follows Enter when you allow or deny it; can be changed afterwards"
-msgstr "Folgt „Betreten“, wenn du es erlaubst oder verbietest; danach einzeln änderbar"
+msgstr ""
+"Folgt „Betreten“, wenn du es erlaubst oder verbietest; danach einzeln "
+"änderbar"
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
 #: internal/ui/admin/aclpages.go
@@ -381,6 +383,12 @@ msgstr "Zugang"
 #: internal/ui/admin/channeledit.go
 msgid "Loading the channel's permissions…"
 msgstr "Rechte des Kanals werden geladen …"
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"Listening in is still possible without the password. Saving protects it too."
+msgstr ""
+"Mithören ist ohne Passwort noch möglich. Speichern schützt auch das Mithören."
 
 #: internal/ui/admin/channeledit.go
 msgid ""

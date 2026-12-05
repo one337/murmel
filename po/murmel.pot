@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 11:48+0100\n"
+"POT-Creation-Date: 2026-12-05 12:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -371,6 +371,11 @@ msgstr ""
 
 #: internal/ui/admin/channeledit.go
 msgid "Loading the channel's permissions…"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"Listening in is still possible without the password. Saving protects it too."
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
