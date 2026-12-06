@@ -52,6 +52,9 @@ type User struct {
 
 	// The channels the user listens to without being in them, by ID.
 	listening map[uint32]*Channel
+	// The volume of channels the user listens to, as the server reported
+	// it (only for the client's own user), by channel ID.
+	listeningVolume map[uint32]float32
 
 	client  *Client
 	decoder AudioDecoder
@@ -197,6 +200,37 @@ func (u *User) Listen(channel *Channel) {
 	packet := MumbleProto.UserState{
 		Session:             &u.Session,
 		ListeningChannelAdd: []uint32{channel.ID},
+	}
+	u.client.Conn.WriteProto(&packet)
+}
+
+// ListeningVolume returns the volume factor of channel the user listens
+// to (1 = unchanged) as the server last reported it, and whether it did.
+// Servers since Mumble 1.5 report it to the user it belongs to only, so
+// it is known for Client.Self alone.
+func (u *User) ListeningVolume(channel *Channel) (float32, bool) {
+	v, ok := u.listeningVolume[channel.ID]
+	if !ok {
+		return 1, false
+	}
+	return v, true
+}
+
+// SetListeningVolume asks the server to play channel, which the user
+// listens to, at factor (1 = unchanged). Servers since Mumble 1.5 apply
+// it to the voice they forward through the listener, remember it (across
+// connections for registered users) and report it back (see
+// ListeningVolume); older servers ignore it (see
+// Client.ServerAppliesListeningVolume).
+//
+// This method should only be called on Client.Self().
+func (u *User) SetListeningVolume(channel *Channel, factor float32) {
+	packet := MumbleProto.UserState{
+		Session: &u.Session,
+		ListeningVolumeAdjustment: []*MumbleProto.UserState_VolumeAdjustment{{
+			ListeningChannel: &channel.ID,
+			VolumeAdjustment: &factor,
+		}},
 	}
 	u.client.Conn.WriteProto(&packet)
 }

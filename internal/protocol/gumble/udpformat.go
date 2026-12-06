@@ -29,6 +29,16 @@ func (c *Client) protobufUDP() bool {
 	return c.ServerVersion().Full() >= protobufUDPVersion
 }
 
+// ServerAppliesListeningVolume reports whether the server applies the
+// volume of channels the client listens to (User.SetListeningVolume) and
+// sends it along with the voice (AudioPacket.VolumeAdjustment): servers
+// since Mumble 1.5, the version that brought the MumbleUDP format
+// (ListenerVolumeSlider.cpp). With older servers the client applies it
+// itself to voice it receives in the listen context.
+func (c *Client) ServerAppliesListeningVolume() bool {
+	return c.protobufUDP()
+}
+
 // voicePacket frames one outgoing Opus voice packet in the format the
 // server expects. UDP and the TCP tunnel carry the same bytes.
 func (c *Client) voicePacket(format, target byte, sequence int64, final bool, data []byte, X, Y, Z *float32) ([]byte, error) {

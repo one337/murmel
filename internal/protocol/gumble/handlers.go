@@ -352,6 +352,7 @@ func (c *Client) handleChannelRemove(buffer []byte) error {
 		// channel that goes without that is not listened to any longer.
 		for _, user := range c.Users {
 			delete(user.listening, channelID)
+			delete(user.listeningVolume, channelID)
 		}
 		return nil
 	}(); err != nil {
@@ -701,6 +702,31 @@ func (c *Client) handleUserState(buffer []byte) error {
 			if _, ok := user.listening[id]; ok {
 				delete(user.listening, id)
 				event.Type |= UserChangeListening
+			}
+			delete(user.listeningVolume, id)
+		}
+		// The volume of a listened channel counts for the client's own
+		// user only, as in the official client; the server sends it after
+		// ServerSync and then only to that user, unless configured to
+		// broadcast it.
+		if c.Self != nil && user == c.Self {
+			for _, adj := range packet.ListeningVolumeAdjustment {
+				id := adj.GetListeningChannel()
+				if c.Channels[id] == nil || adj.VolumeAdjustment == nil {
+					continue
+				}
+				v := adj.GetVolumeAdjustment()
+				if !(v >= 0) || math.IsInf(float64(v), 0) {
+					continue
+				}
+				if old, ok := user.listeningVolume[id]; ok && old == v {
+					continue
+				}
+				if user.listeningVolume == nil {
+					user.listeningVolume = make(map[uint32]float32)
+				}
+				user.listeningVolume[id] = v
+				event.Type |= UserChangeListeningVolume
 			}
 		}
 		return nil

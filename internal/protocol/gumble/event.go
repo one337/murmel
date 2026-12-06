@@ -94,6 +94,9 @@ const (
 	UserChangeStats
 	// UserChangeListening: the channels the user listens to changed.
 	UserChangeListening
+	// UserChangeListeningVolume: the server reported the volume of a
+	// channel the client's own user listens to (see ListeningVolume).
+	UserChangeListeningVolume
 )
 
 // Has returns true if the UserChangeType has changeType part of its bitmask.

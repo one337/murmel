@@ -784,3 +784,20 @@ unknown version.
 on to the next ping, so servers since 1.5 are pinged in their own format.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
+
+## P47 — Volume of a channel one listens to
+
+**What**: `User.SetListeningVolume` sends a `UserState` with
+`listening_volume_adjustment` (channel and factor) for the client's own
+user. A `UserState` for that user keeps the reported factor per channel
+(`User.ListeningVolume`, `UserChangeListeningVolume`), as the official
+client does only for its own session; unknown channels and factors that
+are negative, infinite or not a number are skipped. Stopping to listen
+and removing the channel drop it. `Client.ServerAppliesListeningVolume`
+says whether the server applies the factor itself (since Mumble 1.5).
+
+**Why**: The application sets the volume of a channel one listens in on
+from the menu of one's own listener row and shows the server's value.
+
+**Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`,
+`gumble/event.go`.
