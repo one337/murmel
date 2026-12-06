@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 15:43+0100\n"
+"POT-Creation-Date: 2026-12-06 18:31+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -643,6 +643,10 @@ msgstr "Registrierung aufheben"
 #: internal/ui/app.go
 msgid "Show the window in fullscreen"
 msgstr "Fenster im Vollbild anzeigen"
+
+#: internal/ui/app.go
+msgid "Open the connect dialog"
+msgstr "Dialog „Mit Server verbinden“ öffnen"
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose image…"
@@ -3048,7 +3052,7 @@ msgstr "Verbindung zu %s wird wiederhergestellt …"
 msgid "Try Now"
 msgstr "Jetzt versuchen"
 
-#: internal/ui/startpage.go
+#: internal/ui/startpage.go data/io.github.one337.murmel.desktop.in
 msgid "Connect…"
 msgstr "Verbinden …"
 
@@ -3162,7 +3166,7 @@ msgid "Connection failed: %s"
 msgstr "Verbindung fehlgeschlagen: %s"
 
 #. TRANSLATORS: the application name, do not translate.
-#: internal/ui/window.go
+#: internal/ui/window.go data/io.github.one337.murmel.desktop.in
 msgid "Murmel"
 msgstr "Murmel"
 

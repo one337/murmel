@@ -7,6 +7,7 @@ Exec=murmel %U
 Icon=io.github.one337.murmel
 Terminal=false
 Categories=Network;InstantMessaging;
+Actions=connect;
 # mumble:// URL activation: GApplication remote-open (second instance) and
 # org.freedesktop.Application Open (xdg-open) both prefill the connect dialog;
 # %U covers launchers without D-Bus activation (e.g. snaps).
@@ -15,3 +16,9 @@ MimeType=x-scheme-handler/mumble;
 # registration ships with the packaging.
 DBusActivatable=true
 StartupWMClass=io.github.one337.murmel
+
+# Started over D-Bus, the launcher activates the application action of the
+# same name; Exec is for launchers without D-Bus activation.
+[Desktop Action connect]
+Name=Connect…
+Exec=murmel --connect

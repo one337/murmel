@@ -354,7 +354,7 @@ fi
 step "desktop file: desktop-file-validate"
 TMPDESKTOP=$(mktemp -d /tmp/murmel-desktop-XXXXXX)
 if msgfmt --desktop --template data/io.github.one337.murmel.desktop.in -d po \
-  --keyword= --keyword=Comment --keyword=Keywords \
+  --keyword= --keyword=Name --keyword=Comment --keyword=Keywords \
   -o "$TMPDESKTOP/io.github.one337.murmel.desktop" 2>&1 &&
   desktop-file-validate "$TMPDESKTOP/io.github.one337.murmel.desktop" 2>&1; then
   pass "desktop file (as tools/install.sh builds it) is valid"

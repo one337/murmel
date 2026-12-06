@@ -224,3 +224,103 @@ func TestGTKSecondStartFullscreenOnlyWhenAsked(t *testing.T) {
 		return app.window.IsVisible() && app.window.IsFullscreen()
 	})
 }
+
+// startWiredApp is startApp with the connect handler installed when the
+// window is created, as cmd/murmel does: before that, no handler exists.
+func startWiredApp(t *testing.T) (*App, func() []ConnectRequest) {
+	t.Helper()
+	app, requests := startApp(t)
+	onMain(func() {
+		handler := app.connectRequested
+		app.connectRequested = nil
+		app.OnWindowCreated(func(*Window) { app.OnConnect(handler) })
+	})
+	return app, requests
+}
+
+// The Connect action opens the connect dialog also as the first thing a
+// start does, from the launcher: the window opens with it.
+func TestGTKConnectActionOpensTheWindowFirst(t *testing.T) {
+	needGTK(t)
+	app, requests := startWiredApp(t)
+	onMain(func() { app.ActivateAction("connect", nil) })
+	waitMain(t, "the window", func() bool { return app.window != nil && app.window.IsVisible() })
+	if r := requests(); len(r) != 1 || r[0].Host != "" {
+		t.Fatalf("connect requests %+v, want one without a server", r)
+	}
+	var first *Window
+	onMain(func() {
+		first = app.window
+		app.ActivateAction("connect", nil)
+	})
+	if r := requests(); len(r) != 2 {
+		t.Fatalf("%d connect requests after the second activation, want 2", len(r))
+	}
+	onMain(func() {
+		if app.window != first {
+			t.Error("the second activation created another window")
+		}
+	})
+}
+
+// --connect opens the window and the connect dialog, on the first start
+// and on a second one; a link next to it opens only its own dialog.
+func TestGTKCommandLineConnectOpensTheDialog(t *testing.T) {
+	needGTK(t)
+	app, requests := startWiredApp(t)
+	onMain(func() { commandLine(app, nil, "connect") })
+	waitMain(t, "the window", func() bool { return app.window != nil && app.window.IsVisible() })
+	if r := requests(); len(r) != 1 || r[0].Host != "" {
+		t.Fatalf("connect requests %+v, want one without a server", r)
+	}
+	onMain(func() { commandLine(app, nil, "connect") })
+	if r := requests(); len(r) != 2 || r[1].Host != "" {
+		t.Fatalf("connect requests %+v after a second start, want two without a server", r)
+	}
+	onMain(func() { commandLine(app, []string{"mumble://alice@one.invalid/"}, "connect") })
+	if got := hosts(requests()); len(got) != 3 || got[2] != "one.invalid" {
+		t.Fatalf("connect requests for %v, want the link's server last and no other", got)
+	}
+}
+
+// Started as `murmel --connect` (the real option parsing), the connect
+// dialog opens.
+func TestGTKStartWithConnectOption(t *testing.T) {
+	needGTK(t)
+	app, requests := startWiredApp(t)
+	run(t, app, "--connect")
+	waitMain(t, "the window", func() bool { return app.window != nil && app.window.IsVisible() })
+	if r := requests(); len(r) != 1 || r[0].Host != "" {
+		t.Fatalf("connect requests %+v, want one without a server", r)
+	}
+}
+
+// Every action of the desktop file is an action of the application (the
+// launcher activates it by its id over D-Bus) and starts the program with
+// the option of the same name (launchers without D-Bus activation).
+func TestGTKDesktopActionsAreApplicationActions(t *testing.T) {
+	needGTK(t)
+	app, _ := startApp(t)
+	kf := glib.NewKeyFile()
+	if err := kf.LoadFromFile("../../data/io.github.one337.murmel.desktop.in", glib.KeyFileNone); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := kf.StringList("Desktop Entry", "Actions")
+	if err != nil || len(ids) == 0 {
+		t.Fatalf("Actions: %v %v", ids, err)
+	}
+	for _, id := range ids {
+		exec, err := kf.String("Desktop Action "+id, "Exec")
+		if err != nil {
+			t.Fatalf("action %s: %v", id, err)
+		}
+		if want := "murmel --" + id; exec != want {
+			t.Errorf("action %s: Exec=%s, want %s", id, exec, want)
+		}
+		onMain(func() {
+			if app.LookupAction(id) == nil {
+				t.Errorf("action %s is no action of the application", id)
+			}
+		})
+	}
+}

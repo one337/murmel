@@ -96,6 +96,8 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 
 	app.AddMainOption("fullscreen", 0, glib.OptionFlagNone, glib.OptionArgNone,
 		i18n.Tr("Show the window in fullscreen"), "")
+	app.AddMainOption("connect", 0, glib.OptionFlagNone, glib.OptionArgNone,
+		i18n.Tr("Open the connect dialog"), "")
 	app.ConnectCommandLine(func(cmd *gio.ApplicationCommandLine) int {
 		app.commandLine(cmd.Arguments()[1:], cmd.OptionsDict(), cmd.CreateFileForArg)
 		// A second instance waits until the command line is released,
@@ -199,7 +201,8 @@ func (a *App) createWindow() {
 // open as on a desktop launch, fileFor turns each into a file; without any,
 // the window is shown. The option fullscreen puts the window into
 // fullscreen before it is shown, so a new window opens in fullscreen; it
-// never leaves it.
+// never leaves it. The option connect opens the connect dialog, as the
+// launcher's Connect action does; links open their own.
 func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func(arg string) *gio.File) {
 	files := make([]gio.Filer, 0, len(args))
 	for _, arg := range args {
@@ -209,9 +212,12 @@ func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func
 		a.createWindow()
 		a.window.Fullscreen()
 	}
-	if len(files) > 0 {
+	switch {
+	case len(files) > 0:
 		a.Open(files, "")
-	} else {
+	case options.Contains("connect"):
+		a.ActivateAction("connect", nil)
+	default:
 		a.Activate()
 	}
 }
@@ -248,9 +254,13 @@ func (a *App) registerActions() {
 	a.AddAction(openChat)
 
 	// connect opens the connect dialog, also while connected: connecting
-	// there replaces the current connection.
+	// there replaces the current connection. From the launcher it can be
+	// the first thing a start does: the window opens with it.
 	connect := gio.NewSimpleAction("connect", nil)
-	connect.ConnectActivate(func(*glib.Variant) { a.RequestConnect(ConnectRequest{}) })
+	connect.ConnectActivate(func(*glib.Variant) {
+		a.ensureWindow()
+		a.RequestConnect(ConnectRequest{})
+	})
 	a.AddAction(connect)
 
 	preferences := gio.NewSimpleAction("preferences", nil)

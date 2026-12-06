@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 15:43+0100\n"
+"POT-Creation-Date: 2026-12-06 18:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -621,6 +621,10 @@ msgstr ""
 
 #: internal/ui/app.go
 msgid "Show the window in fullscreen"
+msgstr ""
+
+#: internal/ui/app.go
+msgid "Open the connect dialog"
 msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
@@ -2905,7 +2909,7 @@ msgstr ""
 msgid "Try Now"
 msgstr ""
 
-#: internal/ui/startpage.go
+#: internal/ui/startpage.go data/io.github.one337.murmel.desktop.in
 msgid "Connect…"
 msgstr ""
 
@@ -3012,7 +3016,7 @@ msgid "Connection failed: %s"
 msgstr ""
 
 #. TRANSLATORS: the application name, do not translate.
-#: internal/ui/window.go
+#: internal/ui/window.go data/io.github.one337.murmel.desktop.in
 msgid "Murmel"
 msgstr ""
 

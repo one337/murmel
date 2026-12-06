@@ -22,12 +22,13 @@ xgettext \
   -o "$out" \
   $(find internal/ui -name '*.go' ! -name '*_test.go' | LC_ALL=C sort) 2>/dev/null
 
-# The desktop file: only Comment and Keywords are translated (the name
-# stays Murmel).
+# The desktop file: Comment, Keywords and the names of its actions are
+# translated. The keyword Name also takes the application's name, which
+# every translation keeps as Murmel.
 xgettext \
   --join-existing \
   --language=Desktop \
-  --keyword= --keyword=Comment --keyword=Keywords \
+  --keyword= --keyword=Name --keyword=Comment --keyword=Keywords \
   --add-location=file \
   -o "$out" \
   data/io.github.one337.murmel.desktop.in 2>/dev/null
