@@ -2,6 +2,7 @@ package gumble
 
 import (
 	"encoding/binary"
+	"errors"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -152,5 +153,82 @@ func TestPingWithoutVersion(t *testing.T) {
 	}
 	if resp.Version.Full() != full16 {
 		t.Fatalf("version %#x", resp.Version.Full())
+	}
+}
+
+// A ping to a closed port fails at once with the error of the send, also
+// when the ping goes out in both formats and only the second packet gets
+// the error; it does not wait for the timeout.
+func TestPingToClosedPortFailsAtOnce(t *testing.T) {
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := conn.LocalAddr().String()
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	const timeout = 10 * time.Second
+	for _, c := range []struct {
+		name    string
+		version uint64
+	}{
+		{"unknown", 0},
+		{"known 1.4", versionFromComponents(1, 4, 255)},
+		{"known 1.5", versionFromComponents(1, 5, 0)},
+	} {
+		for _, interval := range []time.Duration{0, 500 * time.Millisecond} {
+			t.Run(c.name+"/interval "+interval.String(), func(t *testing.T) {
+				start := time.Now()
+				resp, err := PingVersion(addr, c.version, interval, timeout)
+				if err == nil {
+					t.Fatalf("reply %+v from a closed port", resp)
+				}
+				if took := time.Since(start); took > timeout/2 {
+					t.Fatalf("error %v after %v, want it at once", err, took)
+				}
+				var nerr net.Error
+				if errors.As(err, &nerr) && nerr.Timeout() {
+					t.Fatalf("timeout error %v, want the error of the send", err)
+				}
+			})
+		}
+	}
+}
+
+// A ping whose server closes its port while the ping is resent ends with
+// the error of the resend, not with the timeout.
+func TestPingEndsWhenAResendFails(t *testing.T) {
+	const timeout = 10 * time.Second
+	for _, c := range []struct {
+		name    string
+		version uint64
+	}{
+		{"unknown", 0},
+		{"known 1.4", versionFromComponents(1, 4, 255)},
+		{"known 1.5", versionFromComponents(1, 5, 0)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := newFakePingServer(t, false, false) // receives, never answers
+			addr := srv.addr()
+			go func() {
+				for srv.legacyIn.Load()+srv.protobufIn.Load() == 0 {
+					time.Sleep(time.Millisecond)
+				}
+				srv.conn.Close()
+			}()
+			start := time.Now()
+			resp, err := PingVersion(addr, c.version, 50*time.Millisecond, timeout)
+			if err == nil {
+				t.Fatalf("reply %+v from a closed port", resp)
+			}
+			if took := time.Since(start); took > timeout/2 {
+				t.Fatalf("error %v after %v, want it at the next resend", err, took)
+			}
+			var nerr net.Error
+			if errors.As(err, &nerr) && nerr.Timeout() {
+				t.Fatalf("timeout error %v, want the error of the resend", err)
+			}
+		})
 	}
 }

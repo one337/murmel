@@ -801,3 +801,15 @@ from the menu of one's own listener row and shows the server's value.
 
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`,
 `gumble/event.go`.
+
+## P48 — Ping to a closed port fails at once
+
+**What**: `PingVersion` ends with the error of a packet it cannot send,
+for the first ping and for every resend, instead of dropping it and
+waiting for the timeout.
+
+**Why**: A ping in both formats sends two packets right after another;
+the error of a closed port arrives on the second one. Dropping it made
+the ping wait for the whole timeout instead of reporting the closed port.
+
+**Upstream**: layeh/gumble `gumble/ping.go`.

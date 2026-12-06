@@ -45,7 +45,8 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 // positive, the ping is retransmitted at every interval.
 //
 // Returns a PingResponse and nil on success. The function will return nil and
-// an error if a valid response is not received after the given timeout.
+// an error if a packet cannot be sent (for example because the server's port
+// is closed) or a valid response is not received after the given timeout.
 func PingVersion(address string, serverVersion uint64, interval, timeout time.Duration) (*PingResponse, error) {
 	if timeout < 0 {
 		return nil, errors.New("gumble: timeout must be positive")
@@ -63,10 +64,13 @@ func PingVersion(address string, serverVersion uint64, interval, timeout time.Du
 		ids     = make(map[uint64]time.Time)
 	)
 
-	buildSendPacket := func() {
+	// A lost ping gets no reply and ends in the timeout. A packet that
+	// cannot be sent ends the ping with that error: the error of a closed
+	// port can arrive on the second packet of a ping in both formats.
+	buildSendPacket := func() error {
 		var id [8]byte
 		if _, err := rand.Read(id[:]); err != nil {
-			return
+			return nil
 		}
 		stamp := binary.LittleEndian.Uint64(id[:])
 		func() {
@@ -74,15 +78,25 @@ func PingVersion(address string, serverVersion uint64, interval, timeout time.Du
 			defer idsLock.Unlock()
 			ids[stamp] = time.Now()
 		}()
-		// A lost ping gets no reply and ends in the timeout.
 		if serverVersion < protobufUDPVersion {
-			_, _ = conn.Write(buildPingRequestLegacy(stamp))
+			if _, err := conn.Write(buildPingRequestLegacy(stamp)); err != nil {
+				return err
+			}
 		}
 		if serverVersion == 0 || serverVersion >= protobufUDPVersion {
-			_, _ = conn.Write(buildPingPacketProtobuf(stamp, true))
+			if _, err := conn.Write(buildPingPacketProtobuf(stamp, true)); err != nil {
+				return err
+			}
 		}
+		return nil
 	}
 
+	if err := buildSendPacket(); err != nil {
+		return nil, err
+	}
+
+	// sendErr gets the error of a resent packet; the read then ends at once.
+	sendErr := make(chan error, 1)
 	if interval > 0 {
 		end := make(chan struct{})
 		defer close(end)
@@ -92,7 +106,11 @@ func PingVersion(address string, serverVersion uint64, interval, timeout time.Du
 			for {
 				select {
 				case <-ticker.C:
-					buildSendPacket()
+					if err := buildSendPacket(); err != nil {
+						sendErr <- err
+						_ = conn.SetReadDeadline(time.Now())
+						return
+					}
 				case <-end:
 					return
 				}
@@ -100,12 +118,14 @@ func PingVersion(address string, serverVersion uint64, interval, timeout time.Du
 		}()
 	}
 
-	buildSendPacket()
-
 	buffer := make([]byte, udpReadBufferSize)
 	for {
 		n, err := conn.Read(buffer)
 		if err != nil {
+			select {
+			case err = <-sendErr:
+			default:
+			}
 			return nil, err
 		}
 		stamp, resp, ok := parsePingReply(buffer[:n])
