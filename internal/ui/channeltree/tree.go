@@ -59,6 +59,9 @@ type Tree struct {
 
 	// localAudio is the volume and mute set for oneself, by session.
 	localAudio map[uint32]localAudio
+	// listenVolumes is the volume of channels one listens in on that do
+	// not play at 100 %, by channel.
+	listenVolumes map[uint32]float64
 
 	// rebuildPending marks a structural change the list does not show yet;
 	// rebuildScheduled, that a batched rebuild is queued on the main loop.
@@ -124,6 +127,14 @@ const rebuildInterval = 100 * time.Millisecond
 type localAudio struct {
 	volume float64
 	muted  bool
+}
+
+// listenVolumeOf is the volume of channel ch one listens in on (1 = 100 %).
+func (t *Tree) listenVolumeOf(ch uint32) float64 {
+	if v, ok := t.listenVolumes[ch]; ok {
+		return v
+	}
+	return 1
 }
 
 func (t *Tree) localAudioOf(session uint32) localAudio {
@@ -214,10 +225,17 @@ func (t *Tree) subscribe(ctx context.Context) {
 			r.setLocalAudio(a)
 		}
 	})
+	bus.SubscribeCtx(ctx, t.b, func(ev bus.ListeningVolumesChanged) {
+		t.listenVolumes = ev.Volumes
+		for k, r := range t.listenerRows {
+			r.setVolume(t.listenVolumeOf(k.channel))
+		}
+	})
 	bus.SubscribeCtx(ctx, t.b, func(bus.Disconnected) {
 		t.hasLastFocus = false
 		t.permAsked = nil
 		t.localAudio = nil
+		t.listenVolumes = nil
 		t.unread, t.channelUnread = nil, 0
 		t.avatars, t.textureRequested = nil, nil
 	})
@@ -548,6 +566,7 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 				}
 			})
 		t.listenerRows[key] = r
+		r.setVolume(t.listenVolumeOf(key.channel))
 		t.applyAvatar(r.avatar, t.model.users[key.session])
 		t.acceptDrops(r.root, func() (uint32, bool) { return key.channel, true }, noExpand)
 		return r.root
@@ -810,7 +829,9 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 		t.openUserMenu(key.session, id, r.root, at, keyboard)
 		return
 	}
-	menu := buildListenerMenu(func() { t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{key.channel}}) })
+	menu := buildListenerMenu(t.listenVolumeOf(key.channel),
+		func(v float64) { t.b.Emit(bus.ListeningVolumeRequested{ChannelID: key.channel, Volume: v}) },
+		func() { t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{key.channel}}) })
 	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, nil, nil)
 	popupAt(r.root, menu, at)
 }

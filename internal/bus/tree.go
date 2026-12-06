@@ -107,6 +107,21 @@ type UserVolumeChanged struct {
 	Volume  float64
 }
 
+// ListeningVolumeRequested asks to play the channel one listens in on at
+// Volume (1.0 = 100%): servers since Mumble 1.5 are told, with older ones
+// it applies for this connection.
+type ListeningVolumeRequested struct {
+	ChannelID uint32
+	Volume    float64
+}
+
+// ListeningVolumesChanged carries the volume of each channel one listens
+// in on that does not play at 1.0 (100%), by channel ID; each event
+// replaces the previous one.
+type ListeningVolumesChanged struct {
+	Volumes map[uint32]float64
+}
+
 // ListenVolumesChanged carries the volume of voice that reaches oneself
 // only through listening in on a channel, by speaking user's session, for
 // servers before Mumble 1.5 (newer servers apply it themselves). The audio
@@ -253,6 +268,8 @@ func (ListeningStopRequested) isBusEvent()      {}
 func (UserStatsRequested) isBusEvent()          {}
 func (UserVolumeChanged) isBusEvent()           {}
 func (ListenVolumesChanged) isBusEvent()        {}
+func (ListeningVolumeRequested) isBusEvent()    {}
+func (ListeningVolumesChanged) isBusEvent()     {}
 func (UserKickRequested) isBusEvent()           {}
 func (UserBanRequested) isBusEvent()            {}
 func (ChannelCreateRequested) isBusEvent()      {}

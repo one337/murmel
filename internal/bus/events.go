@@ -70,6 +70,10 @@ type Connected struct {
 	Channels []ChannelInfo
 	// Users is every user on the server at connect time.
 	Users []UserInfo
+	// ListeningVolumeOnServer is whether the server applies and keeps the
+	// volume of channels one listens in on (since Mumble 1.5); with older
+	// servers the client applies it itself.
+	ListeningVolumeOnServer bool
 	// ChannelListeners is whether the server lets users listen in on
 	// channels without being in them (Mumble 1.4 and newer).
 	ChannelListeners bool
@@ -234,6 +238,11 @@ type UserInfo struct {
 	// Listening lists the channels the user listens to without being in
 	// them (channel listeners), by ID in increasing order.
 	Listening []uint32
+	// ListeningVolumes is the volume factor of channels the user listens
+	// to, by channel ID, as the server reported it (servers since Mumble
+	// 1.5, for one's own user only); channels it did not report play at
+	// 1.0.
+	ListeningVolumes map[uint32]float64
 }
 
 // UserAdded is emitted when a user connected (gumble UserChangeConnected).
@@ -274,6 +283,9 @@ const (
 	UserChangeStats
 	// UserChangeListening: the channels the user listens to changed.
 	UserChangeListening
+	// UserChangeListeningVolume: the volume of a channel the user listens
+	// to changed (ListeningVolumes).
+	UserChangeListeningVolume
 )
 
 // Has reports whether u contains all bits of other.

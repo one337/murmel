@@ -95,7 +95,8 @@ func TestGTKVolumeSliderShowsVolumeAboveItsRange(t *testing.T) {
 	})
 }
 
-// In the user menu, "Reset Volume" sets the user's volume back to 100 %.
+// In the user menu, "Reset Volume" is greyed out at 100 % and otherwise
+// sets the user's volume back to 100 %.
 func TestGTKUserMenuResetsVolume(t *testing.T) {
 	needGTK(t)
 	tree, b, _, _ := focusTree(t, 5, 40)
@@ -103,7 +104,13 @@ func TestGTKUserMenuResetsVolume(t *testing.T) {
 	pop := openUserMenu(t, tree, 20)
 	onMain(func() {
 		scale, _ := find[*gtk.Scale](pop)
+		if entrySensitive(t, pop, "Reset Volume") {
+			t.Error("reset is not greyed out at 100 %")
+		}
 		scale.SetValue(50)
+		if !entrySensitive(t, pop, "Reset Volume") {
+			t.Error("reset is greyed out at 50 %")
+		}
 		if !pop.ActivateAction("ctx.local-volume-reset", nil) {
 			t.Error("the user menu has no reset entry")
 		}

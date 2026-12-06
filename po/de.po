@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 13:15+0100\n"
+"POT-Creation-Date: 2026-12-06 10:59+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -808,6 +808,13 @@ msgstr "für dich nicht mehr stummgeschaltet"
 msgid "you are no longer in this channel"
 msgstr "du bist nicht mehr in diesem Kanal"
 
+#. TRANSLATORS: Tooltip of the volume icon on one's own row in a
+#. channel one listens to; %d is the volume in percent.
+#: internal/ui/channeltree/listener.go
+#, go-format
+msgid "Listening volume: %d %%"
+msgstr "Lautstärke beim Mithören: %d %%"
+
 #. TRANSLATORS: Tooltip and screen reader description of one's own
 #. row in a channel one listens to without being in it.
 #: internal/ui/channeltree/listener.go
@@ -820,6 +827,20 @@ msgstr "Du hörst in diesem Kanal mit"
 #, go-format
 msgid "%s is listening in on this channel"
 msgstr "%s hört in diesem Kanal mit"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read on one's own row in a channel one listens to; %d is the
+#. volume in percent.
+#: internal/ui/channeltree/listener.go
+#, go-format
+msgid "listening volume: %d %%"
+msgstr "Lautstärke beim Mithören: %d %%"
+
+#. TRANSLATORS: Title of the volume slider in the menu of one's own row
+#. in a channel one listens to.
+#: internal/ui/channeltree/listener.go
+msgid "Listening Volume"
+msgstr "Lautstärke beim Mithören"
 
 #. TRANSLATORS: Context menu entry on one's own row in a channel one
 #. listens to without being in it.

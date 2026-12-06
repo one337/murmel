@@ -21,10 +21,10 @@ const maxVolumePercent = 200
 // 100 %). id names the slider's custom item and, with "-reset", the entry's
 // action in group (shown in the menu as "ctx.<id>-reset"). The slider goes
 // from minPercent to 200 % in steps of 5 with a mark at 100 %; volume is
-// the current factor (1 = 100 %). A volume above 200 % puts the slider at
-// its right end and is shown as it is until the slider moves. set gets
-// each new factor. The returned widget is the slider, for the popover's
-// AddChild under id.
+// the current factor (1 = 100 %). A volume outside that range puts the
+// slider at its nearest end and is shown as it is until the slider moves.
+// set gets each new factor. The returned widget is the slider, for the
+// popover's AddChild under id.
 func addVolumeControl(section *gio.Menu, group *gio.SimpleActionGroup, id, title string, minPercent, volume float64, set func(float64)) gtk.Widgetter {
 	item := gio.NewMenuItem("", "")
 	item.SetAttributeValue("custom", glib.NewVariantString(id))
@@ -50,9 +50,9 @@ func addVolumeControl(section *gio.Menu, group *gio.SimpleActionGroup, id, title
 func isDefaultVolume(factor float64) bool { return percent(factor) == 100 }
 
 // volumeSlider is a titled volume slider (minPercent..200 %, step 5, mark
-// at 100 %, value on the right). volume is the current factor; one above
-// 200 % is shown as it is until the slider moves. set gets each new factor
-// and whether it shows as 100 %.
+// at 100 %, value on the right). volume is the current factor; one outside
+// the range is shown as it is until the slider moves. set gets each new
+// factor and whether it shows as 100 %.
 func volumeSlider(title string, minPercent, volume float64, set func(v float64, atDefault bool)) (*gtk.Box, *gtk.Scale) {
 	box := gtk.NewBox(gtk.OrientationVertical, 2)
 	box.AddCSSClass("local-volume")
@@ -61,15 +61,12 @@ func volumeSlider(title string, minPercent, volume float64, set func(v float64, 
 	label.AddCSSClass("caption-heading")
 	scale := gtk.NewScaleWithRange(gtk.OrientationHorizontal, minPercent, maxVolumePercent, 5)
 	scale.SetValue(volume * 100)
-	// beyond is the volume while it lies above the slider's range and the
-	// slider has not moved.
-	beyond := 0.0
-	if volume*100 > maxVolumePercent {
-		beyond = volume * 100
-	}
+	// outside: the volume lies outside the slider's range and the slider
+	// has not moved; it is shown as it is.
+	outside := volume*100 > maxVolumePercent || volume*100 < minPercent
 	shown := func(v float64) float64 {
-		if beyond != 0 {
-			return beyond
+		if outside {
+			return volume * 100
 		}
 		return v
 	}
@@ -81,7 +78,7 @@ func volumeSlider(title string, minPercent, volume float64, set func(v float64, 
 	self := weakref.New(scale)
 	scale.ConnectValueChanged(func() {
 		self.Do(func(scale *gtk.Scale) {
-			beyond = 0
+			outside = false
 			v := scale.Value()
 			scale.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyValueText},
 				[]coreglib.Value{*coreglib.NewValue(volumeText(v))})

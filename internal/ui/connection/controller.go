@@ -86,6 +86,8 @@ type Controller struct {
 	selfMuted, selfDeafened bool
 
 	audio localAudio // remembered local volumes (main loop only)
+	// listen is the volume of channels one listens in on (main loop only).
+	listen listenVolumes
 }
 
 // dialTimeout is how long one connection attempt may take until the server
@@ -147,6 +149,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	// Channel-join and user actions flow through the app bus.
 	bus.SubscribeCtx(ctx, appBus, c.onJoinRequested)
 	c.subscribeLocalAudio()
+	c.subscribeListenVolume()
 	bus.SubscribeCtx(ctx, appBus, c.onSelfMuteToggle)
 	bus.SubscribeCtx(ctx, appBus, c.onSelfDeafenToggle)
 	bus.SubscribeCtx(ctx, appBus, c.onUserMoveRequested)

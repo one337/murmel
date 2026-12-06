@@ -109,6 +109,13 @@ type murmurConn struct {
 	closed   bool
 	stopped  []uint32 // the channels the client stopped listening to
 	started  []uint32 // the channels the client asked to listen in on
+	volumes  []listenVolumeSent
+}
+
+// listenVolumeSent is a listening volume the client sent.
+type listenVolumeSent struct {
+	channel uint32
+	volume  float32
 }
 
 func (c *murmurConn) state() (selfMute, selfDeaf bool, voice int, closed bool) {
@@ -263,6 +270,22 @@ func (c *murmurConn) serve() {
 					return
 				}
 			}
+			// Servers since 1.5 keep the volume and report it back to the
+			// user; older ones do not know the field.
+			if len(st.ListeningVolumeAdjustment) > 0 {
+				c.mu.Lock()
+				for _, a := range st.ListeningVolumeAdjustment {
+					c.volumes = append(c.volumes, listenVolumeSent{a.GetListeningChannel(), a.GetVolumeAdjustment()})
+				}
+				c.mu.Unlock()
+				if version >= 1<<16|5<<8 {
+					if err := c.conn.WriteProto(&MumbleProto.UserState{
+						Session: proto.Uint32(murmurSession), ListeningVolumeAdjustment: st.ListeningVolumeAdjustment,
+					}); err != nil {
+						return
+					}
+				}
+			}
 			if len(st.ListeningChannelRemove) > 0 {
 				c.mu.Lock()
 				c.stopped = append(c.stopped, st.ListeningChannelRemove...)
@@ -317,6 +340,13 @@ func (c *murmurConn) startedListening() []uint32 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]uint32(nil), c.started...)
+}
+
+// listenVolumes lists the listening volumes the client sent.
+func (c *murmurConn) listenVolumes() []listenVolumeSent {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]listenVolumeSent(nil), c.volumes...)
 }
 
 // stoppedListening lists the channels the client stopped listening to.

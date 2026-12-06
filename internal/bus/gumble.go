@@ -40,6 +40,8 @@ func (g *gumbleBridge) OnConnect(e *gumble.ConnectEvent) {
 		Welcome:          derefOr(e.WelcomeMessage, ""),
 		MaxBitrate:       copyIntPtr(e.MaximumBitrate),
 		ChannelListeners: listenersSupported(e.Client.ServerVersion()),
+
+		ListeningVolumeOnServer: e.Client.ServerAppliesListeningVolume(),
 	}
 	if e.Client.Self != nil {
 		ev.SelfSession = e.Client.Self.Session
@@ -388,6 +390,9 @@ func userChanges(t gumble.UserChangeType) (c UserChanges) {
 	if t.Has(gumble.UserChangeListening) {
 		c |= UserChangeListening
 	}
+	if t.Has(gumble.UserChangeListeningVolume) {
+		c |= UserChangeListeningVolume
+	}
 	return c
 }
 
@@ -441,6 +446,12 @@ func copyUser(u *gumble.User) UserInfo {
 	}
 	for _, c := range u.ListeningChannels() {
 		info.Listening = append(info.Listening, c.ID)
+		if v, ok := u.ListeningVolume(c); ok {
+			if info.ListeningVolumes == nil {
+				info.ListeningVolumes = map[uint32]float64{}
+			}
+			info.ListeningVolumes[c.ID] = float64(v)
+		}
 	}
 	return info
 }
