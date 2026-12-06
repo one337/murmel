@@ -53,9 +53,6 @@ func TestSavedRowPingsInTheServersFormat(t *testing.T) {
 	}()
 	port := conn.LocalAddr().(*net.UDPAddr).Port
 	r := &savedRow{entry: settings.ServerEntry{Host: "127.0.0.1", Port: port}}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // the answers are not shown
-	s := &savedList{}
 
 	waitBoth := func(wantLegacy, wantModern int32) {
 		t.Helper()
@@ -67,11 +64,15 @@ func TestSavedRowPingsInTheServersFormat(t *testing.T) {
 			t.Fatalf("%d legacy and %d new pings, want %d and %d", legacy.Load(), modern.Load(), wantLegacy, wantModern)
 		}
 	}
-	s.pingRow(ctx, r)
+	if _, err := r.ping(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	waitBoth(1, 1)
 	if v := r.version.Load(); v < 1<<48|6<<32 {
 		t.Fatalf("version %#x after the first answer", v)
 	}
-	s.pingRow(ctx, r)
+	if _, err := r.ping(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	waitBoth(1, 2)
 }

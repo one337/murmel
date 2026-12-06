@@ -813,3 +813,14 @@ the error of a closed port arrives on the second one. Dropping it made
 the ping wait for the whole timeout instead of reporting the closed port.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
+
+## P49 — A ping ends with its context
+
+**What**: `PingVersion` takes a context and ends as soon as it ends, with
+the context's error. `Ping` keeps its signature and pings without one.
+
+**Why**: The list of saved servers stops its pings when the connection
+dialog closes, instead of waiting for the timeout of a server that does
+not answer.
+
+**Upstream**: layeh/gumble `gumble/ping.go`.

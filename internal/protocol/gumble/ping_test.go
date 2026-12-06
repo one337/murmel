@@ -1,6 +1,7 @@
 package gumble
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"net"
@@ -124,7 +125,7 @@ func TestPingVersion(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := newFakePingServer(t, c.legacy, c.modern)
-			resp, err := PingVersion(srv.addr(), c.version, 0, 2*time.Second)
+			resp, err := PingVersion(context.Background(), srv.addr(), c.version, 0, 2*time.Second)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -180,7 +181,7 @@ func TestPingToClosedPortFailsAtOnce(t *testing.T) {
 		for _, interval := range []time.Duration{0, 500 * time.Millisecond} {
 			t.Run(c.name+"/interval "+interval.String(), func(t *testing.T) {
 				start := time.Now()
-				resp, err := PingVersion(addr, c.version, interval, timeout)
+				resp, err := PingVersion(context.Background(), addr, c.version, interval, timeout)
 				if err == nil {
 					t.Fatalf("reply %+v from a closed port", resp)
 				}
@@ -218,7 +219,7 @@ func TestPingEndsWhenAResendFails(t *testing.T) {
 				srv.conn.Close()
 			}()
 			start := time.Now()
-			resp, err := PingVersion(addr, c.version, 50*time.Millisecond, timeout)
+			resp, err := PingVersion(context.Background(), addr, c.version, 50*time.Millisecond, timeout)
 			if err == nil {
 				t.Fatalf("reply %+v from a closed port", resp)
 			}
@@ -230,5 +231,27 @@ func TestPingEndsWhenAResendFails(t *testing.T) {
 				t.Fatalf("timeout error %v, want the error of the resend", err)
 			}
 		})
+	}
+}
+
+// A ping to a server that never answers ends as soon as its context ends,
+// with the error of the context, not with the timeout.
+func TestPingEndsWithItsContext(t *testing.T) {
+	srv := newFakePingServer(t, false, false) // receives, never answers
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for srv.legacyIn.Load()+srv.protobufIn.Load() == 0 {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
+	const timeout = 10 * time.Second
+	start := time.Now()
+	resp, err := PingVersion(ctx, srv.addr(), 0, 500*time.Millisecond, timeout)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("reply %+v, error %v, want %v", resp, err, context.Canceled)
+	}
+	if took := time.Since(start); took > timeout/2 {
+		t.Fatalf("ended after %v, want it when the context ends", took)
 	}
 }

@@ -211,18 +211,27 @@ func (s *savedList) pingLoop(ctx context.Context) {
 	}
 }
 
+// pingRow pings the server of r and shows the answer while ctx lasts; the
+// ping ends with ctx, so a closed dialog does not wait for its timeout.
 func (s *savedList) pingRow(ctx context.Context, r *savedRow) {
-	addr := net.JoinHostPort(r.entry.Host, strconv.Itoa(r.entry.Port))
-	resp, err := gumble.PingVersion(addr, r.version.Load(), savedPingInterval, savedPingTimeout)
-	if err == nil {
-		r.version.Store(resp.Version.Full())
-	}
+	resp, err := r.ping(ctx)
 	glib.IdleAdd(func() bool {
 		if ctx.Err() == nil {
 			r.showPing(resp, err)
 		}
 		return false
 	})
+}
+
+// ping pings the server of r in the format of the version its last answer
+// reported, and keeps the version of this answer.
+func (r *savedRow) ping(ctx context.Context) (*gumble.PingResponse, error) {
+	addr := net.JoinHostPort(r.entry.Host, strconv.Itoa(r.entry.Port))
+	resp, err := gumble.PingVersion(ctx, addr, r.version.Load(), savedPingInterval, savedPingTimeout)
+	if err == nil {
+		r.version.Store(resp.Version.Full())
+	}
+	return resp, err
 }
 
 // showPing shows a ping answer: users and round trip, or that the server

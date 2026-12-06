@@ -2,6 +2,7 @@ package connection
 
 import (
 	"context"
+	"net"
 	"os"
 	"runtime"
 	"sync/atomic"
@@ -231,6 +232,84 @@ func TestGTKConnectDialogIsFreedAfterConnecting(t *testing.T) {
 		}
 	}
 	w.check(t, "connect dialog after connecting")
+}
+
+// Closing the connect dialog while its saved list pings a server that
+// never answers frees the dialog and its rows at once: the ping ends with
+// the dialog and does not wait for its timeout.
+func TestGTKConnectDialogIsFreedWhileAPingWaits(t *testing.T) {
+	needGTK(t)
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	silent, err := net.ListenPacket("udp", "127.0.0.1:0") // receives pings, never answers
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { silent.Close() })
+	var pings atomic.Int32
+	go func() {
+		buf := make([]byte, 1024)
+		for {
+			if _, _, err := silent.ReadFrom(buf); err != nil {
+				return
+			}
+			pings.Add(1)
+		}
+	}()
+	st := settings.NewMemory()
+	st.SetServers([]settings.ServerEntry{
+		{Name: "silent", Host: "127.0.0.1", Port: silent.LocalAddr().(*net.UDPAddr).Port, Username: "a"},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	win := testWindow(t)
+	c := &Controller{win: win, appBus: bus.New(nil), settings: st, certs: mgr, passwords: &memStore{}, appCtx: ctx}
+
+	var w leakWatch
+	var d *adw.Dialog
+	onMain(func() {
+		dialog, form, saved := c.newConnectDialog(ui.ConnectRequest{})
+		watchStruct(&w, form)
+		watchStruct(&w, saved)
+		w.object(dialog)
+		for _, r := range saved.rows {
+			w.object(r.row)
+		}
+		dialog.Present(win)
+		d = dialog
+	})
+	for deadline := time.Now().Add(5 * time.Second); pings.Load() == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the saved list did not ping")
+		}
+	}
+	closed := time.Now()
+	onMain(func() { d.ForceClose() })
+	d = nil
+
+	for {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+		onMain(func() {})
+		structs := 0
+		for _, alive := range w.structs {
+			if alive() {
+				structs++
+			}
+		}
+		objects := w.objects - int(w.finalized.Load())
+		if structs == 0 && objects == 0 {
+			return
+		}
+		// Well before the timeout: the ping started a moment before the
+		// dialog closed, so its timeout ends a moment before savedPingTimeout.
+		if took := time.Since(closed); took >= savedPingTimeout*3/4 {
+			t.Fatalf("%v after closing: %d of %d owner structs still held, %d of %d objects not finalized (the ping times out after %v)",
+				took, structs, len(w.structs), objects, w.objects, savedPingTimeout)
+		}
+	}
 }
 
 // enableWhenFilled still works after the Go side collected everything it

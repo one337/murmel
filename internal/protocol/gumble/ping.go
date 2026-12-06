@@ -1,6 +1,7 @@
 package gumble
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
@@ -32,7 +33,7 @@ type PingResponse struct {
 
 // Ping is PingVersion for a server whose version is not known.
 func Ping(address string, interval, timeout time.Duration) (*PingResponse, error) {
-	return PingVersion(address, 0, interval, timeout)
+	return PingVersion(context.Background(), address, 0, interval, timeout)
 }
 
 // PingVersion sends a UDP ping packet to the given server, asking for its
@@ -42,22 +43,25 @@ func Ping(address string, interval, timeout time.Duration) (*PingResponse, error
 // known: then the ping goes out in the legacy format and in the format of
 // Mumble 1.5, for a server that knows only the newer one; otherwise in the
 // format of that version. Replies are read in both formats. If interval is
-// positive, the ping is retransmitted at every interval.
+// positive, the ping is retransmitted at every interval. The ping ends
+// with ctx, then with the error of ctx.
 //
 // Returns a PingResponse and nil on success. The function will return nil and
 // an error if a packet cannot be sent (for example because the server's port
 // is closed) or a valid response is not received after the given timeout.
-func PingVersion(address string, serverVersion uint64, interval, timeout time.Duration) (*PingResponse, error) {
+func PingVersion(ctx context.Context, address string, serverVersion uint64, interval, timeout time.Duration) (*PingResponse, error) {
 	if timeout < 0 {
 		return nil, errors.New("gumble: timeout must be positive")
 	}
 	deadline := time.Now().Add(timeout)
-	conn, err := net.DialTimeout("udp", address, timeout)
+	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "udp", address)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetReadDeadline(deadline) // fails only on a closed connection, and then so does the read
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()) })
+	defer stop()
 
 	var (
 		idsLock sync.Mutex
@@ -122,6 +126,9 @@ func PingVersion(address string, serverVersion uint64, interval, timeout time.Du
 	for {
 		n, err := conn.Read(buffer)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			select {
 			case err = <-sendErr:
 			default:
