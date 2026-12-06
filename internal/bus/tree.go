@@ -107,6 +107,15 @@ type UserVolumeChanged struct {
 	Volume  float64
 }
 
+// ListenVolumesChanged carries the volume of voice that reaches oneself
+// only through listening in on a channel, by speaking user's session, for
+// servers before Mumble 1.5 (newer servers apply it themselves). The audio
+// pipeline scales such voice (context "listen") by it; a session missing
+// from Volumes plays at 1.0 (100%). Each event replaces the previous one.
+type ListenVolumesChanged struct {
+	Volumes map[uint32]float64
+}
+
 // ChannelStepRequested asks to join the channel Delta places away from
 // the local user's in the channel tree's order (-1 previous, +1 next),
 // skipping channels the user may not enter.
@@ -243,6 +252,7 @@ func (ListeningStartRequested) isBusEvent()     {}
 func (ListeningStopRequested) isBusEvent()      {}
 func (UserStatsRequested) isBusEvent()          {}
 func (UserVolumeChanged) isBusEvent()           {}
+func (ListenVolumesChanged) isBusEvent()        {}
 func (UserKickRequested) isBusEvent()           {}
 func (UserBanRequested) isBusEvent()            {}
 func (ChannelCreateRequested) isBusEvent()      {}

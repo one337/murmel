@@ -16,15 +16,15 @@ func frame(v int16) []int16 {
 func TestMixerPrebufferAndOrder(t *testing.T) {
 	m := newMixer()
 	now := time.Now()
-	m.push(1, frame(1))
-	m.push(1, frame(2))
+	m.push(1, frame(1), 1)
+	m.push(1, frame(2), 1)
 	if f, started, _ := m.pull(now); len(f) != 0 || len(started) != 1 || started[0] != 1 {
 		t.Fatalf("before prebuffer: frames=%d started=%v, want 0 frames and speaker 1 started", len(f), started)
 	}
-	m.push(1, frame(3))
+	m.push(1, frame(3), 1)
 	for want := int16(1); want <= 3; want++ {
 		f, _, _ := m.pull(now)
-		if got := f[1][0]; got != want {
+		if got := f[1].pcm[0]; got != want {
 			t.Fatalf("frame order: got %d, want %d", got, want)
 		}
 	}
@@ -34,8 +34,8 @@ func TestMixerTwoSpeakersAndStop(t *testing.T) {
 	m := newMixer()
 	now := time.Now()
 	for range defaultPrebuffer {
-		m.push(1, frame(10))
-		m.push(2, frame(20))
+		m.push(1, frame(10), 1)
+		m.push(2, frame(20), 1)
 	}
 	f, started, _ := m.pull(now)
 	if len(f) != 2 || len(started) != 2 {
@@ -43,9 +43,9 @@ func TestMixerTwoSpeakersAndStop(t *testing.T) {
 	}
 	// The pushed slice must have been copied.
 	src := frame(5)
-	m.push(3, src)
+	m.push(3, src, 1)
 	src[0] = 99
-	if m.queues[3].frames[0][0] != 5 {
+	if m.queues[3].frames[0].pcm[0] != 5 {
 		t.Fatal("push must copy the frame")
 	}
 	_, _, stopped := m.pull(now.Add(speakingHold + time.Millisecond))
@@ -95,18 +95,18 @@ func TestMixerSplitsLargePackets(t *testing.T) {
 	for i := range pkt {
 		pkt[i] = int16(i)
 	}
-	m.push(1, pkt)
-	m.push(1, pkt)
+	m.push(1, pkt, 1)
+	m.push(1, pkt, 1)
 	var got []int16
 	for i := range 4 {
 		f, _, _ := m.pull(now)
-		if f[1] == nil {
+		if f[1].pcm == nil {
 			t.Fatalf("pull %d: no frame", i)
 		}
-		if len(f[1]) != 480 {
-			t.Fatalf("chunk len = %d, want 480", len(f[1]))
+		if len(f[1].pcm) != 480 {
+			t.Fatalf("chunk len = %d, want 480", len(f[1].pcm))
 		}
-		got = append(got, f[1]...)
+		got = append(got, f[1].pcm...)
 	}
 	for i := range 1920 {
 		if got[i] != int16(i%960) {
@@ -120,12 +120,12 @@ func TestMixerConfigurablePrebuffer(t *testing.T) {
 	m.setPrebuffer(6)
 	now := time.Now()
 	for range 5 {
-		m.push(1, make([]int16, mixChunk))
+		m.push(1, make([]int16, mixChunk), 1)
 	}
 	if f, _, _ := m.pull(now); len(f) != 0 {
 		t.Fatal("playback started below the 6-frame jitter buffer")
 	}
-	m.push(1, make([]int16, mixChunk))
+	m.push(1, make([]int16, mixChunk), 1)
 	if f, _, _ := m.pull(now); len(f) != 1 {
 		t.Fatal("playback did not start once the jitter buffer was full")
 	}

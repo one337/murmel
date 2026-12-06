@@ -3,10 +3,11 @@
 //
 //   - Capture: malgo device → energy VAD → gumble AudioOutgoing channel
 //     (gumble encodes Opus and routes via UDP/TCP)
-//   - Playback: gumble AudioListener (decoded PCM) → per-user gain → malgo
-//     device Write
+//   - Playback: gumble AudioListener (decoded PCM) → per-packet volume
+//     (listening in) → per-user gain → malgo device Write
 //   - Bus: emits VoiceActivity for self; subscribes to UserVolumeChanged for
-//     per-user gain; reads LatencyStats from UDP ping stats
+//     per-user gain and ListenVolumesChanged for the volume of channels one
+//     listens to; reads LatencyStats from UDP ping stats
 //
 // No GTK imports: layer boundary preserved.
 package engine
@@ -144,6 +145,9 @@ type Engine struct {
 
 	gainMu sync.RWMutex
 	gains  map[uint32]float64 // per-user local volume (1.0 = 100%)
+	// listenGains is the volume of voice heard only through listening in,
+	// by speaking session (servers before Mumble 1.5).
+	listenGains map[uint32]float64
 
 	mix *mixer
 }
@@ -228,6 +232,15 @@ func (e *Engine) Start(ctx context.Context) {
 	bus.SubscribeCtx(ctx, e.b, func(ev bus.UserVolumeChanged) {
 		e.gainMu.Lock()
 		e.gains[ev.Session] = ev.Volume
+		e.gainMu.Unlock()
+	})
+	bus.SubscribeCtx(ctx, e.b, func(ev bus.ListenVolumesChanged) {
+		gains := make(map[uint32]float64, len(ev.Volumes))
+		for s, v := range ev.Volumes {
+			gains[s] = v
+		}
+		e.gainMu.Lock()
+		e.listenGains = gains
 		e.gainMu.Unlock()
 	})
 }
@@ -592,8 +605,33 @@ func (e *Engine) drainStream(ev *gumble.AudioStreamEvent) {
 		if len(pkt.AudioBuffer) == 0 {
 			continue
 		}
-		e.mix.push(session, pkt.AudioBuffer)
+		e.gainMu.RLock()
+		listen, ok := e.listenGains[session]
+		e.gainMu.RUnlock()
+		if !ok {
+			listen = 1
+		}
+		e.mix.push(session, pkt.AudioBuffer, packetVolume(pkt, listen))
 	}
+}
+
+// contextListen is the context of voice that reaches the client only
+// because it listens to the speaker's channel (MumbleProtocol.h
+// AudioContext::LISTEN).
+const contextListen = 3
+
+// packetVolume is the volume factor of one received packet before the
+// per-user gain, as the official client applies it (AudioOutput.cpp,
+// mix): the factor the server sent along (servers since Mumble 1.5 send
+// the volume of a channel one listens to; 1 otherwise), and for voice in
+// the listen context listen, the volume one set for that channel, which
+// is not 1 only with servers before 1.5.
+func packetVolume(pkt *gumble.AudioPacket, listen float64) float64 {
+	v := float64(pkt.VolumeAdjustment)
+	if pkt.Target != nil && pkt.Target.ID == contextListen {
+		v *= listen
+	}
+	return v
 }
 
 // mixLoop runs the playback clock: every 10 ms it takes at most one frame
@@ -641,21 +679,9 @@ func (e *Engine) mixLoop(ctx context.Context) {
 				watch, lastDev = stallWatch{}, dev
 			}
 			if len(frames) > 0 {
-				clear(acc)
-				for session, f := range frames {
-					e.gainMu.RLock()
-					gain, ok := e.gains[session]
-					e.gainMu.RUnlock()
-					if !ok {
-						gain = 1
-					}
-					for i := 0; i < len(f) && i < len(acc); i++ {
-						acc[i] += int32(float64(f[i]) * gain)
-					}
-				}
-				for i, v := range acc {
-					out[i] = int16(max(-32768, min(32767, v)))
-				}
+				e.gainMu.RLock()
+				mixFrames(acc, out, frames, e.gains)
+				e.gainMu.RUnlock()
 				if err := dev.Write(out); err != nil {
 					slog.Debug("voice engine: playback write error", "err", err)
 				}
@@ -674,6 +700,31 @@ func (e *Engine) mixLoop(ctx context.Context) {
 				go e.escalatePlayback()
 			}
 		}
+	}
+}
+
+// maxScaled bounds one scaled sample far beyond 16 bits, so a sum over
+// many speakers cannot overflow even with absurd volume factors.
+const maxScaled = 1 << 22
+
+// mixFrames sums one frame per speaker into out: each sample times its
+// packet's volume times the speaker's gain (1 for a speaker without one),
+// clipped to 16 bits only after the sum. acc is scratch space of out's
+// length.
+func mixFrames(acc []int32, out []int16, frames map[uint32]mixFrame, gains map[uint32]float64) {
+	clear(acc)
+	for session, f := range frames {
+		gain, ok := gains[session]
+		if !ok {
+			gain = 1
+		}
+		gain *= f.volume
+		for i := 0; i < len(f.pcm) && i < len(acc); i++ {
+			acc[i] += int32(max(-maxScaled, min(maxScaled, float64(f.pcm[i])*gain)))
+		}
+	}
+	for i, v := range acc {
+		out[i] = int16(max(-32768, min(32767, v)))
 	}
 }
 

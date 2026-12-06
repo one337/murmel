@@ -36,8 +36,15 @@ type mixer struct {
 	prebuffer int
 }
 
+// mixFrame is one 10 ms chunk of a speaker with the volume factor of the
+// packet it came from.
+type mixFrame struct {
+	pcm    []int16
+	volume float64
+}
+
 type speakerQueue struct {
-	frames   [][]int16
+	frames   []mixFrame
 	playing  bool // prebuffer satisfied
 	speaking bool // indicator state
 	last     time.Time
@@ -56,7 +63,9 @@ func (m *mixer) setPrebuffer(chunks int) {
 	m.prebuffer = max(1, min(mixQueueFrames/2, chunks))
 }
 
-func (m *mixer) push(session uint32, pcm []int16) {
+// push queues the samples of one packet of session, played at volume
+// (1 = unchanged).
+func (m *mixer) push(session uint32, pcm []int16, volume float64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	q := m.queues[session]
@@ -71,7 +80,7 @@ func (m *mixer) push(session uint32, pcm []int16) {
 		if len(q.frames) >= mixQueueFrames {
 			q.frames = q.frames[1:]
 		}
-		q.frames = append(q.frames, chunk)
+		q.frames = append(q.frames, mixFrame{pcm: chunk, volume: volume})
 	}
 	q.packets++
 	q.last = time.Now()
@@ -79,7 +88,7 @@ func (m *mixer) push(session uint32, pcm []int16) {
 
 // pull takes the next frame of every playing speaker and reports speaking
 // indicator transitions.
-func (m *mixer) pull(now time.Time) (frames map[uint32][]int16, started []uint32, stopped []speakerStop) {
+func (m *mixer) pull(now time.Time) (frames map[uint32]mixFrame, started []uint32, stopped []speakerStop) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for session, q := range m.queues {
@@ -89,7 +98,7 @@ func (m *mixer) pull(now time.Time) (frames map[uint32][]int16, started []uint32
 		if q.playing {
 			if len(q.frames) > 0 {
 				if frames == nil {
-					frames = map[uint32][]int16{}
+					frames = map[uint32]mixFrame{}
 				}
 				frames[session] = q.frames[0]
 				q.frames = q.frames[1:]
