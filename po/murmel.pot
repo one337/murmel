@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 12:07+0100\n"
+"POT-Creation-Date: 2026-12-05 13:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -885,6 +885,10 @@ msgid "Send message…"
 msgstr ""
 
 #: internal/ui/channeltree/rows.go
+msgid "Volume for me"
+msgstr ""
+
+#: internal/ui/channeltree/rows.go
 msgid "Mute for me"
 msgstr ""
 
@@ -918,10 +922,6 @@ msgstr ""
 msgid "View stats"
 msgstr ""
 
-#: internal/ui/channeltree/rows.go
-msgid "Volume for me"
-msgstr ""
-
 #. TRANSLATORS: Name of the channel list for screen readers.
 #: internal/ui/channeltree/tree.go internal/ui/window.go
 msgid "Channels"
@@ -930,6 +930,11 @@ msgstr ""
 #: internal/ui/channeltree/tree.go internal/ui/startpage.go
 #: internal/ui/statusbar.go internal/ui/window.go
 msgid "Not connected"
+msgstr ""
+
+#. TRANSLATORS: Menu entry below a volume slider: sets it back to 100 %.
+#: internal/ui/channeltree/volume.go
+msgid "Reset Volume"
 msgstr ""
 
 #: internal/ui/chat/channelinfo.go

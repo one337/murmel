@@ -890,14 +890,11 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 			a.SetLocalAudio(state)
 		})
 		group.AddAction(mute)
-		volume = localVolumeSlider(state.volume, func(v float64) {
+		local := gio.NewMenu()
+		volume = addVolumeControl(local, group, "local-volume", i18n.Tr("Volume for me"), 0, state.volume, func(v float64) {
 			state.volume = v
 			a.SetLocalAudio(state)
 		})
-		local := gio.NewMenu()
-		slider := gio.NewMenuItem("", "")
-		slider.SetAttributeValue("custom", glib.NewVariantString("local-volume"))
-		local.AppendItem(slider)
 		local.Append(i18n.Tr("Mute for me"), "ctx.local-mute")
 		menu.AppendSection("", local)
 	}
@@ -924,72 +921,6 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 		pm.AddChild(volume, "local-volume")
 	}
 	return pm, refresh
-}
-
-// localVolumeSlider is the "Volume for me" slider of the user menu,
-// 0–200 % with a mark at 100 %; set gets the new volume (0..2).
-func localVolumeSlider(volume float64, set func(float64)) gtk.Widgetter {
-	box := gtk.NewBox(gtk.OrientationVertical, 2)
-	box.AddCSSClass("local-volume")
-	title := gtk.NewLabel(i18n.Tr("Volume for me"))
-	title.SetXAlign(0)
-	title.AddCSSClass("caption-heading")
-	scale := gtk.NewScaleWithRange(gtk.OrientationHorizontal, 0, 200, 5)
-	scale.SetValue(volume * 100)
-	scale.AddMark(100, gtk.PosBottom, "")
-	scale.SetDrawValue(true)
-	scale.SetValuePos(gtk.PosRight)
-	scale.SetFormatValueFunc(func(_ *gtk.Scale, v float64) string { return volumeText(v) })
-	scale.SetSizeRequest(200, -1)
-	self := weakref.New(scale)
-	scale.ConnectValueChanged(func() {
-		self.Do(func(scale *gtk.Scale) {
-			scale.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyValueText},
-				[]coreglib.Value{*coreglib.NewValue(volumeText(scale.Value()))})
-			set(scale.Value() / 100)
-		})
-	})
-	// Up and Down go to the menu entry above or below, as everywhere else
-	// in the menu; Left and Right (Page Up/Down, Home, End) set the value.
-	keys := gtk.NewEventControllerKey()
-	keys.SetPropagationPhase(gtk.PhaseCapture)
-	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
-		handled := false
-		self.Do(func(scale *gtk.Scale) { handled = sliderKey(scale, keyval, state) })
-		return handled
-	})
-	scale.AddController(keys)
-	// Screen readers name the slider by its title and read its value as it
-	// is shown.
-	scale.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel, gtk.AccessiblePropertyValueText},
-		[]coreglib.Value{*coreglib.NewValue(title.Text()), *coreglib.NewValue(volumeText(scale.Value()))})
-	box.Append(title)
-	box.Append(scale)
-	return box
-}
-
-// volumeText is the slider's value (0..200) as it is shown.
-func volumeText(v float64) string { return fmt.Sprintf("%d %%", int(v+0.5)) }
-
-// sliderKey moves the focus from the volume slider to the menu entry
-// above or below it on Up or Down.
-func sliderKey(scale *gtk.Scale, keyval uint, state gdk.ModifierType) bool {
-	if state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask|gdk.SuperMask) != 0 {
-		return false
-	}
-	var dir gtk.DirectionType
-	switch keyval {
-	case gdk.KEY_Up, gdk.KEY_KP_Up:
-		dir = gtk.DirUp
-	case gdk.KEY_Down, gdk.KEY_KP_Down:
-		dir = gtk.DirDown
-	default:
-		return false
-	}
-	if p := scale.Ancestor(gtk.GTypePopover); p != nil {
-		gtk.BaseWidget(p).ChildFocus(dir)
-	}
-	return true
 }
 
 // popupAt shows menu pointing at the area at of row.
