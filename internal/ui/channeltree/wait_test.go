@@ -52,18 +52,41 @@ func leaveAndSettle(b *bus.Bus, sessions ...uint32) {
 	time.Sleep(4 * rebuildInterval)
 }
 
-// openUserMenu opens the context menu of session and returns it.
+// openUserMenu opens the context menu of session and returns it: the open
+// menu, not an earlier, closed one that may still hang below the row.
 func openUserMenu(t *testing.T, tree *Tree, session uint32) *gtk.PopoverMenu {
 	t.Helper()
 	var pop *gtk.PopoverMenu
 	onMain(func() {
 		tree.showUserMenu(session, 5, 5)
-		pop, _ = find[*gtk.PopoverMenu](tree.userRows[session].root)
+		if m := tree.menu; m != nil && m.row == (rowID{user: true, id: session}) {
+			pop = m.popover
+		}
 	})
 	if pop == nil {
 		t.Fatalf("no context menu for user %d", session)
 	}
 	return pop
+}
+
+// Opened again after its menu was closed, openUserMenu returns the new,
+// open menu.
+func TestGTKOpenUserMenuReturnsTheOpenMenu(t *testing.T) {
+	needGTK(t)
+	tree, _, _, _ := focusTree(t, 5, 40)
+	first := openUserMenu(t, tree, 20)
+	onMain(func() { first.Popdown() })
+	waitFor(t, "the first menu to close", func() bool { return tree.menu == nil })
+	second := openUserMenu(t, tree, 20)
+	onMain(func() {
+		if second == first {
+			t.Error("openUserMenu returned the closed menu")
+		}
+		if tree.menu == nil || tree.menu.popover != second {
+			t.Error("openUserMenu did not return the open menu")
+		}
+		second.Popdown()
+	})
 }
 
 // While the mouse button is down on a drag handle, a user leaving does not
