@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 10:59+0100\n"
+"POT-Creation-Date: 2026-12-06 15:43+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -712,6 +712,14 @@ msgid "recording"
 msgstr "nimmt auf"
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a user's name: one muted them for oneself and also set
+#. their volume; %d is the volume in percent.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "muted for you, volume %d%%"
+msgstr "für dich stummgeschaltet, Lautstärke %d %%"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name.
 #: internal/ui/channeltree/announce.go
 msgid "muted for you"
@@ -721,7 +729,7 @@ msgstr "für dich stummgeschaltet"
 #. after a user's name.
 #: internal/ui/channeltree/announce.go
 #, go-format
-msgid "volume for you: %d %%"
+msgid "volume for you: %d%%"
 msgstr "Lautstärke für dich: %d %%"
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
@@ -808,12 +816,13 @@ msgstr "für dich nicht mehr stummgeschaltet"
 msgid "you are no longer in this channel"
 msgstr "du bist nicht mehr in diesem Kanal"
 
-#. TRANSLATORS: Tooltip of the volume icon on one's own row in a
-#. channel one listens to; %d is the volume in percent.
+#. TRANSLATORS: Tooltip and screen reader description of one's own
+#. row in a channel one listens to without being in it, with the
+#. volume set for that channel; %d is the volume in percent.
 #: internal/ui/channeltree/listener.go
 #, go-format
-msgid "Listening volume: %d %%"
-msgstr "Lautstärke beim Mithören: %d %%"
+msgid "You are listening in on this channel, volume %d%%"
+msgstr "Du hörst in diesem Kanal mit, Lautstärke %d %%"
 
 #. TRANSLATORS: Tooltip and screen reader description of one's own
 #. row in a channel one listens to without being in it.
@@ -827,14 +836,6 @@ msgstr "Du hörst in diesem Kanal mit"
 #, go-format
 msgid "%s is listening in on this channel"
 msgstr "%s hört in diesem Kanal mit"
-
-#. TRANSLATORS: Part of a comma-separated list that screen readers
-#. read on one's own row in a channel one listens to; %d is the
-#. volume in percent.
-#: internal/ui/channeltree/listener.go
-#, go-format
-msgid "listening volume: %d %%"
-msgstr "Lautstärke beim Mithören: %d %%"
 
 #. TRANSLATORS: Title of the volume slider in the menu of one's own row
 #. in a channel one listens to.
@@ -871,13 +872,21 @@ msgstr "In einen anderen Kanal ziehen"
 msgid "Double-click to join"
 msgstr "Doppelklicken zum Betreten"
 
+#. TRANSLATORS: Tooltip of the icon on a user's row when one muted
+#. them for oneself and also set their volume; %d is the volume in
+#. percent.
+#: internal/ui/channeltree/rows.go
+#, go-format
+msgid "Muted for you, volume %d%%"
+msgstr "Für dich stummgeschaltet, Lautstärke %d %%"
+
 #: internal/ui/channeltree/rows.go
 msgid "Muted for you"
 msgstr "Für dich stummgeschaltet"
 
 #: internal/ui/channeltree/rows.go
 #, go-format
-msgid "Volume for you: %d %%"
+msgid "Volume for you: %d%%"
 msgstr "Lautstärke für dich: %d %%"
 
 #. TRANSLATORS: Context menu entry: move yourself into this channel.
@@ -3214,6 +3223,30 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#, go-format
+#~ msgid "volume %d %%"
+#~ msgstr "Lautstärke %d %%"
+
+#, go-format
+#~ msgid "volume for you: %d %%"
+#~ msgstr "Lautstärke für dich: %d %%"
+
+#, go-format
+#~ msgid "Muted for you, volume %d %%"
+#~ msgstr "Für dich stummgeschaltet, Lautstärke %d %%"
+
+#, go-format
+#~ msgid "Volume for you: %d %%"
+#~ msgstr "Lautstärke für dich: %d %%"
+
+#, go-format
+#~ msgid "Listening volume: %d %%"
+#~ msgstr "Lautstärke beim Mithören: %d %%"
+
+#, go-format
+#~ msgid "listening volume: %d %%"
+#~ msgstr "Lautstärke beim Mithören: %d %%"
 
 #~ msgid ""
 #~ "Users need this password to enter the channel. Leave it empty for an open "

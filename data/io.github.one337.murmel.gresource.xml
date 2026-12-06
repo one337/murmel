@@ -6,9 +6,11 @@
   <!-- Symbolic icons Murmel ships itself (looked up by name like theme
        icons). -->
   <gresource prefix="/io/github/one337/murmel/icons/scalable/actions">
-    <file alias="user-volume-symbolic.svg">icons/symbolic/user-volume-symbolic.svg</file>
-    <file alias="user-local-muted-symbolic.svg">icons/symbolic/user-local-muted-symbolic.svg</file>
+    <file alias="murmel-person-symbolic.svg">icons/symbolic/murmel-person-symbolic.svg</file>
+    <file alias="murmel-wrench-symbolic.svg">icons/symbolic/murmel-wrench-symbolic.svg</file>
+    <file alias="murmel-cross-symbolic.svg">icons/symbolic/murmel-cross-symbolic.svg</file>
     <file alias="listen-symbolic.svg">icons/symbolic/listen-symbolic.svg</file>
+    <file alias="murmel-listen-adjusted-symbolic.svg">icons/symbolic/murmel-listen-adjusted-symbolic.svg</file>
   </gresource>
   <gresource prefix="/io/github/one337/murmel">
     <file>style.css</file>

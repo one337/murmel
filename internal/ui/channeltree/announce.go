@@ -143,12 +143,18 @@ func userParts(u bus.UserInfo, a localAudio) []part {
 	if u.Recording {
 		parts = append(parts, part{keyRecording, stateRecording.text()})
 	}
+	adjusted := !isDefaultVolume(a.volume)
 	switch {
+	case a.muted && adjusted:
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after a user's name: one muted them for oneself and also set
+		// their volume; %d is the volume in percent.
+		parts = append(parts, part{keyLocalMuted, fmt.Sprintf(i18n.Tr("muted for you, volume %d%%"), percent(a.volume))})
 	case a.muted:
 		// TRANSLATORS: Part of a comma-separated list that screen readers
 		// read after a user's name.
 		parts = append(parts, part{keyLocalMuted, i18n.Tr("muted for you")})
-	case percent(a.volume) != 100:
+	case adjusted:
 		parts = append(parts, part{keyLocalVolume, localVolumeText(percent(a.volume))})
 	}
 	return parts
@@ -157,7 +163,7 @@ func userParts(u bus.UserInfo, a localAudio) []part {
 func localVolumeText(percent int) string {
 	// TRANSLATORS: Part of a comma-separated list that screen readers read
 	// after a user's name.
-	return fmt.Sprintf(i18n.Tr("volume for you: %d %%"), percent)
+	return fmt.Sprintf(i18n.Tr("volume for you: %d%%"), percent)
 }
 
 // userDescription is a user row's description: the user's state, then
@@ -215,7 +221,8 @@ func unreadText(n int) string {
 // changeText says what changed from old to now in one line: first the
 // states that ended, then the ones that began or changed. Being deafened
 // includes being muted the same way: going from muted to deafened is told
-// as being deafened, back as no longer being deafened.
+// as being deafened, back as no longer being deafened. Muting a user one
+// set a volume for is told as being muted with that volume.
 func changeText(old, now []part) string {
 	has := func(parts []part, key string) (part, bool) {
 		for _, p := range parts {
@@ -227,6 +234,9 @@ func changeText(old, now []part) string {
 	}
 	// implied names, for a state, the state that includes it.
 	implied := map[string]string{keySelfMuted: keySelfDeafened, keyServerMuted: keyServerDeafened}
+	// absorbed names, for a state, the state that tells it when both are
+	// set: a volume set for a user one also muted is told with the mute.
+	absorbed := map[string]string{keyLocalVolume: keyLocalMuted}
 	var texts []string
 	for _, p := range old {
 		if _, ok := has(now, p.key); ok {
@@ -235,6 +245,11 @@ func changeText(old, now []part) string {
 		if k, ok := implied[p.key]; ok {
 			if _, ok := has(now, k); ok {
 				continue // muted, now deafened: told below
+			}
+		}
+		if k, ok := absorbed[p.key]; ok {
+			if _, ok := has(now, k); ok {
+				continue // a volume, now muted with it: told below
 			}
 		}
 		if t := endedText(p.key); t != "" {

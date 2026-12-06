@@ -106,10 +106,12 @@ func TestGTKListenerMenuSetsTheVolume(t *testing.T) {
 	})
 }
 
-// One's own listener row shows a listening volume other than 100 % with an
-// icon, a tooltip and in its description; the menu opens at it, also when
-// it lies below the slider's range. Other listeners' rows show nothing.
-// Back at 100 % the icon goes and the row no longer tells the volume.
+// One's own listener row shows a listening volume other than 100 % with the
+// wrench on the ear (the ear without its outer wave), in its tooltip and in
+// its description; the menu opens at it, also when it lies below the
+// slider's range. Other listeners' rows show only the ear. Back at 100 %
+// the wrench goes, the ear is whole again and the row no longer tells the
+// volume.
 func TestGTKListenerRowShowsTheVolume(t *testing.T) {
 	needGTK(t)
 	tree, b, _ := listenerTree(t)
@@ -117,20 +119,23 @@ func TestGTKListenerRowShowsTheVolume(t *testing.T) {
 	bob := func() *listenerRowWidgets { return tree.listenerRows[listenerKey{2, 1}] }
 
 	b.Emit(bus.ListeningVolumesChanged{Volumes: map[uint32]float64{2: 0.5, 1: 0.5}})
-	waitFor(t, "the volume to show", func() bool { return me().volume.Visible() })
+	waitFor(t, "the volume to show", func() bool { return me().ear.emblem.Visible() })
+	waitFor(t, "the ear to be laid out", func() bool { return gtk.BaseWidget(me().ear.emblem).Width() > 0 })
 	onMain(func() {
 		r := me()
-		if got := listenerIcons(r); !slices.Equal(got, []string{"user-volume-symbolic", "listen-symbolic"}) {
-			t.Errorf("own row shows %v, want the volume icon and the ear", got)
+		if got := listenerIcons(r); !slices.Equal(got, []string{"murmel-listen-adjusted-symbolic", "murmel-wrench-symbolic"}) {
+			t.Errorf("own row shows %v, want the ear with the wrench", got)
 		}
-		if r.volume.TooltipText() != "Listening volume: 50 %" {
-			t.Errorf("tooltip %q", r.volume.TooltipText())
-		}
-		if want := "You are listening in on this channel, listening volume: 50 %"; r.text.desc != want {
-			t.Errorf("description %q, want %q", r.text.desc, want)
+		checkUnit(t, r.ear, r.root)
+		want := "You are listening in on this channel, volume 50%"
+		if r.tip.text != want || r.text.desc != want {
+			t.Errorf("tooltip %q, description %q, want %q", r.tip.text, r.text.desc, want)
 		}
 		if got := listenerIcons(bob()); !slices.Equal(got, []string{"listen-symbolic"}) {
 			t.Errorf("bob's row shows %v, want only the ear", got)
+		}
+		if want := "bob is listening in on this channel"; bob().tip.text != want {
+			t.Errorf("bob's tooltip %q, want %q", bob().tip.text, want)
 		}
 	})
 	pop := openOwnListenerMenu(t, tree)
@@ -156,14 +161,18 @@ func TestGTKListenerRowShowsTheVolume(t *testing.T) {
 	waitFor(t, "the menu to close", func() bool { return tree.menu == nil })
 
 	b.Emit(bus.ListeningVolumesChanged{})
-	waitFor(t, "the volume to go", func() bool { return !me().volume.Visible() })
+	waitFor(t, "the volume to go", func() bool { return !me().ear.emblem.Visible() })
 	// The row has the focus: its description stays until the focus
 	// leaves, the change is told (announced) instead.
 	onMain(func() {
-		for _, p := range me().text.told {
-			if p.key == keyListenVolume {
-				t.Errorf("the row still tells %q", p.text)
-			}
+		if got := listenerIcons(me()); !slices.Equal(got, []string{"listen-symbolic"}) {
+			t.Errorf("own row at 100 %% shows %v, want only the ear", got)
+		}
+		if want := "You are listening in on this channel"; me().tip.text != want {
+			t.Errorf("tooltip at 100 %% %q, want %q", me().tip.text, want)
+		}
+		if told := describe(me().text.told, 0); told != "You are listening in on this channel" {
+			t.Errorf("the row tells %q, want it without the volume", told)
 		}
 	})
 }

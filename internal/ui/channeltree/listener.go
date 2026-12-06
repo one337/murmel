@@ -13,16 +13,17 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 )
 
-// iconListening marks a listener's row (shipped in the GResource, see
+// iconListening marks a listener's row, iconListeningAdjusted one's own
+// row with a volume set for the channel: the ear without its outer sound
+// wave, room for the wrench (both shipped in the GResource, see
 // data/icons/symbolic).
-const iconListening = "listen-symbolic"
-
-// keyListening names the listener part of a listener row's description,
-// keyListenVolume the part with one's listening volume.
 const (
-	keyListening    = "listening"
-	keyListenVolume = "listen-volume"
+	iconListening         = "listen-symbolic"
+	iconListeningAdjusted = "murmel-listen-adjusted-symbolic"
 )
+
+// keyListening names the listener part of a listener row's description.
+const keyListening = "listening"
 
 // listenerKey names a listener row: the user and the channel listened to.
 type listenerKey struct {
@@ -37,8 +38,10 @@ type listenerRowWidgets struct {
 	avatar    *adw.Avatar
 	name      *gtk.Label
 	recording *gtk.Image
-	volume    *gtk.Image // the listening volume, on one's own row
-	tip       *hoverTip
+	// ear shows listening, with the wrench on one's own row while the
+	// channel's volume is not 100 %.
+	ear *emblemUnit
+	tip *hoverTip
 
 	self bool
 	user bus.UserInfo
@@ -64,19 +67,11 @@ func newListenerRow(m *treeModel, key listenerKey, menu func(x, y float64), open
 	r.name.SetHExpand(false)
 	r.name.SetEllipsize(pango.EllipsizeEnd)
 	r.recording = gtk.NewImageFromIconName(iconRecording)
-	r.volume = gtk.NewImageFromIconName(iconLocalVolume)
-	r.volume.AddCSSClass("local-audio")
-	r.volume.SetVisible(false)
 
 	// The ear sits where a user row shows being muted and deafened, in a
-	// unit of the same size.
-	earImage := presentationImage(iconListening)
-	earImage.SetHAlign(gtk.AlignStart)
-	earImage.SetVAlign(gtk.AlignStart)
-	ear := gtk.NewOverlay()
-	ear.SetChild(earImage)
-	ear.SetSizeRequest(stateUnitPx, stateUnitPx)
-	ear.SetVAlign(gtk.AlignCenter)
+	// unit of the same size; the row's description names it.
+	r.ear = newEmblemUnit(presentationImage(iconListening), emblemAdjusted)
+	r.ear.root.SetVisible(true)
 
 	box := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	// An invisible twin of the channel chevron: the avatar starts where
@@ -86,8 +81,7 @@ func newListenerRow(m *treeModel, key listenerKey, menu func(x, y float64), open
 	box.Append(r.name)
 	box.Append(expander())
 	box.Append(r.recording)
-	box.Append(r.volume)
-	box.Append(ear)
+	box.Append(r.ear.root)
 	r.box = box
 	content := rowContent(box)
 	r.tip = newHoverTip(content)
@@ -130,31 +124,43 @@ func (r *listenerRowWidgets) update(u bus.UserInfo) {
 	r.recording.SetVisible(u.Recording)
 	setTooltip(r.recording, iconTooltip(stateIf{u.Recording, stateRecording}))
 	r.user = u
-	r.tip.set(listeningText(u.Name, r.self))
-	r.text.apply(r.root, u.Name, listenerParts(u, r.self, r.listenVolume))
+	r.describe()
 }
 
-// setVolume shows the volume of the channel on one's own row: an icon
-// while it is not 100 %, with the value in its tooltip and in the row's
-// description.
+// setVolume shows the volume of the channel on one's own row: the ear
+// with the wrench while it is not 100 %, with the value in the row's
+// tooltip and description.
 func (r *listenerRowWidgets) setVolume(v float64) {
 	if !r.self {
 		return
 	}
 	r.listenVolume = v
-	changed := percent(v) != 100
-	r.volume.SetVisible(changed)
+	changed := !isDefaultVolume(v)
 	if changed {
-		// TRANSLATORS: Tooltip of the volume icon on one's own row in a
-		// channel one listens to; %d is the volume in percent.
-		r.volume.SetTooltipText(fmt.Sprintf(i18n.Tr("Listening volume: %d %%"), percent(v)))
+		r.ear.image.SetFromIconName(iconListeningAdjusted)
+	} else {
+		r.ear.image.SetFromIconName(iconListening)
 	}
-	r.text.apply(r.root, r.user.Name, listenerParts(r.user, r.self, v))
+	r.ear.emblem.SetVisible(changed)
+	r.describe()
 }
 
-// listeningText says that name (oneself if self) listens to the row's
-// channel.
-func listeningText(name string, self bool) string {
+// describe sets the row's tooltip and description: that the user
+// listens and, on one's own row, a volume other than 100 %.
+func (r *listenerRowWidgets) describe() {
+	r.tip.set(listeningText(r.user.Name, r.self, r.listenVolume))
+	r.text.apply(r.root, r.user.Name, listenerParts(r.user, r.self, r.listenVolume))
+}
+
+// listeningText says that name (oneself if self, then with a volume
+// other than 100 %) listens to the row's channel.
+func listeningText(name string, self bool, volume float64) string {
+	if self && !isDefaultVolume(volume) {
+		// TRANSLATORS: Tooltip and screen reader description of one's own
+		// row in a channel one listens to without being in it, with the
+		// volume set for that channel; %d is the volume in percent.
+		return fmt.Sprintf(i18n.Tr("You are listening in on this channel, volume %d%%"), percent(volume))
+	}
 	if self {
 		// TRANSLATORS: Tooltip and screen reader description of one's own
 		// row in a channel one listens to without being in it.
@@ -166,18 +172,12 @@ func listeningText(name string, self bool) string {
 }
 
 // listenerParts is a listener row's description for assistive
-// technologies: that the user listens, whether they record and, on one's
-// own row, a listening volume other than 100 %.
+// technologies: that the user listens (on one's own row with a listening
+// volume other than 100 %) and whether they record.
 func listenerParts(u bus.UserInfo, self bool, volume float64) []part {
-	parts := []part{{keyListening, listeningText(u.Name, self)}}
+	parts := []part{{keyListening, listeningText(u.Name, self, volume)}}
 	if u.Recording {
 		parts = append(parts, part{keyRecording, stateRecording.text()})
-	}
-	if self && percent(volume) != 100 {
-		// TRANSLATORS: Part of a comma-separated list that screen readers
-		// read on one's own row in a channel one listens to; %d is the
-		// volume in percent.
-		parts = append(parts, part{keyListenVolume, fmt.Sprintf(i18n.Tr("listening volume: %d %%"), percent(volume))})
 	}
 	return parts
 }

@@ -361,13 +361,10 @@ row.drop-target-maybe {
   box-shadow: 0 1px 4px alpha(black, 0.25);
 }
 
-/* Volume set for oneself, in the channel tree and the user menu. */
-.local-audio {
-  opacity: 0.7;
-}
-.local-audio.local-muted {
+/* Volume set for oneself, in the channel tree and the user menu: muted
+   for oneself in the error colour. */
+.local-muted {
   color: var(--error-color);
-  opacity: 1;
 }
 .local-volume {
   padding: 6px 12px 2px 12px;

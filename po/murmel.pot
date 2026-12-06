@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 10:59+0100\n"
+"POT-Creation-Date: 2026-12-06 15:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -691,6 +691,14 @@ msgid "recording"
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a user's name: one muted them for oneself and also set
+#. their volume; %d is the volume in percent.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "muted for you, volume %d%%"
+msgstr ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name.
 #: internal/ui/channeltree/announce.go
 msgid "muted for you"
@@ -700,7 +708,7 @@ msgstr ""
 #. after a user's name.
 #: internal/ui/channeltree/announce.go
 #, go-format
-msgid "volume for you: %d %%"
+msgid "volume for you: %d%%"
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
@@ -787,11 +795,12 @@ msgstr ""
 msgid "you are no longer in this channel"
 msgstr ""
 
-#. TRANSLATORS: Tooltip of the volume icon on one's own row in a
-#. channel one listens to; %d is the volume in percent.
+#. TRANSLATORS: Tooltip and screen reader description of one's own
+#. row in a channel one listens to without being in it, with the
+#. volume set for that channel; %d is the volume in percent.
 #: internal/ui/channeltree/listener.go
 #, go-format
-msgid "Listening volume: %d %%"
+msgid "You are listening in on this channel, volume %d%%"
 msgstr ""
 
 #. TRANSLATORS: Tooltip and screen reader description of one's own
@@ -805,14 +814,6 @@ msgstr ""
 #: internal/ui/channeltree/listener.go
 #, go-format
 msgid "%s is listening in on this channel"
-msgstr ""
-
-#. TRANSLATORS: Part of a comma-separated list that screen readers
-#. read on one's own row in a channel one listens to; %d is the
-#. volume in percent.
-#: internal/ui/channeltree/listener.go
-#, go-format
-msgid "listening volume: %d %%"
 msgstr ""
 
 #. TRANSLATORS: Title of the volume slider in the menu of one's own row
@@ -850,13 +851,21 @@ msgstr ""
 msgid "Double-click to join"
 msgstr ""
 
+#. TRANSLATORS: Tooltip of the icon on a user's row when one muted
+#. them for oneself and also set their volume; %d is the volume in
+#. percent.
+#: internal/ui/channeltree/rows.go
+#, go-format
+msgid "Muted for you, volume %d%%"
+msgstr ""
+
 #: internal/ui/channeltree/rows.go
 msgid "Muted for you"
 msgstr ""
 
 #: internal/ui/channeltree/rows.go
 #, go-format
-msgid "Volume for you: %d %%"
+msgid "Volume for you: %d%%"
 msgstr ""
 
 #. TRANSLATORS: Context menu entry: move yourself into this channel.

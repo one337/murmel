@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- A cross with round ends, solid like the wrench emblem: a state
+       one muted oneself. -->
+  <path d="M 0.73 3.27 A 1.8 1.8 0 0 1 3.27 0.73 L 8 5.45 L 12.73 0.73 A 1.8 1.8 0 0 1 15.27 3.27 L 10.55 8 L 15.27 12.73 A 1.8 1.8 0 0 1 12.73 15.27 L 8 10.55 L 3.27 15.27 A 1.8 1.8 0 0 1 0.73 12.73 L 5.45 8 Z"/>
+</svg>

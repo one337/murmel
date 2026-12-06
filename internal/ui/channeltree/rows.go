@@ -30,16 +30,18 @@ const (
 	// The emblem on a mute or deafen icon when the server keeps the user
 	// from speaking or hearing.
 	emblemServer = "changes-prevent-symbolic"
-	// A mute or deafen icon is a 20 px square: the 16 px icon in its upper
-	// left corner, the 9 px lock in its lower right one, so the lock covers
+	// A state icon is a 20 px square: the 16 px icon in its upper left
+	// corner, the 9 px emblem in its lower right one, so the emblem covers
 	// only the icon's outermost corner.
 	stateUnitPx     = 20
 	emblemSizePx    = 9
 	emblemOutlinePx = 1
-	// Volume set for oneself (shipped in the GResource, see
-	// data/icons/symbolic).
-	iconLocalVolume = "user-volume-symbolic"
-	iconLocalMuted  = "user-local-muted-symbolic"
+	// What one set for oneself: the person a volume or mute applies to,
+	// with a wrench for a changed volume and a cross for being muted (all
+	// three are shipped in the GResource, see data/icons/symbolic).
+	iconPerson       = "murmel-person-symbolic"
+	emblemAdjusted   = "murmel-wrench-symbolic"
+	emblemLocalMuted = "murmel-cross-symbolic"
 
 	avatarSizePx     = 32
 	indentPerDepthPx = 16
@@ -91,7 +93,7 @@ type userRowWidgets struct {
 	// the server is (one of) the reason(s).
 	mic, speaker *stateIcon
 	// localAudio shows a volume changed or muted for oneself.
-	localAudio *gtk.Image
+	localAudio *emblemUnit
 
 	user  bus.UserInfo
 	local localAudio
@@ -343,9 +345,7 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	r.icons[iconSpeaking] = speak
 
 	r.badge = newBadge()
-	r.localAudio = gtk.NewImageFromIconName(iconLocalMuted)
-	r.localAudio.AddCSSClass("local-audio")
-	r.localAudio.SetVisible(false)
+	r.localAudio = newEmblemUnit(gtk.NewImageFromIconName(iconPerson), "")
 	box := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	// An invisible twin of the channel chevron: the avatar starts where
 	// the channel's name does. The drag handle lies on top of it.
@@ -360,7 +360,7 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	box.Append(r.name)
 	box.Append(r.badge.Label)
 	box.Append(expander())
-	box.Append(r.localAudio)
+	box.Append(r.localAudio.root)
 	for _, k := range []string{iconSpeaking, iconPrioritySpeaker, iconRecording} {
 		box.Append(r.icons[k])
 	}
@@ -609,37 +609,47 @@ func speakerState(u bus.UserInfo) iconState {
 	}
 }
 
-// stateIcon is a user row's mute or deafen icon, named for assistive
-// technologies like its tooltip, with the lock at its lower right corner;
-// the lock has no name of its own.
-type stateIcon struct {
+// emblemUnit is a state icon in its 20 px square with an emblem at its
+// lower right corner; the emblem has no name of its own. Both start
+// hidden.
+type emblemUnit struct {
 	root   *gtk.Overlay
 	image  *gtk.Image
 	emblem *gtk.Image
-	state  iconState
+}
+
+func newEmblemUnit(image *gtk.Image, emblem string) *emblemUnit {
+	u := &emblemUnit{image: image, emblem: presentationImage(emblem)}
+	u.root = gtk.NewOverlay()
+	u.root.SetChild(u.image)
+	u.root.SetSizeRequest(stateUnitPx, stateUnitPx)
+	u.root.SetVAlign(gtk.AlignCenter)
+	u.image.SetHAlign(gtk.AlignStart)
+	u.image.SetVAlign(gtk.AlignStart)
+	u.emblem.SetPixelSize(emblemSizePx)
+	u.emblem.SetHAlign(gtk.AlignEnd)
+	u.emblem.SetVAlign(gtk.AlignEnd)
+	// Room for the emblem's 1 px outline (style.css) inside the unit.
+	u.emblem.SetMarginEnd(emblemOutlinePx)
+	u.emblem.SetMarginBottom(emblemOutlinePx)
+	// Hovering the emblem shows the icon's tooltip.
+	u.emblem.SetCanTarget(false)
+	u.emblem.AddCSSClass("state-emblem")
+	u.emblem.SetVisible(false)
+	u.root.AddOverlay(u.emblem)
+	u.root.SetVisible(false)
+	return u
+}
+
+// stateIcon is a user row's mute or deafen icon, named for assistive
+// technologies like its tooltip, with the lock at its lower right corner.
+type stateIcon struct {
+	*emblemUnit
+	state iconState
 }
 
 func newStateIcon(icon string) *stateIcon {
-	s := &stateIcon{image: gtk.NewImageFromIconName(icon), emblem: presentationImage(emblemServer)}
-	s.root = gtk.NewOverlay()
-	s.root.SetChild(s.image)
-	s.root.SetSizeRequest(stateUnitPx, stateUnitPx)
-	s.root.SetVAlign(gtk.AlignCenter)
-	s.image.SetHAlign(gtk.AlignStart)
-	s.image.SetVAlign(gtk.AlignStart)
-	s.emblem.SetPixelSize(emblemSizePx)
-	s.emblem.SetHAlign(gtk.AlignEnd)
-	s.emblem.SetVAlign(gtk.AlignEnd)
-	// Room for the lock's 1 px outline (style.css) inside the unit.
-	s.emblem.SetMarginEnd(emblemOutlinePx)
-	s.emblem.SetMarginBottom(emblemOutlinePx)
-	// Hovering the emblem shows the icon's tooltip.
-	s.emblem.SetCanTarget(false)
-	s.emblem.AddCSSClass("state-emblem")
-	s.emblem.SetVisible(false)
-	s.root.AddOverlay(s.emblem)
-	s.root.SetVisible(false)
-	return s
+	return &stateIcon{emblemUnit: newEmblemUnit(gtk.NewImageFromIconName(icon), emblemServer)}
 }
 
 // presentationImage is an icon that assistive technologies skip; the role
@@ -701,21 +711,36 @@ func (r *userRowWidgets) setUnread(n int) {
 	r.announce()
 }
 
-// setLocalAudio shows the volume set for oneself: nothing at 100 %, a
-// person with a speaker otherwise (the level in the tooltip), a crossed-out
-// person in the error colour when muted for oneself.
+// setLocalAudio shows what one set for oneself: nothing at 100 %, the
+// person with a wrench for another volume (the level in the tooltip), the
+// person with a cross in the error colour when muted for oneself, also
+// when a volume is set (the tooltip then tells both).
 func (r *userRowWidgets) setLocalAudio(a localAudio) {
-	r.localAudio.RemoveCSSClass("local-muted")
+	u := r.localAudio
+	volume, adjusted := percent(a.volume), !isDefaultVolume(a.volume)
+	u.image.RemoveCSSClass("local-muted")
+	u.emblem.RemoveCSSClass("local-muted")
 	switch {
+	case a.muted && adjusted:
+		// TRANSLATORS: Tooltip of the icon on a user's row when one muted
+		// them for oneself and also set their volume; %d is the volume in
+		// percent.
+		u.image.SetTooltipText(fmt.Sprintf(i18n.Tr("Muted for you, volume %d%%"), volume))
 	case a.muted:
-		r.localAudio.SetFromIconName(iconLocalMuted)
-		r.localAudio.AddCSSClass("local-muted")
-		r.localAudio.SetTooltipText(i18n.Tr("Muted for you"))
-	case a.volume != 1:
-		r.localAudio.SetFromIconName(iconLocalVolume)
-		r.localAudio.SetTooltipText(fmt.Sprintf(i18n.Tr("Volume for you: %d %%"), percent(a.volume)))
+		u.image.SetTooltipText(i18n.Tr("Muted for you"))
+	case adjusted:
+		u.image.SetTooltipText(fmt.Sprintf(i18n.Tr("Volume for you: %d%%"), volume))
 	}
-	r.localAudio.SetVisible(a.muted || a.volume != 1)
+	if a.muted {
+		u.emblem.SetFromIconName(emblemLocalMuted)
+		u.image.AddCSSClass("local-muted")
+		u.emblem.AddCSSClass("local-muted")
+	} else {
+		u.emblem.SetFromIconName(emblemAdjusted)
+	}
+	shown := a.muted || adjusted
+	u.root.SetVisible(shown)
+	u.emblem.SetVisible(shown)
 	r.local = a
 	r.announce()
 }

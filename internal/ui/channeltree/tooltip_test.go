@@ -197,38 +197,56 @@ func checkStateUnits(t *testing.T, r *userRowWidgets) {
 		return gtk.BaseWidget(r.speaker.root).Width() > 0 && gtk.BaseWidget(r.speaker.emblem).Width() > 0
 	})
 	onMain(func() {
-		type box struct{ x, y, w, h float32 }
-		at := func(w, target gtk.Widgetter) box {
-			b, ok := gtk.BaseWidget(w).ComputeBounds(target)
-			if !ok {
-				t.Fatalf("no bounds")
-			}
-			return box{b.X(), b.Y(), b.Width(), b.Height()}
-		}
 		for _, s := range []*stateIcon{r.mic, r.speaker} {
-			name := s.image.IconName()
-			if u := at(s.root, s.root); u.w != 20 || u.h != 20 {
-				t.Errorf("%s: unit %vx%v, want 20x20", name, u.w, u.h)
-			}
-			if i := at(s.image, s.root); i != (box{0, 0, 16, 16}) {
-				t.Errorf("%s: icon at %+v, want 16 px in the upper left corner", name, i)
-			}
-			// The 9 px lock and its 1 px outline fill the lower right
-			// corner; the lock reaches 6 px into the icon.
-			if e := at(s.emblem, s.root); e != (box{10, 10, 9, 9}) {
-				t.Errorf("%s: lock at %+v, want 9 px at 10,10 in the unit's lower right corner", name, e)
-			}
-			// In the middle of the row.
-			u, row := at(s.root, r.root), gtk.BaseWidget(r.root)
-			if mid := u.y + u.h/2 - float32(row.Height())/2; mid > 1 || mid < -1 {
-				t.Errorf("%s: unit %v px off the row's middle", name, mid)
-			}
-			if u.y < 0 || u.y+u.h > float32(row.Height()) {
-				t.Errorf("%s: unit at y %v..%v outside the row of %d px", name, u.y, u.y+u.h, row.Height())
-			}
+			checkUnit(t, s.emblemUnit, r.root)
 		}
-		if m, sp := at(r.mic.emblem, r.root), at(r.speaker.root, r.root); m.x+m.w >= sp.x {
+		if m, sp := bounds(t, r.mic.emblem, r.root), bounds(t, r.speaker.root, r.root); m.x+m.w >= sp.x {
 			t.Errorf("microphone's lock ends at %v, speaker starts at %v", m.x+m.w, sp.x)
 		}
 	})
+}
+
+type box struct{ x, y, w, h float32 }
+
+// bounds is where w lies in target.
+func bounds(t *testing.T, w, target gtk.Widgetter) box {
+	t.Helper()
+	b, ok := gtk.BaseWidget(w).ComputeBounds(target)
+	if !ok {
+		t.Fatalf("no bounds")
+	}
+	return box{b.X(), b.Y(), b.Width(), b.Height()}
+}
+
+// checkUnit checks the layout of a shown state icon with its emblem in
+// row: a 20 px square in the middle of the row, the 16 px icon in its
+// upper left corner, the nameless 9 px emblem in its lower right one.
+// Call it on the main loop.
+func checkUnit(t *testing.T, s *emblemUnit, row *gtk.ListBoxRow) {
+	t.Helper()
+	name := s.image.IconName() + " + " + s.emblem.IconName()
+	if u := bounds(t, s.root, s.root); u.w != 20 || u.h != 20 {
+		t.Errorf("%s: unit %vx%v, want 20x20", name, u.w, u.h)
+	}
+	if i := bounds(t, s.image, s.root); i != (box{0, 0, 16, 16}) {
+		t.Errorf("%s: icon at %+v, want 16 px in the upper left corner", name, i)
+	}
+	// The 9 px emblem and its 1 px outline fill the lower right corner;
+	// the emblem reaches 6 px into the icon.
+	if e := bounds(t, s.emblem, s.root); e != (box{10, 10, 9, 9}) {
+		t.Errorf("%s: emblem at %+v, want 9 px at 10,10 in the unit's lower right corner", name, e)
+	}
+	e := s.emblem
+	if e.AccessibleRole() != gtk.AccessibleRolePresentation || gtk.TestAccessibleHasProperty(e, gtk.AccessiblePropertyLabel) ||
+		e.CanTarget() || !e.HasCSSClass("state-emblem") {
+		t.Errorf("%s: the emblem is not a nameless, outlined emblem that leaves hovering to the icon", name)
+	}
+	// In the middle of the row.
+	u, r := bounds(t, s.root, row), gtk.BaseWidget(row)
+	if mid := u.y + u.h/2 - float32(r.Height())/2; mid > 1 || mid < -1 {
+		t.Errorf("%s: unit %v px off the row's middle", name, mid)
+	}
+	if u.y < 0 || u.y+u.h > float32(r.Height()) {
+		t.Errorf("%s: unit at y %v..%v outside the row of %d px", name, u.y, u.y+u.h, r.Height())
+	}
 }
