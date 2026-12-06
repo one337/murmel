@@ -153,7 +153,7 @@ func TestGTKListenerRowShowsTheVolume(t *testing.T) {
 	pop = openOwnListenerMenu(t, tree)
 	onMain(func() {
 		scale, _ := find[*gtk.Scale](pop)
-		if s := valueText(t, scale); scale.Value() != 5 || s != "3 %" {
+		if s := valueText(t, scale); scale.Value() != 5 || s != "3%" {
 			t.Errorf("a volume of 3 %% opens the slider at %v showing %q, want 5 and 3 %%", scale.Value(), s)
 		}
 		pop.Popdown()

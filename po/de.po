@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 18:31+0100\n"
+"POT-Creation-Date: 2026-12-06 20:58+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -991,6 +991,13 @@ msgstr "Nicht verbunden"
 #: internal/ui/channeltree/volume.go
 msgid "Reset Volume"
 msgstr "Lautstärke zurücksetzen"
+
+#. TRANSLATORS: a volume in percent, shown next to a volume slider and
+#. read out by screen readers; %d is the number.
+#: internal/ui/channeltree/volume.go
+#, go-format
+msgid "%d%%"
+msgstr "%d %%"
 
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"

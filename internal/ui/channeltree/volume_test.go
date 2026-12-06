@@ -1,10 +1,14 @@
 package channeltree
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/leonelquinteros/gotext"
 
 	"github.com/one337/murmel/internal/bus"
 )
@@ -75,21 +79,21 @@ func TestGTKVolumeSliderShowsVolumeAboveItsRange(t *testing.T) {
 		if scale.Value() != 200 {
 			t.Errorf("slider at %.0f, want its right end", scale.Value())
 		}
-		if s := valueText(t, scale); s != "316 %" {
-			t.Errorf("the slider shows %q, want 316 %%", s)
+		if s := valueText(t, scale); s != "316%" {
+			t.Errorf("the slider shows %q, want 316%%", s)
 		}
 		if len(got) != 0 {
 			t.Errorf("showing the slider set %v, want nothing", got)
 		}
 		scale.SetValue(150)
-		if s := valueText(t, scale); s != "150 %" {
-			t.Errorf("after moving the slider shows %q, want 150 %%", s)
+		if s := valueText(t, scale); s != "150%" {
+			t.Errorf("after moving the slider shows %q, want 150%%", s)
 		}
 		if len(got) != 1 || got[0] != 1.5 {
 			t.Errorf("moving the slider set %v, want [1.5]", got)
 		}
 		_, inRange := volumeSlider("Volume", 0, 0.7, func(float64, bool) {})
-		if s := valueText(t, inRange); s != "70 %" {
+		if s := valueText(t, inRange); s != "70%" {
 			t.Errorf("a volume of 70 %% shows %q", s)
 		}
 	})
@@ -123,4 +127,31 @@ func TestGTKUserMenuResetsVolume(t *testing.T) {
 		t.Errorf("the menu requested %+v, want 50 %% then 100 %% for user 20", got)
 	}
 	onMain(func() { pop.Popdown() })
+}
+
+// The value next to a volume slider, which screen readers read too, comes
+// from the translation: "50%" in English, "50 %" in German (po/de.po).
+func TestVolumeTextIsTranslated(t *testing.T) {
+	if _, err := exec.LookPath("msgfmt"); err != nil {
+		t.Skip("msgfmt not installed")
+	}
+	lib, lang, dom := gotext.GetLibrary(), gotext.GetLanguage(), gotext.GetDomain()
+	t.Cleanup(func() { gotext.Configure(lib, lang, dom) })
+
+	gotext.Configure("", "en", "murmel")
+	if got := volumeText(50); got != "50%" {
+		t.Errorf("English: %q, want 50%%", got)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "de", "LC_MESSAGES"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mo := filepath.Join(dir, "de", "LC_MESSAGES", "murmel.mo")
+	if out, err := exec.Command("msgfmt", "--check", "-o", mo, "../../../po/de.po").CombinedOutput(); err != nil {
+		t.Fatalf("msgfmt: %v\n%s", err, out)
+	}
+	gotext.Configure(dir, "de", "murmel")
+	if got := volumeText(49.6); got != "50 %" {
+		t.Errorf("German: %q, want 50 %%", got)
+	}
 }

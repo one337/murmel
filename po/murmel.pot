@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 18:31+0100\n"
+"POT-Creation-Date: 2026-12-06 20:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -969,6 +969,13 @@ msgstr ""
 #. TRANSLATORS: Menu entry below a volume slider: sets it back to 100 %.
 #: internal/ui/channeltree/volume.go
 msgid "Reset Volume"
+msgstr ""
+
+#. TRANSLATORS: a volume in percent, shown next to a volume slider and
+#. read out by screen readers; %d is the number.
+#: internal/ui/channeltree/volume.go
+#, go-format
+msgid "%d%%"
 msgstr ""
 
 #: internal/ui/chat/channelinfo.go

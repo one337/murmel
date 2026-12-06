@@ -104,8 +104,12 @@ func volumeSlider(title string, minPercent, volume float64, set func(v float64, 
 	return box, scale
 }
 
-// volumeText is a slider value (percent) as it is shown.
-func volumeText(v float64) string { return fmt.Sprintf("%d %%", int(v+0.5)) }
+// volumeText is a slider value (percent) as it is shown and read out.
+func volumeText(v float64) string {
+	// TRANSLATORS: a volume in percent, shown next to a volume slider and
+	// read out by screen readers; %d is the number.
+	return fmt.Sprintf(i18n.Tr("%d%%"), int(v+0.5))
+}
 
 // sliderKey moves the focus from the volume slider to the menu entry
 // above or below it on Up or Down.
