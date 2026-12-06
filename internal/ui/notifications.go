@@ -216,6 +216,12 @@ func (n *notifier) channelLabel(format string, id uint32) string {
 // (Flatpak-portal compatible — no libnotify) with the app icon and, for
 // PMs, a default action that focuses the window and opens the chat.
 func (n *notifier) sendViaGio(id, title, body, target string) {
+	// Notifications go out over the session bus: without a connection to
+	// it there is nobody to show them.
+	if n.app.DBusConnection() == nil {
+		slog.Debug("notification not sent: no session bus", "id", id)
+		return
+	}
 	slog.Debug("notification", "id", id, "title", title, "body", body)
 	notification := gio.NewNotification(title)
 	notification.SetBody(body)

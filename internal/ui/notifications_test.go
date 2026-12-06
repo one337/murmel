@@ -1,9 +1,17 @@
 package ui
 
 import (
+	"bufio"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
@@ -359,4 +367,128 @@ func TestPresenceQuietWhileFocused(t *testing.T) {
 	if len(*sent) != 0 {
 		t.Fatalf("notified while Murmel is in the foreground: %v", *sent)
 	}
+}
+
+// Without a session bus a notification is not sent: there is nobody to
+// show it, and GLib's fallback backend would report a critical error (a
+// crash under G_DEBUG=fatal-criticals).
+func TestGTKNoNotificationWithoutSessionBus(t *testing.T) {
+	needGTK(t)
+	if !strings.Contains(os.Getenv("G_DEBUG"), "fatal-criticals") {
+		t.Skip("needs G_DEBUG=fatal-criticals (tools/verify.sh sets it)")
+	}
+	app, _ := startApp(t)
+	onMain(func() {
+		if app.DBusConnection() != nil {
+			t.Fatal("the test has a session bus (run it with DBUS_SESSION_BUS_ADDRESS=disabled:, as tools/verify.sh does)")
+		}
+		app.notifier.sendViaGio("test", "Title", "Body", "")
+		app.notifier.sendViaGio("test-pm", "Title", "Body", "1")
+	})
+}
+
+// With a session bus, a notification goes out to the desktop's
+// notification service: here a stand-in for org.freedesktop.Notifications,
+// the service GIO sends to when no other one is on the bus. The test runs
+// again in a process of its own with a session bus of its own (a process
+// sets up its session bus once and keeps it).
+func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
+	needGTK(t)
+	if os.Getenv("MURMEL_TEST_OWN_SESSION_BUS") == "" {
+		addr := startSessionBus(t)
+		cmd := exec.Command(os.Args[0], "-test.run=^TestGTKNotificationIsSentWithSessionBus$", "-test.v", "-test.count=1") //nolint:gosec // runs this test program itself again
+		cmd.Env = append(os.Environ(), "MURMEL_TEST_OWN_SESSION_BUS=1", "DBUS_SESSION_BUS_ADDRESS="+addr)
+		out, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "--- PASS: TestGTKNotificationIsSentWithSessionBus") {
+			t.Fatalf("the test with its own session bus failed (%v):\n%s", err, out)
+		}
+		return
+	}
+
+	type sent struct{ summary, body string }
+	var got []sent
+	onMain(func() {
+		conn, err := gio.NewDBusConnectionForAddressSync(context.Background(), os.Getenv("DBUS_SESSION_BUS_ADDRESS"),
+			gio.DBusConnectionFlagsAuthenticationClient|gio.DBusConnectionFlagsMessageBusConnection, nil)
+		if err != nil {
+			t.Fatalf("stand-in service: %v", err)
+		}
+		node, err := gio.NewDBusNodeInfoForXML(`<node><interface name="org.freedesktop.Notifications">
+  <method name="Notify"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/>
+    <arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="as" direction="in"/>
+    <arg type="a{sv}" direction="in"/><arg type="i" direction="in"/><arg type="u" direction="out"/></method>
+</interface></node>`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = conn.RegisterObjectWithClosures2("/org/freedesktop/Notifications", node.LookupInterface("org.freedesktop.Notifications"),
+			func(_ *gio.DBusConnection, _, _, _, method string, params *glib.Variant, inv *gio.DBusMethodInvocation) {
+				if method == "Notify" {
+					got = append(got, sent{params.ChildValue(3).String(), params.ChildValue(4).String()})
+				}
+				inv.ReturnValue(glib.NewVariantTuple([]*glib.Variant{glib.NewVariantUint32(1)}))
+			}, func() {}, func() {}) // the interface has no properties
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.CallSync(context.Background(), "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+			"RequestName", glib.NewVariantTuple([]*glib.Variant{glib.NewVariantString("org.freedesktop.Notifications"), glib.NewVariantUint32(4)}),
+			nil, gio.DBusCallFlagsNone, 5000); err != nil {
+			t.Fatalf("stand-in service: %v", err)
+		}
+		t.Cleanup(func() { onMain(func() { _ = conn.CloseSync(context.Background()) }) })
+	})
+	app, _ := startApp(t)
+	onMain(func() {
+		if app.DBusConnection() == nil {
+			t.Fatal("no session bus")
+		}
+		app.notifier.sendViaGio("test", "Title", "Body", "")
+	})
+	waitMain(t, "the notification at the service", func() bool { return len(got) > 0 })
+	onMain(func() {
+		if got[0] != (sent{"Title", "Body"}) {
+			t.Errorf("the service got %+v, want Title and Body", got[0])
+		}
+	})
+}
+
+// startSessionBus starts a message bus of the test's own and returns its
+// address; it ends with the test.
+func startSessionBus(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("dbus-daemon"); err != nil {
+		t.Skip("dbus-daemon not installed")
+	}
+	dir, err := os.MkdirTemp("", "bus")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	conf := filepath.Join(dir, "session.conf")
+	if err := os.WriteFile(conf, []byte(`<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>session</type><listen>unix:dir=`+dir+`</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("dbus-daemon", "--config-file="+conf, "--nofork", "--print-address=1")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	addr, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil {
+		t.Fatalf("dbus-daemon: %v", err)
+	}
+	return strings.TrimSpace(addr)
 }
