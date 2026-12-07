@@ -806,7 +806,9 @@ from the menu of one's own listener row and shows the server's value.
 
 **What**: `PingVersion` ends with the error of a packet it cannot send,
 for the first ping and for every resend, instead of dropping it and
-waiting for the timeout.
+waiting for the timeout. The ping itself runs in `ping`, which takes the
+connection `PingVersion` opened, so tests can ping over a connection
+whose sends fail.
 
 **Why**: A ping in both formats sends two packets right after another;
 the error of a closed port arrives on the second one. Dropping it made
