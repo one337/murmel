@@ -418,6 +418,9 @@ func channelChanges(t gumble.ChannelChangeType) (c ChannelChanges) {
 	if t.Has(gumble.ChannelChangeMaxUsers) {
 		c |= ChannelChangeMaxUsers
 	}
+	if t.Has(gumble.ChannelChangeEnter) {
+		c |= ChannelChangeEnter
+	}
 	return c
 }
 
@@ -468,6 +471,7 @@ func copyChannel(c *gumble.Channel) ChannelInfo {
 		Position:           c.Position,
 		MaxUsers:           c.MaxUsers,
 		Temporary:          c.Temporary,
+		PasswordNeeded:     c.EnterRestricted && c.EnterKnown && !c.CanEnter,
 	}
 	if c.Parent != nil {
 		info.ParentID = c.Parent.ID

@@ -61,6 +61,25 @@ func TestListenMenuEntry(t *testing.T) {
 	}
 }
 
+// A channel the user may not enter for want of its password grants
+// nothing, Enter and Listen included; joining and listening in stay
+// offered there, and grey out once the password is given and the rights
+// are still missing.
+func TestMenuEntriesWherePasswordIsMissing(t *testing.T) {
+	m := listenModel(p(), true)
+	quiet := m.channels[3].info
+	quiet.PasswordNeeded = true
+	m.apply(bus.ChannelUpdated{Channel: quiet, Changed: bus.ChannelChangeEnter})
+	if st := channelMenuPerms(m, 3); st.listenEntry != listenStart || !st.listen || !st.join {
+		t.Errorf("password missing: entry %d enabled %v, join %v, want start, enabled, join enabled", st.listenEntry, st.listen, st.join)
+	}
+	quiet.PasswordNeeded = false
+	m.apply(bus.ChannelUpdated{Channel: quiet, Changed: bus.ChannelChangeEnter})
+	if st := channelMenuPerms(m, 3); st.listenEntry != listenStart || st.listen || st.join {
+		t.Errorf("password given, no Listen or Enter: entry %d enabled %v, join %v, want start, greyed, join greyed", st.listenEntry, st.listen, st.join)
+	}
+}
+
 // Before the own user is known, nothing is offered.
 func TestListenMenuEntryNeedsSelf(t *testing.T) {
 	m := newTreeModel()

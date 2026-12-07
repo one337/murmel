@@ -204,6 +204,32 @@ func TestBridgeChannelChange(t *testing.T) {
 	}
 }
 
+// A channel needs a password when its own rules restrict entering and the
+// server does not let the user in; a change of either is
+// ChannelChangeEnter.
+func TestBridgeChannelPasswordNeeded(t *testing.T) {
+	b, bridge, _ := newBridgeBus(t)
+	chUpd, unsub := signal[ChannelUpdated](t, b)
+	defer unsub()
+	for _, c := range []struct {
+		name                        string
+		restricted, known, canEnter bool
+		want                        bool
+	}{
+		{"before the server said", true, false, false, false},
+		{"restricted, may not enter", true, true, false, true},
+		{"restricted, may enter", true, true, true, false},
+		{"open", false, true, false, false},
+	} {
+		ch := &gumble.Channel{ID: 4, Name: "four", EnterRestricted: c.restricted, EnterKnown: c.known, CanEnter: c.canEnter}
+		bridge.OnChannelChange(&gumble.ChannelChangeEvent{Type: gumble.ChannelChangeEnter, Channel: ch})
+		upd := waitEvent[ChannelUpdated](t, chUpd, "ChannelUpdated")
+		if upd.Channel.PasswordNeeded != c.want || upd.Changed != ChannelChangeEnter {
+			t.Errorf("%s: password needed %v, changed %d", c.name, upd.Channel.PasswordNeeded, upd.Changed)
+		}
+	}
+}
+
 func TestBridgeTextMessage(t *testing.T) {
 	b, bridge, _ := newBridgeBus(t)
 	ch, unsub := signal[TextMessage](t, b)

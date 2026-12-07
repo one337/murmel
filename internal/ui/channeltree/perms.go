@@ -76,7 +76,7 @@ func channelMenuPerms(m *treeModel, id uint32) channelMenuState {
 	}
 	write := m.allowed(id, gumble.PermissionWrite)
 	st := channelMenuState{
-		join:      !here && m.allowed(id, gumble.PermissionEnter),
+		join:      !here && (m.allowed(id, gumble.PermissionEnter) || m.passwordNeeded(id)),
 		createSub: m.allowed(id, gumble.PermissionMakeChannel, gumble.PermissionMakeTemporaryChannel),
 		edit:      write,
 		remove:    write && id != 0, // the root channel cannot be removed
@@ -90,7 +90,8 @@ func channelMenuPerms(m *treeModel, id uint32) channelMenuState {
 // support it and not in one's own channel. Unlike the other entries,
 // starting stays enabled while the permissions are unknown: only a known
 // lack of Listen greys it out, and a refusal from the server still shows
-// in the chat.
+// in the chat. In a channel the user may not enter for want of its
+// password (passwordNeeded) starting stays enabled too.
 func listenMenu(m *treeModel, id uint32, here bool) (listenEntry, bool) {
 	switch {
 	case m.hasSelf() && m.isListening(m.self, id):
@@ -99,7 +100,15 @@ func listenMenu(m *treeModel, id uint32, here bool) (listenEntry, bool) {
 		return listenNone, false
 	}
 	p, known := m.channelPerm(id)
-	return listenStart, !known || p.Has(gumble.PermissionListen)
+	return listenStart, !known || p.Has(gumble.PermissionListen) || m.passwordNeeded(id)
+}
+
+// passwordNeeded reports whether the user may not enter the channel for
+// want of its password: then the server grants nothing there, and joining
+// or listening in asks for the password instead of being greyed out.
+func (m *treeModel) passwordNeeded(id uint32) bool {
+	n, ok := m.channels[id]
+	return ok && n.info.PasswordNeeded
 }
 
 // userMenuState is which user menu entries are enabled.
