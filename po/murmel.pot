@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 16:31+0100\n"
+"POT-Creation-Date: 2026-12-07 20:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1786,21 +1786,7 @@ msgid "Saved Connections"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go
-msgid ""
-"The server did not answer. It may be offline, or it does not answer pings."
-msgstr ""
-
-#: internal/ui/connection/savedlist.go
-#, go-format
-msgid "Mumble %d.%d · %d of %d users · %d ms"
-msgstr ""
-
-#: internal/ui/connection/savedlist.go
 msgid "Drag to reorder"
-msgstr ""
-
-#: internal/ui/connection/savedlist.go
-msgid "Checking the server…"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go internal/ui/statusbar.go
@@ -1813,6 +1799,20 @@ msgstr ""
 
 #: internal/ui/connection/savedlist.go
 msgid "More"
+msgstr ""
+
+#: internal/ui/connection/serverrow.go
+msgid "Checking the server…"
+msgstr ""
+
+#: internal/ui/connection/serverrow.go
+msgid ""
+"The server did not answer. It may be offline, or it does not answer pings."
+msgstr ""
+
+#: internal/ui/connection/serverrow.go
+#, go-format
+msgid "Mumble %d.%d · %d of %d users · %d ms"
 msgstr ""
 
 #: internal/ui/gfileio/dialog.go

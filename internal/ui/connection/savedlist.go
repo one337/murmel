@@ -2,12 +2,7 @@ package connection
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"net"
-	"strconv"
-	"sync/atomic"
-	"time"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -19,7 +14,6 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
-	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/dragicon"
@@ -57,27 +51,14 @@ type savedList struct {
 	ticking  bool
 }
 
+// savedRow is a row of the list: a serverRow with a handle to drag it, a
+// menu and a mark on the account connected right now.
 type savedRow struct {
-	entry  settings.ServerEntry
-	row    *adw.ActionRow
+	*serverRow
 	up     *gio.SimpleAction
 	down   *gio.SimpleAction
-	users  *gtk.Label // "5/100" from the server's ping answer
 	active *gtk.Image // shown on the account connected right now
-	dot    *gtk.Box   // green: answers, red: no answer, grey: checking
-	status *gtk.Box
-	// version is the server version the last ping answer reported (0
-	// before one): the next ping takes that version's format.
-	version atomic.Uint64
 }
-
-// Servers are pinged (Mumble's UDP ping, which also reports the user
-// count) while the dialog shows the list.
-const (
-	savedPingEvery    = 15 * time.Second
-	savedPingTimeout  = 2 * time.Second
-	savedPingInterval = 500 * time.Millisecond // resend within the timeout
-)
 
 // savedServersGroup lists the saved connections of dialog (nil when there
 // are none). Activating a row calls fill.
@@ -147,7 +128,7 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 	s.group.ConnectMap(s.with(func(s *savedList) {
 		var ctx context.Context
 		ctx, stop = context.WithCancel(context.Background()) //nolint:gosec // stop runs on unmap
-		go s.pingLoop(ctx)
+		go pingLoop(ctx, s.serverRows)
 	}))
 	s.group.ConnectUnmap(func() {
 		if stop != nil {
@@ -185,82 +166,17 @@ func (s *savedList) markConnected(host string, port int, username string, ok boo
 	}
 }
 
-// pingLoop pings every listed server now and then every savedPingEvery
-// until ctx ends.
-func (s *savedList) pingLoop(ctx context.Context) {
-	for {
-		rows := make(chan []*savedRow, 1)
-		glib.IdleAdd(func() bool {
-			rows <- append([]*savedRow(nil), s.rows...)
-			return false
-		})
-		var list []*savedRow
-		select {
-		case list = <-rows:
-		case <-ctx.Done():
-			return
-		}
-		for _, r := range list {
-			go s.pingRow(ctx, r)
-		}
-		select {
-		case <-time.After(savedPingEvery):
-		case <-ctx.Done():
-			return
-		}
+// serverRows returns the rows of the list in list order.
+func (s *savedList) serverRows() []*serverRow {
+	rows := make([]*serverRow, len(s.rows))
+	for i, r := range s.rows {
+		rows[i] = r.serverRow
 	}
-}
-
-// pingRow pings the server of r and shows the answer while ctx lasts; the
-// ping ends with ctx, so a closed dialog does not wait for its timeout.
-func (s *savedList) pingRow(ctx context.Context, r *savedRow) {
-	resp, err := r.ping(ctx)
-	glib.IdleAdd(func() bool {
-		if ctx.Err() == nil {
-			r.showPing(resp, err)
-		}
-		return false
-	})
-}
-
-// ping pings the server of r in the format of the version its last answer
-// reported, and keeps the version of this answer.
-func (r *savedRow) ping(ctx context.Context) (*gumble.PingResponse, error) {
-	addr := net.JoinHostPort(r.entry.Host, strconv.Itoa(r.entry.Port))
-	resp, err := gumble.PingVersion(ctx, addr, r.version.Load(), savedPingInterval, savedPingTimeout)
-	if err == nil {
-		r.version.Store(resp.Version.Full())
-	}
-	return resp, err
-}
-
-// showPing shows a ping answer: users and round trip, or that the server
-// did not answer.
-func (r *savedRow) showPing(resp *gumble.PingResponse, err error) {
-	r.dot.RemoveCSSClass("checking")
-	if err != nil || resp == nil {
-		r.dot.RemoveCSSClass("connected")
-		r.dot.AddCSSClass("disconnected")
-		r.users.SetVisible(false)
-		r.status.SetTooltipText(i18n.Tr("The server did not answer. It may be offline, or it does not answer pings."))
-		return
-	}
-	r.dot.RemoveCSSClass("disconnected")
-	r.dot.AddCSSClass("connected")
-	ms := max(int(resp.Ping.Round(time.Millisecond)/time.Millisecond), 1)
-	r.users.SetVisible(true)
-	r.users.SetText(fmt.Sprintf("%d/%d", resp.ConnectedUsers, resp.MaximumUsers))
-	major, minor, _ := resp.Version.SemanticVersion()
-	r.status.SetTooltipText(fmt.Sprintf(i18n.Tr("Mumble %d.%d · %d of %d users · %d ms"),
-		major, minor, resp.ConnectedUsers, resp.MaximumUsers, ms))
+	return rows
 }
 
 func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
-	r := &savedRow{entry: e, row: adw.NewActionRow()}
-	r.row.SetUseMarkup(false) // the name and host are the user's text
-	r.row.SetTitle(e.Name)
-	r.row.SetTitleLines(1)
-	r.row.SetSubtitle(net.JoinHostPort(e.Host, strconv.Itoa(e.Port)))
+	r := &savedRow{serverRow: newServerRow(e)}
 	r.row.SetActivatable(true)
 	r.row.ConnectActivated(s.withRow(r, func(s *savedList, r *savedRow) { s.fill(r.entry) }))
 
@@ -271,25 +187,6 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.row.AddPrefix(handle)
 	s.dragSource(r, handle)
 	s.dropTarget(r)
-
-	// Users online and a status dot like the connection dot of the main
-	// window; ping and server version in the tooltip.
-	r.users = gtk.NewLabel("")
-	r.users.AddCSSClass("caption")
-	r.users.AddCSSClass("numeric")
-	r.users.AddCSSClass("dimmed")
-	r.users.SetVisible(false)
-	r.dot = gtk.NewBox(gtk.OrientationHorizontal, 0)
-	r.dot.AddCSSClass("status-dot")
-	r.dot.AddCSSClass("checking")
-	r.dot.SetVAlign(gtk.AlignCenter)
-	r.status = gtk.NewBox(gtk.OrientationHorizontal, 10)
-	r.status.AddCSSClass("server-status")
-	r.status.SetVAlign(gtk.AlignCenter)
-	r.status.Append(r.users)
-	r.status.Append(r.dot)
-	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
-	r.row.AddSuffix(r.status)
 
 	r.active = gtk.NewImageFromIconName("object-select-symbolic")
 	r.active.SetTooltipText(i18n.Tr("Connected"))

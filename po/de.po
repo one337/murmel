@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 16:31+0100\n"
+"POT-Creation-Date: 2026-12-07 20:52+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1848,24 +1848,8 @@ msgid "Saved Connections"
 msgstr "Gespeicherte Verbindungen"
 
 #: internal/ui/connection/savedlist.go
-msgid ""
-"The server did not answer. It may be offline, or it does not answer pings."
-msgstr ""
-"Der Server hat nicht geantwortet. Er ist vielleicht offline oder beantwortet "
-"keine Pings."
-
-#: internal/ui/connection/savedlist.go
-#, go-format
-msgid "Mumble %d.%d · %d of %d users · %d ms"
-msgstr "Mumble %d.%d · %d von %d Benutzern · %d ms"
-
-#: internal/ui/connection/savedlist.go
 msgid "Drag to reorder"
 msgstr "Zum Sortieren ziehen"
-
-#: internal/ui/connection/savedlist.go
-msgid "Checking the server…"
-msgstr "Server wird geprüft …"
 
 #: internal/ui/connection/savedlist.go internal/ui/statusbar.go
 msgid "Connected"
@@ -1878,6 +1862,22 @@ msgstr "Verbindung vergessen"
 #: internal/ui/connection/savedlist.go
 msgid "More"
 msgstr "Mehr"
+
+#: internal/ui/connection/serverrow.go
+msgid "Checking the server…"
+msgstr "Server wird geprüft …"
+
+#: internal/ui/connection/serverrow.go
+msgid ""
+"The server did not answer. It may be offline, or it does not answer pings."
+msgstr ""
+"Der Server hat nicht geantwortet. Er ist vielleicht offline oder beantwortet "
+"keine Pings."
+
+#: internal/ui/connection/serverrow.go
+#, go-format
+msgid "Mumble %d.%d · %d of %d users · %d ms"
+msgstr "Mumble %d.%d · %d von %d Benutzern · %d ms"
 
 #: internal/ui/gfileio/dialog.go
 msgid "Images"

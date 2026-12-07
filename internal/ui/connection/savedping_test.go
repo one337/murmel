@@ -54,7 +54,7 @@ func TestSavedRowPingsInTheServersFormat(t *testing.T) {
 		}
 	}()
 	port := conn.LocalAddr().(*net.UDPAddr).Port
-	r := &savedRow{entry: settings.ServerEntry{Host: "127.0.0.1", Port: port}}
+	r := &serverRow{entry: settings.ServerEntry{Host: "127.0.0.1", Port: port}}
 
 	waitBoth := func(wantLegacy, wantModern int32) {
 		t.Helper()
