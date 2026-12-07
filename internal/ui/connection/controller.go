@@ -251,6 +251,11 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	bar := newEditBar()
 	barRef := weakref.Owned(dialog, bar)
 	form.bar = bar
+	form.conflictCheck = func() {
+		if f := formRef.Value(); f != nil {
+			c.showConflict(f)
+		}
+	}
 	withEdit := func(fn func(f *connectForm, s *savedList, b *editBar)) func() {
 		return func() {
 			if f, s, b := formRef.Value(), savedRef.Value(), barRef.Value(); f != nil && s != nil && b != nil {
@@ -267,12 +272,14 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	saved.forgotEditing = withEdit(func(f *connectForm, _ *savedList, b *editBar) {
 		f.hasEditing = false
 		b.showNew()
+		c.showConflict(f)
 	})
 	bar.newBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
 		f.hasEditing = false
 		s.setEditing(secrets.Key{}, false)
 		b.showNew()
 		f.clear()
+		c.showConflict(f)
 		f.host.GrabFocus()
 	}))
 
@@ -283,6 +290,7 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	box.SetMarginEnd(18)
 	box.Append(saved.group)
 	box.Append(form.server)
+	box.Append(form.conflictNote)
 	box.Append(form.account)
 
 	// The scrolled window only kicks in when the screen is too small; it
@@ -341,6 +349,16 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	toasts := adw.NewToastOverlay()
 	toasts.SetChild(toolbar)
 	dialog.SetChild(toasts)
+	// A request (a mumble:// link) for a saved account edits that entry
+	// with the request's values; otherwise the form starts as a new one.
+	if e, ok := form.formEntry(); ok && req.Host != "" {
+		if r := saved.rowFor(accountOf(e)); r != nil {
+			form.label.SetText(r.entry.Label)
+			startEditing(form, saved, bar, r.entry)
+		}
+	}
+	c.showConflict(form)
+
 	toastsRef := weakref.New(toasts)
 	saved.toasts, saved.hasToasts = toastsRef, true
 	dialog.SetDefaultWidget(connectBtn)
@@ -392,6 +410,44 @@ func startEditing(f *connectForm, s *savedList, b *editBar, e settings.ServerEnt
 	f.editing, f.hasEditing = e, true
 	s.setEditing(accountOf(e), true)
 	b.showEditing(displayName(e))
+	if f.conflictCheck != nil {
+		f.conflictCheck()
+	}
+}
+
+// conflictFor returns the saved connection, other than the one the form
+// edits, that has the form's address and username.
+func (c *Controller) conflictFor(f *connectForm) (settings.ServerEntry, bool) {
+	// Only read the port as typed: this runs while the fields change, and
+	// taking over the spin row's text from there would garble it.
+	h := strings.TrimSpace(f.host.Text())
+	if h == "" {
+		return settings.ServerEntry{}, false
+	}
+	e := settings.ServerEntry{Host: h, Port: f.typedPort(), Username: strings.TrimSpace(f.user.Text())}
+	if e.Username == "" {
+		e.Username = "Murmel"
+	}
+	for _, s := range c.settings.Servers() {
+		if !sameAccount(s, e.Host, e.Port, e.Username) {
+			continue
+		}
+		if f.hasEditing && sameAccount(s, f.editing.Host, f.editing.Port, f.editing.Username) {
+			continue
+		}
+		return s, true
+	}
+	return settings.ServerEntry{}, false
+}
+
+// showConflict shows in the form and the bar whether the form's address
+// and username belong to another saved connection.
+func (c *Controller) showConflict(f *connectForm) {
+	other, on := c.conflictFor(f)
+	f.setConflict(on, other)
+	if f.bar != nil {
+		f.bar.setConflict(on)
+	}
 }
 
 // displayName is how a saved connection is called: its label, or

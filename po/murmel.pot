@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:27+0100\n"
+"POT-Creation-Date: 2026-12-07 21:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1477,6 +1477,16 @@ msgid "This certificate is already saved as “%s”."
 msgstr ""
 
 #: internal/ui/connection/connectform.go
+msgid "Not possible: address and username are already saved"
+msgstr ""
+
+#. TRANSLATORS: %s is the other saved connection, as username@address.
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "Another saved connection already uses this address and username: %s."
+msgstr ""
+
+#: internal/ui/connection/connectform.go
 msgid "Saved as username@address, without the password"
 msgstr ""
 
@@ -1752,6 +1762,18 @@ msgstr ""
 
 #: internal/ui/connection/editbar.go
 msgid "New"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "Can’t save"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "You can connect, but your changes won’t be saved."
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "You can connect, but the connection won’t be saved."
 msgstr ""
 
 #. TRANSLATORS: %s is the name of the saved connection being edited.

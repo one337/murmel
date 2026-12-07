@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:27+0100\n"
+"POT-Creation-Date: 2026-12-07 21:46+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1505,6 +1505,16 @@ msgid "This certificate is already saved as “%s”."
 msgstr "Dieses Zertifikat ist bereits als „%s“ gespeichert."
 
 #: internal/ui/connection/connectform.go
+msgid "Not possible: address and username are already saved"
+msgstr "Nicht möglich: Adresse und Benutzername sind schon gespeichert"
+
+#. TRANSLATORS: %s is the other saved connection, as username@address.
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "Another saved connection already uses this address and username: %s."
+msgstr "Eine andere gespeicherte Verbindung nutzt schon diese Adresse und diesen Benutzernamen: %s."
+
+#: internal/ui/connection/connectform.go
 msgid "Saved as username@address, without the password"
 msgstr "Gespeichert als benutzername@adresse, ohne Passwort"
 
@@ -1815,6 +1825,18 @@ msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
 #: internal/ui/connection/editbar.go
 msgid "New"
 msgstr "Neu"
+
+#: internal/ui/connection/editbar.go
+msgid "Can’t save"
+msgstr "Speichern nicht möglich"
+
+#: internal/ui/connection/editbar.go
+msgid "You can connect, but your changes won’t be saved."
+msgstr "Du kannst dich verbinden, deine Änderungen werden aber nicht gespeichert."
+
+#: internal/ui/connection/editbar.go
+msgid "You can connect, but the connection won’t be saved."
+msgstr "Du kannst dich verbinden, die Verbindung wird aber nicht gespeichert."
 
 #. TRANSLATORS: %s is the name of the saved connection being edited.
 #: internal/ui/connection/editbar.go

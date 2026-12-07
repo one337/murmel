@@ -58,6 +58,14 @@ type connectForm struct {
 	hasEditing bool
 	bar        *editBar // says what the form edits
 
+	// conflict: the address and username belong to another saved
+	// connection (named in conflictNote); Save Connection is off and
+	// insensitive meanwhile and goes back to saveBefore afterwards.
+	conflict      bool
+	saveBefore    bool
+	conflictNote  *gtk.Label
+	conflictCheck func() // looks again whether there is a conflict
+
 	avatars       *avatarpick.Store
 	defaultAvatar []byte
 	avatarRow     *avatarpick.Row
@@ -109,6 +117,13 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 
 	f.server = adw.NewPreferencesGroup()
 	f.server.SetTitle(i18n.Tr("Server"))
+	f.conflictNote = gtk.NewLabel("")
+	f.conflictNote.SetWrap(true)
+	f.conflictNote.SetXAlign(0)
+	f.conflictNote.AddCSSClass("error")
+	f.conflictNote.AddCSSClass("caption")
+	f.conflictNote.SetVisible(false)
+
 	f.server.Add(f.label)
 	f.server.Add(f.host)
 	f.server.Add(f.port)
@@ -283,6 +298,49 @@ func (f *connectForm) updateSaveName() {
 		name = savedName(strings.TrimSpace(f.user.Text()), strings.TrimSpace(f.host.Text()), f.typedPort())
 	}
 	f.saveRow.SetSubtitle(saveSubtitle(state, name))
+	if f.conflict {
+		f.saveRow.SetSubtitle(i18n.Tr("Not possible: address and username are already saved"))
+	}
+	if f.conflictCheck != nil {
+		f.conflictCheck()
+	}
+}
+
+// setConflict shows whether the address and username belong to the other
+// saved connection other: Save Connection goes off and insensitive (and
+// back to how it was afterwards), a note names the other connection.
+func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
+	if on == f.conflict {
+		if on {
+			f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
+		}
+		return
+	}
+	f.conflict = on
+	if on {
+		f.saveBefore = f.saveRow.Active()
+		f.saveRow.SetActive(false)
+		f.saveRow.SetSensitive(false)
+		f.saveRow.SetSubtitle(i18n.Tr("Not possible: address and username are already saved"))
+		f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
+		f.conflictNote.SetVisible(true)
+		f.host.AddCSSClass("error")
+		f.user.AddCSSClass("error")
+		return
+	}
+	f.saveRow.SetSensitive(true)
+	f.saveRow.SetActive(f.saveBefore)
+	f.conflictNote.SetVisible(false)
+	f.host.RemoveCSSClass("error")
+	f.user.RemoveCSSClass("error")
+	f.updateSaveName()
+}
+
+// conflictText says which saved connection already has the address and
+// username.
+func conflictText() string {
+	// TRANSLATORS: %s is the other saved connection, as username@address.
+	return i18n.Tr("Another saved connection already uses this address and username: %s.")
 }
 
 // saveSubtitle says under "Save Connection" what the connection is saved
