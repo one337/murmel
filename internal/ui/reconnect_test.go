@@ -48,13 +48,13 @@ func waitView(t *testing.T, app *App, what string, want startPageView) {
 
 // While a reconnect runs, the start page says so and offers Try Now and
 // Cancel, and Disconnect is available; once it ends, the page is back to
-// Connect….
+// Server Manager….
 func TestGTKStartPageDuringReconnect(t *testing.T) {
 	needGTK(t)
 	app, b := testApp(t)
 	notConnected := startPageView{
 		title: i18n.Tr("Not connected"), desc: i18n.Tr("Join a Mumble server to start talking."),
-		main: i18n.Tr("Connect…"),
+		main: i18n.Tr("Server Manager…"),
 	}
 	waitView(t, app, "at the start", notConnected)
 
@@ -107,7 +107,7 @@ func TestGTKStatusShowsReconnect(t *testing.T) {
 	b.Emit(bus.Connected{SelfSession: 5})
 	waitView(t, app, "connected again", startPageView{
 		title: i18n.Tr("Not connected"), desc: i18n.Tr("Join a Mumble server to start talking."),
-		main: i18n.Tr("Connect…"), disconnect: true,
+		main: i18n.Tr("Server Manager…"), disconnect: true,
 	})
 }
 
@@ -140,7 +140,7 @@ func TestGTKStartPageKeyboard(t *testing.T) {
 		}
 	}
 	onMain(func() { s.main.GrabFocus() })
-	waitMain(t, "Connect… to take the focus", focused(s.main))
+	waitMain(t, "Server Manager… to take the focus", focused(s.main))
 
 	b.Emit(bus.Reconnecting{Server: "voice.example:64738", Next: time.Now().Add(30 * time.Second)})
 	waitMain(t, "Try Now", func() bool { return s.main.Label() == i18n.Tr("Try Now") })
@@ -161,6 +161,6 @@ func TestGTKStartPageKeyboard(t *testing.T) {
 	onMain(func() { s.cancel.Activate() })
 	waitMain(t, "Cancel to end the reconnect", func() bool { return cancelReqs == 1 })
 	b.Emit(bus.ReconnectEnded{})
-	waitMain(t, "Connect…", func() bool { return s.main.Label() == i18n.Tr("Connect…") && !s.cancel.IsVisible() })
-	waitMain(t, "the focus to move from the hidden Cancel to Connect…", focused(s.main))
+	waitMain(t, "Server Manager…", func() bool { return s.main.Label() == i18n.Tr("Server Manager…") && !s.cancel.IsVisible() })
+	waitMain(t, "the focus to move from the hidden Cancel to Server Manager…", focused(s.main))
 }

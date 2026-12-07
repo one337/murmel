@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 15:59+0100\n"
+"POT-Creation-Date: 2026-12-07 16:31+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -663,9 +663,9 @@ msgstr "Registrierung aufheben"
 msgid "Show the window in fullscreen"
 msgstr "Fenster im Vollbild anzeigen"
 
-#: internal/ui/app.go
-msgid "Open the connect dialog"
-msgstr "Dialog „Mit Server verbinden“ öffnen"
+#: internal/ui/app.go internal/ui/shortcutsdialog.go
+msgid "Open the Server Manager"
+msgstr "Serververwaltung öffnen"
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose image…"
@@ -1540,9 +1540,9 @@ msgstr "Server-Passwort"
 msgid "This certificate could not be loaded."
 msgstr "Dieses Zertifikat konnte nicht geladen werden."
 
-#: internal/ui/connection/controller.go
-msgid "Connect to Server"
-msgstr "Mit Server verbinden"
+#: internal/ui/connection/controller.go data/io.github.one337.murmel.desktop.in
+msgid "Server Manager"
+msgstr "Serververwaltung"
 
 #: internal/ui/connection/controller.go
 msgid "Connect"
@@ -3012,10 +3012,6 @@ msgid "Open the main menu"
 msgstr "Hauptmenü öffnen"
 
 #: internal/ui/shortcutsdialog.go
-msgid "Connect to a server"
-msgstr "Mit einem Server verbinden"
-
-#: internal/ui/shortcutsdialog.go
 msgid "Fullscreen"
 msgstr "Vollbild"
 
@@ -3098,9 +3094,9 @@ msgstr "Verbindung zu %s wird wiederhergestellt …"
 msgid "Try Now"
 msgstr "Jetzt versuchen"
 
-#: internal/ui/startpage.go data/io.github.one337.murmel.desktop.in
-msgid "Connect…"
-msgstr "Verbinden …"
+#: internal/ui/startpage.go internal/ui/window.go
+msgid "Server Manager…"
+msgstr "Serververwaltung …"
 
 #: internal/ui/statusbar.go internal/ui/window.go
 msgid "Mute microphone"
@@ -3221,10 +3217,6 @@ msgid "Show chat"
 msgstr "Chat anzeigen"
 
 #: internal/ui/window.go
-msgid "Connect to Server…"
-msgstr "Mit Server verbinden …"
-
-#: internal/ui/window.go
 msgid "Disconnect"
 msgstr "Trennen"
 
@@ -3273,6 +3265,21 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Open the connect dialog"
+#~ msgstr "Dialog „Mit Server verbinden“ öffnen"
+
+#~ msgid "Connect to Server"
+#~ msgstr "Mit Server verbinden"
+
+#~ msgid "Connect to a server"
+#~ msgstr "Mit einem Server verbinden"
+
+#~ msgid "Connect…"
+#~ msgstr "Verbinden …"
+
+#~ msgid "Connect to Server…"
+#~ msgstr "Mit Server verbinden …"
 
 #~ msgid ""
 #~ "Listening in is still possible without the password. Saving protects it "

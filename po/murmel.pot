@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 15:59+0100\n"
+"POT-Creation-Date: 2026-12-07 16:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -643,8 +643,8 @@ msgstr ""
 msgid "Show the window in fullscreen"
 msgstr ""
 
-#: internal/ui/app.go
-msgid "Open the connect dialog"
+#: internal/ui/app.go internal/ui/shortcutsdialog.go
+msgid "Open the Server Manager"
 msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
@@ -1510,8 +1510,8 @@ msgstr ""
 msgid "This certificate could not be loaded."
 msgstr ""
 
-#: internal/ui/connection/controller.go
-msgid "Connect to Server"
+#: internal/ui/connection/controller.go data/io.github.one337.murmel.desktop.in
+msgid "Server Manager"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2871,10 +2871,6 @@ msgid "Open the main menu"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
-msgid "Connect to a server"
-msgstr ""
-
-#: internal/ui/shortcutsdialog.go
 msgid "Fullscreen"
 msgstr ""
 
@@ -2957,8 +2953,8 @@ msgstr ""
 msgid "Try Now"
 msgstr ""
 
-#: internal/ui/startpage.go data/io.github.one337.murmel.desktop.in
-msgid "Connect…"
+#: internal/ui/startpage.go internal/ui/window.go
+msgid "Server Manager…"
 msgstr ""
 
 #: internal/ui/statusbar.go internal/ui/window.go
@@ -3070,10 +3066,6 @@ msgstr ""
 
 #: internal/ui/window.go
 msgid "Show chat"
-msgstr ""
-
-#: internal/ui/window.go
-msgid "Connect to Server…"
 msgstr ""
 
 #: internal/ui/window.go

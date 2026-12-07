@@ -20,5 +20,5 @@ StartupWMClass=io.github.one337.murmel
 # Started over D-Bus, the launcher activates the application action of the
 # same name; Exec is for launchers without D-Bus activation.
 [Desktop Action connect]
-Name=Connect…
-Exec=murmel --connect
+Name=Server Manager
+Exec=murmel --server-manager

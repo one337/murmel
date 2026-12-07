@@ -18,7 +18,7 @@ func (a *App) showShortcuts() {
 	general := adw.NewShortcutsSection(i18n.Tr("General"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Show keyboard shortcuts"), "<Control>question"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Open the main menu"), "F10"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Connect to a server"), "<Control>n"))
+	general.Add(adw.NewShortcutsItem(i18n.Tr("Open the Server Manager"), "<Control>n"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Preferences"), "<Control>comma"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Fullscreen"), "F11"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Move between the channel list and the message field"), "F6"))

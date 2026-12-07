@@ -228,7 +228,7 @@ func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
 // long as the dialog.
 func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *connectForm, *savedList) {
 	dialog := adw.NewDialog()
-	dialog.SetTitle(i18n.Tr("Connect to Server"))
+	dialog.SetTitle(i18n.Tr("Server Manager"))
 	dialog.SetContentWidth(connectDialogWidth)
 
 	dialogCtx, closeDialogCtx := context.WithCancel(c.appCtx)

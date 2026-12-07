@@ -263,41 +263,46 @@ func TestGTKConnectActionOpensTheWindowFirst(t *testing.T) {
 	})
 }
 
-// --connect opens the window and the connect dialog, on the first start
-// and on a second one; a link next to it opens only its own dialog.
-func TestGTKCommandLineConnectOpensTheDialog(t *testing.T) {
+// --server-manager opens the window and the Server Manager, on the first
+// start and on a second one; a link next to it opens only its own dialog.
+func TestGTKCommandLineServerManagerOpensTheDialog(t *testing.T) {
 	needGTK(t)
 	app, requests := startWiredApp(t)
-	onMain(func() { commandLine(app, nil, "connect") })
+	onMain(func() { commandLine(app, nil, "server-manager") })
 	waitMain(t, "the window", func() bool { return app.window != nil && app.window.IsVisible() })
 	if r := requests(); len(r) != 1 || r[0].Host != "" {
 		t.Fatalf("connect requests %+v, want one without a server", r)
 	}
-	onMain(func() { commandLine(app, nil, "connect") })
+	onMain(func() { commandLine(app, nil, "server-manager") })
 	if r := requests(); len(r) != 2 || r[1].Host != "" {
 		t.Fatalf("connect requests %+v after a second start, want two without a server", r)
 	}
-	onMain(func() { commandLine(app, []string{"mumble://alice@one.invalid/"}, "connect") })
+	onMain(func() { commandLine(app, []string{"mumble://alice@one.invalid/"}, "server-manager") })
 	if got := hosts(requests()); len(got) != 3 || got[2] != "one.invalid" {
 		t.Fatalf("connect requests for %v, want the link's server last and no other", got)
 	}
 }
 
-// Started as `murmel --connect` (the real option parsing), the connect
-// dialog opens.
-func TestGTKStartWithConnectOption(t *testing.T) {
+// Started as `murmel --server-manager` (the real option parsing), the
+// Server Manager opens.
+func TestGTKStartWithServerManagerOption(t *testing.T) {
 	needGTK(t)
 	app, requests := startWiredApp(t)
-	run(t, app, "--connect")
+	run(t, app, "--server-manager")
 	waitMain(t, "the window", func() bool { return app.window != nil && app.window.IsVisible() })
 	if r := requests(); len(r) != 1 || r[0].Host != "" {
 		t.Fatalf("connect requests %+v, want one without a server", r)
 	}
 }
 
+// desktopActionOptions is the command line option each action of the
+// desktop file starts the program with (launchers without D-Bus
+// activation); the action keeps the id of the application action.
+var desktopActionOptions = map[string]string{"connect": "server-manager"}
+
 // Every action of the desktop file is an action of the application (the
 // launcher activates it by its id over D-Bus) and starts the program with
-// the option of the same name (launchers without D-Bus activation).
+// its option (launchers without D-Bus activation).
 func TestGTKDesktopActionsAreApplicationActions(t *testing.T) {
 	needGTK(t)
 	app, _ := startApp(t)
@@ -314,7 +319,11 @@ func TestGTKDesktopActionsAreApplicationActions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("action %s: %v", id, err)
 		}
-		if want := "murmel --" + id; exec != want {
+		option, ok := desktopActionOptions[id]
+		if !ok {
+			t.Errorf("action %s: no option known for it", id)
+		}
+		if want := "murmel --" + option; exec != want {
 			t.Errorf("action %s: Exec=%s, want %s", id, exec, want)
 		}
 		onMain(func() {

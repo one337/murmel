@@ -18,7 +18,7 @@ import (
 // how the last connection ended, and an automatic reconnect while it runs.
 type startPage struct {
 	page *adw.StatusPage
-	// main is Connect…, or Try Now during a reconnect: one button, so the
+	// main is Server Manager…, or Try Now during a reconnect: one button, so the
 	// keyboard focus stays on it when the page changes.
 	main *gtk.Button
 	// cancel ends a reconnect; hidden otherwise.
@@ -176,7 +176,7 @@ func (s *startPage) attempting() {
 	s.setReconnecting(true)
 }
 
-// setReconnecting switches the buttons between Connect… and Try Now with
+// setReconnecting switches the buttons between Server Manager… and Try Now with
 // Cancel. The focus stays where it was, or moves from a hidden Cancel to
 // the main button.
 func (s *startPage) setReconnecting(on bool) {
@@ -184,7 +184,7 @@ func (s *startPage) setReconnecting(on bool) {
 		s.main.SetLabel(i18n.Tr("Try Now"))
 		s.main.SetActionName("app.reconnect-now")
 	} else {
-		s.main.SetLabel(i18n.Tr("Connect…"))
+		s.main.SetLabel(i18n.Tr("Server Manager…"))
 		s.main.SetActionName("app.connect")
 		if s.cancel.IsFocus() {
 			s.main.GrabFocus()

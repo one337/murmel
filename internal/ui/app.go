@@ -96,8 +96,8 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 
 	app.AddMainOption("fullscreen", 0, glib.OptionFlagNone, glib.OptionArgNone,
 		i18n.Tr("Show the window in fullscreen"), "")
-	app.AddMainOption("connect", 0, glib.OptionFlagNone, glib.OptionArgNone,
-		i18n.Tr("Open the connect dialog"), "")
+	app.AddMainOption("server-manager", 0, glib.OptionFlagNone, glib.OptionArgNone,
+		i18n.Tr("Open the Server Manager"), "")
 	app.ConnectCommandLine(func(cmd *gio.ApplicationCommandLine) int {
 		app.commandLine(cmd.Arguments()[1:], cmd.OptionsDict(), cmd.CreateFileForArg)
 		// A second instance waits until the command line is released,
@@ -201,8 +201,8 @@ func (a *App) createWindow() {
 // open as on a desktop launch, fileFor turns each into a file; without any,
 // the window is shown. The option fullscreen puts the window into
 // fullscreen before it is shown, so a new window opens in fullscreen; it
-// never leaves it. The option connect opens the connect dialog, as the
-// launcher's Connect action does; links open their own.
+// never leaves it. The option server-manager opens the Server Manager, as
+// the launcher's Server Manager action does; links open their own.
 func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func(arg string) *gio.File) {
 	files := make([]gio.Filer, 0, len(args))
 	for _, arg := range args {
@@ -215,7 +215,7 @@ func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func
 	switch {
 	case len(files) > 0:
 		a.Open(files, "")
-	case options.Contains("connect"):
+	case options.Contains("server-manager"):
 		a.ActivateAction("connect", nil)
 	default:
 		a.Activate()
@@ -345,7 +345,7 @@ func (a *App) trackServerActions(disconnect, reconnectNow, banList, userList *gi
 	bus.SubscribeCtx(a.ctx, a.bus, func(bus.Reconnecting) { reconnecting = true; update() })
 	bus.SubscribeCtx(a.ctx, a.bus, func(bus.ReconnectEnded) {
 		reconnecting = false
-		// Only after the start page has switched to Connect… and moved
+		// Only after the start page has switched to Server Manager… and moved
 		// the focus off Cancel (its handler runs later in this dispatch):
 		// a focused button whose action is turned off loses the focus.
 		glib.IdleAdd(update)

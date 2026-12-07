@@ -267,7 +267,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 	// Quit is no menu entry (GNOME HIG); Ctrl+Q and closing the window
 	// remain.
 	connection := gio.NewMenu()
-	connection.Append(i18n.Tr("Connect to Server…"), "app.connect")
+	connection.Append(i18n.Tr("Server Manager…"), "app.connect")
 	disconnect := gio.NewMenuItem(i18n.Tr("Disconnect"), "app.disconnect")
 	disconnect.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
 	connection.AppendItem(disconnect)
