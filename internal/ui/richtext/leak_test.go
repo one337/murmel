@@ -122,21 +122,29 @@ func TestGTKImagesAreFreedWithTheirRow(t *testing.T) {
 	if watched != 2*rows {
 		t.Fatalf("watched %d pictures and textures, want %d", watched, 2*rows)
 	}
-	const tolerance = 2
-	alive := 0
-	for range 3 {
-		for range 12 {
-			runtime.GC()
-			time.Sleep(20 * time.Millisecond)
-			onMain(func() {})
-		}
-		alive = watched - int(finalized.Load())
-		if alive <= tolerance {
+	// Collect with main-loop turns in between (gotk4 releases nested
+	// widgets one level per collection, on the main loop) until all are
+	// finalized.
+	start := time.Now()
+	for {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+		onMain(func() {})
+		alive := watched - int(finalized.Load())
+		if alive == 0 {
 			return
 		}
+		if time.Since(start) >= leakDeadline {
+			t.Fatalf("%d of %d pictures and textures still alive %v after their rows were removed", alive, watched, leakDeadline)
+		}
 	}
-	t.Fatalf("%d of %d pictures and textures still alive after their rows were removed (tolerance %d)", alive, watched, tolerance)
 }
+
+// leakDeadline is how long a leak check waits for everything it watches
+// to be freed. Without a leak that takes a few collections; the limit
+// leaves room for slow, loaded machines and only runs out when something
+// stays alive.
+const leakDeadline = 30 * time.Second
 
 // Clicking an image still opens it after garbage collection: the click
 // gesture holds the picture only weakly, the window holds it for real.

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"sync/atomic"
@@ -83,32 +84,41 @@ func watchStruct[T any](w *leakWatch, p *T) {
 	w.structs = append(w.structs, func() bool { return wp.Value() != nil })
 }
 
-// check collects several times with main-loop turns in between (gotk4
-// releases nested widgets one level per collection, on the main loop) and
-// fails if more than a small remainder is still alive.
+// leakDeadline is how long a leak check waits for everything it watches
+// to be freed. Without a leak that takes a few collections; the limit
+// leaves room for slow, loaded machines and only runs out when something
+// stays alive.
+const leakDeadline = 30 * time.Second
+
+// check collects with main-loop turns in between (gotk4 releases nested
+// widgets one level per collection, on the main loop) until every watched
+// struct and dialog is freed, and fails with what is still alive once
+// leakDeadline has passed.
 func (w *leakWatch) check(t *testing.T, what string) {
 	t.Helper()
-	const tolerance = 2
-	var structs, objects int
-	for range 3 {
-		for range 12 {
-			runtime.GC()
-			time.Sleep(20 * time.Millisecond)
-			onMain(func() {})
-		}
-		structs = 0
+	start := time.Now()
+	for {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+		onMain(func() {})
+		structs := 0
 		for _, alive := range w.structs {
 			if alive() {
 				structs++
 			}
 		}
-		objects = w.objects - int(w.finalized.Load())
-		if structs <= tolerance && objects <= tolerance {
+		objects := w.objects - int(w.finalized.Load())
+		if structs == 0 && objects == 0 {
 			return
 		}
+		if time.Since(start) >= leakDeadline {
+			left := fmt.Sprintf("%d of %d dialogs not finalized", objects, w.objects)
+			if len(w.structs) > 0 {
+				left = fmt.Sprintf("%d of %d owner structs still held, %s", structs, len(w.structs), left)
+			}
+			t.Fatalf("%s: after %v %s", what, leakDeadline, left)
+		}
 	}
-	t.Fatalf("%s: %d of %d owner structs still held, %d of %d dialogs not finalized (tolerance %d)",
-		what, structs, len(w.structs), objects, w.objects, tolerance)
 }
 
 func testWindow(t *testing.T) *adw.Window {

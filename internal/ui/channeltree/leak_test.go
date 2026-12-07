@@ -66,6 +66,12 @@ func onMain(f func()) {
 	<-done
 }
 
+// leakDeadline is how long a leak check waits for everything it watches
+// to be freed. Without a leak that takes a few collections; the limit
+// leaves room for slow, loaded machines and only runs out when something
+// stays alive.
+const leakDeadline = 30 * time.Second
+
 // collect runs several garbage collections with main-loop turns in
 // between: gotk4 releases nested widgets one level per collection, and
 // releases its references on the main loop.
@@ -179,18 +185,18 @@ func TestGTKReplacedRowsAreFreed(t *testing.T) {
 		waitBuilt(t, tree, channels, users)
 	}
 
-	// Only a small remainder may still wait for the next collection.
-	const tolerance = 2
-	var aliveGo, aliveGTK int
-	for range 3 {
+	start := time.Now()
+	for {
 		collect()
-		aliveGo, aliveGTK = w.alive()
-		if aliveGo <= tolerance && aliveGTK <= tolerance {
+		aliveGo, aliveGTK := w.alive()
+		if aliveGo == 0 && aliveGTK == 0 {
 			return
 		}
+		if time.Since(start) >= leakDeadline {
+			t.Fatalf("after %d reconnects and %v %d of %d old rows are still held in Go and %d are not finalized in GTK",
+				reconnects, leakDeadline, aliveGo, w.total, aliveGTK)
+		}
 	}
-	t.Fatalf("after %d reconnects %d of %d old rows are still held in Go and %d are not finalized in GTK (tolerance %d)",
-		reconnects, aliveGo, w.total, aliveGTK, tolerance)
 }
 
 // After disconnecting, the tree runs garbage collections for the old rows

@@ -2,9 +2,11 @@ package connection
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -77,18 +79,26 @@ func onMain(f func()) {
 	<-done
 }
 
-// leakWatch counts the watched GObjects finalized and holds the watched
-// Go structs weakly.
+// leakWatch holds the watched Go structs weakly and counts the watched
+// dialogs and rows finalized.
 type leakWatch struct {
-	objects   int
-	finalized atomic.Int32
-	structs   []func() bool // reports whether a struct is still alive
+	structs []func() bool // reports whether a struct is still alive
+	dialogs watchedObjects
+	rows    watchedObjects
 }
 
-func (w *leakWatch) object(o coreglib.Objector) {
-	w.objects++
-	coreglib.WeakRefObject(o, func() { w.finalized.Add(1) })
+// watchedObjects counts GObjects watched and finalized.
+type watchedObjects struct {
+	watched   int
+	finalized atomic.Int32
 }
+
+func (o *watchedObjects) add(obj coreglib.Objector) {
+	o.watched++
+	coreglib.WeakRefObject(obj, func() { o.finalized.Add(1) })
+}
+
+func (o *watchedObjects) alive() int { return o.watched - int(o.finalized.Load()) }
 
 func watchStruct[T any](w *leakWatch, p *T) {
 	if p == nil {
@@ -98,32 +108,57 @@ func watchStruct[T any](w *leakWatch, p *T) {
 	w.structs = append(w.structs, func() bool { return wp.Value() != nil })
 }
 
-// check collects several times with main-loop turns in between (gotk4
-// releases nested widgets one level per collection, on the main loop) and
-// fails if more than a small remainder is still alive.
-func (w *leakWatch) check(t *testing.T, what string) {
-	t.Helper()
-	const tolerance = 2
-	var structs, objects int
-	for range 3 {
-		for range 12 {
-			runtime.GC()
-			time.Sleep(20 * time.Millisecond)
-			onMain(func() {})
-		}
-		structs = 0
-		for _, alive := range w.structs {
-			if alive() {
-				structs++
-			}
-		}
-		objects = w.objects - int(w.finalized.Load())
-		if structs <= tolerance && objects <= tolerance {
-			return
+// alive says what is still alive ("" when nothing is).
+func (w *leakWatch) alive() string {
+	structs := 0
+	for _, alive := range w.structs {
+		if alive() {
+			structs++
 		}
 	}
-	t.Fatalf("%s: %d of %d owner structs still held, %d of %d dialogs not finalized (tolerance %d)",
-		what, structs, len(w.structs), objects, w.objects, tolerance)
+	if structs == 0 && w.dialogs.alive() == 0 && w.rows.alive() == 0 {
+		return ""
+	}
+	var parts []string
+	if len(w.structs) > 0 {
+		parts = append(parts, fmt.Sprintf("%d of %d owner structs still held", structs, len(w.structs)))
+	}
+	for _, o := range []struct {
+		name string
+		*watchedObjects
+	}{{"dialogs", &w.dialogs}, {"rows", &w.rows}} {
+		if o.watched > 0 {
+			parts = append(parts, fmt.Sprintf("%d of %d %s not finalized", o.alive(), o.watched, o.name))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// leakDeadline is how long a leak check waits for everything it watches
+// to be freed. Without a leak that takes a few collections; the limit
+// leaves room for slow, loaded machines and only runs out when something
+// stays alive.
+const leakDeadline = 30 * time.Second
+
+// check collects with main-loop turns in between (gotk4 releases nested
+// widgets one level per collection, on the main loop) until every watched
+// struct, dialog and row is freed, and fails with what is still alive once
+// leakDeadline has passed.
+func (w *leakWatch) check(t *testing.T, what string) {
+	t.Helper()
+	start := time.Now()
+	for {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+		onMain(func() {})
+		left := w.alive()
+		if left == "" {
+			return
+		}
+		if time.Since(start) >= leakDeadline {
+			t.Fatalf("%s: after %v %s", what, leakDeadline, left)
+		}
+	}
 }
 
 func testWindow(t *testing.T) *adw.Window {
@@ -169,7 +204,7 @@ func TestGTKConnectDialogIsFreed(t *testing.T) {
 			}
 			watchStruct(&w, form)
 			watchStruct(&w, saved)
-			w.object(dialog)
+			w.dialogs.add(dialog)
 			dialog.Present(win)
 			d = dialog
 		})
@@ -205,9 +240,9 @@ func TestGTKConnectDialogIsFreedAfterConnecting(t *testing.T) {
 			dialog, form, saved := c.newConnectDialog(ui.ConnectRequest{Host: "127.0.0.1", Port: 1, Username: "a"})
 			watchStruct(&w, form)
 			watchStruct(&w, saved)
-			w.object(dialog)
+			w.dialogs.add(dialog)
 			for _, r := range saved.rows {
-				w.object(r.row)
+				w.rows.add(r.row)
 			}
 			dialog.Present(win)
 			d, f = dialog, form
@@ -273,9 +308,9 @@ func TestGTKConnectDialogIsFreedWhileAPingWaits(t *testing.T) {
 		dialog, form, saved := c.newConnectDialog(ui.ConnectRequest{})
 		watchStruct(&w, form)
 		watchStruct(&w, saved)
-		w.object(dialog)
+		w.dialogs.add(dialog)
 		for _, r := range saved.rows {
-			w.object(r.row)
+			w.rows.add(r.row)
 		}
 		dialog.Present(win)
 		d = dialog
@@ -293,21 +328,14 @@ func TestGTKConnectDialogIsFreedWhileAPingWaits(t *testing.T) {
 		runtime.GC()
 		time.Sleep(20 * time.Millisecond)
 		onMain(func() {})
-		structs := 0
-		for _, alive := range w.structs {
-			if alive() {
-				structs++
-			}
-		}
-		objects := w.objects - int(w.finalized.Load())
-		if structs == 0 && objects == 0 {
+		left := w.alive()
+		if left == "" {
 			return
 		}
 		// Well before the timeout: the ping started a moment before the
 		// dialog closed, so its timeout ends a moment before savedPingTimeout.
 		if took := time.Since(closed); took >= savedPingTimeout*3/4 {
-			t.Fatalf("%v after closing: %d of %d owner structs still held, %d of %d objects not finalized (the ping times out after %v)",
-				took, structs, len(w.structs), objects, w.objects, savedPingTimeout)
+			t.Fatalf("%v after closing: %s (the ping times out after %v)", took, left, savedPingTimeout)
 		}
 	}
 }

@@ -1,7 +1,6 @@
 package channeltree
 
 import (
-	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -294,21 +293,21 @@ func TestGTKCollapseFreesRows(t *testing.T) {
 	for range 20 {
 		onMain(func() { tree.toggleExpand(3) })
 	}
-	const slack = 2
-	var alive int
-	for range 3 {
+	start := time.Now()
+	for {
 		collect()
-		alive = 0
+		alive := 0
 		for _, p := range structs {
 			if p.Value() != nil {
 				alive++
 			}
 		}
-		if alive <= slack && int(finalized.Load()) >= len(structs)-slack {
+		if alive == 0 && int(finalized.Load()) == len(structs) {
 			return
 		}
-		runtime.Gosched()
-		time.Sleep(100 * time.Millisecond)
+		if time.Since(start) >= leakDeadline {
+			t.Fatalf("of %d user rows removed by closing, %d still alive in Go and %d not finalized in GTK after %v",
+				len(structs), alive, len(structs)-int(finalized.Load()), leakDeadline)
+		}
 	}
-	t.Errorf("of %d user rows removed by closing, %d still alive in Go, %d of them finalized in GTK", len(structs), alive, finalized.Load())
 }
