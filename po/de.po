@@ -2771,9 +2771,8 @@ msgstr "Solange %s gedrückt ist"
 #: internal/ui/prefs/window.go
 msgid "Your desktop offers no global shortcuts, so push-to-talk has no key"
 msgstr ""
-"Deine Arbeitsumgebung bietet keine globalen Tastenkürzel, Push-to-Talk hat "
-"daher keine TasteDeine Arbeitsumgebung bietet keine globalen Tastenkürzel an "
-"(Global-Shortcuts-Portal)."
+"Deine Arbeitsumgebung bietet keine globalen Tastenkürzel, daher hat Push-to-"
+"Talk keine Taste."
 
 #: internal/ui/prefs/window.go
 msgid "No key yet: set it up under General → Global Shortcuts"
