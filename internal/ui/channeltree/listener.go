@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/rowmenu"
 )
 
 // iconListening marks a listener's row, iconListeningAdjusted one's own
@@ -96,7 +97,7 @@ func newListenerRow(m *treeModel, key listenerKey, menu func(x, y float64), open
 		r.root.AddCSSClass("self-user")
 	}
 	if menu != nil {
-		contextMenu(r.root, menu)
+		rowmenu.Attach(r.root, menu)
 	}
 	// A click opens the conversation with the user, as on the user's row.
 	if open != nil {

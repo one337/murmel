@@ -14,6 +14,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/rowmenu"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -308,7 +309,7 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	r.root.SetSelectable(true)
 	r.showCurrent(id == m.selfChannel() && m.hasSelf())
 	if menu != nil {
-		contextMenu(r.root, menu)
+		rowmenu.Attach(r.root, menu)
 	}
 	if pick != nil {
 		onClick(r.root, pick)
@@ -378,7 +379,7 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 		r.root.AddCSSClass("self-user")
 	}
 	if menu != nil {
-		contextMenu(r.root, menu)
+		rowmenu.Attach(r.root, menu)
 	}
 	// A click opens the conversation with the user, also when the row is
 	// the chat target already.
@@ -387,29 +388,6 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	}
 	r.update(u, m.speaking[session])
 	return r
-}
-
-// contextMenu opens the row's menu on a right click and, on touch
-// screens, on a long press (touch only, like GTK's own widgets). The long
-// press claims the touch, so it does not also count as a tap (which opens
-// a conversation).
-func contextMenu(row *gtk.ListBoxRow, menu func(x, y float64)) {
-	// The row does not claim a popup for assistive technologies: that
-	// would say activating it opens one. The menu opens with the Menu key
-	// or Shift+F10 (see Tree.onKey), as context menus do.
-	g := gtk.NewGestureClick()
-	g.SetButton(gdk.BUTTON_SECONDARY)
-	g.ConnectPressed(func(_ int, x, y float64) { menu(x, y) })
-	row.AddController(g)
-
-	hold := gtk.NewGestureLongPress()
-	hold.SetTouchOnly(true)
-	self := weakref.New(hold)
-	hold.ConnectPressed(func(x, y float64) {
-		self.Do(func(hold *gtk.GestureLongPress) { hold.SetState(gtk.EventSequenceClaimed) })
-		menu(x, y)
-	})
-	row.AddController(hold)
 }
 
 // onClick calls f on a single click on row with the primary button.
@@ -946,13 +924,6 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 		pm.AddChild(volume, "local-volume")
 	}
 	return pm, refresh
-}
-
-// popupAt shows menu pointing at the area at of row.
-func popupAt(row gtk.Widgetter, menu *gtk.PopoverMenu, at gdk.Rectangle) {
-	menu.SetParent(row)
-	menu.SetPointingTo(&at)
-	menu.Popup()
 }
 
 // expander is an empty widget that takes the free space in a row, so

@@ -13,6 +13,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/admin"
+	"github.com/one337/murmel/internal/ui/rowmenu"
 )
 
 // Tree is the sidebar channel/user hierarchy widget. It subscribes to bus
@@ -745,7 +746,7 @@ func (t *Tree) channelMenu(id uint32, at gdk.Rectangle, keyboard bool) {
 	}
 	menu, refresh := buildChannelMenu(t.model, id, a)
 	t.openMenu(&openMenu{popover: menu, row: rowID{id: id}, keyboard: keyboard}, refresh, permissionChannels(t.model, id, 0))
-	popupAt(r.root, menu, at)
+	rowmenu.PopupAt(r.root, menu, at)
 }
 
 // showUserMenu opens a user's menu at a point of their row (a right click
@@ -810,7 +811,7 @@ func (t *Tree) openUserMenu(session uint32, id rowID, row *gtk.ListBoxRow, at gd
 	}
 	menu, refresh := buildUserMenu(t.model, session, a)
 	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, refresh, permissionChannels(t.model, 0, session))
-	popupAt(row, menu, at)
+	rowmenu.PopupAt(row, menu, at)
 }
 
 func (t *Tree) showListenerMenu(key listenerKey, x, y float64) {
@@ -835,7 +836,7 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 		func(v float64) { t.b.Emit(bus.ListeningVolumeRequested{ChannelID: key.channel, Volume: v}) },
 		func() { t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{key.channel}}) })
 	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, nil, nil)
-	popupAt(r.root, menu, at)
+	rowmenu.PopupAt(r.root, menu, at)
 }
 
 // onKey handles keys pressed while the focus is in the list, before the
@@ -853,7 +854,7 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 func (t *Tree) onKey(keyval, _ uint, state gdk.ModifierType) bool {
 	mods := state & (gdk.ShiftMask | gdk.ControlMask | gdk.AltMask | gdk.SuperMask)
 	switch {
-	case keyval == gdk.KEY_Menu && mods == 0, keyval == gdk.KEY_F10 && mods == gdk.ShiftMask:
+	case rowmenu.IsMenuKey(keyval, state):
 		return t.menuForFocused()
 	case (keyval == gdk.KEY_Right || keyval == gdk.KEY_KP_Right) && mods == 0:
 		return t.sideways(t.list.Direction() != gtk.TextDirRTL)
