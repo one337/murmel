@@ -372,3 +372,38 @@ func TestDataFileFormat(t *testing.T) {
 		}
 	}
 }
+
+// A label is optional: a file written before labels existed reads as
+// entries without one, a label is written as "label", and an entry
+// without one is written as before.
+func TestServerLabelIsOptional(t *testing.T) {
+	dir := t.TempDir()
+	old := `{"version": 1, "servers": [{"name": "a@one.invalid", "host": "one.invalid", "port": 64738, "username": "a", "identity-id": ""}]}`
+	if err := os.WriteFile(filepath.Join(dir, serversFile), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(NewMemory(), dir)
+	got := s.Servers()
+	if len(got) != 1 || got[0].Label != "" || got[0].Host != "one.invalid" {
+		t.Fatalf("read %+v, want the entry without a label", got)
+	}
+	labelled := got[0]
+	labelled.Label = "Radio Club"
+	plain := ServerEntry{Name: "b@two.invalid", Host: "two.invalid", Port: 64738, Username: "b"}
+	s.SetServers([]ServerEntry{labelled, plain})
+	s.Flush()
+	data := readJSON(t, filepath.Join(dir, serversFile))
+	servers, _ := data["servers"].([]any)
+	if len(servers) != 2 {
+		t.Fatalf("servers.json has %d entries:\n%v", len(servers), data)
+	}
+	if l := servers[0].(map[string]any)["label"]; l != "Radio Club" {
+		t.Errorf("label written as %v", l)
+	}
+	if _, ok := servers[1].(map[string]any)["label"]; ok {
+		t.Error("an entry without a label is written with one")
+	}
+	if v := data["version"]; v != float64(1) {
+		t.Errorf("version %v, want 1", v)
+	}
+}

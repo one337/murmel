@@ -32,6 +32,7 @@ type connectForm struct {
 	req     ui.ConnectRequest
 	reqPort int // the request's port, or the default port
 
+	label    *adw.EntryRow
 	host     *adw.EntryRow
 	port     *adw.SpinRow
 	password *adw.PasswordEntryRow
@@ -79,6 +80,9 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	}
 
 	// --- Server group
+	f.label = adw.NewEntryRow()
+	f.label.SetTitle(i18n.Tr("Label (optional)"))
+
 	f.host = adw.NewEntryRow()
 	f.host.SetTitle(i18n.Tr("Address"))
 	f.host.SetText(req.Host)
@@ -99,6 +103,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 
 	f.server = adw.NewPreferencesGroup()
 	f.server.SetTitle(i18n.Tr("Server"))
+	f.server.Add(f.label)
 	f.server.Add(f.host)
 	f.server.Add(f.port)
 	f.server.Add(f.password)
@@ -327,6 +332,7 @@ func (f *connectForm) updatePasswordTitle() {
 // fill shows a saved connection in the form; the password comes from where
 // passwords are saved.
 func (f *connectForm) fill(e settings.ServerEntry) {
+	f.label.SetText(e.Label)
 	f.host.SetText(e.Host)
 	f.port.SetValue(float64(e.Port))
 	f.user.SetText(e.Username)
@@ -413,6 +419,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 			Port:       p,
 			Username:   user,
 			IdentityID: identityID,
+			Label:      strings.TrimSpace(f.label.Text()),
 		})
 	}
 

@@ -44,9 +44,10 @@ type serverRow struct {
 func newServerRow(e settings.ServerEntry) *serverRow {
 	r := &serverRow{entry: e, row: adw.NewActionRow()}
 	r.row.SetUseMarkup(false) // the name and host are the user's text
-	r.row.SetTitle(e.Name)
+	title, subtitle := rowTitles(e)
+	r.row.SetTitle(title)
 	r.row.SetTitleLines(1)
-	r.row.SetSubtitle(net.JoinHostPort(e.Host, strconv.Itoa(e.Port)))
+	r.row.SetSubtitle(subtitle)
 
 	r.users = gtk.NewLabel("")
 	r.users.AddCSSClass("caption")
@@ -65,6 +66,16 @@ func newServerRow(e settings.ServerEntry) *serverRow {
 	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
 	r.row.AddSuffix(r.status)
 	return r
+}
+
+// rowTitles is what the row of a saved connection shows: its label over
+// username@address, or without a label username@address over the address
+// with its port.
+func rowTitles(e settings.ServerEntry) (title, subtitle string) {
+	if e.Label != "" {
+		return e.Label, savedName(e.Username, e.Host, e.Port)
+	}
+	return e.Name, net.JoinHostPort(e.Host, strconv.Itoa(e.Port))
 }
 
 // pingLoop pings the servers of the rows that rows returns (called on the

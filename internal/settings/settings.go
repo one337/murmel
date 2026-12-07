@@ -15,13 +15,15 @@ const (
 
 // ServerEntry is one saved server (see Store; the fields keep the names
 // of the former server-list key, "name", "host", "port", "username",
-// "identity-id").
+// "identity-id"). Label is the user's own name for it ("" for none); an
+// entry saved before labels existed has none.
 type ServerEntry struct {
 	Name       string `json:"name"`
 	Host       string `json:"host"`
 	Port       int    `json:"port"`
 	Username   string `json:"username"`
 	IdentityID string `json:"identity-id"`
+	Label      string `json:"label,omitempty"`
 }
 
 // Settings is the typed accessor layer over the GSchema keys. See the

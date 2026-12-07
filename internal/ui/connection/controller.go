@@ -826,7 +826,7 @@ func enableWhenFilled(entry *adw.PasswordEntryRow, alert *adw.AlertDialog, respo
 
 // rememberAccepted stores the password of a successful dial in the keyring
 // and the connection in the saved list (keeping an existing entry's
-// certificate choice).
+// certificate choice and label).
 func (c *Controller) rememberAccepted(p *dialParams) {
 	host, portStr, err := net.SplitHostPort(p.addr)
 	if err != nil {
@@ -843,9 +843,13 @@ func (c *Controller) rememberAccepted(p *dialParams) {
 		entry.IdentityID = p.identity.Meta.ID
 	}
 	for _, e := range c.settings.Servers() {
-		if sameAccount(e, host, port, p.username) && entry.IdentityID == "" {
+		if !sameAccount(e, host, port, p.username) {
+			continue
+		}
+		if entry.IdentityID == "" {
 			entry.IdentityID = e.IdentityID
 		}
+		entry.Label = e.Label
 	}
 	c.saveServer(entry, p.password)
 	slog.Info("password remembered", "server", entry.Name)
