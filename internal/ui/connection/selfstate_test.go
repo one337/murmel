@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -64,6 +65,12 @@ type connMode struct {
 	reject *MumbleProto.Reject_RejectType
 	// version is the server version announced (0: Mumble 1.5.0).
 	version uint32
+	// locked is a channel "Locked" below the root whose password (the
+	// access token lockToken) is needed to listen in, as with the official
+	// client's password rules: without it the server says the channel
+	// restricts entering and the client may not, and refuses listening in.
+	locked    uint32
+	lockToken string
 }
 
 var (
@@ -107,8 +114,10 @@ type murmurConn struct {
 	reported []*MumbleProto.UserState // the client's own UserState messages
 	voice    int                      // voice packets received
 	closed   bool
-	stopped  []uint32 // the channels the client stopped listening to
-	started  []uint32 // the channels the client asked to listen in on
+	tokens   []string   // the access tokens the client gave last
+	tokenLog [][]string // every list of access tokens the client gave
+	stopped  []uint32   // the channels the client stopped listening to
+	started  []uint32   // the channels the client asked to listen in on
 	volumes  []listenVolumeSent
 }
 
@@ -242,6 +251,14 @@ func (c *murmurConn) serve() {
 			return
 		}
 	}
+	if l := c.mode.locked; l != 0 {
+		if err := c.conn.WriteProto(&MumbleProto.ChannelState{
+			ChannelId: proto.Uint32(l), Parent: proto.Uint32(0), Name: proto.String("Locked"),
+			IsEnterRestricted: proto.Bool(true), CanEnter: proto.Bool(false),
+		}); err != nil {
+			return
+		}
+	}
 	c.mu.Lock()
 	c.synced = true
 	c.mu.Unlock()
@@ -251,6 +268,21 @@ func (c *murmurConn) serve() {
 			return
 		}
 		switch typ {
+		case murmurAuthenticate: // access tokens changed
+			var auth MumbleProto.Authenticate
+			if proto.Unmarshal(body, &auth) != nil {
+				continue
+			}
+			c.mu.Lock()
+			c.tokens = auth.GetTokens()
+			c.tokenLog = append(c.tokenLog, c.tokens)
+			can := c.mode.locked != 0 && slices.Contains(c.tokens, c.mode.lockToken)
+			c.mu.Unlock()
+			if c.mode.locked != 0 {
+				if err := c.conn.WriteProto(&MumbleProto.ChannelState{ChannelId: proto.Uint32(c.mode.locked), CanEnter: proto.Bool(can)}); err != nil {
+					return
+				}
+			}
 		case murmurUDPTunnel:
 			c.mu.Lock()
 			c.voice++
@@ -263,7 +295,18 @@ func (c *murmurConn) serve() {
 			if len(st.ListeningChannelAdd) > 0 {
 				c.mu.Lock()
 				c.started = append(c.started, st.ListeningChannelAdd...)
+				refused := slices.Contains(st.ListeningChannelAdd, c.mode.locked) && c.mode.locked != 0 &&
+					!slices.Contains(c.tokens, c.mode.lockToken)
 				c.mu.Unlock()
+				if refused {
+					if err := c.conn.WriteProto(&MumbleProto.PermissionDenied{
+						Type: MumbleProto.PermissionDenied_Permission.Enum(), Permission: proto.Uint32(uint32(gumble.PermissionListen)),
+						ChannelId: proto.Uint32(c.mode.locked), Session: proto.Uint32(murmurSession),
+					}); err != nil {
+						return
+					}
+					continue
+				}
 				if err := c.conn.WriteProto(&MumbleProto.UserState{
 					Session: proto.Uint32(murmurSession), ListeningChannelAdd: st.ListeningChannelAdd,
 				}); err != nil {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 21:05+0100\n"
+"POT-Creation-Date: 2026-12-07 13:54+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -920,9 +920,11 @@ msgstr "Betreten"
 
 #. TRANSLATORS: Context menu entry: listen in on this channel
 #. without joining it.
+#. TRANSLATORS: Button: listen in on the channel with the password entered.
 #. TRANSLATORS: Permission: listen in on the channel without being
 #. in it.
-#: internal/ui/channeltree/rows.go internal/ui/permname/permname.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
+#: internal/ui/permname/permname.go
 msgid "Listen"
 msgstr "Mithören"
 
@@ -1638,13 +1640,22 @@ msgid "Create Certificate…"
 msgstr "Zertifikat erstellen …"
 
 #: internal/ui/connection/controller.go
-msgid "Channel Password"
-msgstr "Kanal-Passwort"
+msgid "Wrong password"
+msgstr "Falsches Passwort"
 
 #: internal/ui/connection/controller.go
 #, go-format
 msgid "The channel %s is protected by a password."
 msgstr "Der Kanal %s ist durch ein Passwort geschützt."
+
+#: internal/ui/connection/controller.go
+#, go-format
+msgid "Listening in on the channel %s needs its password."
+msgstr "Zum Mithören im Kanal %s wird sein Passwort gebraucht."
+
+#: internal/ui/connection/controller.go
+msgid "Channel Password"
+msgstr "Kanal-Passwort"
 
 #: internal/ui/connection/controller.go
 msgid "Server Certificate Changed"

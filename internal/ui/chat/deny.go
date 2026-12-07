@@ -10,8 +10,9 @@ import (
 )
 
 // denialText explains a refusal from the server for the chat, or returns
-// false where the refusal is answered elsewhere: one's own Enter (the
-// controller asks for the channel password) and a missing certificate
+// false where the refusal is answered elsewhere: one's own Enter, and
+// Listen where the channel password is missing (the controller asks for
+// the channel password), and a missing certificate
 // (the controller offers to create one).
 func denialText(ev bus.PermissionDenied, st bus.State) (string, bool) {
 	switch ev.Reason {
@@ -61,6 +62,11 @@ func permissionText(ev bus.PermissionDenied, st bus.State) (string, bool) {
 	self := ev.Session == 0 || ev.Session == st.SelfSession
 	perm := gumble.Permission(ev.Permission)
 	if self && perm&gumble.PermissionEnter != 0 {
+		return "", false
+	}
+	// Listening in where only the channel password is missing: the
+	// controller asks for it.
+	if ch, ok := st.Channels[ev.ChannelID]; self && perm&gumble.PermissionListen != 0 && ok && ch.PasswordNeeded {
 		return "", false
 	}
 	channel := i18n.Tr("another channel")

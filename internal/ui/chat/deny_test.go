@@ -13,6 +13,7 @@ func denyState() bus.State {
 		Channels: map[uint32]bus.ChannelInfo{
 			0: {ID: 0, Name: "Root"},
 			4: {ID: 4, Name: "Quiet"},
+			5: {ID: 5, Name: "Locked", PasswordNeeded: true},
 		},
 		Users: map[uint32]bus.UserInfo{
 			1: {Session: 1, Name: "me"},
@@ -22,7 +23,8 @@ func denyState() bus.State {
 }
 
 // Every kind of refusal from the server has its own line, except those
-// answered elsewhere: one's own Enter and a missing certificate.
+// answered elsewhere: one's own Enter, one's own Listen where the channel
+// password is missing, and a missing certificate.
 func TestDenialText(t *testing.T) {
 	enter, muteDeafen, listen := int(gumble.PermissionEnter), int(gumble.PermissionMuteDeafen), int(gumble.PermissionListen)
 	unnamed := 0x1000 // no Mumble permission
@@ -40,6 +42,9 @@ func TestDenialText(t *testing.T) {
 		{"own Listen", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: listen},
 			"You do not have the “Listen” permission in Quiet."},
 		{"own Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: enter}, ""},
+		{"own Listen, password missing", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 5, Permission: listen}, ""},
+		{"another user's Listen, password missing", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 5, Permission: listen},
+			"anna does not have the “Listen” permission in Locked."},
 		{"another user's Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 4, Permission: enter},
 			"anna does not have the “Enter” permission in Quiet."},
 		{"another user, unnamed permission", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 4, Permission: unnamed},

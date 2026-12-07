@@ -69,7 +69,8 @@ type Controller struct {
 	dialTimeout     time.Duration
 	reconnectDelays []time.Duration
 
-	lastJoin joinAttempt // for the channel password prompt
+	lastJoin   joinAttempt // for the channel password prompt
+	lastListen joinAttempt // the same for listening in
 
 	// gen numbers the connection attempts (see attempt); it is read by
 	// the dial goroutines, changed only on the main loop under mu.
@@ -117,10 +118,14 @@ type dialParams struct {
 	tokens []string
 }
 
-// joinAttempt is the user's latest channel join request.
+// joinAttempt is the user's latest channel join (or listen) request.
 type joinAttempt struct {
 	id uint32
 	at time.Time
+	// token is the password given for it from the prompt ("" = none);
+	// again: the prompt already said the password was wrong.
+	token string
+	again bool
 }
 
 // avatarStore holds the user's own avatars next to the certificates.
@@ -1232,6 +1237,9 @@ func (c *Controller) onUserPriorityRequested(ev bus.UserPriorityRequested) {
 }
 
 func (c *Controller) onListeningStartRequested(ev bus.ListeningStartRequested) {
+	c.mu.Lock()
+	c.lastListen = joinAttempt{id: ev.ChannelID, at: time.Now()}
+	c.mu.Unlock()
 	c.withClient(func(client *gumble.Client) {
 		if ch := client.Channels[ev.ChannelID]; ch != nil && client.Self != nil {
 			client.Self.Listen(ch)
@@ -1341,15 +1349,43 @@ func (c *Controller) onPermissionDenied(ev bus.PermissionDenied) {
 		c.promptMissingCertificate()
 		return
 	}
-	if ev.Reason != bus.DenyPermission || ev.Permission&int(gumble.PermissionEnter) == 0 || ev.ChannelID == 0 {
+	if ev.Reason != bus.DenyPermission || ev.ChannelID == 0 {
 		return
 	}
-	c.mu.Lock()
-	recent := c.lastJoin.id == ev.ChannelID && time.Since(c.lastJoin.at) < joinPromptWindow
-	c.lastJoin = joinAttempt{}
-	c.mu.Unlock()
-	if recent {
-		c.promptChannelPassword(ev.ChannelID)
+	switch {
+	case ev.Permission&int(gumble.PermissionEnter) != 0:
+		c.mu.Lock()
+		recent := c.lastJoin.id == ev.ChannelID && time.Since(c.lastJoin.at) < joinPromptWindow
+		c.lastJoin = joinAttempt{}
+		c.mu.Unlock()
+		if recent {
+			c.promptChannelPassword(ev.ChannelID, false, false)
+		}
+	case ev.Permission&int(gumble.PermissionListen) != 0:
+		// Only where the password is what is missing: other refusals to
+		// listen in show in the chat.
+		ch, ok := c.appBus.State().Channels[ev.ChannelID]
+		c.mu.Lock()
+		last := c.lastListen
+		recent := last.id == ev.ChannelID && time.Since(last.at) < joinPromptWindow
+		c.lastListen = joinAttempt{}
+		c.mu.Unlock()
+		if !recent || !ok || !ch.PasswordNeeded {
+			return
+		}
+		if last.token == "" {
+			c.promptChannelPassword(ev.ChannelID, true, false)
+			return
+		}
+		// The password from the prompt was wrong: it leaves the tokens of
+		// the connection, and the prompt asks once more, saying so.
+		c.dropToken(last.token)
+		if !last.again {
+			c.mu.Lock()
+			c.lastListen = joinAttempt{id: ev.ChannelID, again: true}
+			c.mu.Unlock()
+			c.promptChannelPassword(ev.ChannelID, true, true)
+		}
 	}
 }
 
@@ -1416,31 +1452,41 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 	c.startDial(&retry)
 }
 
-func (c *Controller) promptChannelPassword(channelID uint32) {
+func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool) {
 	name := ""
 	if ch, ok := c.appBus.State().Channels[channelID]; ok {
 		name = ch.Name
 	}
 	entry := adw.NewPasswordEntryRow()
 	entry.SetTitle(i18n.Tr("Password"))
+	if wrong {
+		entry.SetTitle(i18n.Tr("Wrong password"))
+		entry.AddCSSClass("error")
+	}
 	group := adw.NewPreferencesGroup()
 	group.Add(entry)
 
-	alert := adw.NewAlertDialog(i18n.Tr("Channel Password"),
-		fmt.Sprintf(i18n.Tr("The channel %s is protected by a password."), name))
+	body := fmt.Sprintf(i18n.Tr("The channel %s is protected by a password."), name)
+	// TRANSLATORS: Button: join the channel with the password entered.
+	button := i18n.Tr("Join")
+	if listen {
+		body = fmt.Sprintf(i18n.Tr("Listening in on the channel %s needs its password."), name)
+		// TRANSLATORS: Button: listen in on the channel with the password entered.
+		button = i18n.Tr("Listen")
+	}
+	alert := adw.NewAlertDialog(i18n.Tr("Channel Password"), body)
 	alert.SetExtraChild(group)
 	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	// TRANSLATORS: Button: join the channel with the password entered.
-	alert.AddResponse("join", i18n.Tr("Join"))
-	alert.SetResponseAppearance("join", adw.ResponseSuggested)
-	alert.SetDefaultResponse("join")
+	alert.AddResponse("ok", button)
+	alert.SetResponseAppearance("ok", adw.ResponseSuggested)
+	alert.SetDefaultResponse("ok")
 	alert.SetCloseResponse("cancel")
-	alert.SetResponseEnabled("join", false)
-	enableWhenFilled(entry, alert, "join")
+	alert.SetResponseEnabled("ok", false)
+	enableWhenFilled(entry, alert, "ok")
 	entry.SetActivatesDefault(true)
 	alert.ConnectResponse(func(response string) {
-		if response == "join" {
-			c.appBus.Emit(bus.AccessTokenAdded{Token: entry.Text(), ChannelID: channelID})
+		if response == "ok" {
+			c.appBus.Emit(bus.AccessTokenAdded{Token: entry.Text(), ChannelID: channelID, Listen: listen})
 		}
 	})
 	alert.Present(c.win)
@@ -1448,7 +1494,8 @@ func (c *Controller) promptChannelPassword(channelID uint32) {
 }
 
 // onAccessTokenAdded hands the server the token (with all earlier ones of
-// this connection; reconnects send them again) and retries the join.
+// this connection; reconnects send them again) and retries the join or
+// listening in.
 func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 	c.mu.Lock()
 	var tokens []string
@@ -1460,7 +1507,11 @@ func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 	} else {
 		tokens = []string{ev.Token}
 	}
-	if ev.ChannelID != 0 {
+	switch {
+	case ev.ChannelID != 0 && ev.Listen:
+		again := c.lastListen.id == ev.ChannelID && c.lastListen.again
+		c.lastListen = joinAttempt{id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again}
+	case ev.ChannelID != 0:
 		c.lastJoin = joinAttempt{id: ev.ChannelID, at: time.Now()}
 	}
 	c.mu.Unlock()
@@ -1469,10 +1520,28 @@ func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 		if ev.ChannelID == 0 || client.Self == nil {
 			return
 		}
-		if ch := client.Channels[ev.ChannelID]; ch != nil {
+		ch := client.Channels[ev.ChannelID]
+		switch {
+		case ch == nil:
+		case ev.Listen:
+			client.Self.Listen(ch)
+		default:
 			client.Self.Move(ch)
 		}
 	})
+}
+
+// dropToken takes token out of the connection's access tokens and tells
+// the server.
+func (c *Controller) dropToken(token string) {
+	c.mu.Lock()
+	var tokens []string
+	if p := c.lastDial; p != nil {
+		p.tokens = slices.DeleteFunc(p.tokens, func(t string) bool { return t == token })
+		tokens = slices.Clone(p.tokens)
+	}
+	c.mu.Unlock()
+	c.withClient(func(client *gumble.Client) { client.Send(gumble.AccessTokens(tokens)) })
 }
 
 // onDisconnectRequested leaves the server on the user's request: no

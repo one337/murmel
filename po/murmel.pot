@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 21:05+0100\n"
+"POT-Creation-Date: 2026-12-07 13:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -900,9 +900,11 @@ msgstr ""
 
 #. TRANSLATORS: Context menu entry: listen in on this channel
 #. without joining it.
+#. TRANSLATORS: Button: listen in on the channel with the password entered.
 #. TRANSLATORS: Permission: listen in on the channel without being
 #. in it.
-#: internal/ui/channeltree/rows.go internal/ui/permname/permname.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
+#: internal/ui/permname/permname.go
 msgid "Listen"
 msgstr ""
 
@@ -1595,12 +1597,21 @@ msgid "Create Certificate…"
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Channel Password"
+msgid "Wrong password"
 msgstr ""
 
 #: internal/ui/connection/controller.go
 #, go-format
 msgid "The channel %s is protected by a password."
+msgstr ""
+
+#: internal/ui/connection/controller.go
+#, go-format
+msgid "Listening in on the channel %s needs its password."
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "Channel Password"
 msgstr ""
 
 #: internal/ui/connection/controller.go
