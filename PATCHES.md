@@ -842,3 +842,19 @@ server refuses.
 
 **Upstream**: layeh/gumble `gumble/channel.go`, `gumble/handlers.go`,
 `gumble/event.go`.
+
+## P51 — A rejection wins over the connection closing
+
+**What**: When the read loop has ended while `DialContext` waits, a
+`Reject` read just before the connection closed is returned instead of
+"connection closed by server during synchronization".
+
+**Why**: A server that rejects a client closes the connection at once,
+and the client closes it on the rejection too. Both outcomes were ready
+together and `select` picked one at random, so a refused login could be
+reported as a dropped connection and the application connected again
+instead of asking the user. Likewise a `ServerSync` on a connection
+that has already ended is always reported as closed, so the application
+connects again instead of taking over a client that is gone.
+
+**Upstream**: layeh/gumble has no end case (see P10); not affected.

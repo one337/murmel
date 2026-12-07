@@ -1,9 +1,12 @@
 package gumble
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,4 +185,70 @@ func FuzzHandleMessages(f *testing.F) {
 			runHandler(t, fmt.Sprintf("message type %d", typ), handle, body)
 		}
 	})
+}
+
+// awaitClosed runs awaitSync on c after its read loop has ended, as when
+// the server closed the connection right after its last message.
+func awaitClosed(t *testing.T, c *Client) (*Client, error) {
+	t.Helper()
+	close(c.end)
+	type result struct {
+		client *Client
+		err    error
+	}
+	done := make(chan result, 1)
+	go func() {
+		client, err := c.awaitSync(context.Background(), nil)
+		done <- result{client, err}
+	}()
+	select {
+	case r := <-done:
+		return r.client, r.err
+	case <-time.After(2 * time.Second):
+		t.Fatal("Dial did not return")
+		return nil, nil
+	}
+}
+
+// A server that rejects the client and closes the connection right away
+// gets its rejection reported, never the closed connection. Both are
+// ready when Dial looks; repeated, so a random choice between them fails.
+func TestRejectThenCloseReportsTheRejection(t *testing.T) {
+	reject := marshal(t, &MumbleProto.Reject{
+		Type:   MumbleProto.Reject_InvalidUsername.Enum(),
+		Reason: proto.String("bad name"),
+	})
+	for i := range 100 {
+		c := newHandlerTestClient(t)
+		runHandler(t, "Reject", c.handleReject, reject)
+		client, err := awaitClosed(t, c)
+		var re *RejectError
+		if client != nil || !errors.As(err, &re) || re.Type != RejectUserName {
+			t.Fatalf("attempt %d: Dial returned a client: %t, error %v; want the rejection", i+1, client != nil, err)
+		}
+	}
+}
+
+// A server that syncs and closes the connection right away: when Dial sees
+// both, the connection is reported as closed, never returned as connected.
+func TestServerSyncThenCloseIsReportedAsClosed(t *testing.T) {
+	sync := marshal(t, &MumbleProto.ServerSync{Session: proto.Uint32(1)})
+	for i := range 100 {
+		c := newHandlerTestClient(t)
+		runHandler(t, "ServerSync", c.handleServerSync, sync)
+		client, err := awaitClosed(t, c)
+		if client != nil || err == nil || !strings.Contains(err.Error(), "closed by server during synchronization") {
+			t.Fatalf("attempt %d: Dial returned a client: %t, error %v; want the closed connection", i+1, client != nil, err)
+		}
+	}
+}
+
+// A server that closes the connection before syncing or rejecting is
+// reported as such.
+func TestCloseBeforeServerSyncIsReported(t *testing.T) {
+	c := newHandlerTestClient(t)
+	client, err := awaitClosed(t, c)
+	if client != nil || err == nil || !strings.Contains(err.Error(), "closed by server during synchronization") {
+		t.Fatalf("Dial returned a client: %t, error %v; want the closed connection", client != nil, err)
+	}
 }

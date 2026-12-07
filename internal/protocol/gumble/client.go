@@ -211,28 +211,57 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 		}
 	}
 
+	return client.awaitSync(ctx, timeout)
+}
+
+// awaitSync waits for the outcome of the connection attempt: the server's
+// ServerSync (the client is returned) or Reject, the end of ctx, the
+// timeout, or the connection closing first.
+func (c *Client) awaitSync(ctx context.Context, timeout <-chan time.Time) (*Client, error) {
 	select {
 	case <-ctx.Done():
-		_ = client.Conn.Close()
+		_ = c.Conn.Close()
 		return nil, ctx.Err()
 	case <-timeout:
-		_ = client.Conn.Close()
+		_ = c.Conn.Close()
 		return nil, errors.New("gumble: synchronization timeout")
-	case <-client.end:
+	case <-c.end:
 		// Murmel patch: the server closed the connection before ServerSync
-		// or Reject; without this case Dial blocked forever.
-		if client.serverDataFault.Load() {
-			return nil, ErrServerData
+		// or Reject; without this case Dial blocked forever. The read
+		// loop reports a rejection before it ends, so one that arrived
+		// just before the close is ready here too and wins (P51).
+		select {
+		case reject := <-c.connect:
+			if reject != nil {
+				_ = c.Conn.Close()
+				return nil, reject
+			}
+		default:
 		}
-		return nil, errors.New("gumble: connection closed by server during synchronization")
-	case err := <-client.connect:
-		if err != nil {
-			_ = client.Conn.Close()
-			return nil, err
+		return nil, c.closedDuringSync()
+	case reject := <-c.connect:
+		if reject != nil {
+			_ = c.Conn.Close()
+			return nil, reject
 		}
-
-		return client, nil
+		// A sync on a connection that has already ended is reported as
+		// closed, whichever of the two Dial saw first (P51).
+		select {
+		case <-c.end:
+			return nil, c.closedDuringSync()
+		default:
+			return c, nil
+		}
 	}
+}
+
+// closedDuringSync is the error for a connection that ended before the
+// server synced.
+func (c *Client) closedDuringSync() error {
+	if c.serverDataFault.Load() {
+		return ErrServerData
+	}
+	return errors.New("gumble: connection closed by server during synchronization")
 }
 
 // newClient returns a client on an established connection that waits for
