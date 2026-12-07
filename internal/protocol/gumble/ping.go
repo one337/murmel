@@ -59,6 +59,12 @@ func PingVersion(ctx context.Context, address string, serverVersion uint64, inte
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
+	return ping(ctx, conn, serverVersion, interval, deadline)
+}
+
+// ping is PingVersion over conn, a connection to the server, until
+// deadline.
+func ping(ctx context.Context, conn net.Conn, serverVersion uint64, interval time.Duration, deadline time.Time) (*PingResponse, error) {
 	_ = conn.SetReadDeadline(deadline) // fails only on a closed connection, and then so does the read
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()) })
 	defer stop()

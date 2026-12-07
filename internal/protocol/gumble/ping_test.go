@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"net"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -197,42 +198,93 @@ func TestPingToClosedPortFailsAtOnce(t *testing.T) {
 	}
 }
 
-// A ping whose server closes its port while the ping is resent ends with
-// the error of the resend, not with the timeout.
+// A ping whose resend cannot be sent ends with the error of that send, not
+// with the timeout: over a connection whose writes fail after the first
+// ping, in both formats and in one.
 func TestPingEndsWhenAResendFails(t *testing.T) {
 	const timeout = 10 * time.Second
 	for _, c := range []struct {
 		name    string
 		version uint64
+		writes  int // writes of the first ping
 	}{
-		{"unknown", 0},
-		{"known 1.4", versionFromComponents(1, 4, 255)},
-		{"known 1.5", versionFromComponents(1, 5, 0)},
+		{"unknown", 0, 2},
+		{"known 1.4", versionFromComponents(1, 4, 255), 1},
+		{"known 1.5", versionFromComponents(1, 5, 0), 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			srv := newFakePingServer(t, false, false) // receives, never answers
-			addr := srv.addr()
-			go func() {
-				for srv.legacyIn.Load()+srv.protobufIn.Load() == 0 {
-					time.Sleep(time.Millisecond)
-				}
-				srv.conn.Close()
-			}()
+			conn := newFailingConn(c.writes)
 			start := time.Now()
-			resp, err := PingVersion(context.Background(), addr, c.version, 50*time.Millisecond, timeout)
-			if err == nil {
-				t.Fatalf("reply %+v from a closed port", resp)
+			resp, err := ping(context.Background(), conn, c.version, 50*time.Millisecond, start.Add(timeout))
+			if !errors.Is(err, errResendFailed) {
+				t.Fatalf("reply %+v, error %v after %v, want %v", resp, err, time.Since(start), errResendFailed)
 			}
 			if took := time.Since(start); took > timeout/2 {
-				t.Fatalf("error %v after %v, want it at the next resend", err, took)
-			}
-			var nerr net.Error
-			if errors.As(err, &nerr) && nerr.Timeout() {
-				t.Fatalf("timeout error %v, want the error of the resend", err)
+				t.Fatalf("ended after %v, want it at the failed resend", took)
 			}
 		})
 	}
 }
+
+var errResendFailed = errors.New("resend failed")
+
+// failingConn is a connection to a server that never answers: its first
+// writes go out, every later one fails with errResendFailed; a read waits
+// for the read deadline.
+type failingConn struct {
+	mu       sync.Mutex
+	ok       int // writes that still go out
+	deadline time.Time
+	changed  chan struct{} // closed and replaced when the deadline changes
+}
+
+func newFailingConn(ok int) *failingConn {
+	return &failingConn{ok: ok, changed: make(chan struct{})}
+}
+
+func (c *failingConn) Write(b []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ok == 0 {
+		return 0, errResendFailed
+	}
+	c.ok--
+	return len(b), nil
+}
+
+func (c *failingConn) Read([]byte) (int, error) {
+	for {
+		c.mu.Lock()
+		deadline, changed := c.deadline, c.changed
+		c.mu.Unlock()
+		var expired <-chan time.Time
+		if !deadline.IsZero() {
+			if !time.Now().Before(deadline) {
+				return 0, os.ErrDeadlineExceeded
+			}
+			expired = time.After(time.Until(deadline))
+		}
+		select {
+		case <-expired:
+		case <-changed:
+		}
+	}
+}
+
+func (c *failingConn) SetReadDeadline(t time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deadline = t
+	close(c.changed)
+	c.changed = make(chan struct{})
+	return nil
+}
+
+func (c *failingConn) SetDeadline(t time.Time) error    { return c.SetReadDeadline(t) }
+func (c *failingConn) SetWriteDeadline(time.Time) error { return nil }
+func (c *failingConn) Close() error                     { return nil }
+func (c *failingConn) LocalAddr() net.Addr              { return &net.UDPAddr{} }
+func (c *failingConn) RemoteAddr() net.Addr             { return &net.UDPAddr{} }
 
 // A ping to a server that never answers ends as soon as its context ends,
 // with the error of the context, not with the timeout.
