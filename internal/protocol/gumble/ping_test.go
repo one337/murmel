@@ -76,7 +76,9 @@ func newFakePingServer(t *testing.T, legacy, modern bool) *fakePingServer {
 			}
 			in := buf[:n]
 			switch {
-			case n == 12:
+			// A legacy ping starts with four zero bytes; one in the new
+			// format, which can be 12 bytes long too, with header byte 1.
+			case n == 12 && in[0] == 0:
 				f.legacyIn.Add(1)
 				if f.legacyOut {
 					reply := make([]byte, 24)

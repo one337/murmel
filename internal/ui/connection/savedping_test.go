@@ -33,7 +33,9 @@ func TestSavedRowPingsInTheServersFormat(t *testing.T) {
 			}
 			in := buf[:n]
 			switch {
-			case n == 12:
+			// A legacy ping starts with four zero bytes; one in the new
+			// format, which can be 12 bytes long too, with header byte 1.
+			case n == 12 && in[0] == 0:
 				legacy.Add(1)
 				reply := make([]byte, 24)
 				binary.BigEndian.PutUint32(reply, 1<<16|6<<8|255)
