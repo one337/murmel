@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 20:58+0100\n"
+"POT-Creation-Date: 2026-12-06 21:05+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -385,10 +385,25 @@ msgid "Loading the channel's permissions…"
 msgstr "Rechte des Kanals werden geladen …"
 
 #: internal/ui/admin/channeledit.go
-msgid ""
-"Listening in is still possible without the password. Saving protects it too."
-msgstr ""
-"Mithören ist ohne Passwort noch möglich. Speichern schützt auch das Mithören."
+msgid "Listening in"
+msgstr "Mithören"
+
+#: internal/ui/admin/channeledit.go
+msgid "Possible without this password"
+msgstr "Ohne dieses Passwort möglich"
+
+#. TRANSLATORS: Button: also keep users without the channel password from listening in.
+#: internal/ui/admin/channeledit.go
+msgid "Protect"
+msgstr "Schützen"
+
+#: internal/ui/admin/channeledit.go
+msgid "Also keep users without the password from listening in"
+msgstr "Auch das Mithören ohne Passwort verhindern"
+
+#: internal/ui/admin/channeledit.go
+msgid "Listening in will be protected too when you save."
+msgstr "Beim Speichern wird auch das Mithören geschützt."
 
 #: internal/ui/admin/channeledit.go
 msgid ""
@@ -405,12 +420,16 @@ msgstr ""
 "Du hast keine Berechtigung, die Gruppen und Rechte dieses Kanals einzusehen."
 
 #: internal/ui/admin/channeledit.go
+msgid "Listening in is possible without this password."
+msgstr "Mithören ist ohne dieses Passwort möglich."
+
+#: internal/ui/admin/channeledit.go
 msgid ""
-"Users need this password to enter or listen in on the channel. Leave it "
-"empty for an open channel."
+"Users need this password to enter the channel, listen in or reach its sub-"
+"channels. Leave it empty for an open channel."
 msgstr ""
-"Benutzer brauchen dieses Passwort, um den Kanal zu betreten oder darin "
-"mitzuhören. Leer lassen für einen offenen Kanal."
+"Wer den Kanal betreten, mithören oder seine Unterkanäle erreichen will, "
+"braucht dieses Passwort. Leer lassen für einen offenen Kanal."
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
 msgid "Bold (Ctrl+B)"
@@ -3233,6 +3252,20 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid ""
+#~ "Listening in is still possible without the password. Saving protects it "
+#~ "too."
+#~ msgstr ""
+#~ "Mithören ist ohne Passwort noch möglich. Speichern schützt auch das "
+#~ "Mithören."
+
+#~ msgid ""
+#~ "Users need this password to enter or listen in on the channel. Leave it "
+#~ "empty for an open channel."
+#~ msgstr ""
+#~ "Benutzer brauchen dieses Passwort, um den Kanal zu betreten oder darin "
+#~ "mitzuhören. Leer lassen für einen offenen Kanal."
 
 #, go-format
 #~ msgid "volume %d %%"

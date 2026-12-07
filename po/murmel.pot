@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 20:58+0100\n"
+"POT-Creation-Date: 2026-12-06 21:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -374,8 +374,24 @@ msgid "Loading the channel's permissions…"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
-msgid ""
-"Listening in is still possible without the password. Saving protects it too."
+msgid "Listening in"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Possible without this password"
+msgstr ""
+
+#. TRANSLATORS: Button: also keep users without the channel password from listening in.
+#: internal/ui/admin/channeledit.go
+msgid "Protect"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Also keep users without the password from listening in"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Listening in will be protected too when you save."
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
@@ -390,9 +406,13 @@ msgid ""
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
+msgid "Listening in is possible without this password."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
 msgid ""
-"Users need this password to enter or listen in on the channel. Leave it "
-"empty for an open channel."
+"Users need this password to enter the channel, listen in or reach its sub-"
+"channels. Leave it empty for an open channel."
 msgstr ""
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go

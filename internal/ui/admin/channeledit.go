@@ -2,6 +2,7 @@ package admin
 
 import (
 	"fmt"
+	"slices"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -50,9 +51,13 @@ type channelEditor struct {
 	password    *adw.PasswordEntryRow
 	accessGroup *adw.PreferencesGroup
 	// pwHint says below the password that it still lets others listen
-	// in; upgradePW: saving writes the pair that keeps them out.
-	pwHint    *gtk.Label
-	upgradePW bool
+	// in (Murmel's oldest password form), with a button that has saving
+	// rewrite it in the form that keeps them out (protectPW); pwDone then
+	// says so in its place.
+	pwHint    *adw.ActionRow
+	pwProtect *gtk.Button
+	pwDone    *gtk.Label
+	protectPW bool
 
 	// Description page; desc is nil until the description is known.
 	desc     *descEditor
@@ -142,6 +147,7 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 
 	cancelBtn.ConnectClicked(e.on(func(e *channelEditor) { e.dialog.Do(func(d *adw.Dialog) { d.Close() }) }))
 	e.saveBtn.ConnectClicked(e.on((*channelEditor).save))
+	e.pwProtect.ConnectClicked(e.on((*channelEditor).protectListening))
 
 	// The description may still have to be fetched (only its hash known).
 	if info.DescriptionPending {
@@ -252,14 +258,27 @@ func (e *channelEditor) generalPage() gtk.Widgetter {
 	access.SetTitle(i18n.Tr("Access"))
 	access.SetDescription(i18n.Tr("Loading the channel's permissions…"))
 	access.Add(e.password)
-	e.pwHint = gtk.NewLabel(i18n.Tr("Listening in is still possible without the password. Saving protects it too."))
-	e.pwHint.SetWrap(true)
-	e.pwHint.SetXAlign(0)
-	e.pwHint.SetMarginTop(6)
-	e.pwHint.AddCSSClass("caption")
-	e.pwHint.AddCSSClass("dimmed")
+	e.pwHint = adw.NewActionRow()
+	e.pwHint.SetTitle(i18n.Tr("Listening in"))
+	e.pwHint.SetSubtitle(i18n.Tr("Possible without this password"))
+	warning := gtk.NewImageFromIconName("dialog-warning-symbolic")
+	warning.AddCSSClass("warning")
+	e.pwHint.AddPrefix(warning)
+	// TRANSLATORS: Button: also keep users without the channel password from listening in.
+	e.pwProtect = gtk.NewButtonWithLabel(i18n.Tr("Protect"))
+	e.pwProtect.SetVAlign(gtk.AlignCenter)
+	e.pwProtect.SetTooltipText(i18n.Tr("Also keep users without the password from listening in"))
+	e.pwHint.AddSuffix(e.pwProtect)
 	e.pwHint.SetVisible(false)
 	access.Add(e.pwHint)
+	e.pwDone = gtk.NewLabel(i18n.Tr("Listening in will be protected too when you save."))
+	e.pwDone.SetWrap(true)
+	e.pwDone.SetXAlign(0)
+	e.pwDone.SetMarginTop(6)
+	e.pwDone.AddCSSClass("caption")
+	e.pwDone.AddCSSClass("dimmed")
+	e.pwDone.SetVisible(false)
+	access.Add(e.pwDone)
 	e.accessGroup = access
 
 	box := pageBox()
@@ -286,15 +305,32 @@ func (e *channelEditor) aclLoaded() {
 	e.groups = newGroupsPage(e.work, e.groupsBox)
 	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners)
 	e.origPW = channelPassword(e.acl.Rules)
-	e.upgradePW = e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules)
-	e.pwHint.SetVisible(e.upgradePW)
-	if e.upgradePW {
-		e.password.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
-			[]coreglib.Value{*coreglib.NewValue(e.pwHint.Label())})
+	if e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules) {
+		e.pwHint.SetVisible(true)
+		e.describePassword(i18n.Tr("Listening in is possible without this password."))
 	}
 	e.password.SetText(e.origPW)
 	e.password.SetSensitive(true)
-	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter or listen in on the channel. Leave it empty for an open channel."))
+	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter the channel, listen in or reach its sub-channels. Leave it empty for an open channel."))
+}
+
+// protectListening has saving rewrite the password in the form that
+// keeps users without it from listening in, and says so.
+func (e *channelEditor) protectListening() {
+	e.protectPW = true
+	e.pwHint.SetVisible(false)
+	e.pwDone.SetVisible(true)
+	e.describePassword(e.pwDone.Label())
+	// The button is gone: the focus goes to the password, whose
+	// description screen readers now read.
+	e.password.GrabFocus()
+}
+
+// describePassword gives the password field text as its description for
+// screen readers.
+func (e *channelEditor) describePassword(text string) {
+	e.password.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
+		[]coreglib.Value{*coreglib.NewValue(text)})
 }
 
 // --- Save ------------------------------------------------------------------
@@ -331,12 +367,20 @@ func (e *channelEditor) save() {
 	}
 
 	if w := e.work; w != nil {
-		if pw := e.password.Text(); w.dirty || pw != e.origPW || e.upgradePW && pw != "" {
+		pw := e.password.Text()
+		// Only a password set, changed, removed or protected rewrites the
+		// password rules; other changes leave them as they are.
+		rewrite := pw != e.origPW || e.protectPW
+		if w.dirty || rewrite {
+			rules := slices.Clone(w.ownRules)
+			if rewrite {
+				rules = withPassword(rules, pw)
+			}
 			e.b.Emit(bus.ACLSaveRequested{
 				ChannelID: e.info.ID,
 				Inherits:  w.inherits,
 				Groups:    ownGroups(w.groups),
-				Rules:     withPassword(w.ownRules, pw, e.b.State().ChannelListeners),
+				Rules:     rules,
 			})
 		}
 	}
