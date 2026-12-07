@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -163,6 +164,25 @@ func TestGTKRefusalsShowInTheChat(t *testing.T) {
 			t.Errorf("error row %d: %q, want %q", i, got[i], want[i])
 		}
 	}
+}
+
+// A second wrong channel password shows as a quiet log line, not as an
+// error.
+func TestGTKWrongPasswordIsAQuietLine(t *testing.T) {
+	needGTK(t)
+	v, b := chatWindow(t)
+	b.Emit(bus.ChannelPasswordWrong{ChannelID: 4, Listen: true})
+	waitUntil(t, "the row", func() bool { return len(v.channel.hist.items) >= 1 })
+	onMain(func() {
+		items := v.channel.hist.items
+		_, classes, labels := rowShape(items[len(items)-1].row)
+		if len(labels) == 0 || labels[len(labels)-1] != "Listening in on Quiet was refused: wrong password." {
+			t.Errorf("labels %q", labels)
+		}
+		if !slices.Contains(classes, "log-line") || slices.Contains(classes, "error") {
+			t.Errorf("classes %q, want a log line, no error", classes)
+		}
+	})
 }
 
 // rowShape describes a chat row's top box: its orientation, its style

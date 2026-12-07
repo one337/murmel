@@ -1354,39 +1354,47 @@ func (c *Controller) onPermissionDenied(ev bus.PermissionDenied) {
 	}
 	switch {
 	case ev.Permission&int(gumble.PermissionEnter) != 0:
-		c.mu.Lock()
-		recent := c.lastJoin.id == ev.ChannelID && time.Since(c.lastJoin.at) < joinPromptWindow
-		c.lastJoin = joinAttempt{}
-		c.mu.Unlock()
-		if recent {
-			c.promptChannelPassword(ev.ChannelID, false, false)
-		}
+		c.passwordRefused(ev.ChannelID, false)
 	case ev.Permission&int(gumble.PermissionListen) != 0:
 		// Only where the password is what is missing: other refusals to
 		// listen in show in the chat.
-		ch, ok := c.appBus.State().Channels[ev.ChannelID]
-		c.mu.Lock()
-		last := c.lastListen
-		recent := last.id == ev.ChannelID && time.Since(last.at) < joinPromptWindow
-		c.lastListen = joinAttempt{}
-		c.mu.Unlock()
-		if !recent || !ok || !ch.PasswordNeeded {
-			return
-		}
-		if last.token == "" {
-			c.promptChannelPassword(ev.ChannelID, true, false)
-			return
-		}
-		// The password from the prompt was wrong: it leaves the tokens of
-		// the connection, and the prompt asks once more, saying so.
-		c.dropToken(last.token)
-		if !last.again {
-			c.mu.Lock()
-			c.lastListen = joinAttempt{id: ev.ChannelID, again: true}
-			c.mu.Unlock()
-			c.promptChannelPassword(ev.ChannelID, true, true)
+		if ch, ok := c.appBus.State().Channels[ev.ChannelID]; ok && ch.PasswordNeeded {
+			c.passwordRefused(ev.ChannelID, true)
 		}
 	}
+}
+
+// passwordRefused answers the server's refusal to let the user join
+// channelID (or, with listen, listen in on it) if it is the answer to the
+// user's own request: it asks for the channel password. A password given
+// at the prompt that the server refuses leaves the tokens of the
+// connection, and the prompt asks once more, saying it was wrong; after a
+// second wrong one the chat says so, and nothing asks again.
+func (c *Controller) passwordRefused(channelID uint32, listen bool) {
+	c.mu.Lock()
+	last := &c.lastJoin
+	if listen {
+		last = &c.lastListen
+	}
+	a := *last
+	*last = joinAttempt{}
+	c.mu.Unlock()
+	if a.id != channelID || time.Since(a.at) >= joinPromptWindow {
+		return
+	}
+	if a.token == "" {
+		c.promptChannelPassword(channelID, listen, false)
+		return
+	}
+	c.dropToken(a.token)
+	if a.again {
+		c.appBus.Emit(bus.ChannelPasswordWrong{ChannelID: channelID, Listen: listen})
+		return
+	}
+	c.mu.Lock()
+	*last = joinAttempt{id: channelID, again: true}
+	c.mu.Unlock()
+	c.promptChannelPassword(channelID, listen, true)
 }
 
 // promptMissingCertificate offers to create a certificate when the server
@@ -1507,12 +1515,13 @@ func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 	} else {
 		tokens = []string{ev.Token}
 	}
-	switch {
-	case ev.ChannelID != 0 && ev.Listen:
-		again := c.lastListen.id == ev.ChannelID && c.lastListen.again
-		c.lastListen = joinAttempt{id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again}
-	case ev.ChannelID != 0:
-		c.lastJoin = joinAttempt{id: ev.ChannelID, at: time.Now()}
+	if ev.ChannelID != 0 {
+		last := &c.lastJoin
+		if ev.Listen {
+			last = &c.lastListen
+		}
+		again := last.id == ev.ChannelID && last.again
+		*last = joinAttempt{id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again}
 	}
 	c.mu.Unlock()
 	c.withClient(func(client *gumble.Client) {

@@ -116,6 +116,7 @@ type murmurConn struct {
 	closed   bool
 	tokens   []string   // the access tokens the client gave last
 	tokenLog [][]string // every list of access tokens the client gave
+	joined   uint32     // the channel the client last moved into
 	stopped  []uint32   // the channels the client stopped listening to
 	started  []uint32   // the channels the client asked to listen in on
 	volumes  []listenVolumeSent
@@ -336,6 +337,26 @@ func (c *murmurConn) serve() {
 				if err := c.conn.WriteProto(&MumbleProto.UserState{
 					Session: proto.Uint32(murmurSession), ListeningChannelRemove: st.ListeningChannelRemove,
 				}); err != nil {
+					return
+				}
+			}
+			// Joining: the locked channel needs its password.
+			if st.ChannelId != nil {
+				to := st.GetChannelId()
+				c.mu.Lock()
+				refused := c.mode.locked != 0 && to == c.mode.locked && !slices.Contains(c.tokens, c.mode.lockToken)
+				if !refused {
+					c.joined = to
+				}
+				c.mu.Unlock()
+				var answer proto.Message = &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(to)}
+				if refused {
+					answer = &MumbleProto.PermissionDenied{
+						Type: MumbleProto.PermissionDenied_Permission.Enum(), Permission: proto.Uint32(uint32(gumble.PermissionEnter)),
+						ChannelId: proto.Uint32(to), Session: proto.Uint32(murmurSession),
+					}
+				}
+				if err := c.conn.WriteProto(answer); err != nil {
 					return
 				}
 			}

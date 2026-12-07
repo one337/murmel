@@ -185,6 +185,12 @@ func (v *View) subscribe(ctx context.Context) {
 		}
 		v.nav.PopToTag(channelTag)
 	})
+	// A quiet line, as the answer to the user's own try with a password.
+	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ChannelPasswordWrong) {
+		text := wrongPasswordText(ev, v.bus.State())
+		v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: text})
+		v.nav.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
+	})
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.PermissionDenied) {
 		text, ok := denialText(ev, v.bus.State())
 		if !ok {

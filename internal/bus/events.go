@@ -424,6 +424,14 @@ type AudioDeviceProblem struct {
 // the keyring was looked for at start, or it went away.
 type PasswordStorageChanged struct{}
 
+// ChannelPasswordWrong reports that the server refused joining a channel
+// (or, with Listen, listening in on it) a second time with a password the
+// user gave for it: the user is not asked again.
+type ChannelPasswordWrong struct {
+	ChannelID uint32
+	Listen    bool
+}
+
 // PasswordProblem reports that a password could not be saved or removed
 // after the dialog that asked for it was closed. Text tells the user why.
 type PasswordProblem struct {
@@ -549,6 +557,7 @@ func (PushToTalk) isBusEvent()             {}
 func (AudioDeviceProblem) isBusEvent()     {}
 func (PasswordStorageChanged) isBusEvent() {}
 func (PasswordProblem) isBusEvent()        {}
+func (ChannelPasswordWrong) isBusEvent()   {}
 func (ConnectionInfo) isBusEvent()         {}
 func (LatencyStats) isBusEvent()           {}
 func (ChatTargetChanged) isBusEvent()      {}

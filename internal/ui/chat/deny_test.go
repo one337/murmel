@@ -82,3 +82,20 @@ func TestDenialText(t *testing.T) {
 		}
 	}
 }
+
+// The second wrong channel password is told in a quiet line, for joining
+// and for listening in.
+func TestWrongPasswordText(t *testing.T) {
+	for _, tt := range []struct {
+		ev   bus.ChannelPasswordWrong
+		want string
+	}{
+		{bus.ChannelPasswordWrong{ChannelID: 5}, "Entering Locked was refused: wrong password."},
+		{bus.ChannelPasswordWrong{ChannelID: 5, Listen: true}, "Listening in on Locked was refused: wrong password."},
+		{bus.ChannelPasswordWrong{ChannelID: 99, Listen: true}, "Listening in on another channel was refused: wrong password."},
+	} {
+		if got := wrongPasswordText(tt.ev, denyState()); got != tt.want {
+			t.Errorf("%+v: %q, want %q", tt.ev, got, tt.want)
+		}
+	}
+}

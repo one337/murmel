@@ -2,6 +2,7 @@ package connection
 
 import (
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -15,6 +16,16 @@ import (
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 	"github.com/one337/murmel/internal/ui"
 )
+
+// shownAlertNow is shownAlert on the main loop already.
+func shownAlertNow(s *session) *adw.AlertDialog {
+	d := s.ctrl.win.(*ui.Window).VisibleDialog()
+	if d == nil {
+		return nil
+	}
+	a, _ := coreglib.BaseObject(d).Cast().(*adw.AlertDialog)
+	return a
+}
 
 // shownAlert is the alert dialog the window shows (nil: none).
 func shownAlert(s *session) *adw.AlertDialog {
@@ -155,15 +166,24 @@ func (c *murmurConn) tokenLists() [][]string {
 	return slices.Clone(c.tokenLog)
 }
 
+// wrongPasswords records the ChannelPasswordWrong events of s.
+func wrongPasswords(t *testing.T, s *session) func() []bus.ChannelPasswordWrong {
+	var mu sync.Mutex
+	var got []bus.ChannelPasswordWrong
+	t.Cleanup(bus.Subscribe(s.b, func(ev bus.ChannelPasswordWrong) { mu.Lock(); got = append(got, ev); mu.Unlock() }))
+	return func() []bus.ChannelPasswordWrong { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
+}
+
 // A wrong password at the listen prompt leaves the connection's tokens and
 // the prompt asks once more, saying the password was wrong; a second wrong
-// one leaves too, and nothing asks again.
+// one leaves too, nothing asks again, and the chat is told.
 func TestGTKListeningWrongPasswordAsksOnceMore(t *testing.T) {
 	needGTK(t)
 	s := newSession(t)
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { ch, ok := s.b.State().Channels[7]; return ok && ch.PasswordNeeded })
 	s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
 	waitUntil(t, "the password prompt", func() bool { return shownAlert(s) != nil })
@@ -192,5 +212,84 @@ func TestGTKListeningWrongPasswordAsksOnceMore(t *testing.T) {
 	waitUntil(t, "no prompt to be shown", func() bool { return shownAlert(s) == nil })
 	if u := s.b.State().Users[murmurSession]; slices.Contains(u.Listening, 7) {
 		t.Error("listening in without the password")
+	}
+	waitUntil(t, "the chat to be told", func() bool {
+		return slices.Equal(wrong(), []bus.ChannelPasswordWrong{{ChannelID: 7, Listen: true}})
+	})
+}
+
+// promptTitled waits for a password prompt whose field has this title.
+func promptTitled(t *testing.T, s *session, title string) {
+	t.Helper()
+	waitUntil(t, "a prompt titled "+title, func() bool {
+		a := shownAlert(s)
+		got := ""
+		if a != nil {
+			onMain(func() {
+				if e := findPasswordEntry(a); e != nil {
+					got = e.Title()
+				}
+			})
+		}
+		return got == title
+	})
+}
+
+// Joining a channel with a wrong password goes as listening in does: the
+// prompt asks once more, saying so, both wrong passwords leave the tokens,
+// and after the second the chat is told instead of asking again.
+func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	m := startMurmur(t)
+	m.then(connMode{locked: 7, lockToken: "geheim"})
+	c := s.connect(t, m)
+	wrong := wrongPasswords(t, s)
+	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	promptTitled(t, s, "Password")
+	onMain(func() {
+		if label := shownAlertNow(s).ResponseLabel("ok"); label != "Join" {
+			t.Errorf("button %q", label)
+		}
+	})
+	answerPrompt(t, s, "falsch")
+	promptTitled(t, s, "Wrong password")
+	answerPrompt(t, s, "auch falsch")
+	want := [][]string{{"falsch"}, nil, {"auch falsch"}, nil}
+	waitUntil(t, "both wrong passwords to leave the tokens", func() bool {
+		got := c.tokenLists()
+		return len(got) == len(want) && slices.EqualFunc(got, want, slices.Equal)
+	})
+	waitUntil(t, "no prompt to be shown", func() bool { return shownAlert(s) == nil })
+	waitUntil(t, "the chat to be told", func() bool {
+		return slices.Equal(wrong(), []bus.ChannelPasswordWrong{{ChannelID: 7}})
+	})
+}
+
+// The right password at the second prompt lets the user in, and the chat
+// is told nothing.
+func TestGTKJoiningRightPasswordAfterAWrongOne(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	m := startMurmur(t)
+	m.then(connMode{locked: 7, lockToken: "geheim"})
+	c := s.connect(t, m)
+	wrong := wrongPasswords(t, s)
+	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	promptTitled(t, s, "Password")
+	answerPrompt(t, s, "falsch")
+	promptTitled(t, s, "Wrong password")
+	answerPrompt(t, s, "geheim")
+	waitUntil(t, "the user to be in the channel", func() bool {
+		u, ok := s.b.State().Users[murmurSession]
+		return ok && u.Channel == 7
+	})
+	if got := c.tokenLists(); !slices.EqualFunc(got, [][]string{{"falsch"}, nil, {"geheim"}}, slices.Equal) {
+		t.Errorf("tokens %q", got)
+	}
+	if got := wrong(); len(got) != 0 {
+		t.Errorf("the chat was told %+v", got)
 	}
 }

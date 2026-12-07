@@ -56,6 +56,19 @@ func denialText(ev bus.PermissionDenied, st bus.State) (string, bool) {
 	return fmt.Sprintf(i18n.Tr("Refused by the server: %s"), ev.Text), true
 }
 
+// wrongPasswordText says that the server refused joining a channel or
+// listening in on it with the password the user gave twice.
+func wrongPasswordText(ev bus.ChannelPasswordWrong, st bus.State) string {
+	channel := i18n.Tr("another channel")
+	if ch, ok := st.Channels[ev.ChannelID]; ok {
+		channel = ch.Name
+	}
+	if ev.Listen {
+		return fmt.Sprintf(i18n.Tr("Listening in on %s was refused: wrong password."), channel)
+	}
+	return fmt.Sprintf(i18n.Tr("Entering %s was refused: wrong password."), channel)
+}
+
 // permissionText explains a missing permission: one's own, or another
 // user's (moved into a channel they may not enter).
 func permissionText(ev bus.PermissionDenied, st bus.State) (string, bool) {
