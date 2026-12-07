@@ -137,8 +137,11 @@ func (t *Tree) listenVolumeOf(ch uint32) float64 {
 	return 1
 }
 
+// localAudioOf is the volume and mute one set for session. One's own
+// session shows none: there they have no effect. A value remembered for
+// this account (for example seen as another user) stays stored.
 func (t *Tree) localAudioOf(session uint32) localAudio {
-	if a, ok := t.localAudio[session]; ok {
+	if a, ok := t.localAudio[session]; ok && session != t.model.self {
 		return a
 	}
 	return localAudio{volume: 1}
@@ -219,10 +222,9 @@ func (t *Tree) subscribe(ctx context.Context) {
 		if t.localAudio == nil {
 			t.localAudio = map[uint32]localAudio{}
 		}
-		a := localAudio{volume: ev.Volume, muted: ev.Muted}
-		t.localAudio[ev.Session] = a
+		t.localAudio[ev.Session] = localAudio{volume: ev.Volume, muted: ev.Muted}
 		if r, ok := t.userRows[ev.Session]; ok {
-			r.setLocalAudio(a)
+			r.setLocalAudio(t.localAudioOf(ev.Session))
 		}
 	})
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.ListeningVolumesChanged) {

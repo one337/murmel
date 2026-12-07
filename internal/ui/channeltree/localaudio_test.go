@@ -1,6 +1,7 @@
 package channeltree
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -142,4 +143,44 @@ func TestGTKBadgeAndResetAgree(t *testing.T) {
 		})
 		waitFor(t, "the menu to close", func() bool { return ltree.menu == nil })
 	}
+}
+
+// One's own row never shows a volume or mute set for oneself, not even
+// when one was remembered for this account: there it has no effect. The
+// same value on another user shows.
+func TestGTKOwnRowShowsNoLocalAudio(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := focusTree(t, 5, 40)
+	const self, other = 1, 20
+	for _, c := range []struct {
+		volume float64
+		muted  bool
+	}{{0.27, false}, {1, true}, {1.5, true}} {
+		b.Emit(bus.UserLocalAudioChanged{Session: self, Volume: c.volume, Muted: c.muted})
+		b.Emit(bus.UserLocalAudioChanged{Session: other, Volume: c.volume, Muted: c.muted})
+		waitFor(t, "the other user's row to take it", func() bool {
+			a := tree.userRows[other].local
+			return a.volume == c.volume && a.muted == c.muted
+		})
+		onMain(func() {
+			r := tree.userRows[self]
+			if u := r.localAudio; u.root.Visible() || u.emblem.Visible() || u.image.TooltipText() != "" {
+				t.Errorf("%+v: the own row shows a badge (tooltip %q)", c, u.image.TooltipText())
+			}
+			if strings.Contains(r.text.desc, "for you") {
+				t.Errorf("%+v: the own row reads %q", c, r.text.desc)
+			}
+			if r.local != (localAudio{volume: 1}) {
+				t.Errorf("%+v: the own row holds %+v", c, r.local)
+			}
+			if !tree.userRows[other].localAudio.root.Visible() {
+				t.Errorf("%+v: another user's row shows no badge", c)
+			}
+		})
+	}
+	onMain(func() {
+		if a := tree.localAudioOf(self); a != (localAudio{volume: 1}) {
+			t.Errorf("own menu gets %+v", a)
+		}
+	})
 }
