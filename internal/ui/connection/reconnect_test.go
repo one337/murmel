@@ -147,10 +147,18 @@ func (c *murmurConn) waitSynced(t *testing.T) {
 	})
 }
 
+// waitConnected waits until the window shows the connection and the
+// controller has taken it over: the window learns of it from the server's
+// sync already, while the dial is still returning.
 func (s *session) waitConnected(t *testing.T) {
 	t.Helper()
 	waitUntil(t, "the window to show the connection", func() bool {
-		return s.b.State().Connection == bus.StateConnected
+		if s.b.State().Connection != bus.StateConnected {
+			return false
+		}
+		s.ctrl.mu.Lock()
+		defer s.ctrl.mu.Unlock()
+		return s.ctrl.client != nil
 	})
 }
 
@@ -164,6 +172,7 @@ func TestGTKReconnectKeepsTryingUntilTheServerIsBack(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeCloseAtAccept, modeCloseAfterAuth, modeReject(MumbleProto.Reject_ServerFull),
 		modeReject(MumbleProto.Reject_UsernameInUse), modeCloseAfterAuth)
 	c1.drop()
@@ -203,6 +212,7 @@ func TestGTKReconnectStartsOverAfterConnecting(t *testing.T) {
 	m := startMurmur(t)
 	c := s.connect(t, m)
 	c.waitSynced(t)
+	s.waitConnected(t)
 	for i := range 3 {
 		c.drop()
 		c = m.next(t)
@@ -224,6 +234,7 @@ func TestGTKReconnectEndsOnRejection(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeReject(MumbleProto.Reject_InvalidUsername))
 	c1.drop()
 	m.next(t)
@@ -250,6 +261,7 @@ func TestGTKReconnectGoesOnWithoutNewConnections(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeReject(MumbleProto.Reject_NoNewConnections))
 	c1.drop()
 	m.next(t)
@@ -277,6 +289,7 @@ func TestGTKReconnectWithoutTheRefusedPassword(t *testing.T) {
 	})
 	c1 := m.next(t)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeReject(MumbleProto.Reject_WrongUserPW))
 	c1.drop()
 	c2 := m.next(t)
@@ -322,6 +335,7 @@ func TestGTKNoReconnectWhenTurnedOff(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	c1.drop()
 	m.noMoreConnections(t, 600*time.Millisecond)
 }
@@ -347,6 +361,7 @@ func TestGTKSilentServerTimesOut(t *testing.T) {
 
 	c := s.connect(t, m)
 	c.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeSilent)
 	c.drop()
 	m.next(t)
@@ -512,6 +527,7 @@ func TestGTKTryNowConnectsAtOnce(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	m.then(modeCloseAfterAuth)
 	c1.drop()
 	waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
@@ -543,6 +559,7 @@ func TestGTKTryNowAtTheLimit(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	var filled time.Time
 	onMain(func() {
 		filled = time.Now()
@@ -611,6 +628,7 @@ func TestGTKReconnectCanBeStopped(t *testing.T) {
 			m := startMurmur(t)
 			c1 := s.connect(t, m)
 			c1.waitSynced(t)
+			s.waitConnected(t)
 			c1.drop()
 			waitUntil(t, "the wait", func() bool { return len(log.waited()) == 1 })
 			how.stop(s)
@@ -629,6 +647,7 @@ func TestGTKReconnectCanBeStopped(t *testing.T) {
 			m := startMurmur(t)
 			c1 := s.connect(t, m)
 			c1.waitSynced(t)
+			s.waitConnected(t)
 			m.then(modeLate)
 			c1.drop()
 			m.next(t) // the attempt, which the server answers late
@@ -719,6 +738,7 @@ func TestGTKNetworkBackKeepsTheLimit(t *testing.T) {
 	m := startMurmur(t)
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
+	s.waitConnected(t)
 	var full time.Time
 	onMain(func() {
 		now := time.Now()
