@@ -23,6 +23,9 @@ const (
 	savedPingEvery    = 15 * time.Second
 	savedPingTimeout  = 2 * time.Second
 	savedPingInterval = 500 * time.Millisecond // resend within the timeout
+	// savedPingLimit is how many servers are pinged at once, by all lists
+	// of saved connections together (the start page may list them all).
+	savedPingLimit = 4
 )
 
 // serverRow shows a saved connection: its name and address, and the
@@ -87,9 +90,21 @@ func (r *serverRow) checking() {
 	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
 }
 
+// pingSlots is a free place for one ping each; a ping takes one for its
+// whole time.
+type pingSlots chan struct{}
+
+// pingSlots returns the controller's places for pings, shared by every
+// list of saved connections.
+func (c *Controller) pingSlots() pingSlots {
+	c.pingOnce.Do(func() { c.pings = make(pingSlots, savedPingLimit) })
+	return c.pings
+}
+
 // pingLoop pings the servers of the rows that rows returns (called on the
-// main loop) now and then every savedPingEvery until ctx ends.
-func pingLoop(ctx context.Context, rows func() []*serverRow) {
+// main loop) now and then every savedPingEvery until ctx ends, at most
+// savedPingLimit at once with the other lists.
+func pingLoop(ctx context.Context, slots pingSlots, rows func() []*serverRow) {
 	for {
 		next := make(chan []*serverRow, 1)
 		glib.IdleAdd(func() bool {
@@ -103,7 +118,7 @@ func pingLoop(ctx context.Context, rows func() []*serverRow) {
 			return
 		}
 		for _, r := range list {
-			go pingRow(ctx, r)
+			go pingRow(ctx, slots, r)
 		}
 		select {
 		case <-time.After(savedPingEvery):
@@ -113,10 +128,17 @@ func pingLoop(ctx context.Context, rows func() []*serverRow) {
 	}
 }
 
-// pingRow pings the server of r and shows the answer while ctx lasts; the
-// ping ends with ctx, so a list that is gone does not wait for its timeout.
-func pingRow(ctx context.Context, r *serverRow) {
+// pingRow pings the server of r once a place is free and shows the answer
+// while ctx lasts; the ping ends with ctx, so a list that is gone does not
+// wait for its timeout.
+func pingRow(ctx context.Context, slots pingSlots, r *serverRow) {
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
 	resp, err := r.ping(ctx)
+	<-slots
 	glib.IdleAdd(func() bool {
 		if ctx.Err() == nil {
 			r.showPing(resp, err)

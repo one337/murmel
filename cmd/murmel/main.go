@@ -61,6 +61,7 @@ func main() {
 
 		ctrl := connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
+		ctrl.AttachQuickConnections(win)
 		if monitor := gio.NetworkMonitorGetDefault(); monitor != nil {
 			ctrl.WatchNetwork(monitor)
 		}

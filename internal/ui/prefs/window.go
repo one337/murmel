@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"weak"
@@ -704,6 +705,7 @@ func generalPage(st settings.Settings, player *effects.Player, pw *adw.Preferenc
 		st.SetAutoReconnect(reconnectRow.Active())
 	})
 	group.Add(reconnectRow)
+	group.Add(quickConnectionsRow(st))
 
 	// Which events notify; whether notifications show at all is the
 	// desktop's setting (Settings → Notifications).
@@ -852,4 +854,48 @@ func languageGroup(st settings.Settings, pw *adw.PreferencesDialog) *adw.Prefere
 	group := adw.NewPreferencesGroup()
 	group.Add(row)
 	return group
+}
+
+// quickConnectionsRow chooses how many saved connections the start page
+// offers: None, 1 to 10, or All.
+func quickConnectionsRow(st settings.Settings) *adw.ComboRow {
+	// TRANSLATORS: no saved connections on the start page.
+	labels := []string{i18n.Tr("None")}
+	for n := 1; n <= startPageMaxRows; n++ {
+		labels = append(labels, strconv.Itoa(n))
+	}
+	// TRANSLATORS: all saved connections on the start page.
+	labels = append(labels, i18n.Tr("All"))
+	row := adw.NewComboRow()
+	row.SetTitle(i18n.Tr("Quick connections"))
+	row.SetSubtitle(i18n.Tr("Saved servers on the start page"))
+	row.SetModel(gtk.NewStringList(labels))
+	row.SetSelected(quickChoice(st.StartPageConnections()))
+	onNotify(row, "selected", func(row *adw.ComboRow) {
+		st.SetStartPageConnections(quickCount(row.Selected()))
+	})
+	return row
+}
+
+// startPageMaxRows is the largest number the setting offers besides All.
+const startPageMaxRows = 10
+
+// quickChoice is the position in the list for the setting's value n:
+// None, 1…10, All.
+func quickChoice(n int) uint {
+	switch {
+	case n == settings.StartPageAll || n > startPageMaxRows:
+		return startPageMaxRows + 1
+	case n < 0:
+		return 0
+	}
+	return uint(n)
+}
+
+// quickCount is the setting's value for the list position i.
+func quickCount(i uint) int {
+	if i > startPageMaxRows {
+		return settings.StartPageAll
+	}
+	return int(i)
 }

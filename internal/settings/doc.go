@@ -74,6 +74,7 @@
 //	user-volumes         UserVolumes / SetUserVolumes               volume slider in the user menu (data file)
 //	user-local-mutes     UserLocalMutes / SetUserLocalMutes         "Mute for me" in the user menu (data file)
 //	auto-reconnect       AutoReconnect / SetAutoReconnect           reconnect switch
+//	start-page-connections StartPageConnections / Set…            "Quick connections" (General → Connection)
 //	window-width         WindowWidth / SetWindowWidth              (none: saved on close)
 //	window-height        WindowHeight / SetWindowHeight            (none: saved on close)
 //	window-maximized     WindowMaximized / SetWindowMaximized      (none: saved on close)

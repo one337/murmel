@@ -133,7 +133,7 @@ func (c *Controller) storeEdit(d edit, report func(string), done func(ok bool)) 
 				done(false)
 				return false
 			}
-			c.settings.SetServers(list)
+			c.setServers(list)
 			if d.moved() {
 				if err := avatars.Save(oldAvatar, nil); err != nil {
 					slog.Info("avatar not removed", "err", err)

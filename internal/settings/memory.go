@@ -36,6 +36,7 @@ func memoryDefaults() map[string]any {
 		"global-shortcuts":        false,
 		"user-local-mutes":        map[string]bool{},
 		"auto-reconnect":          true,
+		"start-page-connections":  3,
 		"window-width":            900,
 		"window-height":           700,
 		"window-maximized":        false,
@@ -117,16 +118,20 @@ func (m *Memory) NotifyReconnect() bool { return m.get("notify-reconnect").(bool
 func (m *Memory) SetNotifyReconnect(v bool) {
 	m.set("notify-reconnect", v)
 }
-func (m *Memory) AutoReconnect() bool       { return m.get("auto-reconnect").(bool) }
-func (m *Memory) SetAutoReconnect(v bool)   { m.set("auto-reconnect", v) }
-func (m *Memory) WindowWidth() int          { return m.get("window-width").(int) }
-func (m *Memory) SetWindowWidth(v int)      { m.set("window-width", v) }
-func (m *Memory) WindowHeight() int         { return m.get("window-height").(int) }
-func (m *Memory) SetWindowHeight(v int)     { m.set("window-height", v) }
-func (m *Memory) WindowMaximized() bool     { return m.get("window-maximized").(bool) }
-func (m *Memory) SetWindowMaximized(v bool) { m.set("window-maximized", v) }
-func (m *Memory) SelfMuteState() string     { return m.get("self-mute-state").(string) }
-func (m *Memory) SetSelfMuteState(v string) { m.set("self-mute-state", v) }
+func (m *Memory) AutoReconnect() bool     { return m.get("auto-reconnect").(bool) }
+func (m *Memory) SetAutoReconnect(v bool) { m.set("auto-reconnect", v) }
+func (m *Memory) StartPageConnections() int {
+	return m.get("start-page-connections").(int)
+}
+func (m *Memory) SetStartPageConnections(v int) { m.set("start-page-connections", v) }
+func (m *Memory) WindowWidth() int              { return m.get("window-width").(int) }
+func (m *Memory) SetWindowWidth(v int)          { m.set("window-width", v) }
+func (m *Memory) WindowHeight() int             { return m.get("window-height").(int) }
+func (m *Memory) SetWindowHeight(v int)         { m.set("window-height", v) }
+func (m *Memory) WindowMaximized() bool         { return m.get("window-maximized").(bool) }
+func (m *Memory) SetWindowMaximized(v bool)     { m.set("window-maximized", v) }
+func (m *Memory) SelfMuteState() string         { return m.get("self-mute-state").(string) }
+func (m *Memory) SetSelfMuteState(v string)     { m.set("self-mute-state", v) }
 
 func (m *Memory) Servers() []ServerEntry {
 	v := m.get("server-list")

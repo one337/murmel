@@ -141,6 +141,12 @@
       <summary>Reconnect automatically</summary>
       <description>Whether to automatically attempt to reconnect to the server after an unexpected disconnection.</description>
     </key>
+    <key name="start-page-connections" type="i">
+      <range min="-1" max="10"/>
+      <default>3</default>
+      <summary>Quick connections on the start page</summary>
+      <description>How many saved connections the start page offers to connect to, from the top of the Server Manager's list: 0 for none, -1 for all.</description>
+    </key>
     <key name="window-width" type="i">
       <default>900</default>
       <summary>Window width</summary>

@@ -14,10 +14,16 @@ import (
 	"github.com/one337/murmel/internal/settings"
 )
 
-// startPage is the content page shown while not connected: how to connect,
-// how the last connection ended, and an automatic reconnect while it runs.
+// startPage is the content page shown while not connected: how to connect
+// (with the saved connections to connect to at once, see quick), how the
+// last connection ended, and an automatic reconnect while it runs.
 type startPage struct {
 	page *adw.StatusPage
+	// quick holds the quick connections (filled by whoever knows the
+	// saved connections); shown while it has rows and no reconnect runs.
+	quick        *Slot
+	quickRows    int
+	reconnecting bool
 	// main is Server Manager…, or Try Now during a reconnect: one button, so the
 	// keyboard focus stays on it when the page changes.
 	main *gtk.Button
@@ -74,8 +80,15 @@ func newStartPage() *startPage {
 	buttons.Append(s.main)
 	buttons.Append(s.cancel)
 
+	s.quick = newSlot()
+	s.quick.holder.SetVExpand(false)
+	s.quick.holder.SetVisible(false)
+	content := gtk.NewBox(gtk.OrientationVertical, 36)
+	content.Append(s.quick.holder)
+	content.Append(buttons)
+
 	s.page.SetIconName(settings.SchemaID)
-	s.page.SetChild(buttons)
+	s.page.SetChild(content)
 	s.notConnected()
 	return s
 }
@@ -180,6 +193,8 @@ func (s *startPage) attempting() {
 // Cancel. The focus stays where it was, or moves from a hidden Cancel to
 // the main button.
 func (s *startPage) setReconnecting(on bool) {
+	s.reconnecting = on
+	s.showQuick()
 	if on {
 		s.main.SetLabel(i18n.Tr("Try Now"))
 		s.main.SetActionName("app.reconnect-now")
@@ -191,4 +206,23 @@ func (s *startPage) setReconnecting(on bool) {
 		}
 	}
 	s.cancel.SetVisible(on)
+}
+
+// setQuickRows says how many quick connections the slot shows.
+func (s *startPage) setQuickRows(n int) {
+	s.quickRows = n
+	s.showQuick()
+}
+
+// showQuick shows the quick connections unless there are none or a
+// reconnect runs. Server Manager… is the suggested action only without
+// them; Try Now always is.
+func (s *startPage) showQuick() {
+	shown := s.quickRows > 0 && !s.reconnecting
+	s.quick.holder.SetVisible(shown)
+	if shown {
+		s.main.RemoveCSSClass("suggested-action")
+	} else {
+		s.main.AddCSSClass("suggested-action")
+	}
 }

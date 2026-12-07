@@ -9,6 +9,9 @@ const SchemaID = "io.github.one337.murmel"
 // The range of jitter-target-frames in the schema: audio buffered per
 // speaker before playback, in 10 ms frames.
 const (
+	// StartPageAll as StartPageConnections: all saved connections.
+	StartPageAll = -1
+
 	JitterTargetFramesMin = 2
 	JitterTargetFramesMax = 8
 )
@@ -133,6 +136,11 @@ type Settings interface {
 
 	AutoReconnect() bool
 	SetAutoReconnect(v bool)
+
+	// StartPageConnections is how many saved connections the start page
+	// offers (0 none, StartPageAll all).
+	StartPageConnections() int
+	SetStartPageConnections(v int)
 
 	// SelfMuteState is the own mute and deafen choice (see SelfMute).
 	SelfMuteState() string

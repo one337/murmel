@@ -159,6 +159,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Settings) any { return s.AutoReconnect() },
 		set: func(s Settings, v any) { s.SetAutoReconnect(v.(bool)) },
 	},
+	"start-page-connections": {
+		key: "start-page-connections", gtype: "i", def: 3, sample: StartPageAll,
+		get: func(s Settings) any { return s.StartPageConnections() },
+		set: func(s Settings, v any) { s.SetStartPageConnections(v.(int)) },
+	},
 	"window-width": {
 		key: "window-width", gtype: "i", def: 900, sample: 1280,
 		get: func(s Settings) any { return s.WindowWidth() },

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:46+0100\n"
+"POT-Creation-Date: 2026-12-07 21:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -913,7 +913,7 @@ msgstr ""
 msgid "Create sub-channel…"
 msgstr ""
 
-#: internal/ui/channeltree/rows.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/quick.go
 msgid "Edit…"
 msgstr ""
 
@@ -1521,7 +1521,7 @@ msgstr ""
 msgid "Server Password"
 msgstr ""
 
-#: internal/ui/connection/connectform.go
+#: internal/ui/connection/connectform.go internal/ui/connection/quick.go
 msgid "This certificate could not be loaded."
 msgstr ""
 
@@ -1529,7 +1529,7 @@ msgstr ""
 msgid "Server Manager"
 msgstr ""
 
-#: internal/ui/connection/controller.go
+#: internal/ui/connection/controller.go internal/ui/connection/quick.go
 msgid "Connect"
 msgstr ""
 
@@ -2893,6 +2893,24 @@ msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid "Restart Murmel to use the new language."
+msgstr ""
+
+#. TRANSLATORS: no saved connections on the start page.
+#: internal/ui/prefs/window.go
+msgid "None"
+msgstr ""
+
+#. TRANSLATORS: all saved connections on the start page.
+#: internal/ui/prefs/window.go
+msgid "All"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid "Quick connections"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid "Saved servers on the start page"
 msgstr ""
 
 #: internal/ui/presence/presence.go

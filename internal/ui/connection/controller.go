@@ -62,6 +62,13 @@ type Controller struct {
 	chain    *reconnectPlan
 	wait     *reconnectWait
 	lastDial *dialParams // saved for auto-reconnect
+
+	// pings are the places for pings of saved servers (see pingSlots).
+	pingOnce sync.Once
+	pings    pingSlots
+	// quick is the start page's list of saved connections (nil until
+	// AttachQuickConnections).
+	quick *quickList
 	// limit counts the connections to each server (see connLimit).
 	limit connLimit
 	// dialTimeout and reconnectDelays replace dialTimeout and the
@@ -517,7 +524,7 @@ func (c *Controller) shownConnection() (host string, port int, username string, 
 // saveServerEntry stores the connection in the saved list (in place, or at
 // the end when it is new).
 func (c *Controller) saveServerEntry(e settings.ServerEntry) {
-	c.settings.SetServers(upsertServer(c.settings.Servers(), e))
+	c.setServers(upsertServer(c.settings.Servers(), e))
 }
 
 // saveServer stores the connection and its password in the keyring; an
@@ -1073,6 +1080,10 @@ func (c *Controller) reportConnectionInfo(ctx context.Context, client *gumble.Cl
 func (c *Controller) onSettingChanged(key string) {
 	if key == "auto-reconnect" && !c.settings.AutoReconnect() {
 		c.stopReconnect()
+		return
+	}
+	if key == "start-page-connections" && c.quick != nil {
+		c.quick.rebuild()
 		return
 	}
 	c.mu.Lock()
@@ -1637,7 +1648,7 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 				servers[i].IdentityID = meta.ID
 			}
 		}
-		c.settings.SetServers(servers)
+		c.setServers(servers)
 	}
 	retry := *p
 	retry.identity = ident

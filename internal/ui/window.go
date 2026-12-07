@@ -379,6 +379,16 @@ func (w *Window) setCollapsed(collapsed bool) {
 	w.narrowVoice.SetVisible(collapsed)
 }
 
+// QuickConnections is the place on the start page for the saved
+// connections to connect to at once; SetQuickConnectionCount tells the
+// page how many rows it shows.
+func (w *Window) QuickConnections() *Slot { return w.empty.quick }
+
+// SetQuickConnectionCount tells the start page how many quick connections
+// its slot shows (0: the slot is hidden and Server Manager… is the
+// suggested action).
+func (w *Window) SetQuickConnectionCount(n int) { w.empty.setQuickRows(n) }
+
 // NarrowVoiceControls are the microphone toggle and the server's hold on
 // the voice that the chat shows in its header while the window is narrow
 // (sidebar voice controls out of sight).

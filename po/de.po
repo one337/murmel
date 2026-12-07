@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:46+0100\n"
+"POT-Creation-Date: 2026-12-07 21:55+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -933,7 +933,7 @@ msgstr "Mithören"
 msgid "Create sub-channel…"
 msgstr "Unterkanal erstellen …"
 
-#: internal/ui/channeltree/rows.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/quick.go
 msgid "Edit…"
 msgstr "Bearbeiten …"
 
@@ -1512,7 +1512,9 @@ msgstr "Nicht möglich: Adresse und Benutzername sind schon gespeichert"
 #: internal/ui/connection/connectform.go
 #, go-format
 msgid "Another saved connection already uses this address and username: %s."
-msgstr "Eine andere gespeicherte Verbindung nutzt schon diese Adresse und diesen Benutzernamen: %s."
+msgstr ""
+"Eine andere gespeicherte Verbindung nutzt schon diese Adresse und diesen "
+"Benutzernamen: %s."
 
 #: internal/ui/connection/connectform.go
 msgid "Saved as username@address, without the password"
@@ -1551,7 +1553,7 @@ msgstr "Passwort (nicht gespeichert)"
 msgid "Server Password"
 msgstr "Server-Passwort"
 
-#: internal/ui/connection/connectform.go
+#: internal/ui/connection/connectform.go internal/ui/connection/quick.go
 msgid "This certificate could not be loaded."
 msgstr "Dieses Zertifikat konnte nicht geladen werden."
 
@@ -1559,7 +1561,7 @@ msgstr "Dieses Zertifikat konnte nicht geladen werden."
 msgid "Server Manager"
 msgstr "Serververwaltung"
 
-#: internal/ui/connection/controller.go
+#: internal/ui/connection/controller.go internal/ui/connection/quick.go
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -1832,7 +1834,8 @@ msgstr "Speichern nicht möglich"
 
 #: internal/ui/connection/editbar.go
 msgid "You can connect, but your changes won’t be saved."
-msgstr "Du kannst dich verbinden, deine Änderungen werden aber nicht gespeichert."
+msgstr ""
+"Du kannst dich verbinden, deine Änderungen werden aber nicht gespeichert."
 
 #: internal/ui/connection/editbar.go
 msgid "You can connect, but the connection won’t be saved."
@@ -3035,6 +3038,24 @@ msgstr ""
 #: internal/ui/prefs/window.go
 msgid "Restart Murmel to use the new language."
 msgstr "Starte Murmel neu, um die neue Sprache zu verwenden."
+
+#. TRANSLATORS: no saved connections on the start page.
+#: internal/ui/prefs/window.go
+msgid "None"
+msgstr "Keine"
+
+#. TRANSLATORS: all saved connections on the start page.
+#: internal/ui/prefs/window.go
+msgid "All"
+msgstr "Alle"
+
+#: internal/ui/prefs/window.go
+msgid "Quick connections"
+msgstr "Schnellverbindungen"
+
+#: internal/ui/prefs/window.go
+msgid "Saved servers on the start page"
+msgstr "Gespeicherte Server auf der Startseite"
 
 #: internal/ui/presence/presence.go
 msgid "Banned from the server"

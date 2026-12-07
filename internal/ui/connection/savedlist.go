@@ -137,7 +137,7 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 		var ctx context.Context
 		ctx, stop = context.WithCancel(context.Background()) //nolint:gosec // stop runs on unmap
 		s.pingCtx = ctx
-		go pingLoop(ctx, s.serverRows)
+		go pingLoop(ctx, s.c.pingSlots(), s.serverRows)
 	}))
 	s.group.ConnectUnmap(s.with(func(s *savedList) {
 		s.pingCtx = nil
@@ -189,7 +189,7 @@ func (s *savedList) replace(old secrets.Key, e settings.ServerEntry) {
 		r.version.Store(0)
 		r.checking()
 		if s.pingCtx != nil {
-			go pingRow(s.pingCtx, r.serverRow)
+			go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
 		}
 	}
 }
@@ -202,7 +202,7 @@ func (s *savedList) add(e settings.ServerEntry) {
 	s.updateActions()
 	s.group.SetVisible(true)
 	if s.pingCtx != nil {
-		go pingRow(s.pingCtx, r.serverRow)
+		go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
 	}
 }
 
@@ -464,7 +464,7 @@ func (s *savedList) move(r *savedRow, to int) {
 		// meanwhile); move relative to the shown target row.
 		target := s.rows[to].entry
 		if j := serverIndex(stored, target.Host, target.Port, target.Username); j >= 0 {
-			s.c.settings.SetServers(moveServer(stored, i, j))
+			s.c.setServers(moveServer(stored, i, j))
 		}
 	}
 	s.rows = moveRows(s.rows, from, to)
@@ -483,7 +483,7 @@ func moveRows(rows []*savedRow, from, to int) []*savedRow {
 // forget removes the connection with its keyring password and avatar.
 func (s *savedList) forget(r *savedRow) {
 	e := r.entry
-	s.c.settings.SetServers(removeServer(s.c.settings.Servers(), e.Host, e.Port, e.Username))
+	s.c.setServers(removeServer(s.c.settings.Servers(), e.Host, e.Port, e.Username))
 	if err := s.c.avatarStore().Save(avatarpick.AccountKey(e.Host, e.Port, e.Username), nil); err != nil {
 		slog.Info("avatar not removed", "err", err)
 	}

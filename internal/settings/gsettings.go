@@ -92,11 +92,17 @@ func (g *GSettings) SetNotifyReconnect(v bool) {
 }
 func (g *GSettings) AutoReconnect() bool     { return g.gs.Boolean("auto-reconnect") }
 func (g *GSettings) SetAutoReconnect(v bool) { g.gs.SetBoolean("auto-reconnect", v) }
-func (g *GSettings) WindowWidth() int        { return g.gs.Int("window-width") }
-func (g *GSettings) SetWindowWidth(v int)    { g.gs.SetInt("window-width", v) }
-func (g *GSettings) WindowHeight() int       { return g.gs.Int("window-height") }
-func (g *GSettings) SetWindowHeight(v int)   { g.gs.SetInt("window-height", v) }
-func (g *GSettings) WindowMaximized() bool   { return g.gs.Boolean("window-maximized") }
+func (g *GSettings) StartPageConnections() int {
+	return g.gs.Int("start-page-connections")
+}
+func (g *GSettings) SetStartPageConnections(v int) {
+	g.gs.SetInt("start-page-connections", v)
+}
+func (g *GSettings) WindowWidth() int      { return g.gs.Int("window-width") }
+func (g *GSettings) SetWindowWidth(v int)  { g.gs.SetInt("window-width", v) }
+func (g *GSettings) WindowHeight() int     { return g.gs.Int("window-height") }
+func (g *GSettings) SetWindowHeight(v int) { g.gs.SetInt("window-height", v) }
+func (g *GSettings) WindowMaximized() bool { return g.gs.Boolean("window-maximized") }
 func (g *GSettings) SetWindowMaximized(v bool) {
 	g.gs.SetBoolean("window-maximized", v)
 }
