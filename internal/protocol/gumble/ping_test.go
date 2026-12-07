@@ -164,14 +164,9 @@ func TestPingWithoutVersion(t *testing.T) {
 // when the ping goes out in both formats and only the second packet gets
 // the error; it does not wait for the timeout.
 func TestPingToClosedPortFailsAtOnce(t *testing.T) {
-	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := conn.LocalAddr().String()
-	if err := conn.Close(); err != nil {
-		t.Fatal(err)
-	}
+	// No test listens on port 1; a port freed by the test could be taken
+	// by a server of a test running alongside.
+	const addr = "127.0.0.1:1"
 	const timeout = 10 * time.Second
 	for _, c := range []struct {
 		name    string
