@@ -33,6 +33,13 @@ type Channel struct {
 	Position int32
 	// Is the channel temporary?
 	Temporary bool
+	// EnterRestricted reports whether one of the channel's own rules
+	// denies entering it to someone, e.g. a password (Mumble 1.4 and newer).
+	EnterRestricted bool
+	// CanEnter reports whether the server lets the client enter the
+	// channel; it is only known once EnterKnown is true (Mumble 1.4 and
+	// newer).
+	CanEnter, EnterKnown bool
 
 	client *Client
 }

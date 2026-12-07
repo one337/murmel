@@ -826,3 +826,19 @@ dialog closes, instead of waiting for the timeout of a server that does
 not answer.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
+
+## P50 — Whether a channel restricts entering
+
+**What**: A `ChannelState` sets `Channel.EnterRestricted` (one of the
+channel's own rules denies entering, e.g. a password) and
+`Channel.CanEnter` (the server lets the client in; `Channel.EnterKnown`
+once the server said so), and reports a change as `ChannelChangeEnter`.
+The server sends both since Mumble 1.4, and `CanEnter` again for every
+channel when the client's access tokens change.
+
+**Why**: The application offers listening in on a password-protected
+channel the client cannot enter yet, and asks for the password when the
+server refuses.
+
+**Upstream**: layeh/gumble `gumble/channel.go`, `gumble/handlers.go`,
+`gumble/event.go`.

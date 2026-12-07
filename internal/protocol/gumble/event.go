@@ -128,6 +128,8 @@ const (
 	ChannelChangePosition
 	ChannelChangePermission
 	ChannelChangeMaxUsers
+	// ChannelChangeEnter: EnterRestricted or CanEnter changed.
+	ChannelChangeEnter
 )
 
 // Has returns true if the ChannelChangeType has changeType part of its

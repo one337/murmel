@@ -463,6 +463,18 @@ func (c *Client) handleChannelState(buffer []byte) error {
 			event.Type |= ChannelChangeMaxUsers
 			channel.MaxUsers = *packet.MaxUsers
 		}
+		if packet.IsEnterRestricted != nil {
+			if *packet.IsEnterRestricted != channel.EnterRestricted {
+				event.Type |= ChannelChangeEnter
+			}
+			channel.EnterRestricted = *packet.IsEnterRestricted
+		}
+		if packet.CanEnter != nil {
+			if !channel.EnterKnown || *packet.CanEnter != channel.CanEnter {
+				event.Type |= ChannelChangeEnter
+			}
+			channel.CanEnter, channel.EnterKnown = *packet.CanEnter, true
+		}
 	}()
 
 	if c.State() == StateSynced {
