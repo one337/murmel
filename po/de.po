@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:18+0100\n"
+"POT-Creation-Date: 2026-12-07 21:27+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -253,6 +253,7 @@ msgid "Ban"
 msgstr "Bannen"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
+#: internal/ui/connection/editbar.go
 msgid "Save"
 msgstr "Speichern"
 
@@ -1803,6 +1804,36 @@ msgid ""
 "The connection was closed because of an error in the data from the server."
 msgstr "Die Verbindung wurde wegen eines Fehlers in den Serverdaten getrennt."
 
+#: internal/ui/connection/edit.go
+msgid "Not saved: the avatar could not be stored"
+msgstr "Nicht gespeichert: Der Avatar konnte nicht gespeichert werden"
+
+#: internal/ui/connection/edit.go internal/ui/connection/passwords.go
+msgid "Password not saved: keyring error"
+msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
+
+#: internal/ui/connection/editbar.go
+msgid "New"
+msgstr "Neu"
+
+#. TRANSLATORS: %s is the name of the saved connection being edited.
+#: internal/ui/connection/editbar.go
+#, go-format
+msgid "Editing “%s”"
+msgstr "„%s“ bearbeiten"
+
+#: internal/ui/connection/editbar.go
+msgid "Save and Connect apply your changes"
+msgstr "Speichern und Verbinden übernehmen deine Änderungen"
+
+#: internal/ui/connection/editbar.go
+msgid "New connection"
+msgstr "Neue Verbindung"
+
+#: internal/ui/connection/editbar.go
+msgid "Save adds it to your saved connections"
+msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
+
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
 msgstr "Passwort nicht gelöscht: Dateifehler"
@@ -1832,10 +1863,6 @@ msgid "Password not deleted: keyring error"
 msgstr "Passwort nicht gelöscht: Fehler im Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: keyring error"
-msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
-
-#: internal/ui/connection/passwords.go
 msgid "Couldn't read password"
 msgstr "Passwort nicht lesbar"
 
@@ -1858,6 +1885,10 @@ msgstr "Zum Sortieren ziehen"
 #: internal/ui/connection/savedlist.go internal/ui/statusbar.go
 msgid "Connected"
 msgstr "Verbunden"
+
+#: internal/ui/connection/savedlist.go
+msgid "Being edited"
+msgstr "Wird bearbeitet"
 
 #: internal/ui/connection/savedlist.go
 msgid "Forget Connection"

@@ -27,6 +27,7 @@ type memStore struct {
 	pw      map[secrets.Key]string
 	state   secrets.State
 	err     error
+	saveErr error // returned by Save only
 	lookups int
 	file    secrets.FileInfo
 }
@@ -55,6 +56,9 @@ func (m *memStore) Save(k secrets.Key, password string) error {
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
+	}
+	if m.saveErr != nil {
+		return m.saveErr
 	}
 	if m.pw == nil {
 		m.pw = map[secrets.Key]string{}

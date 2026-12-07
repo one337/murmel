@@ -78,6 +78,15 @@ func rowTitles(e settings.ServerEntry) (title, subtitle string) {
 	return e.Name, net.JoinHostPort(e.Host, strconv.Itoa(e.Port))
 }
 
+// checking shows that the server is being checked (no answer yet).
+func (r *serverRow) checking() {
+	r.dot.RemoveCSSClass("connected")
+	r.dot.RemoveCSSClass("disconnected")
+	r.dot.AddCSSClass("checking")
+	r.users.SetVisible(false)
+	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
+}
+
 // pingLoop pings the servers of the rows that rows returns (called on the
 // main loop) now and then every savedPingEvery until ctx ends.
 func pingLoop(ctx context.Context, rows func() []*serverRow) {

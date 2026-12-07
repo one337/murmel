@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:18+0100\n"
+"POT-Creation-Date: 2026-12-07 21:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -243,6 +243,7 @@ msgid "Ban"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
+#: internal/ui/connection/editbar.go
 msgid "Save"
 msgstr ""
 
@@ -1741,6 +1742,36 @@ msgid ""
 "The connection was closed because of an error in the data from the server."
 msgstr ""
 
+#: internal/ui/connection/edit.go
+msgid "Not saved: the avatar could not be stored"
+msgstr ""
+
+#: internal/ui/connection/edit.go internal/ui/connection/passwords.go
+msgid "Password not saved: keyring error"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "New"
+msgstr ""
+
+#. TRANSLATORS: %s is the name of the saved connection being edited.
+#: internal/ui/connection/editbar.go
+#, go-format
+msgid "Editing “%s”"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "Save and Connect apply your changes"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "New connection"
+msgstr ""
+
+#: internal/ui/connection/editbar.go
+msgid "Save adds it to your saved connections"
+msgstr ""
+
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
 msgstr ""
@@ -1770,10 +1801,6 @@ msgid "Password not deleted: keyring error"
 msgstr ""
 
 #: internal/ui/connection/passwords.go
-msgid "Password not saved: keyring error"
-msgstr ""
-
-#: internal/ui/connection/passwords.go
 msgid "Couldn't read password"
 msgstr ""
 
@@ -1795,6 +1822,10 @@ msgstr ""
 
 #: internal/ui/connection/savedlist.go internal/ui/statusbar.go
 msgid "Connected"
+msgstr ""
+
+#: internal/ui/connection/savedlist.go
+msgid "Being edited"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go

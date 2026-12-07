@@ -108,6 +108,11 @@ type dialParams struct {
 	// rememberPassword saves password to the keyring (and the connection
 	// to the saved list) once the server accepted it.
 	rememberPassword bool
+	// dropPassword is the account whose password is removed once
+	// rememberPassword stored the new one (hasDropPassword): an edited
+	// connection that changed its account.
+	dropPassword    secrets.Key
+	hasDropPassword bool
 	// texture is the avatar image sent after connecting (nil = none).
 	texture []byte
 	// droppedPassword: this attempt left out the form's password after
@@ -240,21 +245,43 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	formRef := weak.Make(form)
 	dialogRef := weakref.New(dialog)
 	// Saved connections: activating one fills the form (the password comes
-	// from the keyring).
-	saved := c.savedServersGroup(dialog, func(e settings.ServerEntry) {
-		if f := formRef.Value(); f != nil {
-			f.fill(e)
+	// from the keyring) and edits it; the bar says which one.
+	saved := c.savedServersGroup(dialog, nil)
+	savedRef := weak.Make(saved)
+	bar := newEditBar()
+	barRef := weakref.Owned(dialog, bar)
+	form.bar = bar
+	withEdit := func(fn func(f *connectForm, s *savedList, b *editBar)) func() {
+		return func() {
+			if f, s, b := formRef.Value(), savedRef.Value(), barRef.Value(); f != nil && s != nil && b != nil {
+				fn(f, s, b)
+			}
 		}
+	}
+	saved.fill = func(e settings.ServerEntry) {
+		withEdit(func(f *connectForm, s *savedList, b *editBar) {
+			f.fill(e)
+			startEditing(f, s, b, e)
+		})()
+	}
+	saved.forgotEditing = withEdit(func(f *connectForm, _ *savedList, b *editBar) {
+		f.hasEditing = false
+		b.showNew()
 	})
+	bar.newBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
+		f.hasEditing = false
+		s.setEditing(secrets.Key{}, false)
+		b.showNew()
+		f.clear()
+		f.host.GrabFocus()
+	}))
 
 	box := gtk.NewBox(gtk.OrientationVertical, 18)
 	box.SetMarginTop(12)
 	box.SetMarginBottom(18)
 	box.SetMarginStart(18)
 	box.SetMarginEnd(18)
-	if saved != nil {
-		box.Append(saved.group)
-	}
+	box.Append(saved.group)
 	box.Append(form.server)
 	box.Append(form.account)
 
@@ -269,9 +296,16 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	connectBtn := gtk.NewButtonWithLabel(i18n.Tr("Connect"))
 	connectBtn.AddCSSClass("suggested-action")
 	cancelBtn := gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
+	// In a narrow dialog Cancel is an ×, so the title fits.
+	cancelIcon := gtk.NewButtonFromIconName("window-close-symbolic")
+	cancelIcon.SetTooltipText(i18n.Tr("Cancel"))
+	cancelIcon.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Cancel"))})
+	cancelIcon.SetVisible(false)
 
 	hdr := adw.NewHeaderBar()
 	hdr.PackStart(cancelBtn)
+	hdr.PackStart(cancelIcon)
 	hdr.PackEnd(connectBtn)
 	hdr.SetShowEndTitleButtons(false)
 	hdr.SetShowStartTitleButtons(false)
@@ -291,9 +325,7 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 			}
 			banner.SetTitle(fmt.Sprintf(i18n.Tr("Connected to %s. Connecting to another server ends this connection."), shown))
 		}
-		if saved != nil {
-			saved.markConnected(host, port, user, ok)
-		}
+		saved.markConnected(host, port, user, ok)
 	}
 	showConnection()
 	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.Connected) { showConnection() })
@@ -303,17 +335,44 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	toolbar := adw.NewToolbarView()
 	toolbar.AddTopBar(hdr)
 	toolbar.AddTopBar(banner)
+	toolbar.AddTopBar(bar.box)
 	toolbar.SetContent(scroll)
 	// Problems with what the dialog does show here, above the dialog.
 	toasts := adw.NewToastOverlay()
 	toasts.SetChild(toolbar)
 	dialog.SetChild(toasts)
-	if saved != nil {
-		saved.toasts, saved.hasToasts = weakref.New(toasts), true
-	}
+	toastsRef := weakref.New(toasts)
+	saved.toasts, saved.hasToasts = toastsRef, true
 	dialog.SetDefaultWidget(connectBtn)
 
-	cancelBtn.ConnectClicked(func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) })
+	cancelRef, cancelIconRef := weakref.New(cancelBtn), weakref.New(cancelIcon)
+	narrow := adw.NewBreakpoint(adw.NewBreakpointConditionLength(
+		adw.BreakpointConditionMaxWidth, managerNarrowPx, adw.LengthUnitPx))
+	setNarrow := func(on bool) {
+		cancelRef.Do(func(b *gtk.Button) { b.SetVisible(!on) })
+		cancelIconRef.Do(func(b *gtk.Button) { b.SetVisible(on) })
+		if b := barRef.Value(); b != nil {
+			b.setNarrow(on)
+		}
+	}
+	narrow.ConnectApply(func() { setNarrow(true) })
+	narrow.ConnectUnapply(func() { setNarrow(false) })
+	dialog.AddBreakpoint(narrow)
+
+	bar.saveBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
+		report := func(text string) { toastsRef.Do(func(o *adw.ToastOverlay) { o.AddToast(adw.NewToast(text)) }) }
+		refresh := func() {
+			if s := savedRef.Value(); s != nil {
+				host, port, user, ok := c.shownConnection()
+				s.markConnected(host, port, user, ok)
+			}
+		}
+		c.saveFromForm(f, s, b, report, refresh)
+	}))
+
+	closeDialog := func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) }
+	cancelBtn.ConnectClicked(closeDialog)
+	cancelIcon.ConnectClicked(closeDialog)
 	connectBtn.ConnectClicked(func() {
 		f := formRef.Value()
 		if f == nil {
@@ -322,6 +381,64 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 		dialogRef.Do(func(d *adw.Dialog) { c.connectFromForm(d, f) })
 	})
 	return dialog, form, saved
+}
+
+// managerNarrowPx is the dialog width below which the Server Manager keeps
+// its bar to one line and shows Cancel as an ×.
+const managerNarrowPx = 400
+
+// startEditing makes the form edit the saved connection e.
+func startEditing(f *connectForm, s *savedList, b *editBar, e settings.ServerEntry) {
+	f.editing, f.hasEditing = e, true
+	s.setEditing(accountOf(e), true)
+	b.showEditing(displayName(e))
+}
+
+// displayName is how a saved connection is called: its label, or
+// username@address.
+func displayName(e settings.ServerEntry) string {
+	if e.Label != "" {
+		return e.Label
+	}
+	return e.Name
+}
+
+// saveFromForm saves the form's connection without connecting: in the
+// place of the edited one, or as a new one at the end, which the form then
+// edits. The password goes to the keyring at once. report shows a problem;
+// refresh updates the mark of the connected account.
+func (c *Controller) saveFromForm(f *connectForm, s *savedList, b *editBar, report func(string), refresh func()) {
+	e, ok := f.formEntry()
+	if !ok {
+		f.host.AddCSSClass("error")
+		f.host.GrabFocus()
+		return
+	}
+	d := edit{e: e, avatar: f.avatarRow.Data(), setAvatar: f.avatarChanged}
+	if f.hasEditing {
+		d.old, d.hasOld = accountOf(f.editing), true
+	}
+	switch {
+	case !f.pwField.known():
+		d.pw = pwMove // the stored one has not loaded yet: carry it over
+	case f.password.Text() != "":
+		d.pw, d.pwValue = pwSet, f.password.Text()
+	default:
+		d.pw = pwRemove
+	}
+	c.storeEdit(d, report, func(ok bool) {
+		if !ok {
+			return
+		}
+		f.avatarChanged = false
+		if d.hasOld {
+			s.replace(d.old, e)
+		} else {
+			s.add(e)
+		}
+		startEditing(f, s, b, e)
+		refresh()
+	})
 }
 
 // shownConnection is the server and account of the connection the user
@@ -853,6 +970,14 @@ func (c *Controller) rememberAccepted(p *dialParams) {
 	}
 	c.saveServer(entry, p.password)
 	slog.Info("password remembered", "server", entry.Name)
+	if p.hasDropPassword && p.dropPassword != accountOf(entry) {
+		old := p.dropPassword
+		go func() {
+			if err := c.passwords.Delete(old); err != nil {
+				slog.Info("keyring: old password not removed", "err", err)
+			}
+		}()
+	}
 }
 
 // connectionInfoInterval is how often the status indicator is refreshed.

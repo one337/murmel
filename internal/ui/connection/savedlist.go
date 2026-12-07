@@ -3,6 +3,7 @@ package connection
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -42,6 +43,14 @@ type savedList struct {
 	list  *gtk.ListBox
 	rows  []*savedRow // in list order, mirrors the setting
 
+	// editing is the account of the row being edited (hasEditing false:
+	// none); forgotEditing runs when that row is forgotten.
+	editing       secrets.Key
+	hasEditing    bool
+	forgotEditing func()
+
+	pingCtx context.Context // while the list is on screen, nil otherwise
+
 	toasts    weakref.Ref[*adw.ToastOverlay] // the dialog's
 	hasToasts bool
 
@@ -55,18 +64,16 @@ type savedList struct {
 // menu and a mark on the account connected right now.
 type savedRow struct {
 	*serverRow
-	up     *gio.SimpleAction
-	down   *gio.SimpleAction
-	active *gtk.Image // shown on the account connected right now
+	up       *gio.SimpleAction
+	down     *gio.SimpleAction
+	active   *gtk.Image // shown on the account connected right now
+	editMark *gtk.Image // shown on the row being edited
 }
 
-// savedServersGroup lists the saved connections of dialog (nil when there
-// are none). Activating a row calls fill.
+// savedServersGroup lists the saved connections of dialog; the group is
+// hidden while there are none. Activating a row calls fill.
 func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.ServerEntry)) *savedList {
 	servers := c.settings.Servers()
-	if len(servers) == 0 {
-		return nil
-	}
 	s := &savedList{c: c, fill: fill}
 	s.self = weakref.Owned(dialog, s)
 	s.group = adw.NewPreferencesGroup()
@@ -122,20 +129,81 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 		s.list.Append(r.row)
 	}
 	s.updateActions()
+	s.group.SetVisible(len(s.rows) > 0)
 
 	// Ping while the list is on screen.
 	var stop context.CancelFunc
 	s.group.ConnectMap(s.with(func(s *savedList) {
 		var ctx context.Context
 		ctx, stop = context.WithCancel(context.Background()) //nolint:gosec // stop runs on unmap
+		s.pingCtx = ctx
 		go pingLoop(ctx, s.serverRows)
 	}))
-	s.group.ConnectUnmap(func() {
+	s.group.ConnectUnmap(s.with(func(s *savedList) {
+		s.pingCtx = nil
 		if stop != nil {
 			stop()
 		}
-	})
+	}))
 	return s
+}
+
+// rowFor returns the row of the account k, or nil.
+func (s *savedList) rowFor(k secrets.Key) *savedRow {
+	for _, r := range s.rows {
+		if sameAccount(r.entry, k.Host, k.Port, k.Username) {
+			return r
+		}
+	}
+	return nil
+}
+
+// setEditing marks the row of the account k as the one being edited (ok
+// false: none).
+func (s *savedList) setEditing(k secrets.Key, ok bool) {
+	s.editing, s.hasEditing = k, ok
+	for _, r := range s.rows {
+		on := ok && sameAccount(r.entry, k.Host, k.Port, k.Username)
+		r.editMark.SetVisible(on)
+		if on {
+			r.row.AddCSSClass("editing")
+		} else {
+			r.row.RemoveCSSClass("editing")
+		}
+	}
+}
+
+// replace shows e in the row of the account old; a changed address is
+// pinged anew.
+func (s *savedList) replace(old secrets.Key, e settings.ServerEntry) {
+	r := s.rowFor(old)
+	if r == nil {
+		return
+	}
+	moved := !strings.EqualFold(r.entry.Host, e.Host) || r.entry.Port != e.Port
+	r.entry = e
+	title, subtitle := rowTitles(e)
+	r.row.SetTitle(title)
+	r.row.SetSubtitle(subtitle)
+	if moved {
+		r.version.Store(0)
+		r.checking()
+		if s.pingCtx != nil {
+			go pingRow(s.pingCtx, r.serverRow)
+		}
+	}
+}
+
+// add appends a row for e and pings its server.
+func (s *savedList) add(e settings.ServerEntry) {
+	r := s.newRow(e)
+	s.rows = append(s.rows, r)
+	s.list.Append(r.row)
+	s.updateActions()
+	s.group.SetVisible(true)
+	if s.pingCtx != nil {
+		go pingRow(s.pingCtx, r.serverRow)
+	}
 }
 
 // with returns a callback that runs fn with the list while it exists.
@@ -192,6 +260,11 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.active.SetTooltipText(i18n.Tr("Connected"))
 	r.active.SetVisible(false)
 	r.row.AddSuffix(r.active)
+
+	r.editMark = gtk.NewImageFromIconName("document-edit-symbolic")
+	r.editMark.SetTooltipText(i18n.Tr("Being edited"))
+	r.editMark.SetVisible(false)
+	r.row.AddSuffix(r.editMark)
 
 	actions := gio.NewSimpleActionGroup()
 	r.up = gio.NewSimpleAction("up", nil)
@@ -422,6 +495,12 @@ func (s *savedList) forget(r *savedRow) {
 		s.group.SetVisible(false)
 	}
 	s.updateActions()
+	if s.hasEditing && sameAccount(e, s.editing.Host, s.editing.Port, s.editing.Username) {
+		s.setEditing(secrets.Key{}, false)
+		if s.forgotEditing != nil {
+			s.forgotEditing()
+		}
+	}
 	key := secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
 	toasts, haveToasts := s.toasts, s.hasToasts
 	go func() {

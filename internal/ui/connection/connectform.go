@@ -52,6 +52,12 @@ type connectForm struct {
 	saveRow   *adw.SwitchRow
 	passwords secrets.Passwords
 
+	// editing is the saved connection the form edits (hasEditing false:
+	// a new one).
+	editing    settings.ServerEntry
+	hasEditing bool
+	bar        *editBar // says what the form edits
+
 	avatars       *avatarpick.Store
 	defaultAvatar []byte
 	avatarRow     *avatarpick.Row
@@ -368,6 +374,21 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	}()
 }
 
+// clear empties the form for a new connection.
+func (f *connectForm) clear() {
+	f.label.SetText("")
+	f.host.SetText("")
+	f.port.SetValue(float64(ui.DefaultPort))
+	f.user.SetText("")
+	f.pwField.startLookup()
+	f.pwField.lookupDone(f.pwField.gen, true)
+	f.setPassword("")
+	f.showUnreadable("")
+	f.saveRow.SetActive(true)
+	f.avatarRow.SetData(nil)
+	f.avatarChanged = false
+}
+
 // connectFromForm saves what the form asks for and connects; it closes
 // dialog unless the form is incomplete or the selected certificate cannot
 // be loaded.
@@ -404,15 +425,28 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 	}
 
 	texture := f.avatarRow.Data()
-	if f.saveRow.Active() && (f.avatarChanged || texture != nil) {
-		if err := f.avatars.Save(avatarpick.AccountKey(h, p, user), texture); err != nil {
-			slog.Info("avatar not saved", "err", err)
+	editing := f.hasEditing && f.saveRow.Active()
+	var dropPassword secrets.Key
+	var hasDrop bool
+	switch {
+	case editing:
+		// The edited entry is changed in its place. A typed password is
+		// stored once the server accepts it (then the old account's is
+		// removed); a stored one moves along with a changed account.
+		e, _ := f.formEntry()
+		d := edit{old: accountOf(f.editing), hasOld: true, e: e, avatar: texture, setAvatar: f.avatarChanged}
+		if f.pwField.typed {
+			dropPassword, hasDrop = d.old, d.moved()
+		} else {
+			d.pw = pwMove
 		}
-	}
-	if texture == nil {
-		texture = f.defaultAvatar
-	}
-	if f.saveRow.Active() {
+		c.storeEdit(d, func(text string) { c.appBus.Emit(bus.PasswordProblem{Text: text}) }, func(bool) {})
+	case f.saveRow.Active():
+		if f.avatarChanged || texture != nil {
+			if err := f.avatars.Save(avatarpick.AccountKey(h, p, user), texture); err != nil {
+				slog.Info("avatar not saved", "err", err)
+			}
+		}
 		c.saveServerEntry(settings.ServerEntry{
 			Name:       savedName(user, h, p),
 			Host:       h,
@@ -421,6 +455,9 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 			IdentityID: identityID,
 			Label:      strings.TrimSpace(f.label.Text()),
 		})
+	}
+	if texture == nil {
+		texture = f.defaultAvatar
 	}
 
 	dialog.Close()
@@ -431,8 +468,11 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 		identity: identity,
 		texture:  texture,
 		// The password reaches the keyring only once the server
-		// accepted it, and not while the saved one is still loading.
-		rememberPassword: f.saveRow.Active() && f.pwField.known(),
+		// accepted it, and not while the saved one is still loading; an
+		// edited entry stores only a typed one (a stored one moved along).
+		rememberPassword: f.saveRow.Active() && f.pwField.known() && (!editing || f.pwField.typed),
+		dropPassword:     dropPassword,
+		hasDropPassword:  hasDrop,
 	}
 	// A link's channel applies only to the server the link named.
 	if strings.EqualFold(h, f.req.Host) && p == f.reqPort {

@@ -7,6 +7,7 @@ package connection
 type passwordField struct {
 	gen     uint64
 	pending bool
+	typed   bool // the user typed the content (not loaded from the keyring)
 }
 
 // startLookup marks the field as waiting for a keyring lookup and returns
@@ -14,6 +15,7 @@ type passwordField struct {
 func (f *passwordField) startLookup() uint64 {
 	f.gen++
 	f.pending = true
+	f.typed = false
 	return f.gen
 }
 
@@ -33,6 +35,7 @@ func (f *passwordField) lookupDone(gen uint64, ok bool) bool {
 func (f *passwordField) edited() {
 	f.gen++
 	f.pending = false
+	f.typed = true
 }
 
 // known reports whether the field's content may be saved to (or, when

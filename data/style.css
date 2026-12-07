@@ -304,7 +304,7 @@ image.muted-speaking {
   --state-emblem-row: color-mix(in srgb, currentColor 19%, var(--state-emblem-base));
 }
 
-/* Connect dialog: the saved connections fade out at the bottom edge while
+/* Server Manager: the saved connections fade out at the bottom edge while
    the list continues below. */
 .saved-connections-fade {
   min-height: 36px;
@@ -312,7 +312,7 @@ image.muted-speaking {
   background-image: linear-gradient(to bottom, alpha(var(--card-bg-color), 0), var(--card-bg-color));
 }
 
-/* Saved connections in the connect dialog: rows are reordered by dragging
+/* Saved connections in the Server Manager: rows are reordered by dragging
    their handle; a line in the accent colour shows where a row will land,
    and the dragged row stays dimmed in place. */
 .saved-connections .drag-handle {
@@ -326,6 +326,10 @@ image.muted-speaking {
 }
 .saved-connections row.dragged {
   opacity: 0.4;
+}
+/* The saved connection the Server Manager's form edits. */
+.saved-connections row.editing {
+  background-color: alpha(var(--accent-bg-color), 0.16);
 }
 
 /* Moving users by drag and drop in the channel tree: the handle left of

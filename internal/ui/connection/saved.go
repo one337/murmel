@@ -7,6 +7,7 @@ import (
 
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
+	"github.com/one337/murmel/internal/ui/secrets"
 )
 
 // savedName is the display name of a saved connection: username@address,
@@ -68,4 +69,26 @@ func removeServer(list []settings.ServerEntry, host string, port int, username s
 		}
 	}
 	return out
+}
+
+// accountOf is the account a saved entry stands for; its password and
+// avatar are kept under it.
+func accountOf(e settings.ServerEntry) secrets.Key {
+	return secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
+}
+
+// replaceServer puts entry at the place of the saved entry for the account
+// old. ok is false, and the list unchanged, when old is not saved or when
+// entry's account belongs to another saved entry.
+func replaceServer(list []settings.ServerEntry, old secrets.Key, entry settings.ServerEntry) (out []settings.ServerEntry, ok bool) {
+	i := serverIndex(list, old.Host, old.Port, old.Username)
+	if i < 0 {
+		return list, false
+	}
+	if j := serverIndex(list, entry.Host, entry.Port, entry.Username); j >= 0 && j != i {
+		return list, false
+	}
+	out = slices.Clone(list)
+	out[i] = entry
+	return out, true
 }

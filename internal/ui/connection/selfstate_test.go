@@ -108,6 +108,7 @@ type murmurConn struct {
 
 	mu       sync.Mutex
 	password string // the password sent with it
+	username string // the username sent with it
 	synced   bool   // ServerSync sent
 	selfMute bool   // the own user as the server sees it
 	selfDeaf bool
@@ -221,6 +222,7 @@ func (c *murmurConn) serve() {
 			_ = proto.Unmarshal(body, &auth)
 			c.mu.Lock()
 			c.password = auth.GetPassword()
+			c.username = auth.GetUsername()
 			c.mu.Unlock()
 			break
 		}
