@@ -8,7 +8,7 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 <p>
   <a href="https://simon-tschoep.de/software/murmel/">Website</a>&nbsp;·
   <a href="#install">Install</a>&nbsp;·
-  <a href="#building-from-source">Build</a>&nbsp;·
+  <a href="#screenshots">Screenshots</a>&nbsp;·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -17,29 +17,59 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
 </p>
 
-<img src="assets/screenshots/0.3.7/light-dark-mode.webp" width="88%" alt="Murmel connected to a server: channel tree with users and avatars, chat with an image, switching between the light and the dark style">
+<img src="assets/screenshots/0.3.7/light-dark-mode.webp" width="88%" alt="Screenshot of Murmel">
 
 </div>
 
 ## Features
 
-- **Native GNOME app** – modern GTK 4 and Libadwaita, adaptive from phone
-  to desktop, light and dark style, keyboard and screen reader support,
-  global shortcuts; available in English and German, with more languages
-  to come
-  ([contributions welcome](po/README.md))
-- **Clear voice** – Opus over encrypted UDP with TCP fallback, noise
-  suppression and echo cancellation, voice activation or push-to-talk
-  with a live level meter, volume and mute per user
-- **Chat** – channel and private messages with formatting, emoji and
-  images; unread markers, notifications and configurable event sounds
-- **Channels at a glance** – channel tree with avatars and speaking
-  indicators, descriptions with cover images, drag and drop support
-- **Connections and identities** – save servers and sort them as you like,
-  passwords kept in your keyring, `mumble://` links; create, import and back up
-  your certificates right in the app
-- **Server administration** – edit channels with groups and permissions,
+- **Native GNOME app**<br>
+  Modern GTK 4 and Libadwaita, responsive, follows the system style,
+  keyboard, handheld¹ and screen reader support, global shortcuts²,
+  multilingual³
+- **Clear voice**<br>
+  Opus over encrypted UDP with TCP fallback, noise suppression and echo
+  cancellation, voice activation or push-to-talk with a live level meter,
+  volume and mute per user
+- **Chat**<br>
+  Channel and private messages with formatting, emoji and images;
+  notifications and configurable sounds
+- **Channels at a glance**<br>
+  Channel tree with avatars and speaking indicators, descriptions with
+  cover images
+- **Connections and identities**<br>
+  Save servers and sort them as you like, passwords kept in your keyring⁴,
+  `mumble://` links; create, import and back up your certificates right in
+  the app
+- **Server administration**<br>
+  Edit channels with access control lists (ACLs), groups and permissions,
   kick, ban and manage registered users
+
+## Comparison with the official Mumble client
+
+| Feature | Murmel | Mumble client |
+|---|---|---|
+| Audio features<br><sub>Push-to-talk, voice activation, noise suppression, echo cancellation, channel listeners</sub> | ✓ | ✓ |
+| Server Manager<br><sub>Saved servers, `mumble://` links, certificate management</sub> | ✓ | ✓ |
+| Text chat<br><sub>Channel and private messages with formatting and images</sub> | ✓ | ✓ |
+| User management<br><sub>Moving, muting, kicking, banning and registering users; ACL and group editor</sub> | ✓ | ✓ |
+| Keyboard/handheld navigation and screen reader support | ✓¹ | ✓ |
+| Native GNOME app (GTK 4, Libadwaita), adaptive layout | ✓ | ✗ |
+| Passwords stored securely | ✓⁴ | ✗ |
+| Global push-to-talk on Wayland | ✓² | (✓) |
+| Positional audio | ✗ | ✓ |
+| Whisper and shout | ✗ | ✓ |
+| Recording | ✗ | ✓ |
+| In-game overlay | ✗⁵ | ✓ |
+| Plugin or remote-control interface | ✗⁵ | ✓ |
+
+Murmel 0.8.0 compared with the Mumble client 1.5.939.<br>
+¹ On the Steam Deck, install Murmel with the [script](#steam-deck) to get the controller layout.<br>
+² Through the Global Shortcuts portal, where the desktop offers it.<br>
+³ English and German, more to come ([contributions welcome](po/README.md)).<br>
+⁴ In the system keyring if available, with a plain-text fallback.<br>
+⁵ Planned.<br>
+(✓) Only through workarounds; off by default on Wayland.
 
 ## Screenshots
 
@@ -62,87 +92,53 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
   </tr>
 </table>
 
-Murmel follows the desktop's light or dark style, or keeps the one you pick
-in Preferences. A channel description that starts with a wide image becomes
-the channel's cover image.
-
 ## Install
 
-**Flatpak** (any distribution, requires [Flatpak](https://flatpak.org/setup/)):
+Each method is described in full, with updates, on the
+[website](https://simon-tschoep.de/software/murmel/#install).
+
+### Flatpak
 
 ```sh
 flatpak install --user https://simon-tschoep.de/software/murmel/io.github.one337.murmel.flatpakref
 ```
 
-**Fedora** (RPM from [Copr](https://copr.fedorainfracloud.org/coprs/one337/murmel/)):
+[Full instructions for Flatpak](https://simon-tschoep.de/software/murmel/#install-flatpak)
+
+### Fedora
 
 ```sh
 sudo dnf copr enable one337/murmel
 sudo dnf install murmel
 ```
 
-**NixOS and Nix**: Murmel is a Nix [flake](https://wiki.nixos.org/wiki/Flakes).
-Install it into your user profile:
+[Full instructions for Fedora](https://simon-tschoep.de/software/murmel/#install-fedora) ·
+[Copr project](https://copr.fedorainfracloud.org/coprs/one337/murmel/)
+
+### NixOS and Nix
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' profile add github:one337/murmel/stable
 ```
 
-Update it later with:
+[Full instructions for Nix](https://simon-tschoep.de/software/murmel/#install-nix)
+
+### Steam Deck
+
+In Desktop Mode, in a terminal:
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' profile upgrade murmel
+curl -fLO https://simon-tschoep.de/software/murmel/steamdeck/install-murmel-steam.sh && bash install-murmel-steam.sh
 ```
 
-For the latest development state, use `github:one337/murmel/main` instead; it
-may contain unreleased and less tested changes.
+[Full instructions for Steam Deck](https://simon-tschoep.de/software/murmel/#install-steamdeck)
 
-`--extra-experimental-features` turns flakes on for this one command. To turn
-them on permanently, so that plain
-`nix profile add github:one337/murmel/stable` and `nix profile upgrade murmel`
-work:
+## Building, contributing, translating
 
-- on NixOS, add `nix.settings.experimental-features = [ "nix-command" "flakes" ];`
-  to your system configuration (for example `/etc/nixos/configuration.nix`)
-  and run `sudo nixos-rebuild switch`;
-- with Nix on another distribution, add the line
-  `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf`.
-
-**Steam Deck**: in Desktop Mode, in a terminal (Konsole):
-
-```sh
-curl -fLO https://simon-tschoep.de/software/murmel/steamdeck/install-murmel-steam.sh
-bash install-murmel-steam.sh
-```
-
-The script ([checksums](https://simon-tschoep.de/software/murmel/steamdeck/SHA256SUMS))
-installs the Flatpak if needed and adds Murmel to Steam with fullscreen start,
-artwork and a controller layout; it closes Steam while it works.
-`bash install-murmel-steam.sh --uninstall` removes it from Steam again; Murmel
-stays installed.
-
-Flatpak and RPM updates arrive through the Software app, `flatpak update` or
-`dnf upgrade`.
-
-> [!NOTE]
-> After the first Flatpak or Nix installation on a system, Murmel may only
-> appear in the app grid after you log out and back in.
-
-## Building from source
-
-How to build and install Murmel from source, and how to build the RPM and
-a Flatpak, is described in [docs/building.md](docs/building.md). Releases
-are described in [docs/releasing.md](docs/releasing.md).
-
-## Contributing
-
-Bug reports, ideas, translations and code are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Translations
-
-Murmel is available in English and German; how to add or improve a
-translation is described in [po/README.md](po/README.md).
+- [Building from source](docs/building.md)
+- [Contributing](CONTRIBUTING.md)
+- [Translating](po/README.md)
+- [Releases](docs/releasing.md)
 
 ## License
 
