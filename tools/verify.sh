@@ -133,6 +133,36 @@ else
   fail "steamdeck"
 fi
 
+# The README and the other documents link to sections of the website by
+# their anchors. The website's address comes from tools/release.conf, the
+# page from tools/web/index.html: the README must link to that address, and
+# every linked anchor must be an id on the page.
+step "website: the sections the documents link to exist"
+web_problems=()
+web_links=0
+web_url=$(. tools/release.conf && printf '%s' "${WEB_URL:-}")
+web_url=${web_url%/}
+if [ -z "$web_url" ]; then
+  web_problems+=("tools/release.conf: no WEB_URL")
+else
+  grep -qF -- "$web_url/" README.md ||
+    web_problems+=("README.md: no link to the website $web_url/ (tools/release.conf)")
+  web_re="$(printf '%s' "$web_url" | sed 's/[][\.*^$/]/\\&/g')/?#[A-Za-z0-9_-]+"
+  while IFS= read -r f; do
+    while IFS= read -r a; do
+      web_links=$((web_links + 1))
+      grep -q "id=\"$a\"" tools/web/index.html ||
+        web_problems+=("$f: links to $web_url/#$a, but tools/web/index.html has no id=\"$a\"")
+    done < <(grep -oE -- "$web_re" "$f" | sed 's/.*#//')
+  done < <(git ls-files --cached --others --exclude-standard '*.md' ':!:vendor/**' ':!:third_party/**')
+fi
+if [ ${#web_problems[@]} -eq 0 ]; then
+  pass "website ($web_links links to sections)"
+else
+  printf '  %s\n' "${web_problems[@]}"
+  fail "website"
+fi
+
 # internal/audio/audiotest replaces the C library's open and connect
 # functions for the whole program it is linked into: only test programs
 # may link it, never a shipped one.
