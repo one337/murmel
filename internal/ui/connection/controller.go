@@ -242,6 +242,9 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	dialog := adw.NewDialog()
 	dialog.SetTitle(i18n.Tr("Server Manager"))
 	dialog.SetContentWidth(connectDialogWidth)
+	// The size it can shrink to: the narrow layout (its breakpoint needs
+	// one).
+	dialog.SetSizeRequest(managerMinWidthPx, managerMinHeightPx)
 
 	dialogCtx, closeDialogCtx := context.WithCancel(c.appCtx)
 	dialog.ConnectClosed(closeDialogCtx)
@@ -407,6 +410,13 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	})
 	return dialog, form, saved
 }
+
+// managerMinWidthPx and managerMinHeightPx are the smallest size of the
+// Server Manager: a narrow window (GNOME's smallest, 360×294).
+const (
+	managerMinWidthPx  = 360
+	managerMinHeightPx = 294
+)
 
 // managerNarrowPx is the dialog width below which the Server Manager keeps
 // its bar to one line and shows Cancel as an ×.

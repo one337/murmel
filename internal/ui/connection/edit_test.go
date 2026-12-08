@@ -322,6 +322,7 @@ func TestGTKConnectWhileEditingReplacesInPlace(t *testing.T) {
 // screen readers) and shows Cancel as an ×.
 func TestGTKNarrowManager(t *testing.T) {
 	needGTK(t)
+	catchWarnings(t, "does not have a minimum size")
 	x := openManager(t)
 	x.choose(t, editB)
 	check := func(narrow bool) {
