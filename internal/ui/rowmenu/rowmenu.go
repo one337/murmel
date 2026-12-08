@@ -5,6 +5,7 @@ package rowmenu
 
 import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/ui/weakref"
@@ -39,9 +40,23 @@ func IsMenuKey(keyval uint, state gdk.ModifierType) bool {
 	return keyval == gdk.KEY_Menu && mods == 0 || keyval == gdk.KEY_F10 && mods == gdk.ShiftMask
 }
 
-// PopupAt shows menu pointing at the area at of row.
+// PopupAt shows menu pointing at the area at of row. The menu leaves the
+// row when it closes, or at the latest when the row leaves the window
+// (a row replaced while its menu is open): a row must not be freed with a
+// menu still on it.
 func PopupAt(row gtk.Widgetter, menu *gtk.PopoverMenu, at gdk.Rectangle) {
 	menu.SetParent(row)
 	menu.SetPointingTo(&at)
+	m, r := weakref.New(menu), weakref.New(gtk.BaseWidget(row))
+	leave := func() { m.Do(func(pm *gtk.PopoverMenu) { pm.Unparent() }) }
+	unrealized := gtk.BaseWidget(row).ConnectUnrealize(leave)
+	menu.ConnectClosed(func() {
+		r.Do(func(w *gtk.Widget) { w.HandlerDisconnect(unrealized) })
+		// After the chosen action ran: it may still need the menu.
+		glib.IdleAdd(func() bool {
+			leave()
+			return false
+		})
+	})
 	menu.Popup()
 }

@@ -344,6 +344,7 @@ func TestGTKQuickConnectionsPingWhileShown(t *testing.T) {
 // freed, also those whose menu was open.
 func TestGTKQuickRowsAreFreed(t *testing.T) {
 	needGTK(t)
+	catchWarnings(t, "still has children left")
 	s := quickSession(t, entries(3)...)
 	var w leakWatch
 	for i := range 10 {

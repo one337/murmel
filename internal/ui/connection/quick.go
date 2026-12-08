@@ -20,7 +20,6 @@ import (
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/rowmenu"
-	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // quickListWidthPx is the width the start page gives its quick
@@ -195,15 +194,7 @@ func (q *quickList) menu(r *serverRow, at gdk.Rectangle) {
 	actions.AddAction(edit)
 	pm := gtk.NewPopoverMenuFromModel(model)
 	pm.InsertActionGroup("quick", actions)
-	self := weakref.New(pm)
-	pm.ConnectClosed(func() {
-		// After the chosen action ran; the menu is made anew next time.
-		glib.IdleAdd(func() bool {
-			self.Do(func(pm *gtk.PopoverMenu) { pm.Unparent() })
-			return false
-		})
-	})
-	rowmenu.PopupAt(r.row, pm, at)
+	rowmenu.PopupAt(r.row, pm, at) // made anew each time; it leaves the row when closed
 }
 
 // editSaved opens the Server Manager editing the saved connection e and
