@@ -243,6 +243,27 @@ func TestServerSyncThenCloseIsReportedAsClosed(t *testing.T) {
 	}
 }
 
+// A handler that fails on a message coming right after the sync, while
+// Dial still waits: the connection ended before Dial returned, so Dial
+// reports the server's data as the reason (the application does not
+// connect again, see classify.go), not a client whose connection is gone.
+func TestHandlerPanicDuringSyncFailsTheDial(t *testing.T) {
+	panicky(t, msgTextMessage)
+	sync := marshal(t, &MumbleProto.ServerSync{Session: proto.Uint32(1)})
+	text := marshal(t, &MumbleProto.TextMessage{Message: proto.String("hi")})
+	for i := range 100 {
+		c := newHandlerTestClient(t)
+		runHandler(t, "ServerSync", c.handleServerSync, sync)
+		if c.handleMessage(msgTextMessage, text) {
+			t.Fatal("the failing handler was not noticed")
+		}
+		client, err := awaitClosed(t, c)
+		if client != nil || !errors.Is(err, ErrServerData) {
+			t.Fatalf("attempt %d: Dial returned a client: %t, error %v; want ErrServerData", i+1, client != nil, err)
+		}
+	}
+}
+
 // A server that closes the connection before syncing or rejecting is
 // reported as such.
 func TestCloseBeforeServerSyncIsReported(t *testing.T) {

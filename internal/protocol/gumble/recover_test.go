@@ -68,15 +68,17 @@ func panicky(t *testing.T, typ int) {
 }
 
 // serveOnce accepts one client, syncs it after it authenticated, sends
-// after, and reports when the client closed the connection.
-func serveOnce(t *testing.T, after []proto.Message) (addr string, closed <-chan struct{}) {
+// after once start is closed (the test does that when Dial has returned:
+// a connection that ends during the sync makes Dial fail), and reports
+// when the client closed the connection.
+func serveOnce(t *testing.T, after []proto.Message) (addr string, closed <-chan struct{}, start chan<- struct{}) {
 	t.Helper()
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", selfStateTLSConfig(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	done := make(chan struct{})
+	done, begin := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
 		nc, err := ln.Accept()
@@ -94,14 +96,26 @@ func serveOnce(t *testing.T, after []proto.Message) (addr string, closed <-chan 
 				break
 			}
 		}
-		msgs := append([]proto.Message{
+		msgs := []proto.Message{
 			&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
 			&MumbleProto.UserState{Session: proto.Uint32(1), Name: proto.String("Tester"), ChannelId: proto.Uint32(0)},
 			&MumbleProto.ServerSync{Session: proto.Uint32(1)},
-		}, after...)
+		}
 		for _, m := range msgs {
 			if err := conn.WriteProto(m); err != nil {
 				return
+			}
+		}
+		if len(after) > 0 {
+			select {
+			case <-begin:
+			case <-time.After(5 * time.Second):
+				return
+			}
+			for _, m := range after {
+				if err := conn.WriteProto(m); err != nil {
+					return
+				}
 			}
 		}
 		for {
@@ -110,7 +124,7 @@ func serveOnce(t *testing.T, after []proto.Message) (addr string, closed <-chan 
 			}
 		}
 	}()
-	return ln.Addr().String(), done
+	return ln.Addr().String(), done, begin
 }
 
 func dialTest(addr string, rec *eventRecorder) (*Client, error) {
@@ -149,30 +163,32 @@ func waitClosed(t *testing.T, client *Client, rec *eventRecorder, closed <-chan 
 // A panic in a message handler ends the connection, not the program.
 func TestHandlerPanicEndsTheConnection(t *testing.T) {
 	panicky(t, msgTextMessage)
-	addr, closed := serveOnce(t, []proto.Message{&MumbleProto.TextMessage{Message: proto.String("hi")}})
+	addr, closed, start := serveOnce(t, []proto.Message{&MumbleProto.TextMessage{Message: proto.String("hi")}})
 	rec := &eventRecorder{}
 	client, err := dialTest(addr, rec)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
+	close(start)
 	waitClosed(t, client, rec, closed)
 }
 
 // A panic in a listener the handler calls ends the connection too.
 func TestListenerPanicEndsTheConnection(t *testing.T) {
-	addr, closed := serveOnce(t, []proto.Message{&MumbleProto.TextMessage{Message: proto.String("hi")}})
+	addr, closed, start := serveOnce(t, []proto.Message{&MumbleProto.TextMessage{Message: proto.String("hi")}})
 	rec := &eventRecorder{onText: func() { panic("listener failed") }}
 	client, err := dialTest(addr, rec)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
+	close(start)
 	waitClosed(t, client, rec, closed)
 }
 
 // A panic before the server synced makes Dial fail with ErrServerData.
 func TestPanicBeforeSyncFailsTheDial(t *testing.T) {
 	panicky(t, msgChannelState)
-	addr, closed := serveOnce(t, nil)
+	addr, closed, _ := serveOnce(t, nil)
 	_, err := dialTest(addr, &eventRecorder{})
 	if !errors.Is(err, ErrServerData) {
 		t.Fatalf("dial error %v, want ErrServerData", err)
