@@ -87,6 +87,12 @@ type Settings interface {
 	ColorScheme() string
 	SetColorScheme(v string)
 
+	// ChannelUsers is how the channel list shows who is in a channel:
+	// "count", "channel" (avatars) or "subtree" (avatars, for a closed
+	// channel also of its sub-channels).
+	ChannelUsers() string
+	SetChannelUsers(v string)
+
 	// PasswordStorage is "auto" (the keyring, or the file the user turns
 	// on without one) or "file" (always the unencrypted file). Murmel
 	// reads it once at startup.

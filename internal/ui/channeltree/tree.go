@@ -12,6 +12,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/admin"
 	"github.com/one337/murmel/internal/ui/rowmenu"
 )
@@ -504,6 +505,34 @@ func (t *Tree) refreshRow(e entry) {
 	r.setCurrent(e.id == t.model.selfChannel() && t.model.hasSelf())
 	r.update(t.model.channels[e.id])
 	t.showOverview(e.id, r)
+}
+
+// UseSettings shows who is in a channel as the channel-users setting asks,
+// also when it changes, until ctx ends.
+func (t *Tree) UseSettings(ctx context.Context, st settings.Settings) {
+	t.setOverview(overviewModeOf(st.ChannelUsers()))
+	stop := st.ConnectChanged(func(key string) {
+		if key == "channel-users" {
+			t.setOverview(overviewModeOf(st.ChannelUsers()))
+		}
+	})
+	context.AfterFunc(ctx, func() {
+		glib.IdleAdd(func() bool {
+			stop()
+			return false
+		})
+	})
+}
+
+// setOverview shows who is in a channel as mode asks.
+func (t *Tree) setOverview(mode overviewMode) {
+	if t.overview == mode {
+		return
+	}
+	t.overview = mode
+	for id, r := range t.channelRows {
+		t.showOverview(id, r)
+	}
 }
 
 // showOverview shows on channel id's row who is in the channel.

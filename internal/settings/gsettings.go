@@ -195,6 +195,8 @@ func (g *GSettings) GlobalShortcuts() bool        { return g.gs.Boolean("global-
 func (g *GSettings) SetGlobalShortcuts(v bool)    { g.gs.SetBoolean("global-shortcuts", v) }
 func (g *GSettings) ColorScheme() string          { return g.gs.String("color-scheme") }
 func (g *GSettings) SetColorScheme(v string)      { g.gs.SetString("color-scheme", v) }
+func (g *GSettings) ChannelUsers() string         { return g.gs.String("channel-users") }
+func (g *GSettings) SetChannelUsers(v string)     { g.gs.SetString("channel-users", v) }
 func (g *GSettings) PasswordStorage() string      { return g.gs.String("password-storage") }
 func (g *GSettings) SetPasswordStorage(v string)  { g.gs.SetString("password-storage", v) }
 

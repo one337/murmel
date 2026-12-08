@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:51+0100\n"
+"POT-Creation-Date: 2026-12-08 15:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2941,6 +2941,33 @@ msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid "Appearance"
+msgstr ""
+
+#. TRANSLATORS: Appearance setting: what the channel list shows beside a
+#. channel's name about the users in it.
+#: internal/ui/prefs/window.go
+msgid "User Overview Beside Channel Names"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid ""
+"Count shows how many are in a channel, Avatars show who; with sub-channels, "
+"a closed channel also shows who is below it"
+msgstr ""
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": the number of users.
+#: internal/ui/prefs/window.go
+msgid "Count"
+msgstr ""
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": small avatars of the users in the channel.
+#: internal/ui/prefs/window.go
+msgid "Avatars"
+msgstr ""
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": also of the users in a closed channel's sub-channels.
+#: internal/ui/prefs/window.go
+msgid "With Sub-channels"
 msgstr ""
 
 #: internal/ui/prefs/window.go

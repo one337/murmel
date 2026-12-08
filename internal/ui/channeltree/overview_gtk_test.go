@@ -8,6 +8,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/settings"
 )
 
 // overviewTree shows a server in a list width px wide: Root 0 with Lobby
@@ -268,4 +269,50 @@ func TestGTKClosedChannelShowsFewerWhenNarrow(t *testing.T) {
 		sameAvatars(t, "Lobby at 270 px", tree.channelRows[1].stack.direct, true, []string{"al"}, "+4")
 	})
 	checkRows(t, tree)
+}
+
+// The setting chooses what the rows show, also while they are shown: the
+// count and the marker of one's own channel, avatars of the channel only,
+// or avatars with the sub-channels; the description follows.
+func TestGTKOverviewFollowsTheSetting(t *testing.T) {
+	needGTK(t)
+	tree, b := overviewTree(t, 360)
+	st := settings.NewMemory()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	onMain(func() { tree.UseSettings(ctx, st) })
+	addBelowGames(t, tree, b)
+	clickChevron(t, tree, 2, false)
+	for _, c := range []struct {
+		value, lobby, games string
+		avatars, sub        bool
+	}{
+		{"count", "5 users, you are here", "1 user", false, false},
+		{"channel", "5 users, including you, 1 listening", "1 user", true, false},
+		{"subtree", "5 users, including you, 1 listening", "1 user, 5 in sub-channels, 1 of them listening", true, true},
+	} {
+		onMain(func() { st.SetChannelUsers(c.value) })
+		onMain(func() {
+			lobby, games := tree.channelRows[1], tree.channelRows[2]
+			if lobby.text.desc != c.lobby || games.text.desc != c.games {
+				t.Errorf("%s: Lobby %q, Games %q; want %q, %q", c.value, lobby.text.desc, games.text.desc, c.lobby, c.games)
+			}
+			if lobby.stack.box.Visible() != c.avatars || lobby.here.Visible() == c.avatars || lobby.count.Visible() == c.avatars {
+				t.Errorf("%s: avatars %v, marker %v, count %v", c.value, lobby.stack.box.Visible(), lobby.here.Visible(), lobby.count.Visible())
+			}
+			if sep := games.stack.box.Visible() && games.stack.sep.Visible(); sep != c.sub {
+				t.Errorf("%s: line before the sub-channels %v, want %v", c.value, sep, c.sub)
+			}
+		})
+		checkRows(t, tree)
+	}
+	// Ended with its context, the tree no longer follows the setting.
+	cancel()
+	waitFor(t, "the setting to be let go", func() bool { // runs on the main loop
+		st.SetChannelUsers("count")
+		mode := tree.overview
+		tree.setOverview(overviewSubtree)
+		st.SetChannelUsers("subtree")
+		return mode == overviewSubtree
+	})
 }

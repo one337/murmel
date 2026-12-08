@@ -13,6 +13,18 @@ const (
 	overviewSubtree
 )
 
+// overviewModeOf reads the channel-users setting ("subtree" for anything
+// unknown, as the setting's default).
+func overviewModeOf(v string) overviewMode {
+	switch v {
+	case "count":
+		return overviewCount
+	case "channel":
+		return overviewChannel
+	}
+	return overviewSubtree
+}
+
 // person is one avatar of a channel row's overview.
 type person struct {
 	session  uint32

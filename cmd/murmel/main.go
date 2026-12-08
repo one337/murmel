@@ -67,6 +67,7 @@ func main() {
 		}
 
 		tree := channeltree.NewTree(ctx, b, win)
+		tree.UseSettings(ctx, st)
 		win.Sidebar().Set(tree.Root())
 		win.Sidebar().SetFocus(tree.FocusEntry)
 

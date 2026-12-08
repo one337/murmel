@@ -65,6 +65,16 @@
       <summary>Color scheme</summary>
       <description>Follow the system's light or dark style ("system"), or always use the light or the dark style.</description>
     </key>
+    <key name="channel-users" type="s">
+      <choices>
+        <choice value="count"/>
+        <choice value="channel"/>
+        <choice value="subtree"/>
+      </choices>
+      <default>'subtree'</default>
+      <summary>Users beside channel names</summary>
+      <description>How the channel list shows who is in a channel: the number of users ("count"), small avatars of the users in it ("channel"), or for a closed channel also of the users in its sub-channels ("subtree").</description>
+    </key>
     <key name="transmission-mode" type="s">
       <choices>
         <choice value="voice-activation"/>

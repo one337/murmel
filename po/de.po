@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:51+0100\n"
+"POT-Creation-Date: 2026-12-08 15:59+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3084,6 +3084,35 @@ msgstr "Dunkel"
 #: internal/ui/prefs/window.go
 msgid "Appearance"
 msgstr "Erscheinungsbild"
+
+#. TRANSLATORS: Appearance setting: what the channel list shows beside a
+#. channel's name about the users in it.
+#: internal/ui/prefs/window.go
+msgid "User Overview Beside Channel Names"
+msgstr "Benutzerübersicht neben dem Kanalnamen"
+
+#: internal/ui/prefs/window.go
+msgid ""
+"Count shows how many are in a channel, Avatars show who; with sub-channels, "
+"a closed channel also shows who is below it"
+msgstr ""
+"Anzahl zeigt, wie viele in einem Kanal sind, Avatare zeigen, wer; mit "
+"Unterkanälen zeigt ein zugeklappter Kanal auch, wer darunter ist"
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": the number of users.
+#: internal/ui/prefs/window.go
+msgid "Count"
+msgstr "Anzahl"
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": small avatars of the users in the channel.
+#: internal/ui/prefs/window.go
+msgid "Avatars"
+msgstr "Avatare"
+
+#. TRANSLATORS: Choice of "User Overview Beside Channel Names": also of the users in a closed channel's sub-channels.
+#: internal/ui/prefs/window.go
+msgid "With Sub-channels"
+msgstr "Mit Unterkanälen"
 
 #: internal/ui/prefs/window.go
 msgid "Language"

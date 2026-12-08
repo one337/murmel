@@ -35,6 +35,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Settings) any { return s.ColorScheme() },
 		set: func(s Settings, v any) { s.SetColorScheme(v.(string)) },
 	},
+	"channel-users": {
+		key: "channel-users", gtype: "s", def: "subtree", sample: "count",
+		get: func(s Settings) any { return s.ChannelUsers() },
+		set: func(s Settings, v any) { s.SetChannelUsers(v.(string)) },
+	},
 	"password-storage": {
 		key: "password-storage", gtype: "s", def: "auto", sample: "file",
 		get: func(s Settings) any { return s.PasswordStorage() },

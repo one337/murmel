@@ -800,6 +800,9 @@ func deviceComboRow(audio device.Opener, title string, capture bool,
 // colorSchemes are the color-scheme setting's values, in the combo's order.
 var colorSchemes = []string{"system", "light", "dark"}
 
+// channelUsers are the channel-users setting's values, in the combo's order.
+var channelUsers = []string{"count", "channel", "subtree"}
+
 // appearanceGroup chooses the light or dark style (or the system's).
 func appearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	row := adw.NewComboRow()
@@ -820,7 +823,36 @@ func appearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Appearance"))
 	group.Add(row)
+	group.Add(channelUsersRow(st))
 	return group
+}
+
+// channelUsersRow chooses how the channel list shows who is in a channel.
+func channelUsersRow(st settings.Settings) *adw.ComboRow {
+	row := adw.NewComboRow()
+	// TRANSLATORS: Appearance setting: what the channel list shows beside a
+	// channel's name about the users in it.
+	row.SetTitle(i18n.Tr("User Overview Beside Channel Names"))
+	row.SetSubtitle(i18n.Tr("Count shows how many are in a channel, Avatars show who; with sub-channels, a closed channel also shows who is below it"))
+	row.SetModel(gtk.NewStringList([]string{
+		// TRANSLATORS: Choice of "User Overview Beside Channel Names": the number of users.
+		i18n.Tr("Count"),
+		// TRANSLATORS: Choice of "User Overview Beside Channel Names": small avatars of the users in the channel.
+		i18n.Tr("Avatars"),
+		// TRANSLATORS: Choice of "User Overview Beside Channel Names": also of the users in a closed channel's sub-channels.
+		i18n.Tr("With Sub-channels"),
+	}))
+	for i, v := range channelUsers {
+		if v == st.ChannelUsers() {
+			row.SetSelected(uint(i))
+		}
+	}
+	onNotify(row, "selected", func(row *adw.ComboRow) {
+		if i := int(row.Selected()); i < len(channelUsers) {
+			st.SetChannelUsers(channelUsers[i])
+		}
+	})
+	return row
 }
 
 // languageGroup overrides the interface language (default: the system's,
