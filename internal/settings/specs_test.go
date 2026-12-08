@@ -189,4 +189,9 @@ var keySpecs = map[string]keySpec{
 		get: func(s Settings) any { return s.WindowMaximized() },
 		set: func(s Settings, v any) { s.SetWindowMaximized(v.(bool)) },
 	},
+	"sidebar-width": {
+		key: "sidebar-width", gtype: "i", def: 0, sample: 320,
+		get: func(s Settings) any { return s.SidebarWidth() },
+		set: func(s Settings, v any) { s.SetSidebarWidth(v.(int)) },
+	},
 }

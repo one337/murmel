@@ -106,6 +106,8 @@ func (g *GSettings) WindowMaximized() bool { return g.gs.Boolean("window-maximiz
 func (g *GSettings) SetWindowMaximized(v bool) {
 	g.gs.SetBoolean("window-maximized", v)
 }
+func (g *GSettings) SidebarWidth() int     { return g.gs.Int("sidebar-width") }
+func (g *GSettings) SetSidebarWidth(v int) { g.gs.SetInt("sidebar-width", v) }
 func (g *GSettings) SelfMuteState() string { return g.gs.String("self-mute-state") }
 
 // SetSelfMuteState logs when the value cannot be stored (key locked):

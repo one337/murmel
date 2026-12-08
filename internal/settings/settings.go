@@ -161,6 +161,11 @@ type Settings interface {
 	WindowMaximized() bool
 	SetWindowMaximized(v bool)
 
+	// SidebarWidth is the channel list's width set by dragging its edge
+	// (0: it follows the window width).
+	SidebarWidth() int
+	SetSidebarWidth(v int)
+
 	// Reset restores the schema default of key. key must be a schema key
 	// name (see the package doc mapping table).
 	Reset(key string)

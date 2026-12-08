@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:59+0100\n"
+"POT-Creation-Date: 2026-12-08 16:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3072,6 +3072,12 @@ msgstr ""
 
 #: internal/ui/shortcutsdialog.go
 msgid "Not assigned – set up in Preferences → General"
+msgstr ""
+
+#. TRANSLATORS: Name of the draggable edge between the channel
+#. list and the chat, for screen readers.
+#: internal/ui/sidebarhandle.go
+msgid "Sidebar width"
 msgstr ""
 
 #: internal/ui/startpage.go

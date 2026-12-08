@@ -41,6 +41,7 @@ func memoryDefaults() map[string]any {
 		"window-width":            900,
 		"window-height":           700,
 		"window-maximized":        false,
+		"sidebar-width":           0,
 		"self-mute-state":         "unmuted",
 	}
 }
@@ -131,6 +132,8 @@ func (m *Memory) WindowHeight() int             { return m.get("window-height").
 func (m *Memory) SetWindowHeight(v int)         { m.set("window-height", v) }
 func (m *Memory) WindowMaximized() bool         { return m.get("window-maximized").(bool) }
 func (m *Memory) SetWindowMaximized(v bool)     { m.set("window-maximized", v) }
+func (m *Memory) SidebarWidth() int             { return m.get("sidebar-width").(int) }
+func (m *Memory) SetSidebarWidth(v int)         { m.set("sidebar-width", v) }
 func (m *Memory) SelfMuteState() string         { return m.get("self-mute-state").(string) }
 func (m *Memory) SetSelfMuteState(v string)     { m.set("self-mute-state", v) }
 

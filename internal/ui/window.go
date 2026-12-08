@@ -91,6 +91,7 @@ type Window struct {
 	removed coreglib.SignalHandle
 
 	split       *adw.NavigationSplitView
+	handle      *sidebarHandle
 	toasts      *adw.ToastOverlay
 	sidebarPage *adw.NavigationPage
 	contentPage *adw.NavigationPage
@@ -168,7 +169,12 @@ func newWindow(app *App) *Window {
 	sidebarToolbar.SetContent(w.sidebar.holder)
 	sidebarToolbar.AddBottomBar(w.status.root)
 
-	w.sidebarPage = adw.NewNavigationPage(sidebarToolbar, i18n.Tr("Murmel"))
+	// The sidebar ends in the handle that drags its edge (added with the
+	// split view below).
+	sidebarToolbar.SetHExpand(true)
+	sidebarBox := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	sidebarBox.Append(sidebarToolbar)
+	w.sidebarPage = adw.NewNavigationPage(sidebarBox, i18n.Tr("Murmel"))
 	w.sidebarPage.SetTag("sidebar")
 
 	// --- Content page: empty state ↔ chat. The chat brings its own
@@ -224,6 +230,8 @@ func newWindow(app *App) *Window {
 	// that is what a collapsed window shows first.
 	w.split.SetShowContent(true)
 	w.split.AddCSSClass("split-wide")
+	w.handle = newSidebarHandle(w.split, w.sidebarPage, w.contentPage, app.settings)
+	sidebarBox.Append(w.handle.box)
 	w.toasts = adw.NewToastOverlay()
 	w.toasts.SetChild(w.split)
 	w.SetContent(w.toasts)
@@ -377,6 +385,8 @@ func (w *Window) setCollapsed(collapsed bool) {
 	}
 	w.chatBtn.SetVisible(collapsed && w.connected)
 	w.narrowVoice.SetVisible(collapsed)
+	// A narrow window shows sidebar and chat one at a time.
+	w.handle.box.SetVisible(!collapsed)
 }
 
 // QuickConnections is the place on the start page for the saved
