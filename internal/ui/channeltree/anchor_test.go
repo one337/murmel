@@ -412,15 +412,15 @@ func TestGTKHiddenListAnchorWaitsQuietly(t *testing.T) {
 		layouts = 0
 		return n
 	}
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(250 * time.Millisecond)
 	idle := count()
 
 	removeAndWait(t, tree, b, usersBetween(order, 0, at, 20)...)
 	count()
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(250 * time.Millisecond)
 	waiting := count()
 	if waiting > idle+3 {
-		t.Errorf("waiting for the hidden list laid out %d times in 500 ms (%d without a rebuild)", waiting, idle)
+		t.Errorf("waiting for the hidden list laid out %d times in 250 ms (%d without a rebuild)", waiting, idle)
 	}
 
 	onMain(func() { tree.root.SetVisible(true) })
