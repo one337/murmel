@@ -113,10 +113,19 @@ func (b *editBar) render() {
 		icon = "list-add-symbolic"
 		b.icon.RemoveCSSClass("warning")
 	}
-	b.row.SetTitle(title)
+	// Narrow, an edited connection shows only its name (shortened like any
+	// title); screen readers still hear the whole title.
+	if b.narrow && b.editing && !b.conflict {
+		b.row.SetTitle(b.name)
+	} else {
+		b.row.SetTitle(title)
+	}
 	b.icon.SetFromIconName(icon)
-	b.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
-		[]coreglib.Value{*coreglib.NewValue(explain)})
+	// The row names itself by its title label, which narrow holds only the
+	// name: name it by the whole title instead.
+	b.row.ResetRelation(gtk.AccessibleRelationLabelledBy)
+	b.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel, gtk.AccessiblePropertyDescription},
+		[]coreglib.Value{*coreglib.NewValue(title), *coreglib.NewValue(explain)})
 	if b.conflict {
 		b.row.SetTitleLines(0)
 		b.row.SetSubtitleLines(0)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/settings"
@@ -342,6 +343,25 @@ func TestGTKNarrowManager(t *testing.T) {
 		}
 		if sub := x.f.bar.row.Subtitle(); (sub == "") != narrow {
 			t.Errorf("narrow %v: bar subtitle %q", narrow, sub)
+		}
+		b := x.f.bar
+		// Screen readers hear the whole title, also while it shows
+		// shortened: the row has its own label, not that of the title.
+		if !gtk.TestAccessibleHasProperty(b.row, gtk.AccessiblePropertyLabel) ||
+			gtk.TestAccessibleHasRelation(b.row, gtk.AccessibleRelationLabelledBy) {
+			t.Errorf("narrow %v: the bar is not named by its whole title", narrow)
+		}
+		// Narrow, only the name (the row shortens it); wide the whole
+		// title. The pencil stays left of the text in both.
+		want := "Editing “Bee”"
+		if narrow {
+			want = "Bee"
+		}
+		if got := b.row.Title(); got != want {
+			t.Errorf("narrow %v: bar title %q, want %q", narrow, got, want)
+		}
+		if p, ok := b.icon.ComputePoint(b.row, graphene.NewPointAlloc()); !ok || p.X() > 40 {
+			t.Errorf("narrow %v: pencil not at the start of the bar (x %v)", narrow, p.X())
 		}
 	}
 	setWidth := func(w int) {
