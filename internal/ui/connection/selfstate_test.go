@@ -605,7 +605,9 @@ func (s *session) check(t *testing.T, c *murmurConn, st choice) {
 		return ok && s.b.State().SelfSession == murmurSession &&
 			u.SelfMuted == st.muted && u.SelfDeafened == st.deafened
 	})
-	time.Sleep(1500 * time.Millisecond) // continuous transmission would send ~75 packets
+	// An open client's first packet comes 22–34 ms after this point (also
+	// in the CI container); continuous transmission would send ~12 packets.
+	time.Sleep(250 * time.Millisecond)
 	m, d, voice, closed := c.state()
 	if closed {
 		t.Fatal("the connection ended")
