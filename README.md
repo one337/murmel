@@ -7,9 +7,9 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 
 <p>
   <a href="https://simon-tschoep.de/software/murmel/">Website</a>&nbsp;·
-  <a href="#install">Install</a>&nbsp;·
   <a href="#screenshots">Screenshots</a>&nbsp;·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#install">Install</a>&nbsp;·
+  <a href="#building-contributing-translating">Build &amp; Contribute</a>
 </p>
 
 <p>
@@ -27,21 +27,21 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
   Modern GTK 4 and Libadwaita, responsive, follows the system style,
   keyboard, handheld¹ and screen reader support, global shortcuts²,
   multilingual³
-- **Clear voice**<br>
+- **Voice**<br>
   Opus over encrypted UDP with TCP fallback, noise suppression and echo
   cancellation, voice activation or push-to-talk with a live level meter,
   volume and mute per user
 - **Chat**<br>
   Channel and private messages with formatting, emoji and images;
   notifications and configurable sounds
-- **Channels at a glance**<br>
+- **Channels**<br>
   Channel tree with avatars and speaking indicators, descriptions with
   cover images
 - **Connections and identities**<br>
-  Save servers and sort them as you like, passwords kept in your keyring⁴,
+  Save servers and sort them as you like, passwords stored securely⁴,
   `mumble://` links; create, import and back up your certificates right in
   the app
-- **Server administration**<br>
+- **Administration**<br>
   Edit channels with access control lists (ACLs), groups and permissions,
   kick, ban and manage registered users
 
