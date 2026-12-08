@@ -113,7 +113,8 @@ func TestGTKSaveReplacesInPlace(t *testing.T) {
 	})
 	onMain(func() {
 		r := x.s.rowFor(accountOf(want))
-		if r == nil || r.row.Title() != "Bee West" || !r.row.HasCSSClass("editing") || !r.editMark.IsVisible() {
+		if r == nil || r.row.Title() != "Bee West" || !r.row.HasCSSClass("editing") ||
+			!gtk.TestAccessibleHasProperty(r.row, gtk.AccessiblePropertyDescription) {
 			t.Error("the changed row is not shown as the one being edited")
 		}
 		if x.s.rowFor(accountOf(editB)) != nil {
@@ -491,5 +492,55 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	c2.mu.Unlock()
 	if user != "Tester" {
 		t.Errorf("reconnected as %q, want the running connection's name", user)
+	}
+}
+
+// The row being edited looks like the others apart from its highlight (no
+// extra icon moving its status); screen readers hear that it is being
+// edited, and only while it is.
+func TestGTKEditedRowLooksLikeTheOthers(t *testing.T) {
+	needGTK(t)
+	x := openManager(t)
+	x.choose(t, editB)
+	icons := func(r *savedRow) []string {
+		var names []string
+		walkImages(r.row, func(img *gtk.Image) {
+			if img.IsVisible() && img.IconName() != "" {
+				names = append(names, img.IconName())
+			}
+		})
+		return names
+	}
+	onMain(func() {
+		edited, other := x.s.rowFor(accountOf(editB)), x.s.rowFor(accountOf(editC))
+		if got, want := icons(edited), icons(other); !slices.Equal(got, want) {
+			t.Errorf("edited row shows icons %q, the others %q", got, want)
+		}
+		if !gtk.TestAccessibleHasProperty(edited.row, gtk.AccessiblePropertyDescription) ||
+			gtk.TestAccessibleHasRelation(edited.row, gtk.AccessibleRelationDescribedBy) {
+			t.Error("screen readers do not hear that the row is being edited")
+		}
+		if gtk.TestAccessibleHasProperty(other.row, gtk.AccessiblePropertyDescription) {
+			t.Error("a row not being edited says it is")
+		}
+	})
+	x.click(newButton)
+	onMain(func() {
+		if gtk.TestAccessibleHasProperty(x.s.rowFor(accountOf(editB)).row, gtk.AccessiblePropertyDescription) {
+			t.Error("the row still says it is being edited after New")
+		}
+	})
+}
+
+// walkImages calls fn for every image below w.
+func walkImages(w gtk.Widgetter, fn func(*gtk.Image)) {
+	if w == nil {
+		return
+	}
+	if img, ok := w.(*gtk.Image); ok {
+		fn(img)
+	}
+	for child := gtk.BaseWidget(w).FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
+		walkImages(child, fn)
 	}
 }

@@ -64,10 +64,9 @@ type savedList struct {
 // menu and a mark on the account connected right now.
 type savedRow struct {
 	*serverRow
-	up       *gio.SimpleAction
-	down     *gio.SimpleAction
-	active   *gtk.Image // shown on the account connected right now
-	editMark *gtk.Image // shown on the row being edited
+	up     *gio.SimpleAction
+	down   *gio.SimpleAction
+	active *gtk.Image // shown on the account connected right now
 }
 
 // savedServersGroup lists the saved connections of dialog; the group is
@@ -159,16 +158,21 @@ func (s *savedList) rowFor(k secrets.Key) *savedRow {
 }
 
 // setEditing marks the row of the account k as the one being edited (ok
-// false: none).
+// false: none): highlighted, and screen readers hear that it is being
+// edited. Its suffixes stay as in every other row.
 func (s *savedList) setEditing(k secrets.Key, ok bool) {
 	s.editing, s.hasEditing = k, ok
 	for _, r := range s.rows {
-		on := ok && sameAccount(r.entry, k.Host, k.Port, k.Username)
-		r.editMark.SetVisible(on)
-		if on {
+		if ok && sameAccount(r.entry, k.Host, k.Port, k.Username) {
 			r.row.AddCSSClass("editing")
+			// The row describes itself by a relation, which would
+			// hide the description.
+			r.row.ResetRelation(gtk.AccessibleRelationDescribedBy)
+			r.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
+				[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Being edited"))})
 		} else {
 			r.row.RemoveCSSClass("editing")
+			r.row.ResetProperty(gtk.AccessiblePropertyDescription)
 		}
 	}
 }
@@ -260,11 +264,6 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.active.SetTooltipText(i18n.Tr("Connected"))
 	r.active.SetVisible(false)
 	r.row.AddSuffix(r.active)
-
-	r.editMark = gtk.NewImageFromIconName("document-edit-symbolic")
-	r.editMark.SetTooltipText(i18n.Tr("Being edited"))
-	r.editMark.SetVisible(false)
-	r.row.AddSuffix(r.editMark)
 
 	actions := gio.NewSimpleActionGroup()
 	r.up = gio.NewSimpleAction("up", nil)

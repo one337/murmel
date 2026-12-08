@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:55+0100\n"
+"POT-Creation-Date: 2026-12-08 07:30+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1904,16 +1904,16 @@ msgid "Saved Connections"
 msgstr "Gespeicherte Verbindungen"
 
 #: internal/ui/connection/savedlist.go
+msgid "Being edited"
+msgstr "Wird bearbeitet"
+
+#: internal/ui/connection/savedlist.go
 msgid "Drag to reorder"
 msgstr "Zum Sortieren ziehen"
 
 #: internal/ui/connection/savedlist.go internal/ui/statusbar.go
 msgid "Connected"
 msgstr "Verbunden"
-
-#: internal/ui/connection/savedlist.go
-msgid "Being edited"
-msgstr "Wird bearbeitet"
 
 #: internal/ui/connection/savedlist.go
 msgid "Forget Connection"
