@@ -51,7 +51,7 @@ func TestGTKRowsNameThemselvesAndHideTheirContent(t *testing.T) {
 		if got := tree.userRows[20].text.name; got != "user-20" {
 			t.Errorf("user row name %q", got)
 		}
-		if got := tree.channelRows[2].text.desc; got != "8 users, you are here" {
+		if got := tree.channelRows[2].text.desc; got != "8 users, including you" {
 			t.Errorf("own channel described as %q", got)
 		}
 	})
@@ -126,7 +126,7 @@ func TestGTKUnreadWaitsForTheFocusToLeave(t *testing.T) {
 		var before string
 		onMain(func() { before = tree.userRows[20].text.desc })
 		n = pass + 1
-		channel := fmt.Sprintf("8 users, you are here, %d unread messages", n+1)
+		channel := fmt.Sprintf("8 users, including you, %d unread messages", n+1)
 		b.Emit(bus.UnreadChanged{Session: 20, Count: n})
 		b.Emit(bus.UnreadChanged{Session: 0, Count: n + 1})
 		// Both events are handled once the row without the focus shows its count.

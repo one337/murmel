@@ -12,6 +12,45 @@ import (
 	"github.com/one337/murmel/internal/bus"
 )
 
+// checkStack fails unless channel id's row shows o as avatars: one's own
+// avatar first where o has it, then the group's first avatars up to the
+// list's limit, each with its user's name and greyed out for a listener,
+// and the number of the others.
+func checkStack(t *testing.T, tree *Tree, id uint32, r *channelRowWidgets, o channelOverview) {
+	t.Helper()
+	limit, _ := overviewLimits(tree.overviewWidth)
+	g, w := o.direct, r.stack.direct
+	if !r.stack.box.Visible() {
+		t.Errorf("channel %d shows no avatars", id)
+	}
+	if w.own.box.Visible() != g.withSelf {
+		t.Errorf("channel %d shows its own avatar %v, want %v", id, w.own.box.Visible(), g.withSelf)
+	}
+	shown, more := g.shown(limit)
+	first := 0 // one's own avatar takes the first place
+	if g.withSelf {
+		first = 1
+	}
+	for place, m := range w.minis {
+		i := place - first
+		if i < 0 || i >= len(shown) {
+			if m.box.Visible() {
+				t.Errorf("channel %d shows an avatar on place %d (%d besides one's own)", id, place+1, len(shown))
+			}
+			continue
+		}
+		p := shown[i]
+		if !m.box.Visible() || m.avatar.Text() != tree.model.users[p.session].Name ||
+			m.box.HasCSSClass("listener") != p.listener {
+			t.Errorf("channel %d avatar %d: %q (shown %v, listener %v), want %q (listener %v)", id, i+1,
+				m.avatar.Text(), m.box.Visible(), m.box.HasCSSClass("listener"), tree.model.users[p.session].Name, p.listener)
+		}
+	}
+	if want := fmt.Sprintf("+%d", more); w.more.Visible() != (more > 0) || (more > 0 && w.more.Text() != want) {
+		t.Errorf("channel %d shows %q (shown %v), want %q", id, w.more.Text(), w.more.Visible(), want)
+	}
+}
+
 // natives maps every row to its GObject.
 func natives(tree *Tree) map[rowID]uintptr {
 	out := map[rowID]uintptr{}
@@ -34,7 +73,8 @@ func settle(t *testing.T, tree *Tree) {
 
 // checkRows fails unless every row has the indent of its depth (a user
 // row that of its channel), channel rows show their channel's name and
-// number of users, and only one's own channel is marked as such.
+// who is in it (the number of users, or the avatars), and only one's own
+// channel is marked as such.
 func checkRows(t *testing.T, tree *Tree) {
 	t.Helper()
 	onMain(func() {
@@ -47,7 +87,8 @@ func checkRows(t *testing.T, tree *Tree) {
 				r := tree.channelRows[e.id]
 				box = r.box
 				current := e.id == self && tree.model.hasSelf()
-				if r.root.HasCSSClass("current-channel") != current || r.here.Visible() != current {
+				counted := tree.overview == overviewCount
+				if r.root.HasCSSClass("current-channel") != current || r.here.Visible() != (current && counted) {
 					t.Errorf("channel %d marked as one's own %v, want %v", e.id, r.root.HasCSSClass("current-channel"), current)
 				}
 				n := tree.model.channels[e.id]
@@ -55,15 +96,23 @@ func checkRows(t *testing.T, tree *Tree) {
 					t.Errorf("channel %d named %q, want %q", e.id, got, n.info.Name)
 				}
 				count := ""
-				if len(n.users) > 0 {
+				if len(n.users) > 0 && counted {
 					count = fmt.Sprint(len(n.users))
 				}
 				if got := r.count.Text(); r.count.Visible() != (count != "") || (count != "" && got != count) {
 					t.Errorf("channel %d shows %q users (shown %v), want %q", e.id, got, r.count.Visible(), count)
 				}
 				kids := len(n.users) > 0 || len(n.children) > 0 || len(n.listeners) > 0
+				want := channelDescription(len(n.users), kids, current, r.text.shownUnread)
+				if !counted {
+					o := tree.model.overview(e.id, tree.overview)
+					checkStack(t, tree, e.id, r, o)
+					want = describe(overviewParts(o, kids), r.text.shownUnread)
+				} else if r.stack.box.Visible() {
+					t.Errorf("channel %d shows avatars with the count", e.id)
+				}
 				// The focused row keeps its description until the focus leaves.
-				if want := channelDescription(len(n.users), kids, current, r.text.shownUnread); !r.root.HasFocus() && r.text.desc != want {
+				if !r.root.HasFocus() && r.text.desc != want {
 					t.Errorf("channel %d described as %q, want %q", e.id, r.text.desc, want)
 				}
 			case entryListener:

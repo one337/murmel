@@ -57,6 +57,12 @@ type channelRowWidgets struct {
 	badge   *unreadBadge
 	// tip is the content's tooltip (see hoverTip).
 	tip *hoverTip
+	// stack shows who is in the channel as small avatars (the count and
+	// here show it instead in overviewCount); mode and ov are what it
+	// shows.
+	stack *userStack
+	mode  overviewMode
+	ov    channelOverview
 
 	users   int  // users in the channel
 	current bool // one is in this channel oneself
@@ -298,6 +304,9 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	box.Append(expander())
 	box.Append(r.here)
 	box.Append(r.count)
+	r.stack = newUserStack()
+	r.stack.box.SetVisible(false)
+	box.Append(r.stack.box)
 	r.box = box
 	r.content = rowContent(box)
 	r.tip = newHoverTip(r.content)
@@ -445,7 +454,7 @@ func (r *channelRowWidgets) setCurrent(current bool) {
 
 func (r *channelRowWidgets) showCurrent(current bool) {
 	r.current = current
-	r.here.SetVisible(current)
+	r.here.SetVisible(current && r.mode == overviewCount)
 	if current {
 		r.root.AddCSSClass("current-channel")
 		r.tip.set(i18n.Tr("You are in this channel"))
@@ -492,10 +501,8 @@ func (r *channelRowWidgets) update(n *channelNode) {
 	r.publishExpanded()
 	if len(n.users) > 0 {
 		r.count.SetText(fmt.Sprintf("%d", len(n.users)))
-		r.count.SetVisible(true)
-	} else {
-		r.count.SetVisible(false)
 	}
+	r.count.SetVisible(len(n.users) > 0 && r.mode == overviewCount)
 	r.users = len(n.users)
 	r.announce()
 }
@@ -525,7 +532,32 @@ func (r *channelRowWidgets) setExpandedState(expanded bool) {
 }
 
 func (r *channelRowWidgets) announce() {
-	r.text.apply(r.root, r.name.Text(), channelParts(r.users, r.kids, r.current))
+	r.text.apply(r.root, r.name.Text(), r.parts())
+}
+
+// parts is the row's state for assistive technologies.
+func (r *channelRowWidgets) parts() []part {
+	if r.mode == overviewCount {
+		return channelParts(r.users, r.kids, r.current)
+	}
+	return overviewParts(r.ov, r.kids)
+}
+
+// showOverview shows o in the way mode asks for: as avatars, at most
+// limit of them, or as the count of users and the marker of one's own
+// channel. user and apply look up a user and give an avatar its picture.
+func (r *channelRowWidgets) showOverview(mode overviewMode, o channelOverview, limit int, self uint32,
+	user func(uint32) (bus.UserInfo, bool), apply func(*adw.Avatar, bus.UserInfo)) {
+	r.mode, r.ov = mode, o
+	avatars := mode != overviewCount
+	r.here.SetVisible(r.current && !avatars)
+	r.count.SetVisible(r.users > 0 && !avatars)
+	r.stack.box.SetVisible(avatars)
+	if avatars {
+		r.stack.direct.show(o.direct, limit, self, user, apply)
+		r.stack.tip.set(overviewTip(r.name.Text(), overviewParts(o, r.kids)))
+	}
+	r.announce()
 }
 
 func (r *channelRowWidgets) setUnread(n int) {

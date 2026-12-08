@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 07:30+0100\n"
+"POT-Creation-Date: 2026-12-08 07:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -755,6 +755,31 @@ msgstr ""
 #. read after a channel's name: one is in this channel oneself.
 #: internal/ui/channeltree/announce.go
 msgid "you are here"
+msgstr ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name, following the number of users: one
+#. is one of them.
+#: internal/ui/channeltree/announce.go
+msgid "including you"
+msgstr ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name: users who listen to the channel
+#. without being in it.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "%d listening"
+msgid_plural "%d listening"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Tooltip of the small avatars beside a channel's name:
+#. the channel's name, then the list of what they show (e.g. "3 users,
+#. including you, 1 listening").
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "%[1]s: %[2]s"
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers read

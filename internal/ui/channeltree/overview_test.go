@@ -159,3 +159,34 @@ func TestOverviewLimitsFollowTheWidth(t *testing.T) {
 		}
 	}
 }
+
+// With avatars the description says how many users are in the channel,
+// whether one is among them and how many listen (or that it is empty);
+// the tooltip says the same after the channel's name.
+func TestOverviewParts(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		o    channelOverview
+		kids bool
+		want string
+	}{
+		{"empty", channelOverview{}, false, "empty"},
+		{"only sub-channels", channelOverview{}, true, ""},
+		{"one", channelOverview{direct: overviewGroup{people: members(2), members: 1}}, true, "1 user"},
+		{"oneself", channelOverview{direct: overviewGroup{withSelf: true}}, true, "1 user, including you"},
+		{"with listeners", channelOverview{direct: overviewGroup{people: append(members(2, 3), listeners(4, 5)...),
+			members: 2, withSelf: true}}, true, "3 users, including you, 2 listening"},
+		{"only a listener", channelOverview{direct: overviewGroup{people: listeners(4)}}, true, "1 listening"},
+	} {
+		if got := describe(overviewParts(c.o, c.kids), 0); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	o := channelOverview{direct: overviewGroup{people: members(2), members: 1, withSelf: true}}
+	if got, want := overviewTip("Lobby", overviewParts(o, true)), "Lobby: 2 users, including you"; got != want {
+		t.Errorf("tooltip %q, want %q", got, want)
+	}
+	if got := overviewTip("Lobby", nil); got != "" {
+		t.Errorf("tooltip without anything to say: %q", got)
+	}
+}

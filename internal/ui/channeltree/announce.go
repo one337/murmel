@@ -115,6 +115,7 @@ const (
 	keyUsers          = "users"
 	keyEmpty          = "empty"
 	keyHere           = "here"
+	keyListeners      = "listeners"
 )
 
 // userParts lists a user's state for assistive technologies. Being
@@ -193,6 +194,45 @@ func channelParts(users int, kids, here bool) []part {
 		parts = append(parts, part{keyHere, i18n.Tr("you are here")})
 	}
 	return parts
+}
+
+// overviewParts lists for assistive technologies what a channel row's
+// avatars show: how many users are in the channel and whether one is among
+// them, and how many listen to it (or that it has no content at all).
+func overviewParts(o channelOverview, kids bool) []part {
+	var parts []part
+	members, listening := o.direct.count(), o.direct.listening()
+	if members > 0 {
+		parts = append(parts, part{keyUsers, fmt.Sprintf(i18n.TrN("%d user", "%d users", members), members)})
+	}
+	if o.direct.withSelf {
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after a channel's name, following the number of users: one
+		// is one of them.
+		parts = append(parts, part{keyHere, i18n.Tr("including you")})
+	}
+	if listening > 0 {
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after a channel's name: users who listen to the channel
+		// without being in it.
+		parts = append(parts, part{keyListeners, fmt.Sprintf(i18n.TrN("%d listening", "%d listening", listening), listening)})
+	}
+	if members == 0 && listening == 0 && !kids {
+		parts = append(parts, part{keyEmpty, i18n.Tr("empty")})
+	}
+	return parts
+}
+
+// overviewTip is the tooltip of a channel row's avatars: the channel's
+// name and what they show.
+func overviewTip(name string, parts []part) string {
+	if len(parts) == 0 {
+		return ""
+	}
+	// TRANSLATORS: Tooltip of the small avatars beside a channel's name:
+	// the channel's name, then the list of what they show (e.g. "3 users,
+	// including you, 1 listening").
+	return fmt.Sprintf(i18n.Tr("%[1]s: %[2]s"), name, describe(parts, 0))
 }
 
 // channelDescription is a channel row's description: the channel's

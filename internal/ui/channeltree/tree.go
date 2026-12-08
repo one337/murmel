@@ -37,6 +37,11 @@ type Tree struct {
 	b      *bus.Bus
 	parent gtk.Widgetter // dialog parent for admin actions
 
+	// overview is how channel rows sum up who is in them; overviewWidth
+	// the width of the list the avatar limits were chosen for.
+	overview      overviewMode
+	overviewWidth int
+
 	// menuRefresh re-evaluates the open context menu's entries (nil when
 	// no menu is shown); menu is that menu and whose it is.
 	menuRefresh func()
@@ -158,6 +163,7 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 		listenerRows: map[listenerKey]*listenerRowWidgets{},
 		b:            b,
 		parent:       parent,
+		overview:     overviewChannel,
 	}
 
 	// Assistive technologies know the list as a tree (the rows tell their
@@ -195,6 +201,8 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	t.root.SetVExpand(true)
 	t.autoScrollOnDrag()
 	t.root.VAdjustment().ConnectValueChanged(t.keepHeldScroll)
+	// The list's width decides how many avatars a channel row shows.
+	coreglib.BaseObject(t.root.HAdjustment()).NotifyProperty("page-size", t.onListWidth)
 
 	t.subscribe(ctx)
 	return t
@@ -495,6 +503,32 @@ func (t *Tree) refreshRow(e entry) {
 	r.setDepth(e.depth)
 	r.setCurrent(e.id == t.model.selfChannel() && t.model.hasSelf())
 	r.update(t.model.channels[e.id])
+	t.showOverview(e.id, r)
+}
+
+// showOverview shows on channel id's row who is in the channel.
+func (t *Tree) showOverview(id uint32, r *channelRowWidgets) {
+	direct, _ := overviewLimits(t.overviewWidth)
+	r.showOverview(t.overview, t.model.overview(id, t.overview), direct, t.model.self,
+		func(s uint32) (bus.UserInfo, bool) { u, ok := t.model.users[s]; return u, ok }, t.applyAvatar)
+}
+
+// onListWidth shows as many avatars on the channel rows as the list's new
+// width has room for; the rows change after the layout that set it.
+func (t *Tree) onListWidth() {
+	width := int(t.root.HAdjustment().PageSize())
+	d, s := overviewLimits(width)
+	oldD, oldS := overviewLimits(t.overviewWidth)
+	t.overviewWidth = width
+	if d == oldD && s == oldS {
+		return
+	}
+	glib.IdleAdd(func() bool {
+		for id, r := range t.channelRows {
+			t.showOverview(id, r)
+		}
+		return false
+	})
 }
 
 // inOrder marks the longest run of positions that is in increasing order
@@ -555,6 +589,7 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 			}
 		})
 		t.acceptDrops(r.root, func() (uint32, bool) { return id, true }, id)
+		t.showOverview(id, r)
 		return r.root
 	case entryListener:
 		key := listenerKey{e.id, e.channel}
@@ -621,10 +656,16 @@ func (t *Tree) updateInPlace(ev bus.Event) {
 				t.applyAvatar(r.avatar, e.User)
 			}
 		}
+		for id, r := range t.channelRows {
+			if r.stack.shows(e.User.Session) {
+				t.showOverview(id, r)
+			}
+		}
 	case bus.ChannelUpdated:
 		if r, ok := t.channelRows[e.Channel.ID]; ok {
 			if n, ok2 := t.model.channels[e.Channel.ID]; ok2 {
 				r.update(n)
+				t.showOverview(e.Channel.ID, r)
 			}
 		}
 		// Permission answers arrive as channel updates.
@@ -657,6 +698,7 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 		n.expanded = true
 		if r, ok := t.channelRows[id]; ok {
 			r.update(n)
+			t.showOverview(id, r)
 		}
 		t.insertMissingRows()
 	} else {
@@ -664,6 +706,7 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 		n.expanded = false
 		if r, ok := t.channelRows[id]; ok {
 			r.update(n)
+			t.showOverview(id, r)
 		}
 	}
 	t.refreshDragHandles()

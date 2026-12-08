@@ -304,6 +304,61 @@ image.muted-speaking {
   --state-emblem-row: color-mix(in srgb, currentColor 19%, var(--state-emblem-base));
 }
 
+/* Channel tree: who is in a channel, as small overlapping avatars beside
+   its name. Each avatar has a 2 px ring in the row's own colour (worked
+   out like the state emblem's outline above; one's own channel adds its
+   accent tint), so overlapping avatars stay apart; one's own avatar's
+   ring is in the accent colour. Listeners are greyed out like their rows;
+   their ring mixes the text colour in, enough for a contrast of at least
+   3:1 to the row, also on a selected row. */
+.overview-avatar {
+  --overview-base: var(--window-bg-color);
+  --overview-row: var(--overview-base);
+  border-radius: 999px;
+  padding: 2px;
+  background-color: var(--overview-row);
+}
+.sidebar-pane .overview-avatar {
+  --overview-base: var(--sidebar-bg-color);
+}
+.sidebar-pane:backdrop .overview-avatar {
+  --overview-base: var(--sidebar-backdrop-color);
+}
+.navigation-sidebar row.activatable:hover .overview-avatar {
+  --overview-row: color-mix(in srgb, currentColor 7%, var(--overview-base));
+}
+.navigation-sidebar row.activatable:active .overview-avatar {
+  --overview-row: color-mix(in srgb, currentColor 16%, var(--overview-base));
+}
+.navigation-sidebar row:selected .overview-avatar {
+  --overview-row: color-mix(in srgb, currentColor 10%, var(--overview-base));
+}
+.navigation-sidebar row.activatable:selected:hover .overview-avatar {
+  --overview-row: color-mix(in srgb, currentColor 13%, var(--overview-base));
+}
+.navigation-sidebar row.activatable:selected:active .overview-avatar {
+  --overview-row: color-mix(in srgb, currentColor 19%, var(--overview-base));
+}
+row.current-channel .overview-avatar {
+  --overview-row: color-mix(in srgb, var(--accent-bg-color) 16%, var(--overview-base));
+}
+row.current-channel:selected .overview-avatar {
+  --overview-row: color-mix(in srgb, var(--accent-bg-color) 28%, var(--overview-base));
+}
+.overview-avatar.own {
+  background-color: var(--accent-bg-color);
+}
+.overview-avatar.listener {
+  background-color: color-mix(in srgb, currentColor 65%, var(--overview-row));
+}
+.overview-avatar.listener avatar {
+  filter: grayscale(1) opacity(0.5);
+}
+label.overview-more {
+  font-size: smaller;
+  margin-start: 2px;
+}
+
 /* Server Manager: the saved connections fade out at the bottom edge while
    the list continues below. */
 .saved-connections-fade {
