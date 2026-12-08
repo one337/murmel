@@ -255,39 +255,89 @@ fi
 
 # Leak tests need GTK and a display: they run on virtual X servers in a
 # throwaway HOME, without the desktop's D-Bus session or Wayland display.
-# Every package gets its own X server: without a window manager the input
-# focus goes to the window shown last, so test programs sharing a display
-# take it from each other. The packages still run in parallel. -v keeps
-# the tests' log lines (repeated passes, windows shown again) in the output.
+# Every test process gets its own X server: without a window manager the
+# input focus goes to the window shown last, so test programs sharing a
+# display take it from each other. Long packages are split into several
+# processes (GTK_TEST_SPLIT, at most nproc each); at most nproc processes run
+# at once (GTK_TEST_JOBS overrides), the largest parts first. Afterwards every
+# test the package lists must have reported exactly one result. -v keeps the
+# tests' log lines (repeated passes, windows shown again) in the output.
 GTK_TEST_PKGS=(./internal/ui ./internal/ui/channeltree ./internal/ui/chat ./internal/ui/admin ./internal/ui/connection ./internal/ui/dragicon ./internal/ui/identities ./internal/ui/prefs ./internal/ui/richtext)
+declare -A GTK_TEST_SPLIT=([./internal/ui/channeltree]=4 [./internal/ui/connection]=2 [./internal/ui]=2)
 step "GTK leak tests (xvfb-run)"
 if command -v xvfb-run >/dev/null 2>&1; then
   GTKHOME=$(mktemp -d /tmp/murmel-gtk-XXXXXX)
   mkdir -m 700 "$GTKHOME/run"
   gtk_start=$SECONDS
-  gtk_pids=()
+  gtk_jobs=${GTK_TEST_JOBS:-$(nproc)}
+  gtk_env=(env -u WAYLAND_DISPLAY -u DISPLAY
+    HOME="$GTKHOME" XDG_CONFIG_HOME="$GTKHOME/config" XDG_DATA_HOME="$GTKHOME/data"
+    XDG_CACHE_HOME="$GTKHOME/cache" XDG_STATE_HOME="$GTKHOME/state" XDG_RUNTIME_DIR="$GTKHOME/run"
+    DBUS_SESSION_BUS_ADDRESS=disabled: GDK_BACKEND=x11 GDK_DEBUG=no-portals GSETTINGS_BACKEND=memory
+    MESA_SHADER_CACHE_DISABLE=true G_DEBUG=fatal-criticals
+    GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)" GOPATH="$(go env GOPATH)"
+    MURMEL_GTK_TESTS=1)
+  # The tests of each package (under X: some TestMains start GTK), in
+  # parallel. Each search for a free display starts elsewhere (-n before
+  # -a: xvfb-run applies them in order), so parallel runs do not pick the
+  # same one.
+  list_pids=()
   for i in "${!GTK_TEST_PKGS[@]}"; do
-    # Each search for a free display starts elsewhere (-n before -a:
-    # xvfb-run applies them in order), so parallel runs do not pick the
-    # same one.
-    env -u WAYLAND_DISPLAY -u DISPLAY \
-      HOME="$GTKHOME" XDG_CONFIG_HOME="$GTKHOME/config" XDG_DATA_HOME="$GTKHOME/data" \
-      XDG_CACHE_HOME="$GTKHOME/cache" XDG_STATE_HOME="$GTKHOME/state" XDG_RUNTIME_DIR="$GTKHOME/run" \
-      DBUS_SESSION_BUS_ADDRESS=disabled: GDK_BACKEND=x11 GDK_DEBUG=no-portals GSETTINGS_BACKEND=memory \
-      MESA_SHADER_CACHE_DISABLE=true G_DEBUG=fatal-criticals \
-      GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)" GOPATH="$(go env GOPATH)" \
-      MURMEL_GTK_TESTS=1 xvfb-run -n $((100 + 10 * i)) -a \
-      go test -count=1 -v -run '^TestGTK' "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/test-$i.log" 2>&1 &
-    gtk_pids+=($!)
+    "${gtk_env[@]}" xvfb-run -n $((100 + 10 * i)) -a \
+      go test -count=1 -list '^TestGTK' "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/list-$i.out" 2>&1 &
+    list_pids+=($!)
   done
   gtk_failed=()
   for i in "${!GTK_TEST_PKGS[@]}"; do
-    if ! wait "${gtk_pids[$i]}"; then
-      gtk_failed+=("${GTK_TEST_PKGS[$i]}")
+    if ! wait "${list_pids[$i]}"; then
+      cat "$GTKHOME/list-$i.out"
+      gtk_failed+=("${GTK_TEST_PKGS[$i]}: no test list")
     fi
-    cat "$GTKHOME/test-$i.log"
+    grep '^TestGTK' "$GTKHOME/list-$i.out" >"$GTKHOME/list-$i.txt" || true
   done
-  printf 'GTK tests took %ds\n' $((SECONDS - gtk_start))
+  # Parts: the package's tests in name order, dealt out in turn.
+  parts=()
+  for i in "${!GTK_TEST_PKGS[@]}"; do
+    pkg=${GTK_TEST_PKGS[$i]}
+    n=${GTK_TEST_SPLIT[$pkg]:-1}
+    n=$((n < gtk_jobs ? n : gtk_jobs))
+    for ((k = 0; k < n; k++)); do
+      names=$(awk -v n="$n" -v k="$k" '(NR - 1) % n == k' "$GTKHOME/list-$i.txt" | paste -sd '|')
+      if [ -n "$names" ]; then parts+=("$(($(tr -cd '|' <<<"$names" | wc -c) + 1)) $i $k ^($names)\$"); fi
+    done
+  done
+  # Parts with the most tests first.
+  mapfile -t parts < <(printf '%s\n' "${parts[@]}" | sort -k1,1nr -s)
+  declare -A part_of
+  running=0
+  for j in "${!parts[@]}"; do
+    read -r _ i k re <<<"${parts[$j]}"
+    if [ "$running" -ge "$gtk_jobs" ]; then
+      done_pid=
+      wait -n -p done_pid "${!part_of[@]}" || gtk_failed+=("${part_of[$done_pid]}")
+      unset "part_of[$done_pid]"
+      running=$((running - 1))
+    fi
+    "${gtk_env[@]}" xvfb-run -n $((200 + 10 * j)) -a \
+      go test -count=1 -v -run "$re" "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/test-$i-$k.log" 2>&1 &
+    part_of[$!]="${GTK_TEST_PKGS[$i]} (part $((k + 1)))"
+    running=$((running + 1))
+  done
+  for pid in "${!part_of[@]}"; do
+    wait "$pid" || gtk_failed+=("${part_of[$pid]}")
+  done
+  for i in "${!GTK_TEST_PKGS[@]}"; do
+    cat "$GTKHOME"/test-"$i"-*.log 2>/dev/null || true
+    # Every listed test reported exactly one result.
+    while read -r name; do
+      got=$(cat "$GTKHOME"/test-"$i"-*.log 2>/dev/null | grep -cE "^--- (PASS|FAIL|SKIP): $name \(" || true)
+      if [ "$got" != 1 ]; then
+        printf '%s %s: %s results, want 1 (missing from the parts?)\n' "${GTK_TEST_PKGS[$i]}" "$name" "$got"
+        gtk_failed+=("${GTK_TEST_PKGS[$i]} $name not run once")
+      fi
+    done <"$GTKHOME/list-$i.txt"
+  done
+  printf 'GTK tests took %ds (%d parts, at most %d at once)\n' $((SECONDS - gtk_start)) "${#parts[@]}" "$gtk_jobs"
   if [ ${#gtk_failed[@]} -eq 0 ]; then
     pass "GTK leak tests"
   else
