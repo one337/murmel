@@ -84,6 +84,9 @@ type Controller struct {
 	gen           atomic.Uint64
 	attemptCancel context.CancelFunc // ends the current attempt
 	shownGen      uint64             // attempt whose connection the UI shows (main loop)
+	// endedEarly is the end of the running attempt's connection that came
+	// before the connection was taken over (main loop only).
+	endedEarly *earlyEnd
 
 	certPromptOpen bool // the missing-certificate prompt is showing
 
@@ -646,7 +649,7 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 		// forwarders down synchronously from there would deadlock on the
 		// subscription's own lock, so defer to the next main-loop turn.
 		glib.IdleAdd(func() bool {
-			c.onConnectionDropped(connBus, ev.Reason)
+			c.onConnectionDropped(a, connBus, ev.Reason)
 			return false
 		})
 	})
@@ -691,6 +694,13 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 // selfState is the user's own mute and deafen choice.
 type selfState struct{ muted, deafened bool }
 
+// earlyEnd is a connection end that reached the main loop before the
+// connection of its attempt was taken over.
+type earlyEnd struct {
+	gen    uint64
+	reason bus.DisconnectReason
+}
+
 func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bus.Bus, stopFwd func(), addr string, sent selfState) {
 	if !c.current(a) {
 		// Superseded while dialing: leave again without a trace — no
@@ -718,6 +728,18 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 			c.rememberAccepted(&accepted)
 			return false
 		})
+	}
+
+	// The server ended the connection while the dial was returning: handle
+	// the end now that the connection is taken over.
+	if e := c.endedEarly; e != nil && e.gen == a.gen {
+		c.endedEarly = nil
+		slog.Info("connection ended while connecting", "addr", addr)
+		glib.IdleAdd(func() bool {
+			c.onConnectionDropped(a, connBus, e.reason)
+			return false
+		})
+		return
 	}
 
 	// Join the channel a mumble:// link pointed to; read the session for
@@ -1148,11 +1170,15 @@ func (c *Controller) onSettingChanged(key string) {
 // is enabled, unless an operator kicked or banned the user (the server meant
 // them to leave) or data from the server could not be handled (it would
 // most likely fail the same way again).
-func (c *Controller) onConnectionDropped(connBus *bus.Bus, reason bus.DisconnectReason) {
+func (c *Controller) onConnectionDropped(a attempt, connBus *bus.Bus, reason bus.DisconnectReason) {
 	c.mu.Lock()
 	if c.connBus != connBus {
-		// A newer connection (or an explicit disconnect) already replaced
-		// this one; nothing left to tear down.
+		// Either the attempt's connection is not taken over yet (onDialSuccess
+		// handles the end then), or a newer connection (or an explicit
+		// disconnect) already replaced it and nothing is left to tear down.
+		if c.current(a) {
+			c.endedEarly = &earlyEnd{gen: a.gen, reason: reason}
+		}
 		c.mu.Unlock()
 		return
 	}
