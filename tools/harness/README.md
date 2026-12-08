@@ -215,13 +215,9 @@ ImageMagick `import`, kills the process group, and checks the PNG is > 10 KB.
   the Xvfb screen, producing 263-byte blank screenshots). No window manager
   is needed — GTK4/libadwaita draw their own decorations.
 
-**First cgo build is slow**: compiling the gotk4/gotk4-adwaita cgo packages
-from a cold cache took ~9.5 min on this machine (see `docs/building.md`);
-warm rebuilds are ~2 s. QA scripts that `go build` UI binaries should not
-assume sub-minute builds after a cache invalidation.
-
-**Xvfb**: `xvfb-run-ui.sh` needs `Xvfb` and ImageMagick (`import`); it exits
-with code 3 when either is missing.
+> [!NOTE]
+> The first cgo build of gotk4 takes several minutes ([docs/building.md](../../docs/building.md#build-and-install)):
+> QA scripts that `go build` UI binaries should not assume sub-minute builds after a cache invalidation.
 
 ## Build prerequisite: system libopus (main module)
 
@@ -238,10 +234,9 @@ pkg-config --exists opus   # verify — prints nothing when satisfied
 
 Verified on this machine: pkg-config `opus` 1.6 present, tests pass.
 
-Note: hraban/opus.v2 upstream also requires pkg-config `opusfile`
-(libopusfile headers) for its OGG stream API, which this project does not
-use and which is NOT installed here. The root `go.mod` therefore redirects
-the module to the verbatim trimmed copy in `third_party/hraban-opus/` that
-excludes only the opusfile-backed files — see that directory's README.
+> [!NOTE]
+> hraban/opus.v2 upstream also needs pkg-config `opusfile` for its OGG stream API, which Murmel does not use;
+> the root `go.mod` redirects it to a verbatim copy in `third_party/hraban-opus/` without those files (see its README).
+
 The harness bots are unaffected (separate module, gopus embeds Opus).
 The Flatpak build uses the libopus shipped in the GNOME runtime.

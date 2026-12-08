@@ -26,13 +26,15 @@ Introspection, Opus, libsecret and WebRTC audio processing 2.x
 (`webrtc-audio-processing-2` in pkg-config), plus Go, a C++20 compiler and
 gettext.
 
-Debian and Ubuntu ship only WebRTC audio processing 1.x so far; build 2.x
-from [its source](https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing)
-or use the Flatpak.
+> [!NOTE]
+> Debian and Ubuntu ship only WebRTC audio processing 1.x so far; build 2.x
+> from [its source](https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing)
+> or use the Flatpak.
 
 ## Build and install
 
-With `--prefix ~/.local`, `~/.local/bin` must be in your `PATH`.
+> [!IMPORTANT]
+> With `--prefix ~/.local`, `~/.local/bin` must be in your `PATH`.
 
 ```sh
 tools/install.sh --prefix ~/.local     # or: sudo tools/install.sh
@@ -43,8 +45,9 @@ schema, D-Bus service and translations. Run it with `--uninstall` and the
 same prefix to remove it. Dependencies are vendored, so the build works
 offline.
 
-The first build takes several minutes because it compiles the GTK
-bindings; later builds take seconds.
+> [!NOTE]
+> The first build takes several minutes because it compiles the GTK
+> bindings; later builds take seconds.
 
 ## Only the binary
 
@@ -52,9 +55,10 @@ bindings; later builds take seconds.
 go build -mod=vendor -ldflags "-X github.com/one337/murmel/internal/ui.Version=$(tools/version.sh)" -o murmel ./cmd/murmel
 ```
 
-Without the installed settings schema (or `GSETTINGS_SCHEMA_DIR` pointed at
-a directory compiled with `glib-compile-schemas data/`) Murmel falls back to
-in-memory settings.
+> [!NOTE]
+> Without the installed settings schema (or `GSETTINGS_SCHEMA_DIR` pointed at
+> a directory compiled with `glib-compile-schemas data/`) Murmel falls back to
+> in-memory settings.
 
 ## Versions
 
@@ -79,8 +83,9 @@ rpmbuild --rebuild build-srpm/murmel-*.src.rpm   # result in ~/rpmbuild/RPMS/
 This needs `flatpak-builder`, from the distribution or as
 `org.flatpak.Builder` from Flathub.
 
-Flathub must be a remote of your user installation; a system-wide Flathub
-alone is not enough. The first command below adds it.
+> [!IMPORTANT]
+> Flathub must be a remote of your user installation; a system-wide Flathub
+> alone is not enough. The first command below adds it.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -92,5 +97,6 @@ current user as the branch `master`, next to a release install (`stable`).
 It installs the runtime and SDK extension named in the manifest when they
 are missing.
 
-The app launcher keeps starting the version it started before; start the
-test build with `flatpak run io.github.one337.murmel//master`.
+> [!NOTE]
+> The app launcher keeps starting the version it started before; start the
+> test build with `flatpak run io.github.one337.murmel//master`.

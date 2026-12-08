@@ -58,5 +58,6 @@ view) are exempt; they are never freed anyway. The leak tests are named
 `TestGTK…` and run under `xvfb-run` in `tools/verify.sh`
 (`MURMEL_GTK_TESTS=1`).
 
-Without a display the leak tests are skipped, except in CI, where that is
-a failure.
+> [!NOTE]
+> Without a display the leak tests are skipped, except in CI, where that is
+> a failure.

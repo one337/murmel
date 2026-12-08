@@ -19,7 +19,6 @@ Translations are welcome as pull requests.
    msginit -l de_DE.UTF-8 -i po/murmel.pot -o po/de.po
    ```
 
-   (or copy `murmel.pot` to `de.po` and fill in the header by hand).
 2. Translate the `msgstr` entries, with a text editor or a gettext editor
    such as Poedit or GNOME Translation Editor. Comments starting with `#.`
    explain short or ambiguous messages. Keep placeholders like `%s` and
@@ -31,25 +30,23 @@ Translations are welcome as pull requests.
 
 ## Testing a translation
 
-See your changes in the app without building the Flatpak: compile the
-translations into a scratch directory and point Murmel at it.
+Compile the translations into a scratch directory and point Murmel at it:
 
 ```sh
 tools/install-translations.sh /tmp/murmel-locale
 MURMEL_LOCALEDIR=/tmp/murmel-locale LANG=de_DE.UTF-8 go run -mod=vendor ./cmd/murmel
 ```
 
-`MURMEL_LOCALEDIR` is checked before the installed translations; without
-it Murmel uses only those.
-
 ## Updating a translation
 
 `tools/update-pot.sh` regenerates the template and merges it into every
 `po/*.po`: new messages are added empty, changed ones keep their old
 translation marked `fuzzy`, removed ones are kept at the end as `#~`.
-Translate what is empty or `fuzzy` (and remove the `fuzzy` mark); until
-then those messages show in English. `tools/verify.sh` prints how many
-messages each language still lacks.
+Translate what is empty or `fuzzy` (and remove the `fuzzy` mark).
+`tools/verify.sh` prints how many messages each language still lacks.
+
+> [!NOTE]
+> Until they are translated, empty and `fuzzy` messages show in English.
 
 ## For developers
 
@@ -59,13 +56,6 @@ messages each language still lacks.
   put a `// TRANSLATORS: …` comment above messages that need context.
 - Regenerate the template with `tools/update-pot.sh` (CI fails when it is
   out of date).
-
-Users can pick the language in Preferences → General (it applies after
-a restart). Otherwise the app picks the first of the user's languages
-(`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`) that has a translation,
-falling back from a regional variant (`de_AT`) to the language (`de`),
-and English when there is none. Translations are loaded from
-`share/locale` next to the program's `bin` directory, so any install
-prefix works (`/app` in the Flatpak, `/usr`, `/usr/local`, `~/.local`, a
-Nix store path, the snap); `/app/share/locale` and `/usr/share/locale`
-are the fallback. `MURMEL_LOCALEDIR` takes precedence over all of them.
+- Murmel loads translations from `share/locale` next to its `bin`
+  directory, so any install prefix works; `MURMEL_LOCALEDIR` takes
+  precedence.

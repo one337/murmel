@@ -6,9 +6,10 @@ repository; `packaging/io.github.one337.murmel.json` stays the manifest
 for local builds (`tools/testbuild.sh`, `tools/release.sh`), which use the
 working tree.
 
-Once Flathub has accepted the app, the manifest lives in the app's own
-repository under the Flathub organization and is maintained there; this
-template is not kept up to date after that.
+> [!NOTE]
+> Once Flathub has accepted the app, the manifest lives in the app's own
+> repository under the Flathub organization and is maintained there; this
+> template is not kept up to date after that.
 
 Before submitting:
 

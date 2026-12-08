@@ -20,6 +20,7 @@ authoritative.
 | `gtk4` | 4.24.1 |
 | `libadwaita-1` | 1.10.0 |
 
-GTK 4.22.5 with Libadwaita 1.9.4 (Fedora 44, NixOS 26.05) builds, but three
-GTK tests fail there: the user menu in the channel tree and the freeing of
-the connect dialog behave differently.
+> [!NOTE]
+> GTK 4.22.5 with Libadwaita 1.9.4 (Fedora 44, NixOS 26.05) builds, but three
+> GTK tests fail there: the user menu in the channel tree and the freeing of
+> the connect dialog behave differently.
