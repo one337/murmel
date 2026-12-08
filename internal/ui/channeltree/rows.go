@@ -544,9 +544,10 @@ func (r *channelRowWidgets) parts() []part {
 }
 
 // showOverview shows o in the way mode asks for: as avatars, at most
-// limit of them, or as the count of users and the marker of one's own
-// channel. user and apply look up a user and give an avatar its picture.
-func (r *channelRowWidgets) showOverview(mode overviewMode, o channelOverview, limit int, self uint32,
+// direct and sub of them in the two groups, or as the count of users and
+// the marker of one's own channel. user and apply look up a user and give
+// an avatar its picture.
+func (r *channelRowWidgets) showOverview(mode overviewMode, o channelOverview, direct, sub int, self uint32,
 	user func(uint32) (bus.UserInfo, bool), apply func(*adw.Avatar, bus.UserInfo)) {
 	r.mode, r.ov = mode, o
 	avatars := mode != overviewCount
@@ -554,7 +555,7 @@ func (r *channelRowWidgets) showOverview(mode overviewMode, o channelOverview, l
 	r.count.SetVisible(r.users > 0 && !avatars)
 	r.stack.box.SetVisible(avatars)
 	if avatars {
-		r.stack.direct.show(o.direct, limit, self, user, apply)
+		r.stack.show(o, direct, sub, self, user, apply)
 		r.stack.tip.set(overviewTip(r.name.Text(), overviewParts(o, r.kids)))
 	}
 	r.announce()

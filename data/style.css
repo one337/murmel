@@ -358,6 +358,11 @@ label.overview-more {
   font-size: smaller;
   margin-start: 2px;
 }
+/* The line between a closed channel's own group and the group of its
+   sub-channels. */
+separator.overview-separator {
+  margin: 3px 4px;
+}
 
 /* Server Manager: the saved connections fade out at the bottom edge while
    the list continues below. */

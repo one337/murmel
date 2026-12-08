@@ -12,19 +12,32 @@ import (
 	"github.com/one337/murmel/internal/bus"
 )
 
-// checkStack fails unless channel id's row shows o as avatars: one's own
-// avatar first where o has it, then the group's first avatars up to the
-// list's limit, each with its user's name and greyed out for a listener,
-// and the number of the others.
+// checkStack fails unless channel id's row shows o as avatars: in each
+// group one's own avatar first where o has it, then the group's first
+// avatars up to the list's limit, each with its user's name and greyed out
+// for a listener, and the number of the others; the line between the
+// groups only with a group for the sub-channels.
 func checkStack(t *testing.T, tree *Tree, id uint32, r *channelRowWidgets, o channelOverview) {
 	t.Helper()
-	limit, _ := overviewLimits(tree.overviewWidth)
-	g, w := o.direct, r.stack.direct
+	direct, sub := overviewLimits(tree.overviewWidth)
 	if !r.stack.box.Visible() {
 		t.Errorf("channel %d shows no avatars", id)
 	}
+	if r.stack.sep.Visible() != o.hasSub {
+		t.Errorf("channel %d shows the line before the sub-channels %v, want %v", id, r.stack.sep.Visible(), o.hasSub)
+	}
+	checkGroup(t, tree, id, "", r.stack.direct, o.direct, direct)
+	if !o.hasSub {
+		o.sub = overviewGroup{}
+	}
+	checkGroup(t, tree, id, " (sub-channels)", r.stack.sub, o.sub, sub)
+}
+
+func checkGroup(t *testing.T, tree *Tree, channel uint32, which string, w *overviewGroupWidgets, g overviewGroup, limit int) {
+	t.Helper()
+	id := fmt.Sprintf("%d%s", channel, which)
 	if w.own.box.Visible() != g.withSelf {
-		t.Errorf("channel %d shows its own avatar %v, want %v", id, w.own.box.Visible(), g.withSelf)
+		t.Errorf("channel %s shows its own avatar %v, want %v", id, w.own.box.Visible(), g.withSelf)
 	}
 	shown, more := g.shown(limit)
 	first := 0 // one's own avatar takes the first place
@@ -35,19 +48,19 @@ func checkStack(t *testing.T, tree *Tree, id uint32, r *channelRowWidgets, o cha
 		i := place - first
 		if i < 0 || i >= len(shown) {
 			if m.box.Visible() {
-				t.Errorf("channel %d shows an avatar on place %d (%d besides one's own)", id, place+1, len(shown))
+				t.Errorf("channel %s shows an avatar on place %d (%d besides one's own)", id, place+1, len(shown))
 			}
 			continue
 		}
 		p := shown[i]
 		if !m.box.Visible() || m.avatar.Text() != tree.model.users[p.session].Name ||
 			m.box.HasCSSClass("listener") != p.listener {
-			t.Errorf("channel %d avatar %d: %q (shown %v, listener %v), want %q (listener %v)", id, i+1,
+			t.Errorf("channel %s avatar %d: %q (shown %v, listener %v), want %q (listener %v)", id, i+1,
 				m.avatar.Text(), m.box.Visible(), m.box.HasCSSClass("listener"), tree.model.users[p.session].Name, p.listener)
 		}
 	}
 	if want := fmt.Sprintf("+%d", more); w.more.Visible() != (more > 0) || (more > 0 && w.more.Text() != want) {
-		t.Errorf("channel %d shows %q (shown %v), want %q", id, w.more.Text(), w.more.Visible(), want)
+		t.Errorf("channel %s shows %q (shown %v), want %q", id, w.more.Text(), w.more.Visible(), want)
 	}
 }
 

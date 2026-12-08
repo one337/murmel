@@ -175,3 +175,97 @@ func TestGTKChannelRowShowsWhoIsInAfterChanges(t *testing.T) {
 		return tree.channelRows[0].stack.tip.text == "Server: 1 user"
 	})
 }
+
+// addBelowGames puts Sub 4 below Games and Deep 5 below Sub, with cy (4)
+// in Sub, dee (5), fay (7) and ivy (10) in Deep, and eve listening to Sub.
+func addBelowGames(t *testing.T, tree *Tree, b *bus.Bus) {
+	t.Helper()
+	b.Emit(bus.ChannelAdded{Channel: ch(4, 2, "Sub", 0)})
+	b.Emit(bus.ChannelAdded{Channel: ch(5, 4, "Deep", 0)})
+	for _, u := range []bus.UserInfo{
+		{Session: 4, Name: "cy", Channel: 4}, {Session: 5, Name: "dee", Channel: 5},
+		{Session: 7, Name: "fay", Channel: 5}, {Session: 10, Name: "ivy", Channel: 5},
+	} {
+		b.Emit(bus.UserAdded{User: u})
+	}
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 6, Name: "eve", Channel: 1, Listening: []uint32{4}}})
+	waitFor(t, "the sub-channels", func() bool {
+		return len(tree.userRows) == 10 && len(tree.listenerRows) == 2 && !tree.rebuildPending && !tree.rebuildScheduled
+	})
+}
+
+// clickChevron opens or closes channel id as the mouse does.
+func clickChevron(t *testing.T, tree *Tree, id uint32, open bool) {
+	t.Helper()
+	onMain(func() { tree.channelRows[id].chevron.Emit("clicked") })
+	waitFor(t, "the channel to open or close", func() bool { return tree.model.channels[id].expanded == open })
+}
+
+// A closed channel also shows everyone in its sub-channels, after a line:
+// members first, listeners after them, one's own avatar in front when one
+// is down there; opened again, the sub-channels show them themselves.
+func TestGTKClosedChannelShowsWhoIsBelow(t *testing.T) {
+	needGTK(t)
+	tree, b := overviewTree(t, 360)
+	addBelowGames(t, tree, b)
+	clickChevron(t, tree, 2, false)
+	onMain(func() {
+		r := tree.channelRows[2]
+		sameAvatars(t, "Games itself", r.stack.direct, false, []string{"bob"}, "")
+		sameAvatars(t, "below Games", r.stack.sub, false, []string{"cy", "dee", "fay"}, "+2")
+		if !r.stack.sep.Visible() {
+			t.Error("no line before the sub-channels")
+		}
+		if got, want := r.stack.tip.text, "Games: 1 user, 5 in sub-channels, 1 of them listening"; got != want {
+			t.Errorf("tooltip %q, want %q", got, want)
+		}
+	})
+	checkRows(t, tree)
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 4, Name: "Cyril", Channel: 4}})
+	waitFor(t, "the new name below Games", func() bool {
+		names, _ := shownAvatars(tree.channelRows[2].stack.sub)
+		return len(names) > 0 && names[0] == "Cyril"
+	})
+
+	// Moving opens the way to one's new channel; closed again, Games shows
+	// one there.
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 1, Name: "me", Channel: 5}})
+	waitFor(t, "Games to open for one's move", func() bool { return tree.model.channels[2].expanded && !tree.rebuildPending })
+	clickChevron(t, tree, 2, false)
+	waitFor(t, "one's own avatar below Games", func() bool { return tree.channelRows[2].stack.sub.own.box.Visible() })
+	onMain(func() {
+		r := tree.channelRows[2]
+		sameAvatars(t, "below Games with oneself", r.stack.sub, true, []string{"Cyril", "dee"}, "+3")
+		sameAvatars(t, "Lobby without oneself", tree.channelRows[1].stack.direct, false, []string{"al", "eve", "gus"}, "+2")
+		if got, want := r.text.desc, "1 user, 6 in sub-channels, 1 of them listening, you are in a sub-channel"; got != want {
+			t.Errorf("Games described as %q, want %q", got, want)
+		}
+	})
+	checkRows(t, tree)
+
+	clickChevron(t, tree, 2, true)
+	waitFor(t, "Deep's row", func() bool { _, ok := tree.channelRows[5]; return ok })
+	onMain(func() {
+		r := tree.channelRows[2]
+		if r.stack.sep.Visible() || r.stack.sub.fixed.Visible() || r.stack.sub.own.box.Visible() {
+			t.Error("the opened channel still shows its sub-channels' group")
+		}
+		sameAvatars(t, "Sub", tree.channelRows[4].stack.direct, false, []string{"Cyril", "eve~"}, "")
+		sameAvatars(t, "Deep", tree.channelRows[5].stack.direct, true, []string{"dee", "fay"}, "+1")
+	})
+	checkRows(t, tree)
+}
+
+// In a list of 270 px the group of the sub-channels shows one avatar, the
+// channel's own group two.
+func TestGTKClosedChannelShowsFewerWhenNarrow(t *testing.T) {
+	needGTK(t)
+	tree, b := overviewTree(t, 270)
+	addBelowGames(t, tree, b)
+	clickChevron(t, tree, 2, false)
+	onMain(func() {
+		sameAvatars(t, "below Games at 270 px", tree.channelRows[2].stack.sub, false, []string{"cy"}, "+4")
+		sameAvatars(t, "Lobby at 270 px", tree.channelRows[1].stack.direct, true, []string{"al"}, "+4")
+	})
+	checkRows(t, tree)
+}

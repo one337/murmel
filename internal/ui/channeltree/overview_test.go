@@ -190,3 +190,27 @@ func TestOverviewParts(t *testing.T) {
 		t.Errorf("tooltip without anything to say: %q", got)
 	}
 }
+
+// A closed channel's description adds how many people are in its
+// sub-channels or listen to them, oneself counted, how many of them only
+// listen, and whether one is among them.
+func TestOverviewPartsBelow(t *testing.T) {
+	o := channelOverview{direct: overviewGroup{people: members(2), members: 1}, hasSub: true,
+		sub: overviewGroup{people: append(members(3, 4), listeners(5)...), members: 2, withSelf: true}}
+	if got, want := describe(overviewParts(o, true), 0), "1 user, 4 in sub-channels, 1 of them listening, you are in a sub-channel"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	o.sub = overviewGroup{people: members(3), members: 1}
+	if got, want := describe(overviewParts(o, true), 0), "1 user, 1 in a sub-channel"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	o.sub = overviewGroup{people: listeners(3, 4)}
+	if got, want := describe(overviewParts(o, true), 0), "1 user, 2 listening in sub-channels"; got != want {
+		t.Errorf("only listeners below: %q, want %q", got, want)
+	}
+	o.hasSub = false
+	o.sub = overviewGroup{people: members(3), members: 1}
+	if got, want := describe(overviewParts(o, true), 0), "1 user"; got != want {
+		t.Errorf("open channel: %q, want %q", got, want)
+	}
+}

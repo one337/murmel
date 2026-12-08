@@ -163,7 +163,7 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 		listenerRows: map[listenerKey]*listenerRowWidgets{},
 		b:            b,
 		parent:       parent,
-		overview:     overviewChannel,
+		overview:     overviewSubtree,
 	}
 
 	// Assistive technologies know the list as a tree (the rows tell their
@@ -508,8 +508,8 @@ func (t *Tree) refreshRow(e entry) {
 
 // showOverview shows on channel id's row who is in the channel.
 func (t *Tree) showOverview(id uint32, r *channelRowWidgets) {
-	direct, _ := overviewLimits(t.overviewWidth)
-	r.showOverview(t.overview, t.model.overview(id, t.overview), direct, t.model.self,
+	direct, sub := overviewLimits(t.overviewWidth)
+	r.showOverview(t.overview, t.model.overview(id, t.overview), direct, sub, t.model.self,
 		func(s uint32) (bus.UserInfo, bool) { u, ok := t.model.users[s]; return u, ok }, t.applyAvatar)
 }
 

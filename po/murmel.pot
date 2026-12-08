@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 07:50+0100\n"
+"POT-Creation-Date: 2026-12-08 15:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -773,6 +773,43 @@ msgid "%d listening"
 msgid_plural "%d listening"
 msgstr[0] ""
 msgstr[1] ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after the name of a closed channel: users who listen to
+#. channels below it, at any depth, and are in none of them.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "%d listening in sub-channels"
+msgid_plural "%d listening in sub-channels"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after the name of a closed channel: everyone in or listening
+#. to the channels below it, at any depth.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "%d in a sub-channel"
+msgid_plural "%d in sub-channels"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen
+#. readers read right after "3 in sub-channels": how many of
+#. them only listen.
+#: internal/ui/channeltree/announce.go
+#, go-format
+msgid "%d of them listening"
+msgid_plural "%d of them listening"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after the name of a closed channel: one is in one of the
+#. channels below it.
+#: internal/ui/channeltree/announce.go
+msgid "you are in a sub-channel"
+msgstr ""
 
 #. TRANSLATORS: Tooltip of the small avatars beside a channel's name:
 #. the channel's name, then the list of what they show (e.g. "3 users,

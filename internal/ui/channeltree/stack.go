@@ -21,6 +21,9 @@ const (
 	// maxGroupAvatars is the most avatars a group can show (see
 	// overviewLimits).
 	maxGroupAvatars = 3
+	// showGroupSeparator puts a line between a channel's own group and
+	// the group of its sub-channels.
+	showGroupSeparator = true
 )
 
 // miniAvatar is one small avatar of a channel row's overview.
@@ -128,11 +131,14 @@ func (w *overviewGroupWidgets) shows(session uint32) bool {
 }
 
 // userStack is a channel row's overview of who is in it: small avatars
-// beside the channel's name. Screen readers get the same as text in the
-// row's description; the stack itself is not read.
+// beside the channel's name, for a closed channel also of everyone in its
+// sub-channels. Screen readers get the same as text in the row's
+// description; the stack itself is not read.
 type userStack struct {
 	box    *gtk.Box
 	direct *overviewGroupWidgets
+	sep    *gtk.Separator
+	sub    *overviewGroupWidgets
 	tip    *hoverTip
 }
 
@@ -141,12 +147,24 @@ func newUserStack() *userStack {
 	box.AddCSSClass("user-overview")
 	box.SetVAlign(gtk.AlignCenter)
 	s := &userStack{box: box, direct: newOverviewGroupWidgets(box), tip: newHoverTip(box)}
+	s.sep = gtk.NewSeparator(gtk.OrientationVertical)
+	s.sep.AddCSSClass("overview-separator")
+	box.Append(s.sep)
+	s.sub = newOverviewGroupWidgets(box)
 	return s
+}
+
+// show shows o with at most direct and sub avatars in the two groups.
+func (s *userStack) show(o channelOverview, direct, sub int, self uint32, user func(uint32) (bus.UserInfo, bool),
+	apply func(*adw.Avatar, bus.UserInfo)) {
+	s.direct.show(o.direct, direct, self, user, apply)
+	s.sep.SetVisible(o.hasSub && showGroupSeparator)
+	s.sub.show(o.sub, sub, self, user, apply)
 }
 
 // shows reports whether the stack shows session's avatar.
 func (s *userStack) shows(session uint32) bool {
-	return s.box.Visible() && s.direct.shows(session)
+	return s.box.Visible() && (s.direct.shows(session) || s.sub.shows(session))
 }
 
 func setClass(w gtk.Widgetter, class string, on bool) {

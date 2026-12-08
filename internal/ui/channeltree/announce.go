@@ -116,6 +116,9 @@ const (
 	keyEmpty          = "empty"
 	keyHere           = "here"
 	keyListeners      = "listeners"
+	keyBelow          = "below"
+	keyBelowHere      = "below-here"
+	keyBelowListening = "below-listening"
 )
 
 // userParts lists a user's state for assistive technologies. Being
@@ -198,7 +201,9 @@ func channelParts(users int, kids, here bool) []part {
 
 // overviewParts lists for assistive technologies what a channel row's
 // avatars show: how many users are in the channel and whether one is among
-// them, and how many listen to it (or that it has no content at all).
+// them, and how many listen to it (or that it has no content at all); for
+// a closed channel also how many people are in its sub-channels or listen
+// to them, how many of them only listen, and whether one is among them.
 func overviewParts(o channelOverview, kids bool) []part {
 	var parts []part
 	members, listening := o.direct.count(), o.direct.listening()
@@ -219,6 +224,34 @@ func overviewParts(o channelOverview, kids bool) []part {
 	}
 	if members == 0 && listening == 0 && !kids {
 		parts = append(parts, part{keyEmpty, i18n.Tr("empty")})
+	}
+	if !o.hasSub {
+		return parts
+	}
+	below, listening := o.sub.size(), o.sub.listening()
+	switch {
+	case below > 0 && listening == below:
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after the name of a closed channel: users who listen to
+		// channels below it, at any depth, and are in none of them.
+		parts = append(parts, part{keyBelow, fmt.Sprintf(i18n.TrN("%d listening in sub-channels", "%d listening in sub-channels", below), below)})
+	case below > 0:
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after the name of a closed channel: everyone in or listening
+		// to the channels below it, at any depth.
+		parts = append(parts, part{keyBelow, fmt.Sprintf(i18n.TrN("%d in a sub-channel", "%d in sub-channels", below), below)})
+		if listening > 0 {
+			// TRANSLATORS: Part of a comma-separated list that screen
+			// readers read right after "3 in sub-channels": how many of
+			// them only listen.
+			parts = append(parts, part{keyBelowListening, fmt.Sprintf(i18n.TrN("%d of them listening", "%d of them listening", listening), listening)})
+		}
+	}
+	if o.sub.withSelf {
+		// TRANSLATORS: Part of a comma-separated list that screen readers
+		// read after the name of a closed channel: one is in one of the
+		// channels below it.
+		parts = append(parts, part{keyBelowHere, i18n.Tr("you are in a sub-channel")})
 	}
 	return parts
 }
