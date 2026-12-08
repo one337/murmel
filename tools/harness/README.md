@@ -216,7 +216,7 @@ ImageMagick `import`, kills the process group, and checks the PNG is > 10 KB.
   is needed — GTK4/libadwaita draw their own decorations.
 
 **First cgo build is slow**: compiling the gotk4/gotk4-adwaita cgo packages
-from a cold cache took ~9.5 min on this machine (see `docs/gtk-versions.md`);
+from a cold cache took ~9.5 min on this machine (see `docs/building.md`);
 warm rebuilds are ~2 s. QA scripts that `go build` UI binaries should not
 assume sub-minute builds after a cache invalidation.
 

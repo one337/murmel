@@ -165,7 +165,7 @@ step "version: the -X flags of every build reach the binary"
 x_problems=()
 x_targets=()
 x_module=$(go list -m)
-for f in tools/install.sh packaging/nix/package.nix packaging/rpm/murmel.spec.in README.md; do
+for f in tools/install.sh packaging/nix/package.nix packaging/rpm/murmel.spec.in docs/building.md; do
   mapfile -t x_found < <(grep -o -- '-X [^ =]*=' "$f" | sed 's/^-X //; s/=$//')
   [ ${#x_found[@]} -gt 0 ] || x_problems+=("$f: no -X flag")
   for t in "${x_found[@]}"; do
