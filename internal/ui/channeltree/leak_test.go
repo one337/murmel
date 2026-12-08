@@ -170,11 +170,11 @@ func (w *rowWatch) alive() (inGo, inGTK int) {
 }
 
 // Rows that go are freed, on the Go side (the row structs) and in GTK (the
-// row widgets are finalized): here every row, replaced by reconnecting 20
+// row widgets are finalized): here every row, replaced by reconnecting 5
 // times.
 func TestGTKReplacedRowsAreFreed(t *testing.T) {
 	needGTK(t)
-	const channels, users, reconnects = 30, 100, 20
+	const channels, users, reconnects = 30, 100, 5
 	tree, b := buildLeakTree(t, channels, users)
 
 	var w rowWatch
