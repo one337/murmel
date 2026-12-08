@@ -758,6 +758,9 @@ func deviceComboRow(audio device.Opener, title string, capture bool,
 
 	row := adw.NewComboRow()
 	row.SetTitle(title)
+	// Device names can be long: the chosen one shows in full as the
+	// subtitle. Set before the model, or the first value does not show.
+	row.SetUseSubtitle(true)
 
 	var infos []device.Info
 	names := []string{i18n.Tr("System default")}

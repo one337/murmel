@@ -101,6 +101,8 @@ func soundsRow(st settings.Settings, player *effects.Player, parent func() *gtk.
 func soundEventRow(st settings.Settings, player *effects.Player, parent func() *gtk.Window, pw weakref.Ref[*adw.PreferencesDialog], soundsDir string, ev effects.Event) *adw.ComboRow {
 	row := adw.NewComboRow()
 	row.SetTitle(eventLabel(ev))
+	// A chosen file's name can be long: it shows in full as the subtitle.
+	row.SetUseSubtitle(true)
 
 	var (
 		choices  []string // parallel to the model items
