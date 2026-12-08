@@ -8,6 +8,13 @@
 // captures a Ref instead (or only an ID it looks up when called). A struct
 // that builds a dialog and holds its widgets (an owner struct) is reached
 // through Owned instead. See CONTRIBUTING.md.
+//
+// Why a closure that holds only its own object is freed while one on a
+// child that holds the parent is not (as measured): the first cycle runs
+// only through gotk4's toggle reference, which turns weak once GTK no
+// longer holds the object; in the second, GTK keeps the child alive
+// through its parent, so gotk4 keeps the closure and the closure keeps
+// the parent. The rule above covers both.
 package weakref
 
 import (
