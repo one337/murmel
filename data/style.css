@@ -356,7 +356,6 @@ row.current-channel:selected .overview-avatar {
 }
 label.overview-more {
   font-size: smaller;
-  margin-start: 2px;
 }
 /* The line between a closed channel's own group and the group of its
    sub-channels. */

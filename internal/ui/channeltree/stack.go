@@ -21,6 +21,8 @@ const (
 	// maxGroupAvatars is the most avatars a group can show (see
 	// overviewLimits).
 	maxGroupAvatars = 3
+	// overviewMoreGapPx is the gap before a group's "+N".
+	overviewMoreGapPx = 2
 	// showGroupSeparator puts a line between a channel's own group and
 	// the group of its sub-channels.
 	showGroupSeparator = true
@@ -57,6 +59,7 @@ type overviewGroupWidgets struct {
 func newOverviewGroupWidgets(parent *gtk.Box) *overviewGroupWidgets {
 	g := &overviewGroupWidgets{own: newMiniAvatar(true), fixed: gtk.NewFixed(), more: gtk.NewLabel("")}
 	g.more.AddCSSClass("overview-more")
+	g.more.SetMarginStart(overviewMoreGapPx)
 	g.more.AddCSSClass("dimmed")
 	g.more.AddCSSClass("numeric")
 	g.minis = make([]*miniAvatar, maxGroupAvatars)

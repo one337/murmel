@@ -74,6 +74,9 @@ func sameAvatars(t *testing.T, what string, w *overviewGroupWidgets, own bool, n
 		t.Errorf("%s: own avatar %v, avatars %q %q; want %v, %q %q", what, w.own.box.Visible(), got, gotMore, own, names, more)
 		return
 	}
+	if gotMore != "" && w.more.MarginStart() != overviewMoreGapPx {
+		t.Errorf("%s: %d px before %q, want %d", what, w.more.MarginStart(), gotMore, overviewMoreGapPx)
+	}
 	for i := range names {
 		if got[i] != names[i] {
 			t.Errorf("%s: avatars %q, want %q", what, got, names)
