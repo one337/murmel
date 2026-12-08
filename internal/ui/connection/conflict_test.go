@@ -18,7 +18,8 @@ type conflictShown struct {
 	switchSensitive       bool
 	switchSubtitle        string
 	note                  string // "" when hidden
-	hostError, userError  bool
+	hostError, portError  bool
+	userError             bool
 }
 
 func (x *managerFixture) conflictShown() conflictShown {
@@ -31,7 +32,8 @@ func (x *managerFixture) conflictShown() conflictShown {
 			buttonsOwnLine: b.btnRow.IsVisible() && b.buttons.IsAncestor(b.btnRow),
 			switchActive:   f.saveRow.Active(), switchSensitive: f.saveRow.IsSensitive(),
 			switchSubtitle: f.saveRow.Subtitle(),
-			hostError:      f.host.HasCSSClass("error"), userError: f.user.HasCSSClass("error"),
+			hostError:      f.host.HasCSSClass("error"), portError: f.port.HasCSSClass("error"),
+			userError: f.user.HasCSSClass("error"),
 		}
 		if f.conflictNote.IsVisible() {
 			c.note = f.conflictNote.Text()
@@ -58,7 +60,9 @@ func TestGTKConflictWhileEditing(t *testing.T) {
 		switchActive: false, switchSensitive: false,
 		switchSubtitle: "Not possible: address and username are already saved",
 		note:           "Another saved connection already uses this address and username: c@127.0.0.1:3.",
-		hostError:      true, userError: true,
+		// The port and the username were changed into C's; the address
+		// was B's already.
+		hostError: false, portError: true, userError: true,
 	}
 	if got != want {
 		t.Errorf("conflict shown as\n%+v\nwant\n%+v", got, want)
@@ -82,7 +86,8 @@ func TestGTKConflictForANewConnection(t *testing.T) {
 	})
 	got := x.conflictShown()
 	if got.barTitle != "Can’t save" || got.barSubtitle != "You can connect, but the connection won’t be saved." ||
-		got.saveSensitive || got.switchActive || !strings.HasSuffix(got.note, ": a@127.0.0.1:1.") {
+		got.saveSensitive || got.switchActive || !strings.HasSuffix(got.note, ": a@127.0.0.1:1.") ||
+		!got.hostError || !got.portError || !got.userError {
 		t.Errorf("conflict shown as %+v", got)
 	}
 	onMain(func() {
@@ -108,7 +113,7 @@ func TestGTKConflictGoneRestoresTheForm(t *testing.T) {
 		got := x.conflictShown()
 		if got.barTitle != "Editing “Bee”" || !got.saveSensitive || got.buttonsOwnLine ||
 			got.switchActive != before || !got.switchSensitive || strings.HasPrefix(got.switchSubtitle, "Not possible") ||
-			got.note != "" || got.hostError || got.userError {
+			got.note != "" || got.hostError || got.portError || got.userError {
 			t.Errorf("switch on before %v: after the conflict %+v", before, got)
 		}
 	}
@@ -160,4 +165,16 @@ func TestGTKLinkToASavedConnectionEditsIt(t *testing.T) {
 	eventually(t, "the entry kept in its place", func() bool {
 		return slices.Equal(c.settings.Servers(), []settings.ServerEntry{editA, editB, editC})
 	})
+}
+
+// Only the changed field shows as wrong when it alone makes the conflict.
+func TestGTKConflictMarksTheChangedField(t *testing.T) {
+	needGTK(t)
+	b2 := settings.ServerEntry{Name: "bea@127.0.0.1:2", Host: "127.0.0.1", Port: 2, Username: "bea"}
+	x := openManager(t, editA, editB, b2)
+	x.choose(t, editB)
+	onMain(func() { x.f.user.SetText("bea") })
+	if got := x.conflictShown(); got.hostError || got.portError || !got.userError || got.barTitle != "Can’t save" {
+		t.Errorf("username changed into another's: %+v", got)
+	}
 }

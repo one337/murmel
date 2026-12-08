@@ -306,10 +306,15 @@ func (f *connectForm) updateSaveName() {
 	}
 }
 
+// keyFields are the fields that make up a saved connection's account.
+type keyFields struct{ host, port, user bool }
+
 // setConflict shows whether the address and username belong to the other
 // saved connection other: Save Connection goes off and insensitive (and
-// back to how it was afterwards), a note names the other connection.
-func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
+// back to how it was afterwards), a note names the other connection, and
+// the fields in mark show as wrong.
+func (f *connectForm) setConflict(on bool, other settings.ServerEntry, mark keyFields) {
+	f.markKeyFields(mark)
 	if on == f.conflict {
 		if on {
 			f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
@@ -324,16 +329,29 @@ func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
 		f.saveRow.SetSubtitle(i18n.Tr("Not possible: address and username are already saved"))
 		f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
 		f.conflictNote.SetVisible(true)
-		f.host.AddCSSClass("error")
-		f.user.AddCSSClass("error")
 		return
 	}
 	f.saveRow.SetSensitive(true)
 	f.saveRow.SetActive(f.saveBefore)
 	f.conflictNote.SetVisible(false)
-	f.host.RemoveCSSClass("error")
-	f.user.RemoveCSSClass("error")
 	f.updateSaveName()
+}
+
+// markKeyFields shows the fields in mark as wrong, the others not.
+func (f *connectForm) markKeyFields(mark keyFields) {
+	for _, x := range []struct {
+		w interface {
+			AddCSSClass(string)
+			RemoveCSSClass(string)
+		}
+		on bool
+	}{{f.host, mark.host}, {f.port, mark.port}, {f.user, mark.user}} {
+		if x.on {
+			x.w.AddCSSClass("error")
+		} else {
+			x.w.RemoveCSSClass("error")
+		}
+	}
 }
 
 // conflictText says which saved connection already has the address and

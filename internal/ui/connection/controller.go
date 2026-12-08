@@ -431,10 +431,7 @@ func (c *Controller) conflictFor(f *connectForm) (settings.ServerEntry, bool) {
 	if h == "" {
 		return settings.ServerEntry{}, false
 	}
-	e := settings.ServerEntry{Host: h, Port: f.typedPort(), Username: strings.TrimSpace(f.user.Text())}
-	if e.Username == "" {
-		e.Username = "Murmel"
-	}
+	e := settings.ServerEntry{Host: h, Port: f.typedPort(), Username: conflictUser(f)}
 	for _, s := range c.settings.Servers() {
 		if !sameAccount(s, e.Host, e.Port, e.Username) {
 			continue
@@ -447,11 +444,33 @@ func (c *Controller) conflictFor(f *connectForm) (settings.ServerEntry, bool) {
 	return settings.ServerEntry{}, false
 }
 
+// conflictUser is the username the form saves (Murmel when none is typed).
+func conflictUser(f *connectForm) string {
+	if u := strings.TrimSpace(f.user.Text()); u != "" {
+		return u
+	}
+	return "Murmel"
+}
+
 // showConflict shows in the form and the bar whether the form's address
-// and username belong to another saved connection.
+// and username belong to another saved connection. The fields that cause
+// it show as wrong: those of address, port and username changed from the
+// edited connection, or for a new connection all three.
 func (c *Controller) showConflict(f *connectForm) {
 	other, on := c.conflictFor(f)
-	f.setConflict(on, other)
+	var mark keyFields
+	if on {
+		mark = keyFields{host: true, port: true, user: true}
+		if f.hasEditing {
+			e := f.editing
+			mark = keyFields{
+				host: !strings.EqualFold(strings.TrimSpace(f.host.Text()), e.Host),
+				port: f.typedPort() != e.Port,
+				user: conflictUser(f) != e.Username,
+			}
+		}
+	}
+	f.setConflict(on, other, mark)
 	if f.bar != nil {
 		f.bar.setConflict(on)
 	}
