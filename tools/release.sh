@@ -375,7 +375,7 @@ case "${1:-}" in
 	git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "no tag v$version"
 	# Only tooling, docs and the Steam Deck setup may have changed since the
 	# release; anything that ends up in the app needs a new version.
-	git diff --quiet "v$version" HEAD -- . ':!tools' ':!README.md' ':!packaging/steamdeck' ||
+	git diff --quiet "v$version" HEAD -- . ':!tools' ':!*.md' ':!docs' ':!packaging/steamdeck' ||
 		die "app files changed since v$version; release a new version instead"
 	check_steamdeck
 	ensure_upload_target
