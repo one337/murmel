@@ -167,12 +167,13 @@ func TestGTKUnreadWaitsForTheFocusToLeave(t *testing.T) {
 
 // waitForFocus waits until the window is active and the row has the input
 // focus. Without a window manager the X focus goes to the window shown last,
-// which may be another test program's on the same display; every 2 s without
-// the focus the window is shown and the row focused again (logged).
+// which may be another test program's on the same display; without the
+// focus the window is shown and the row focused again (logged), first after
+// 150 ms, then every 2 s.
 func waitForFocus(t *testing.T, tree *Tree, win *gtk.Window, id rowID) {
 	t.Helper()
 	start := time.Now()
-	again := start.Add(2 * time.Second)
+	again := start.Add(150 * time.Millisecond)
 	var active, focus bool
 	for deadline := start.Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		onMain(func() { active, focus = win.IsActive(), tree.rowFor(id).HasFocus() })
