@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 22:45+0100\n"
+"POT-Creation-Date: 2026-12-09 00:14+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -344,6 +344,10 @@ msgstr "Beschreibung"
 #: internal/ui/admin/channeledit.go
 msgid "Permissions"
 msgstr "Rechte"
+
+#: internal/ui/admin/channeledit.go
+msgid "Edit Channel"
+msgstr "Kanal bearbeiten"
 
 #: internal/ui/admin/channeledit.go
 #, go-format

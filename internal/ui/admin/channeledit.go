@@ -26,8 +26,11 @@ const (
 	editorWidth  = 880
 	editorHeight = 640
 	formWidth    = 600 // pages with a plain form stay this narrow
-	maxPosition  = 10000
-	maxUsersCap  = 10000
+	// switcherWidth is the width the header needs to show every page
+	// title beside Cancel and Save, in the longest translation (German).
+	switcherWidth = 800
+	maxPosition   = 10000
+	maxUsersCap   = 10000
 )
 
 // channelEditor is the "Edit Channel" dialog: one page per aspect of the
@@ -115,8 +118,15 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	hdr.PackEnd(e.saveBtn)
 	hdr.SetTitleWidget(switcher)
 
+	// Narrow, the pages switch at the bottom and the header names the
+	// dialog and the channel.
+	bar := adw.NewViewSwitcherBar()
+	bar.SetStack(e.stack)
+	narrowTitle := adw.NewWindowTitle(i18n.Tr("Edit Channel"), info.Name)
+
 	toolbar := adw.NewToolbarView()
 	toolbar.AddTopBar(hdr)
+	toolbar.AddBottomBar(bar)
 	toolbar.SetContent(e.stack)
 
 	dialog := adw.NewDialog()
@@ -124,6 +134,11 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	dialog.SetContentWidth(editorWidth)
 	dialog.SetContentHeight(editorHeight)
 	dialog.SetChild(toolbar)
+	narrow := adw.NewBreakpoint(adw.NewBreakpointConditionLength(
+		adw.BreakpointConditionMaxWidth, switcherWidth, adw.LengthUnitSp))
+	narrow.AddSetter(bar, "reveal", true)
+	narrow.AddSetter(hdr, "title-widget", narrowTitle)
+	dialog.AddBreakpoint(narrow)
 	e.dialog = weakref.New(dialog)
 	e.self = weakref.Owned(dialog, e)
 
