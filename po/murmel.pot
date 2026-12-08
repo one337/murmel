@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 16:47+0100\n"
+"POT-Creation-Date: 2026-12-08 22:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2675,8 +2675,9 @@ msgstr ""
 msgid "Deleted identity %s"
 msgstr ""
 
+#. TRANSLATORS: Preferences page with the microphone settings.
 #: internal/ui/prefs/window.go
-msgid "Audio Input"
+msgid "Input"
 msgstr ""
 
 #: internal/ui/prefs/window.go
@@ -2832,8 +2833,9 @@ msgstr ""
 msgid "Not assigned"
 msgstr ""
 
+#. TRANSLATORS: Preferences page with the speaker and headphone settings.
 #: internal/ui/prefs/window.go
-msgid "Audio Output"
+msgid "Output"
 msgstr ""
 
 #: internal/ui/prefs/window.go

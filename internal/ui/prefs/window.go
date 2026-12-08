@@ -403,7 +403,8 @@ func shortFingerprint(fp string) string {
 
 func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
-	page.SetTitle(i18n.Tr("Audio Input"))
+	// TRANSLATORS: Preferences page with the microphone settings.
+	page.SetTitle(i18n.Tr("Input"))
 	page.SetName("audio-input")
 	page.SetIconName("audio-input-microphone-symbolic")
 
@@ -616,7 +617,8 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 
 func audioOutputPage(st settings.Settings, audio device.Opener) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
-	page.SetTitle(i18n.Tr("Audio Output"))
+	// TRANSLATORS: Preferences page with the speaker and headphone settings.
+	page.SetTitle(i18n.Tr("Output"))
 	page.SetName("audio-output")
 	page.SetIconName("audio-speakers-symbolic")
 
