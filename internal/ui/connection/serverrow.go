@@ -73,14 +73,18 @@ func newServerRow(e settings.ServerEntry) *serverRow {
 	return r
 }
 
-// rowTitles is what the row of a saved connection shows: its label over
-// username@address, or without a label username@address over the address
-// with its port.
+// rowTitles is what the row of a saved connection shows: its label, or
+// without one its host, over username@address (nothing when that only
+// repeats the title).
 func rowTitles(e settings.ServerEntry) (title, subtitle string) {
-	if e.Label != "" {
-		return e.Label, savedName(e.Username, e.Host, e.Port)
+	title, subtitle = e.Label, savedName(e.Username, e.Host, e.Port)
+	if title == "" {
+		title = e.Host
 	}
-	return e.Name, net.JoinHostPort(e.Host, strconv.Itoa(e.Port))
+	if subtitle == title {
+		subtitle = ""
+	}
+	return title, subtitle
 }
 
 // checking shows that the server is being checked (no answer yet).

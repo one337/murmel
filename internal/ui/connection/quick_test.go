@@ -25,11 +25,13 @@ func quickSession(t *testing.T, servers ...settings.ServerEntry) *session {
 	return s
 }
 
+// quickTitles lists the rows the start page shows, in order, as
+// "title | subtitle".
 func (s *session) quickTitles() []string {
 	var out []string
 	onMain(func() {
 		for _, r := range s.ctrl.quick.rows {
-			out = append(out, r.row.Title())
+			out = append(out, r.row.Title()+" | "+r.row.Subtitle())
 		}
 	})
 	return out
@@ -80,18 +82,18 @@ func TestGTKQuickConnectionsFollowTheSetting(t *testing.T) {
 			t.Errorf("%s: Server Manager… suggested %v with %d rows", what, suggested, len(titles))
 		}
 	}
-	want("by default", "u@127.0.0.1:1", "Second", "u@127.0.0.1:3")
+	want("by default", "127.0.0.1 | u@127.0.0.1:1", "Second | u@127.0.0.1:2", "127.0.0.1 | u@127.0.0.1:3")
 	onMain(func() { s.st.SetStartPageConnections(0) })
 	want("None")
 	onMain(func() { s.st.SetStartPageConnections(settings.StartPageAll) })
-	want("All", "u@127.0.0.1:1", "Second", "u@127.0.0.1:3", "u@127.0.0.1:4", "u@127.0.0.1:5")
+	want("All", "127.0.0.1 | u@127.0.0.1:1", "Second | u@127.0.0.1:2", "127.0.0.1 | u@127.0.0.1:3", "127.0.0.1 | u@127.0.0.1:4", "127.0.0.1 | u@127.0.0.1:5")
 	onMain(func() { s.st.SetStartPageConnections(10) })
-	want("10 of 5", "u@127.0.0.1:1", "Second", "u@127.0.0.1:3", "u@127.0.0.1:4", "u@127.0.0.1:5")
+	want("10 of 5", "127.0.0.1 | u@127.0.0.1:1", "Second | u@127.0.0.1:2", "127.0.0.1 | u@127.0.0.1:3", "127.0.0.1 | u@127.0.0.1:4", "127.0.0.1 | u@127.0.0.1:5")
 	onMain(func() {
 		s.st.SetStartPageConnections(2)
 		s.ctrl.setServers([]settings.ServerEntry{servers[4], servers[0]})
 	})
-	want("after a change of the list", "u@127.0.0.1:5", "u@127.0.0.1:1")
+	want("after a change of the list", "127.0.0.1 | u@127.0.0.1:5", "127.0.0.1 | u@127.0.0.1:1")
 	onMain(func() { s.ctrl.setServers(nil) })
 	want("without saved connections")
 }

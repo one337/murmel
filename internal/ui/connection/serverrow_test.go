@@ -16,7 +16,7 @@ func TestGTKServerRowShowsThePingAnswer(t *testing.T) {
 	needGTK(t)
 	onMain(func() {
 		r := newServerRow(settings.ServerEntry{Name: "alice@one.invalid", Host: "one.invalid", Port: 64738, Username: "alice"})
-		if r.row.Title() != "alice@one.invalid" || r.row.Subtitle() != "one.invalid:64738" {
+		if r.row.Title() != "one.invalid" || r.row.Subtitle() != "alice@one.invalid" {
 			t.Errorf("row shows %q / %q", r.row.Title(), r.row.Subtitle())
 		}
 		if !r.status.IsAncestor(r.row) {

@@ -14,8 +14,8 @@ import (
 // on: connecting to it fails at once.
 var labelEntry = settings.ServerEntry{Name: "a@127.0.0.1:1", Host: "127.0.0.1", Port: 1, Username: "a", Label: "Radio Club"}
 
-// A row shows the label over username@address; without a label
-// username@address over the address with its port, as before.
+// A row shows the label, or without one the host, over username@address
+// (the port only when it is not the default).
 func TestRowTitles(t *testing.T) {
 	for _, c := range []struct {
 		e               settings.ServerEntry
@@ -26,7 +26,13 @@ func TestRowTitles(t *testing.T) {
 		{settings.ServerEntry{Name: "alice@talk.example.com:64740", Host: "talk.example.com", Port: 64740, Username: "alice", Label: "Radio Club"},
 			"Radio Club", "alice@talk.example.com:64740"},
 		{settings.ServerEntry{Name: "alice@talk.example.com", Host: "talk.example.com", Port: 64738, Username: "alice"},
-			"alice@talk.example.com", "talk.example.com:64738"},
+			"talk.example.com", "alice@talk.example.com"},
+		{settings.ServerEntry{Name: "alice@127.0.0.1:55277", Host: "127.0.0.1", Port: 55277, Username: "alice"},
+			"127.0.0.1", "alice@127.0.0.1:55277"},
+		{settings.ServerEntry{Name: "talk.example.com", Host: "talk.example.com", Port: 64738},
+			"talk.example.com", ""},
+		{settings.ServerEntry{Name: "talk.example.com:64740", Host: "talk.example.com", Port: 64740},
+			"talk.example.com", "talk.example.com:64740"},
 	} {
 		title, subtitle := rowTitles(c.e)
 		if title != c.title || subtitle != c.subtitle {
