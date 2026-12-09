@@ -251,7 +251,7 @@ func pickSoundFile(parent *gtk.Window, owner gtk.Widgetter, soundsDir string, do
 					case decodeErr != nil:
 						slog.Info("sound file not usable", "file", name, "err", decodeErr)
 						// TRANSLATORS: One-line notification; keep it under about 40 characters.
-						done("", i18n.Tr("This file is not a usable sound (WAV or Ogg Vorbis)."))
+						done("", i18n.Tr("Not a WAV or Ogg Vorbis sound"))
 					case copyErr != nil:
 						slog.Info("sound file not copied", "file", name, "err", copyErr)
 						done("", copyErr.Error())

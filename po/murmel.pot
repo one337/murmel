@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 07:32+0100\n"
+"POT-Creation-Date: 2026-12-09 09:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1838,7 +1838,7 @@ msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go
-msgid "Not saved: the avatar could not be stored"
+msgid "Avatar not saved"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
@@ -2603,7 +2603,7 @@ msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/sounds.go
-msgid "This file is not a usable sound (WAV or Ogg Vorbis)."
+msgid "Not a WAV or Ogg Vorbis sound"
 msgstr ""
 
 #: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
@@ -3337,12 +3337,12 @@ msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
-msgid "The microphone stopped delivering audio. Choose another input device."
+msgid "No audio from the microphone"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
-msgid "The output device is not playing audio. Choose another output device."
+msgid "No audio on the output device"
 msgstr ""
 
 #: data/io.github.one337.murmel.desktop.in

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 07:32+0100\n"
+"POT-Creation-Date: 2026-12-09 09:25+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1586,7 +1586,7 @@ msgstr "Deine Zertifikate konnten nicht gelesen werden."
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 #, go-format
 msgid "This certificate is already saved as “%s”."
-msgstr "Dieses Zertifikat ist bereits als „%s“ gespeichert."
+msgstr "Bereits als „%s“ gespeichert"
 
 #: internal/ui/connection/connectform.go
 msgid "Not possible: address and username are already saved"
@@ -1902,8 +1902,8 @@ msgstr "Die Verbindung wurde wegen eines Fehlers in den Serverdaten getrennt."
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go
-msgid "Not saved: the avatar could not be stored"
-msgstr "Nicht gespeichert: Der Avatar konnte nicht gespeichert werden"
+msgid "Avatar not saved"
+msgstr "Avatar nicht gespeichert"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go internal/ui/connection/passwords.go
@@ -1948,17 +1948,17 @@ msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
-msgstr "Passwort nicht gelöscht: Dateifehler"
+msgstr "Nicht gelöscht: Dateifehler"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: file error"
-msgstr "Passwort nicht gespeichert: Dateifehler"
+msgstr "Nicht gespeichert: Dateifehler"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring locked"
-msgstr "Passwort nicht gelöscht: Schlüsselbund gesperrt"
+msgstr "Nicht gelöscht: Schlüsselbund gesperrt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
@@ -1968,17 +1968,17 @@ msgstr "Nicht gespeichert: Schlüsselbund gesperrt"
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: no keyring"
-msgstr "Passwort nicht gelöscht: kein Schlüsselbund"
+msgstr "Nicht gelöscht: kein Schlüsselbund"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: no keyring"
-msgstr "Passwort nicht gespeichert: kein Schlüsselbund"
+msgstr "Nicht gespeichert: kein Schlüsselbund"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring error"
-msgstr "Passwort nicht gelöscht: Fehler im Schlüsselbund"
+msgstr "Nicht gelöscht: Fehler im Schlüsselbund"
 
 #: internal/ui/connection/passwords.go
 msgid "Couldn't read password"
@@ -2505,7 +2505,7 @@ msgstr "Passwortdatei nicht gelöscht"
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
 msgid "Passwords not moved: file kept"
-msgstr "Passwörter nicht verschoben, Datei bleibt"
+msgstr "Nicht verschoben, Datei bleibt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
@@ -2716,8 +2716,8 @@ msgstr "Klang auswählen"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/sounds.go
-msgid "This file is not a usable sound (WAV or Ogg Vorbis)."
-msgstr "Diese Datei ist kein verwendbarer Ton (WAV oder Ogg Vorbis)."
+msgid "Not a WAV or Ogg Vorbis sound"
+msgstr "Kein WAV- oder Ogg-Vorbis-Ton"
 
 #: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
 #: internal/ui/window.go
@@ -3190,7 +3190,7 @@ msgstr "Sprache"
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/window.go
 msgid "Restart Murmel to use the new language."
-msgstr "Starte Murmel neu, um die neue Sprache zu verwenden."
+msgstr "Neue Sprache nach einem Neustart"
 
 #: internal/ui/prefs/window.go
 msgid ""
@@ -3492,14 +3492,13 @@ msgstr "Verbindung wird wiederhergestellt …"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
-msgid "The microphone stopped delivering audio. Choose another input device."
-msgstr "Das Mikrofon liefert keinen Ton mehr. Wähle ein anderes Eingabegerät."
+msgid "No audio from the microphone"
+msgstr "Kein Ton vom Mikrofon"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
-msgid "The output device is not playing audio. Choose another output device."
-msgstr ""
-"Das Ausgabegerät gibt keinen Ton wieder. Wähle ein anderes Ausgabegerät."
+msgid "No audio on the output device"
+msgstr "Kein Ton am Ausgabegerät"
 
 #: data/io.github.one337.murmel.desktop.in
 msgid "Voice chat on Mumble servers"
@@ -3508,6 +3507,22 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Not saved: the avatar could not be stored"
+#~ msgstr "Nicht gespeichert: Der Avatar konnte nicht gespeichert werden"
+
+#~ msgid "This file is not a usable sound (WAV or Ogg Vorbis)."
+#~ msgstr "Diese Datei ist kein verwendbarer Ton (WAV oder Ogg Vorbis)."
+
+#~ msgid ""
+#~ "The microphone stopped delivering audio. Choose another input device."
+#~ msgstr ""
+#~ "Das Mikrofon liefert keinen Ton mehr. Wähle ein anderes Eingabegerät."
+
+#~ msgid ""
+#~ "The output device is not playing audio. Choose another output device."
+#~ msgstr ""
+#~ "Das Ausgabegerät gibt keinen Ton wieder. Wähle ein anderes Ausgabegerät."
 
 #~ msgid ""
 #~ "Removes steady background noise such as fans, hum or traffic from your "

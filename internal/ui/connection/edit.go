@@ -102,7 +102,7 @@ func (c *Controller) storeEdit(d edit, report func(string), done func(ok bool)) 
 		if err := avatars.Save(newAvatar, data); err != nil {
 			slog.Info("avatar not saved", "err", err)
 			// TRANSLATORS: One-line notification; keep it under about 40 characters.
-			report(i18n.Tr("Not saved: the avatar could not be stored"))
+			report(i18n.Tr("Avatar not saved"))
 			done(false)
 			return
 		}
