@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:13+0100\n"
+"POT-Creation-Date: 2026-12-09 13:45+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2482,16 +2482,16 @@ msgid "Passwords"
 msgstr "Passwörter"
 
 #: internal/ui/prefs/passwords.go
-msgid "Move to Keyring"
-msgstr "In den Schlüsselbund verschieben"
-
-#: internal/ui/prefs/passwords.go
 msgid "Save Passwords in an Unencrypted File"
 msgstr "Passwörter in unverschlüsselter Datei speichern"
 
 #: internal/ui/prefs/passwords.go
 msgid "A damaged password file was set aside"
 msgstr "Eine beschädigte Passwortdatei wurde beiseitegelegt"
+
+#: internal/ui/prefs/passwords.go
+msgid "Move to Keyring"
+msgstr "In den Schlüsselbund verschieben"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go

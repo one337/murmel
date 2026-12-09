@@ -3,6 +3,7 @@ package prefs
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/leonelquinteros/gotext"
 
 	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
@@ -433,13 +435,15 @@ func TestGTKPasswordMoveRow(t *testing.T) {
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
 		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
-		if !rows.file.Visible() || rows.fileSwitch.State() || !rows.move.Visible() || !rows.moveButton.Sensitive() {
-			t.Errorf("switch visible %v active %v, move visible %v sensitive %v",
-				rows.file.Visible(), rows.fileSwitch.State(), rows.move.Visible(), rows.moveButton.Sensitive())
+		if !rows.file.Visible() || rows.fileSwitch.State() || !rows.move.Visible() ||
+			!rows.moveButton.Visible() || !rows.moveButton.Sensitive() {
+			t.Errorf("switch visible %v active %v, move visible %v, button visible %v sensitive %v",
+				rows.file.Visible(), rows.fileSwitch.State(), rows.move.Visible(),
+				rows.moveButton.Visible(), rows.moveButton.Sensitive())
 		}
-		coreglib.BaseObject(rows.moveButton).Emit("clicked")
+		coreglib.BaseObject(rows.moveButton).Emit("activated")
 	})
-	until(t, "move row still shown", func() bool { return !rows.move.Visible() })
+	until(t, "move row and its button still shown", func() bool { return !rows.move.Visible() && !rows.moveButton.Visible() })
 	if f.Exists() {
 		t.Error("file not deleted")
 	}
@@ -450,6 +454,119 @@ func TestGTKPasswordMoveRow(t *testing.T) {
 		t.Errorf("asked %v", got)
 	}
 	onMain(func() { dialog.ForceClose() })
+}
+
+// german switches the texts to the German catalogue (the longest
+// translation) for the rest of the test.
+func german(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("msgfmt"); err != nil {
+		t.Skip("msgfmt not installed")
+	}
+	lib, lang, dom := gotext.GetLibrary(), gotext.GetLanguage(), gotext.GetDomain()
+	t.Cleanup(func() { gotext.Configure(lib, lang, dom) })
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "de", "LC_MESSAGES"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mo := filepath.Join(dir, "de", "LC_MESSAGES", "murmel.mo")
+	if out, err := exec.Command("msgfmt", "--check", "-o", mo, "../../../po/de.po").CombinedOutput(); err != nil {
+		t.Fatalf("msgfmt: %v\n%s", err, out)
+	}
+	gotext.Configure(dir, "de", "murmel")
+}
+
+// In the narrowest window with German texts, the button that moves the
+// passwords is a row of its own right below the row that names them,
+// which keeps only its folder button, so its title has room; activating
+// the button row asks first.
+func TestGTKPasswordMoveRowNarrow(t *testing.T) {
+	needGTK(t)
+	german(t)
+	m, f, b := passwordsWithFile(t, secrets.InKeyring)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	var rows *passwordRows
+	var win *adw.Window
+	var dialog *adw.PreferencesDialog
+	onMain(func() {
+		win = adw.NewWindow()
+		win.SetSizeRequest(360, 700)
+		win.Present()
+		dialog = adw.NewPreferencesDialog()
+		var group *adw.PreferencesGroup
+		group, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+		page := adw.NewPreferencesPage()
+		page.Add(group)
+		dialog.Add(page)
+		dialog.Present(win)
+	})
+	t.Cleanup(func() {
+		onMain(func() {
+			dialog.ForceClose()
+			win.Destroy()
+		})
+	})
+	var title *gtk.Label
+	until(t, "the move row laid out", func() bool {
+		title = labelWithText(rows.move, rows.move.Title())
+		return rows.move.Mapped() && rows.moveButton.Mapped() && title != nil && title.Width() > 0
+	})
+	onMain(func() {
+		if next := gtk.BaseWidget(rows.move).NextSibling(); next == nil ||
+			coreglib.BaseObject(next).Native() != coreglib.BaseObject(rows.moveButton).Native() {
+			t.Error("the move button is not the row right below the move row")
+		}
+		for _, btn := range buttonsBelow(rows.move) {
+			if coreglib.BaseObject(btn).Native() != coreglib.BaseObject(rows.moveFolder).Native() {
+				t.Errorf("the move row still holds the button %q", btn.Label())
+			}
+		}
+		if row := rows.move.Width(); title.Width()*2 < row {
+			t.Errorf("the title %q has %d of the row's %d px", title.Text(), title.Width(), row)
+		}
+		if rows.moveButton.Title() != "In den Schlüsselbund verschieben" {
+			t.Errorf("button row title %q", rows.moveButton.Title())
+		}
+		if l := labelWithText(rows.moveButton, rows.moveButton.Title()); l == nil {
+			t.Error("the button row shows no title")
+		} else if _, nat, _, _ := l.Measure(gtk.OrientationHorizontal, -1); nat > l.Width() {
+			t.Errorf("the button row's title needs %d px, has %d", nat, l.Width())
+		}
+	})
+	// Activating the row, as a click or Enter does, asks first.
+	asked := answerConfirm(t, false)
+	onMain(func() { rows.moveButton.Activate() })
+	until(t, "the question", func() bool { return len(asked()) == 1 })
+}
+
+// labelWithText returns the label below w that shows text, or nil.
+func labelWithText(w gtk.Widgetter, text string) *gtk.Label {
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if l, ok := c.(*gtk.Label); ok && l.Text() == text {
+			return l
+		}
+		if l := labelWithText(c, text); l != nil {
+			return l
+		}
+	}
+	return nil
+}
+
+// buttonsBelow returns the buttons below w.
+func buttonsBelow(w gtk.Widgetter) []*gtk.Button {
+	var found []*gtk.Button
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if b, ok := c.(*gtk.Button); ok {
+			found = append(found, b)
+		}
+		found = append(found, buttonsBelow(c)...)
+	}
+	return found
 }
 
 // Damaged copies set aside are named.

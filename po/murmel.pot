@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:13+0100\n"
+"POT-Creation-Date: 2026-12-09 13:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2378,15 +2378,15 @@ msgid "Passwords"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
-msgid "Move to Keyring"
-msgstr ""
-
-#: internal/ui/prefs/passwords.go
 msgid "Save Passwords in an Unencrypted File"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
 msgid "A damaged password file was set aside"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+msgid "Move to Keyring"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.

@@ -31,9 +31,10 @@ type passwordRows struct {
 	fileSwitch *gtk.Switch
 	// damaged names unreadable password files that were set aside.
 	damaged *adw.ActionRow
-	// move offers to move passwords left in the file into the keyring.
+	// move names passwords left in the file; moveButton, the row below
+	// it, moves them into the keyring.
 	move       *adw.ActionRow
-	moveButton *gtk.Button
+	moveButton *adw.ButtonRow
 	// statusFolder and moveFolder open the folder of the file the
 	// status row and the move row name.
 	statusFolder, moveFolder *gtk.Button
@@ -45,7 +46,7 @@ type weakPasswordRows struct {
 	status, damaged, move weakref.Ref[*adw.ActionRow]
 	file                  weakref.Ref[*adw.ActionRow]
 	fileSwitch            weakref.Ref[*gtk.Switch]
-	moveButton            weakref.Ref[*gtk.Button]
+	moveButton            weakref.Ref[*adw.ButtonRow]
 	statusFolder          weakref.Ref[*gtk.Button]
 	// syncing is set while the rows follow the state, so the switch's
 	// change is not taken for the user's.
@@ -72,7 +73,7 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 		fileSwitch:   gtk.NewSwitch(),
 		damaged:      adw.NewActionRow(),
 		move:         adw.NewActionRow(),
-		moveButton:   gtk.NewButtonWithLabel(i18n.Tr("Move to Keyring")),
+		moveButton:   adw.NewButtonRow(),
 		statusFolder: folderButton(),
 		moveFolder:   folderButton(),
 	}
@@ -86,14 +87,14 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	r.file.SetActivatableWidget(r.fileSwitch)
 	r.damaged.SetTitle(i18n.Tr("A damaged password file was set aside"))
 	r.damaged.AddCSSClass("warning")
-	r.moveButton.SetVAlign(gtk.AlignCenter)
+	r.moveButton.SetTitle(i18n.Tr("Move to Keyring"))
 	r.status.AddSuffix(r.statusFolder)
 	r.move.AddSuffix(r.moveFolder)
-	r.move.AddSuffix(r.moveButton)
 	group.Add(r.status)
 	group.Add(r.file)
 	group.Add(r.damaged)
 	group.Add(r.move)
+	group.Add(r.moveButton)
 
 	w := r.weak()
 	pwRef := weakref.New(pw)
@@ -191,13 +192,13 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 		}
 		return true
 	})
-	r.moveButton.ConnectClicked(func() {
+	r.moveButton.ConnectActivated(func() {
 		ask(func(parent gtk.Widgetter) {
 			confirmMovePasswords(parent, passwords.File(), func(ok bool) {
 				if !ok {
 					return
 				}
-				w.moveButton.Do(func(b *gtk.Button) { b.SetSensitive(false) })
+				w.moveButton.Do(func(b *adw.ButtonRow) { b.SetSensitive(false) })
 				run(passwords.MoveToKeyring,
 					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					i18n.Tr("Passwords not moved: file kept"),
@@ -254,6 +255,7 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	move.SetTitle(fmt.Sprintf(i18n.TrN("%d password is in an unencrypted file",
 		"%d passwords are in an unencrypted file", info.Count), info.Count))
 	move.SetSubtitle(info.Path)
+	button.SetVisible(left)
 	button.SetSensitive(left)
 }
 
