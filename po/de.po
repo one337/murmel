@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:45+0100\n"
+"POT-Creation-Date: 2026-12-09 18:46+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -169,10 +169,9 @@ msgstr "Nach oben"
 msgid "Move Down"
 msgstr "Nach unten"
 
-#: internal/ui/admin/aclpages.go internal/ui/prefs/passwords.go
-#: internal/ui/prefs/window.go
-msgid "Delete"
-msgstr "Löschen"
+#: internal/ui/admin/aclpages.go
+msgid "Delete rule"
+msgstr "Regel löschen"
 
 #. TRANSLATORS: Position of an ACL rule in the rule list (rules are applied in order).
 #: internal/ui/admin/aclpages.go
@@ -212,20 +211,21 @@ msgid "Deny"
 msgstr "Verweigern"
 
 #: internal/ui/admin/aclpages.go
+msgid "Add Group Rule"
+msgstr "Gruppenregel hinzufügen"
+
+#. TRANSLATORS: Row at the end of a channel's rules: adds a rule for one registered user.
+#: internal/ui/admin/aclpages.go
+msgid "Add User Rule"
+msgstr "Benutzerregel hinzufügen"
+
+#: internal/ui/admin/aclpages.go
 msgid "Add"
 msgstr "Hinzufügen"
 
 #: internal/ui/admin/aclpages.go
 msgid "Rule for a group"
 msgstr "Regel für eine Gruppe"
-
-#: internal/ui/admin/aclpages.go
-msgid "Add Group Rule"
-msgstr "Gruppenregel hinzufügen"
-
-#: internal/ui/admin/aclpages.go
-msgid "Add a rule for a registered user"
-msgstr "Regel für einen registrierten Benutzer hinzufügen"
 
 #: internal/ui/admin/ban.go internal/ui/admin/kick.go
 msgid "Reason (optional)"
@@ -2599,6 +2599,10 @@ msgstr "Unverschlüsselt speichern"
 msgid "Delete Saved Passwords?"
 msgstr "Gespeicherte Passwörter löschen?"
 
+#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+msgid "Delete"
+msgstr "Löschen"
+
 #: internal/ui/prefs/passwords.go
 #, go-format
 msgid "The empty password file %s will be deleted."
@@ -3553,6 +3557,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Add a rule for a registered user"
+#~ msgstr "Regel für einen registrierten Benutzer hinzufügen"
 
 #~ msgid "Set by the password-storage setting"
 #~ msgstr "Festgelegt durch die Einstellung password-storage"

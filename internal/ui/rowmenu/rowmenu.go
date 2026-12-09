@@ -45,18 +45,32 @@ func IsMenuKey(keyval uint, state gdk.ModifierType) bool {
 // (a row replaced while its menu is open): a row must not be freed with a
 // menu still on it.
 func PopupAt(row gtk.Widgetter, menu *gtk.PopoverMenu, at gdk.Rectangle) {
-	menu.SetParent(row)
-	menu.SetPointingTo(&at)
-	m, r := weakref.New(menu), weakref.New(gtk.BaseWidget(row))
-	leave := func() { m.Do(func(pm *gtk.PopoverMenu) { pm.Unparent() }) }
+	popup(row, &menu.Popover, &at)
+}
+
+// PopoverAt shows pop pointing at row, for rows that open a popover when
+// activated. Like PopupAt, the popover leaves the row when it closes, or
+// at the latest when the row leaves the window.
+func PopoverAt(row gtk.Widgetter, pop *gtk.Popover) {
+	popup(row, pop, nil)
+}
+
+// popup shows pop on row, pointing at the area at of it (nil: all of it).
+func popup(row gtk.Widgetter, pop *gtk.Popover, at *gdk.Rectangle) {
+	pop.SetParent(row)
+	if at != nil {
+		pop.SetPointingTo(at)
+	}
+	m, r := weakref.New(pop), weakref.New(gtk.BaseWidget(row))
+	leave := func() { m.Do(func(p *gtk.Popover) { p.Unparent() }) }
 	unrealized := gtk.BaseWidget(row).ConnectUnrealize(leave)
-	menu.ConnectClosed(func() {
+	pop.ConnectClosed(func() {
 		r.Do(func(w *gtk.Widget) { w.HandlerDisconnect(unrealized) })
-		// After the chosen action ran: it may still need the menu.
+		// After the chosen action ran: it may still need the popover.
 		glib.IdleAdd(func() bool {
 			leave()
 			return false
 		})
 	})
-	menu.Popup()
+	pop.Popup()
 }

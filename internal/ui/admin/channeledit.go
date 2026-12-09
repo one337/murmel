@@ -240,6 +240,9 @@ func (e *channelEditor) setNarrow(on bool) {
 	if e.desc != nil {
 		e.desc.setNarrow(on)
 	}
+	if e.perms != nil {
+		e.perms.setNarrow(on)
+	}
 }
 
 func (e *channelEditor) loadDescription(html string) {
@@ -354,7 +357,7 @@ func (e *channelEditor) aclLoaded() {
 	}
 	e.work = newACLWork(e.acl, userCatalog(e.acl, e.b.State().Users, e.registered))
 	e.groups = newGroupsPage(e.work, e.groupsBox)
-	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners)
+	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
 	e.origPW = channelPassword(e.acl.Rules)
 	if e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules) {
 		e.pwHint.SetVisible(true)

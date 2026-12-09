@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:45+0100\n"
+"POT-Creation-Date: 2026-12-09 18:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -161,9 +161,8 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
-#: internal/ui/admin/aclpages.go internal/ui/prefs/passwords.go
-#: internal/ui/prefs/window.go
-msgid "Delete"
+#: internal/ui/admin/aclpages.go
+msgid "Delete rule"
 msgstr ""
 
 #. TRANSLATORS: Position of an ACL rule in the rule list (rules are applied in order).
@@ -202,19 +201,20 @@ msgid "Deny"
 msgstr ""
 
 #: internal/ui/admin/aclpages.go
+msgid "Add Group Rule"
+msgstr ""
+
+#. TRANSLATORS: Row at the end of a channel's rules: adds a rule for one registered user.
+#: internal/ui/admin/aclpages.go
+msgid "Add User Rule"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
 msgid "Add"
 msgstr ""
 
 #: internal/ui/admin/aclpages.go
 msgid "Rule for a group"
-msgstr ""
-
-#: internal/ui/admin/aclpages.go
-msgid "Add Group Rule"
-msgstr ""
-
-#: internal/ui/admin/aclpages.go
-msgid "Add a rule for a registered user"
 msgstr ""
 
 #: internal/ui/admin/ban.go internal/ui/admin/kick.go
@@ -2484,6 +2484,10 @@ msgstr ""
 
 #: internal/ui/prefs/passwords.go
 msgid "Delete Saved Passwords?"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+msgid "Delete"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go

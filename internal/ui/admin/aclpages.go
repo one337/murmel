@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/protocol/gumble"
+	"github.com/one337/murmel/internal/ui/rowmenu"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -52,6 +53,18 @@ func hiddenRule(r bus.ACLRuleInfo) bool { return isPasswordRule(r) || isPassword
 // userPicker is a button whose popover lists known registered users to
 // pick from (with a filter).
 func userPicker(icon, tooltip string, users func() map[uint32]string, skip func(uint32) bool, pick func(uint32, string)) *gtk.MenuButton {
+	btn := gtk.NewMenuButton()
+	btn.SetIconName(icon)
+	btn.SetTooltipText(tooltip)
+	btn.AddCSSClass("flat")
+	btn.SetVAlign(gtk.AlignCenter)
+	btn.SetPopover(userPickerPopover(users, skip, pick))
+	return btn
+}
+
+// userPickerPopover lists known registered users to pick from (with a
+// filter).
+func userPickerPopover(users func() map[uint32]string, skip func(uint32) bool, pick func(uint32, string)) *gtk.Popover {
 	search := gtk.NewSearchEntry()
 	list := gtk.NewListBox()
 	list.AddCSSClass("boxed-list")
@@ -67,13 +80,6 @@ func userPicker(icon, tooltip string, users func() map[uint32]string, skip func(
 	box.Append(scroll)
 	pop := gtk.NewPopover()
 	pop.SetChild(box)
-
-	btn := gtk.NewMenuButton()
-	btn.SetIconName(icon)
-	btn.SetTooltipText(tooltip)
-	btn.AddCSSClass("flat")
-	btn.SetVAlign(gtk.AlignCenter)
-	btn.SetPopover(pop)
 
 	// The closures hold the search field and the popover only weakly:
 	// they are attached to them or to widgets inside them.
@@ -126,7 +132,7 @@ func userPicker(icon, tooltip string, users func() map[uint32]string, skip func(
 		fill()
 		search.GrabFocus()
 	})
-	return btn
+	return pop
 }
 
 // activeGetter is a widget with an "active" boolean property.
@@ -389,13 +395,31 @@ type permsPage struct {
 	// listeners: the server knows Listen and Reset User Content.
 	listeners bool
 	expanded  map[int]bool
+	// narrow: the dialog is in its narrow form; a permission's three
+	// states then stand below its name.
+	narrow bool
+	// forms switch the permission rows shown to the narrow (true) or
+	// wide form.
+	forms []func(narrow bool)
 }
 
-func newPermsPage(w *aclWork, box *gtk.Box, root, listeners bool) *permsPage {
-	p := &permsPage{w: w, box: box, root: root, listeners: listeners, expanded: map[int]bool{}}
+func newPermsPage(w *aclWork, box *gtk.Box, root, listeners, narrow bool) *permsPage {
+	p := &permsPage{w: w, box: box, root: root, listeners: listeners, expanded: map[int]bool{}, narrow: narrow}
 	p.self = weak.Make(p)
 	p.render()
 	return p
+}
+
+// setNarrow follows the dialog's narrow form. The rows stay; only their
+// layout changes, so focus, expanded rules and scrolling are kept.
+func (p *permsPage) setNarrow(on bool) {
+	if p.narrow == on {
+		return
+	}
+	p.narrow = on
+	for _, f := range p.forms {
+		f(on)
+	}
 }
 
 // on returns a callback that runs fn with the page while it exists.
@@ -420,6 +444,7 @@ func (p *permsPage) onBool(fn func(p *permsPage, on bool)) func(bool) {
 
 func (p *permsPage) render() {
 	clearBox(p.box)
+	p.forms = nil
 
 	inherit := adw.NewSwitchRow()
 	inherit.SetTitle(i18n.Tr("Inherit permissions from the parent channel"))
@@ -452,7 +477,6 @@ func (p *permsPage) render() {
 	own := adw.NewPreferencesGroup()
 	own.SetTitle(i18n.Tr("Rules of This Channel"))
 	own.SetDescription(i18n.Tr("Applied from top to bottom: a later rule overrides an earlier one. The password on the General page adds its own rules, which are not listed here."))
-	own.SetHeaderSuffix(p.addRuleButton())
 	visible := 0
 	for i, r := range p.w.ownRules {
 		if hiddenRule(r) {
@@ -467,6 +491,9 @@ func (p *permsPage) render() {
 		empty.AddCSSClass("dimmed")
 		own.Add(empty)
 	}
+	addGroup, addUser := p.addRuleRows()
+	own.Add(addGroup)
+	own.Add(addUser)
 	p.box.Append(own)
 }
 
@@ -504,10 +531,10 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 		p.w.dirty = true
 		p.render()
 	}
-	up := gtk.NewButtonWithLabel(i18n.Tr("Move Up"))
+	up := namedIconButton("go-up-symbolic", i18n.Tr("Move Up"))
 	up.SetSensitive(p.neighbour(i, -1) >= 0)
 	up.ConnectClicked(p.on(func(p *permsPage) { move(p, -1) }))
-	down := gtk.NewButtonWithLabel(i18n.Tr("Move Down"))
+	down := namedIconButton("go-down-symbolic", i18n.Tr("Move Down"))
 	down.SetSensitive(p.neighbour(i, 1) >= 0)
 	down.ConnectClicked(p.on(func(p *permsPage) { move(p, 1) }))
 	order := gtk.NewBox(gtk.OrientationHorizontal, 0)
@@ -515,21 +542,21 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	order.SetVAlign(gtk.AlignCenter)
 	order.Append(up)
 	order.Append(down)
-	del := gtk.NewButtonWithLabel(i18n.Tr("Delete"))
-	del.AddCSSClass("destructive-action")
-	del.SetVAlign(gtk.AlignCenter)
+	// In the rule's header, as on the Groups page.
+	del := namedIconButton("user-trash-symbolic", i18n.Tr("Delete rule"))
+	del.AddCSSClass("flat")
 	del.ConnectClicked(p.on(func(p *permsPage) {
 		p.w.ownRules = slices.Delete(p.w.ownRules, i, i+1)
 		p.expanded = map[int]bool{}
 		p.w.dirty = true
 		p.render()
 	}))
+	exp.AddSuffix(del)
 	manage := adw.NewActionRow()
 	// TRANSLATORS: Position of an ACL rule in the rule list (rules are applied in order).
 	manage.SetTitle(i18n.Tr("Order"))
 	manage.SetSubtitle(i18n.Tr("Later rules override earlier ones"))
 	manage.AddSuffix(order)
-	manage.AddSuffix(del)
 	exp.AddRow(manage)
 
 	here := adw.NewSwitchRow()
@@ -546,8 +573,6 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	// setListen switches the rule's Listen row (nil without one).
 	var setListen func(permState)
 	for _, perm := range editorPerms(p.root, p.listeners) {
-		row := adw.NewActionRow()
-		row.SetTitle(perm.name())
 		bit := perm.bit
 		ws := p.self
 		sw, set := stateSwitch(ruleState(*r, bit), func(st permState) {
@@ -562,15 +587,114 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 				setListen(follow)
 			}
 		})
+		var subtitle string
 		if bit == int(gumble.PermissionListen) {
 			setListen = set
 			// TRANSLATORS: Subtitle of the permission Listen in a rule.
-			row.SetSubtitle(i18n.Tr("Follows Enter when you allow or deny it; can be changed afterwards"))
+			subtitle = i18n.Tr("Follows Enter when you allow or deny it; can be changed afterwards")
 		}
-		row.AddSuffix(sw)
+		row, form := switchRow(perm.name(), subtitle, sw)
+		form(p.narrow)
+		p.forms = append(p.forms, form)
 		exp.AddRow(row)
 	}
 	return exp
+}
+
+// switchRow is a row with a title, an optional subtitle and control. Wide,
+// it looks like an action row with control as its suffix; narrow, control
+// stands below the title and takes the whole width. The returned function
+// switches between the two forms on the same widgets.
+func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, func(narrow bool)) {
+	row := adw.NewPreferencesRow()
+	row.SetTitle(title)
+	row.SetActivatable(false)
+	row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(title)})
+	header := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	texts := gtk.NewBox(gtk.OrientationVertical, 0)
+	texts.SetHExpand(true)
+	texts.SetVAlign(gtk.AlignCenter)
+	label := gtk.NewLabel(title)
+	label.AddCSSClass("title")
+	label.SetXAlign(0)
+	label.SetWrap(true)
+	texts.Append(label)
+	var sub *gtk.Label
+	if subtitle != "" {
+		row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(subtitle)})
+		sub = gtk.NewLabel(subtitle)
+		sub.SetXAlign(0)
+		sub.SetWrap(true)
+		texts.Append(sub)
+	}
+	header.Append(texts)
+	control.SetHExpand(false)
+	header.Append(control)
+	row.SetChild(header)
+
+	headerRef, textsRef, controlRef := weakref.New(header), weakref.New(texts), weakref.New(control)
+	hasSub := sub != nil
+	var subRef weakref.Ref[*gtk.Label]
+	if hasSub {
+		subRef = weakref.New(sub)
+	}
+	return row, func(narrow bool) {
+		// Wide, the style classes of an action row's parts give the
+		// row its look; narrow, the row's own spacing.
+		classes := func(w *gtk.Widget, wide, narrowClasses []string) {
+			for _, c := range wide {
+				if narrow {
+					w.RemoveCSSClass(c)
+				} else {
+					w.AddCSSClass(c)
+				}
+			}
+			for _, c := range narrowClasses {
+				if narrow {
+					w.AddCSSClass(c)
+				} else {
+					w.RemoveCSSClass(c)
+				}
+			}
+		}
+		margin, spacing, orientation := 0, 0, gtk.OrientationHorizontal
+		if narrow {
+			margin, spacing, orientation = 8, 6, gtk.OrientationVertical
+		}
+		headerRef.Do(func(header *gtk.Box) {
+			classes(&header.Widget, []string{"header"}, nil)
+			header.SetOrientation(orientation)
+			header.SetSpacing(spacing)
+			header.SetMarginTop(margin)
+			header.SetMarginBottom(margin)
+			header.SetMarginStart(margin * 3 / 2)
+			header.SetMarginEnd(margin * 3 / 2)
+		})
+		textsRef.Do(func(texts *gtk.Box) {
+			classes(&texts.Widget, []string{"title"}, nil)
+			texts.SetSpacing(spacing)
+		})
+		if hasSub {
+			subRef.Do(func(sub *gtk.Label) {
+				classes(&sub.Widget, []string{"subtitle"}, []string{"dimmed", "caption"})
+			})
+		}
+		controlRef.Do(func(control *gtk.Box) {
+			for c := control.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+				gtk.BaseWidget(c).SetHExpand(narrow)
+			}
+		})
+	}
+}
+
+// namedIconButton is a button with an icon, named text for screen readers
+// and as its tooltip.
+func namedIconButton(icon, text string) *gtk.Button {
+	b := gtk.NewButtonFromIconName(icon)
+	b.SetVAlign(gtk.AlignCenter)
+	b.SetTooltipText(text)
+	b.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(text)})
+	return b
 }
 
 // stateSwitch is a linked Inherit / Allow / Deny toggle group; the
@@ -628,33 +752,79 @@ func stateSwitch(st permState, set func(permState)) (*gtk.Box, func(permState)) 
 	}
 }
 
-// addRuleButton offers a new rule for a group or a registered user.
-func (p *permsPage) addRuleButton() *gtk.Box {
-	groups := gtk.NewDropDownFromStrings(nil)
-	addGroup := gtk.NewButtonWithLabel(i18n.Tr("Add"))
-	addGroup.AddCSSClass("suggested-action")
-	groupRow := gtk.NewBox(gtk.OrientationHorizontal, 6)
-	groupRow.Append(groups)
-	groupRow.Append(addGroup)
-	glabel := gtk.NewLabel(i18n.Tr("Rule for a group"))
-	glabel.SetXAlign(0)
-	glabel.AddCSSClass("heading")
-	pbox := gtk.NewBox(gtk.OrientationVertical, 8)
-	pbox.Append(glabel)
-	pbox.Append(groupRow)
+// addRuleRows are the rows at the end of the rule list that add a rule
+// for a group or for a registered user; each opens a popover to choose
+// from.
+func (p *permsPage) addRuleRows() (group, user *adw.ButtonRow) {
+	ws := p.self
+	group = popoverRow("list-add-symbolic", i18n.Tr("Add Group Rule"), func() *gtk.Popover {
+		if p := ws.Value(); p != nil {
+			return p.groupRulePopover()
+		}
+		return nil
+	})
+	// TRANSLATORS: Row at the end of a channel's rules: adds a rule for one registered user.
+	user = popoverRow("avatar-default-symbolic", i18n.Tr("Add User Rule"), func() *gtk.Popover {
+		return userPickerPopover(
+			func() map[uint32]string {
+				if p := ws.Value(); p != nil {
+					return p.w.users
+				}
+				return nil
+			}, nil,
+			func(id uint32, name string) {
+				if p := ws.Value(); p != nil {
+					p.addRule(bus.ACLRuleInfo{AppliesCurrent: true, AppliesChildren: true, UserID: id, UserName: name})
+				}
+			})
+	})
+	return group, user
+}
+
+// popoverRow is a button row that opens the popover made by popover on
+// itself (rowmenu.PopoverAt); screen readers learn that it opens one.
+func popoverRow(icon, title string, popover func() *gtk.Popover) *adw.ButtonRow {
+	row := adw.NewButtonRow()
+	row.SetTitle(title)
+	row.SetStartIconName(icon)
+	row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
+		[]coreglib.Value{*coreglib.NewValue(true)})
+	self := weakref.New(row)
+	row.ConnectActivated(func() {
+		self.Do(func(row *adw.ButtonRow) {
+			if pop := popover(); pop != nil {
+				rowmenu.PopoverAt(row, pop)
+			}
+		})
+	})
+	return row
+}
+
+// groupRulePopover offers the channel's groups for a new rule.
+func (p *permsPage) groupRulePopover() *gtk.Popover {
+	names := groupNames(p.w.groups)
+	groups := gtk.NewDropDownFromStrings(names)
+	add := gtk.NewButtonWithLabel(i18n.Tr("Add"))
+	add.AddCSSClass("suggested-action")
+	choice := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	choice.Append(groups)
+	choice.Append(add)
+	heading := gtk.NewLabel(i18n.Tr("Rule for a group"))
+	heading.SetXAlign(0)
+	heading.AddCSSClass("heading")
+	box := gtk.NewBox(gtk.OrientationVertical, 8)
+	box.Append(heading)
+	box.Append(choice)
 	pop := gtk.NewPopover()
-	pop.SetChild(pbox)
-	groupBtn := gtk.NewMenuButton()
-	groupBtn.SetLabel(i18n.Tr("Add Group Rule"))
-	groupBtn.AddCSSClass("flat")
-	groupBtn.SetPopover(pop)
-	var names []string
-	ws, popRef := p.self, weakref.New(pop)
-	pop.ConnectShow(p.on(func(p *permsPage) {
-		names = groupNames(p.w.groups)
-		groups.SetModel(gtk.NewStringList(names))
-	}))
-	addGroup.ConnectClicked(p.on(func(p *permsPage) {
+	pop.SetChild(box)
+	// The button's closure reaches the drop-down and the popover (its
+	// ancestors' children) only weakly.
+	groupsRef, popRef := weakref.New(groups), weakref.New(pop)
+	add.ConnectClicked(p.on(func(p *permsPage) {
+		groups, ok := groupsRef.Get()
+		if !ok {
+			return
+		}
 		sel := int(groups.Selected())
 		if sel < 0 || sel >= len(names) {
 			return
@@ -662,24 +832,7 @@ func (p *permsPage) addRuleButton() *gtk.Box {
 		popRef.Do(func(pop *gtk.Popover) { pop.Popdown() })
 		p.addRule(bus.ACLRuleInfo{AppliesCurrent: true, AppliesChildren: true, GroupName: names[sel]})
 	}))
-
-	userBtn := userPicker("avatar-default-symbolic", i18n.Tr("Add a rule for a registered user"),
-		func() map[uint32]string {
-			if p := ws.Value(); p != nil {
-				return p.w.users
-			}
-			return nil
-		}, nil,
-		func(id uint32, name string) {
-			if p := ws.Value(); p != nil {
-				p.addRule(bus.ACLRuleInfo{AppliesCurrent: true, AppliesChildren: true, UserID: id, UserName: name})
-			}
-		})
-
-	box := gtk.NewBox(gtk.OrientationHorizontal, 4)
-	box.Append(groupBtn)
-	box.Append(userBtn)
-	return box
+	return pop
 }
 
 func (p *permsPage) addRule(r bus.ACLRuleInfo) {

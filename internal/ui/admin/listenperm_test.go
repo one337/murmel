@@ -72,22 +72,41 @@ func TestCoupledListen(t *testing.T) {
 	}
 }
 
-// actionRow finds the action row titled title below w.
-func actionRow(w gtk.Widgetter, title string) *adw.ActionRow {
-	if r, ok := w.(*adw.ActionRow); ok && r.Title() == title {
-		return r
-	}
-	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
-		if r := actionRow(c, title); r != nil {
-			return r
+// permRow finds the row titled title below w (a permission row or an
+// action row) and its subtitle.
+func permRow(w gtk.Widgetter, title string) (gtk.Widgetter, string) {
+	switch r := w.(type) {
+	case *adw.ActionRow:
+		if r.Title() == title {
+			return r, r.Subtitle()
+		}
+	case *adw.PreferencesRow:
+		if r.Title() == title {
+			var sub string
+			texts := gtk.BaseWidget(r.Child()).FirstChild()
+			if l, ok := gtk.BaseWidget(texts).LastChild().(*gtk.Label); ok && !l.HasCSSClass("title") {
+				sub = l.Text()
+			}
+			return r, sub
 		}
 	}
-	return nil
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if r, sub := permRow(c, title); r != nil {
+			return r, sub
+		}
+	}
+	return nil, ""
+}
+
+// rowTitled is permRow without the subtitle.
+func rowTitled(w gtk.Widgetter, title string) gtk.Widgetter {
+	r, _ := permRow(w, title)
+	return r
 }
 
 // switchState is which of a permission row's Inherit/Allow/Deny toggles
 // is pressed, and the toggles themselves.
-func switchState(row *adw.ActionRow) (permState, []*gtk.ToggleButton) {
+func switchState(row gtk.Widgetter) (permState, []*gtk.ToggleButton) {
 	var toggles []*gtk.ToggleButton
 	var walk func(w gtk.Widgetter)
 	walk = func(w gtk.Widgetter) {
@@ -133,8 +152,9 @@ func permsEditor(t *testing.T, id uint32, listeners bool) *channelEditor {
 	return e
 }
 
-// The editor lists Listen with its subtitle and, on the root, Reset User
-// Content; on a server before 1.4 neither.
+// The editor lists Listen with its subtitle (also its description for
+// screen readers) and, on the root, Reset User Content; on a server before
+// 1.4 neither.
 func TestGTKEditorListsListenAndReset(t *testing.T) {
 	needGTK(t)
 	for _, c := range []struct {
@@ -149,14 +169,17 @@ func TestGTKEditorListsListenAndReset(t *testing.T) {
 	} {
 		e := permsEditor(t, c.id, c.listeners)
 		onMain(func() {
-			l := actionRow(e.permsBox, "Listen")
+			l, sub := permRow(e.permsBox, "Listen")
 			if (l != nil) != c.hasListen {
 				t.Errorf("%s: Listen row %v", c.name, l != nil)
 			}
-			if l != nil && l.Subtitle() != "Follows Enter when you allow or deny it; can be changed afterwards" {
-				t.Errorf("%s: Listen subtitle %q", c.name, l.Subtitle())
+			if l != nil && sub != "Follows Enter when you allow or deny it; can be changed afterwards" {
+				t.Errorf("%s: Listen subtitle %q", c.name, sub)
 			}
-			if r := actionRow(e.permsBox, "Reset User Content"); (r != nil) != c.reset {
+			if l != nil && !gtk.TestAccessibleHasProperty(l.(*adw.PreferencesRow), gtk.AccessiblePropertyDescription) {
+				t.Errorf("%s: the Listen row's subtitle is not its description for screen readers", c.name)
+			}
+			if r := rowTitled(e.permsBox, "Reset User Content"); (r != nil) != c.reset {
 				t.Errorf("%s: Reset User Content row %v", c.name, r != nil)
 			}
 		})
@@ -171,8 +194,8 @@ func TestGTKEnterSwitchesListenAlong(t *testing.T) {
 	enter, listen := int(gumble.PermissionEnter), int(gumble.PermissionListen)
 	check := func(name string, wantEnter, wantListen permState) {
 		onMain(func() {
-			es, _ := switchState(actionRow(e.permsBox, "Enter"))
-			ls, _ := switchState(actionRow(e.permsBox, "Listen"))
+			es, _ := switchState(rowTitled(e.permsBox, "Enter"))
+			ls, _ := switchState(rowTitled(e.permsBox, "Listen"))
 			r := e.work.ownRules[0]
 			if es != wantEnter || ls != wantListen || ruleState(r, enter) != wantEnter || ruleState(r, listen) != wantListen {
 				t.Errorf("%s: shown Enter %d Listen %d, rule Enter %d Listen %d; want %d %d", name, es, ls,
@@ -182,7 +205,7 @@ func TestGTKEnterSwitchesListenAlong(t *testing.T) {
 	}
 	press := func(row string, st permState) {
 		onMain(func() {
-			_, toggles := switchState(actionRow(e.permsBox, row))
+			_, toggles := switchState(rowTitled(e.permsBox, row))
 			toggles[st].SetActive(true)
 		})
 	}
