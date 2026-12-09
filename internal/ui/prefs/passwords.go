@@ -13,6 +13,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -49,8 +50,9 @@ func (r *passwordRows) weak() weakPasswordRows {
 }
 
 // passwordsGroup says where passwords are saved and offers the unencrypted
-// file without a keyring; it follows changes while pw is open.
-func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.PreferencesDialog) (*adw.PreferencesGroup, *passwordRows) {
+// file; its switch is the password-storage setting (on: "file", off:
+// "auto"). It follows changes while pw is open.
+func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bus, pw *adw.PreferencesDialog) (*adw.PreferencesGroup, *passwordRows) {
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Passwords"))
 	r := &passwordRows{
@@ -65,7 +67,6 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 	}
 	r.file.SetUseMarkup(false)
 	r.file.SetTitle(i18n.Tr("Save Passwords in an Unencrypted File"))
-	r.file.SetSubtitle(i18n.Tr("Anyone who can read your files can read them"))
 	r.damaged.SetTitle(i18n.Tr("A damaged password file was set aside"))
 	r.damaged.AddCSSClass("warning")
 	r.moveButton.SetVAlign(gtk.AlignCenter)
@@ -86,7 +87,8 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 	}
 	// ask presents a confirmation over the preferences.
 	ask := func(f func(parent gtk.Widgetter)) { pwRef.Do(func(pw *adw.PreferencesDialog) { f(pw) }) }
-	// run calls op off the main loop and toasts failed when it fails.
+	// run calls op off the main loop and toasts failed when it fails (the
+	// rows then show the state again).
 	run := func(op func() error, failed string, done func()) {
 		go func() {
 			err := op()
@@ -94,6 +96,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 				if err != nil {
 					slog.Warn("passwords", "err", err)
 					toast(failed)
+					w.sync(passwords)
 				} else if done != nil {
 					done()
 				}
@@ -108,29 +111,45 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 			return
 		}
 		info := passwords.File()
-		if sw.Active() {
+		// The setting follows once the passwords are where it says.
+		setStorage := func(v string) func() { return func() { st.SetPasswordStorage(v) } }
+		// askThen runs op after the confirmation, or shows the state
+		// again when it is declined.
+		askThen := func(confirmation func(gtk.Widgetter, secrets.FileInfo, func(bool)), then func()) {
 			ask(func(parent gtk.Widgetter) {
-				confirmPasswordFile(parent, info, func(ok bool) {
+				confirmation(parent, info, func(ok bool) {
 					if !ok {
 						w.sync(passwords)
 						return
 					}
-					// TRANSLATORS: One-line notification; keep it under about 40 characters.
-					run(passwords.UseFile, i18n.Tr("Password file not created"), nil)
+					then()
 				})
 			})
-			return
 		}
-		ask(func(parent gtk.Widgetter) {
-			confirmDeletePasswordFile(parent, info, func(ok bool) {
-				if !ok {
-					w.sync(passwords)
-					return
-				}
-				// TRANSLATORS: One-line notification; keep it under about 40 characters.
-				run(passwords.StopUsingFile, i18n.Tr("Password file not deleted"), nil)
+		switch {
+		case sw.Active() && info.Keyring:
+			askThen(confirmCopyToFile, func() {
+				keys := savedKeys(st.Servers())
+				run(func() error { return passwords.ChooseFile(keys) },
+					// TRANSLATORS: One-line notification; keep it under about 40 characters.
+					i18n.Tr("Passwords not copied to the file"), setStorage("file"))
 			})
-		})
+		case sw.Active():
+			askThen(confirmPasswordFile, func() {
+				// TRANSLATORS: One-line notification; keep it under about 40 characters.
+				run(passwords.UseFile, i18n.Tr("Password file not created"), setStorage("file"))
+			})
+		case info.Keyring:
+			askThen(confirmMovePasswords, func() {
+				// TRANSLATORS: One-line notification; keep it under about 40 characters.
+				run(passwords.ChooseKeyring, i18n.Tr("Passwords not moved: file kept"), setStorage("auto"))
+			})
+		default:
+			askThen(confirmDeletePasswordFile, func() {
+				// TRANSLATORS: One-line notification; keep it under about 40 characters.
+				run(passwords.StopUsingFile, i18n.Tr("Password file not deleted"), setStorage("auto"))
+			})
+		}
 	})
 	r.moveButton.ConnectClicked(func() {
 		ask(func(parent gtk.Widgetter) {
@@ -169,9 +188,6 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	title, subtitle := passwordStorageText(state, secrets.Sandboxed("/.flatpak-info"))
 	if state == secrets.InFile {
 		subtitle = info.Path
-		if info.Fixed {
-			subtitle += "\n" + i18n.Tr("Set by the password-storage setting")
-		}
 	}
 	status.SetTitle(title)
 	status.SetSubtitle(subtitle)
@@ -179,6 +195,11 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	*w.syncing = true
 	file.SetVisible(info.Offered)
 	file.SetActive(state == secrets.InFile)
+	if info.Keyring {
+		file.SetSubtitle(i18n.Tr("Also for sessions without a keyring, such as Steam Game Mode. Anyone who can read your files can read them"))
+	} else {
+		file.SetSubtitle(i18n.Tr("Anyone who can read your files can read them"))
+	}
 	*w.syncing = false
 
 	damaged.SetVisible(len(info.Damaged) > 0)
@@ -277,7 +298,7 @@ func deletePasswordFileBody(info secrets.FileInfo) string {
 	if len(info.Damaged) > 0 {
 		body += "\n\n" + i18n.Tr("These damaged copies will be deleted as well:") + "\n" + strings.Join(info.Damaged, "\n")
 	}
-	return body
+	return body + "\n\n" + i18n.Tr("Without a keyring, no passwords are saved after that.")
 }
 
 func confirmMovePasswords(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
@@ -287,4 +308,20 @@ func confirmMovePasswords(parent gtk.Widgetter, info secrets.FileInfo, answer fu
 		body += "\n\n" + i18n.Tr("These damaged copies will be deleted as well:") + "\n" + strings.Join(info.Damaged, "\n")
 	}
 	confirm(parent, i18n.Tr("Move Passwords to Your Keyring?"), body, i18n.Tr("Move"), adw.ResponseSuggested, answer)
+}
+
+func confirmCopyToFile(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
+	info = shownFile(info)
+	confirm(parent, i18n.Tr("Copy Passwords to an Unencrypted File?"),
+		fmt.Sprintf(i18n.Tr("The passwords of your saved connections are copied from your keyring to %s and used from there, also where there is no keyring. Every program you run can read the file, and so can anyone with access to your files or backups."), info.Path),
+		i18n.Tr("Copy to File"), adw.ResponseDestructive, answer)
+}
+
+// savedKeys are the password keys of the saved connections.
+func savedKeys(servers []settings.ServerEntry) []secrets.Key {
+	keys := make([]secrets.Key, 0, len(servers))
+	for _, e := range servers {
+		keys = append(keys, secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username})
+	}
+	return keys
 }

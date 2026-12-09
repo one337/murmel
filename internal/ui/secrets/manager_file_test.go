@@ -9,13 +9,14 @@ import (
 )
 
 // memKeyring keeps passwords in memory. failSave, when set, makes Save
-// fail for the key it returns an error for; mangle changes what Lookup
-// returns.
+// fail for the key it returns an error for; failLookup makes every Lookup
+// fail; mangle changes what Lookup returns.
 type memKeyring struct {
-	mu       sync.Mutex
-	pw       map[Key]string
-	failSave func(Key) error
-	mangle   bool
+	mu         sync.Mutex
+	pw         map[Key]string
+	failSave   func(Key) error
+	failLookup error
+	mangle     bool
 }
 
 func newMemKeyring() *memKeyring { return &memKeyring{pw: map[Key]string{}} }
@@ -35,6 +36,9 @@ func (m *memKeyring) Save(k Key, password string) error {
 func (m *memKeyring) Lookup(k Key) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failLookup != nil {
+		return "", m.failLookup
+	}
 	if m.mangle && m.pw[k] != "" {
 		return m.pw[k] + "x", nil
 	}
@@ -62,8 +66,8 @@ func settled(t *testing.T, m *Manager) *Manager {
 
 var k2 = Key{Host: "two.invalid", Port: 2, Username: "b"}
 
-// Without a keyring the file is offered; turned on, passwords go there,
-// turned off, it is gone with them.
+// Without a keyring the file is offered; turned on (which stands for the
+// setting "file"), passwords go there; turned off, it is gone with them.
 func TestManagerFileOptIn(t *testing.T) {
 	kr, f := newMemKeyring(), newTestFile(t)
 	var changes atomic.Int32
@@ -77,8 +81,8 @@ func TestManagerFileOptIn(t *testing.T) {
 	if err := m.UseFile(); err != nil {
 		t.Fatal(err)
 	}
-	if m.State() != InFile || changes.Load() != 2 {
-		t.Errorf("after UseFile: %v, %d changes", m.State(), changes.Load())
+	if m.State() != InFile || !m.File().Fixed || changes.Load() != 2 {
+		t.Errorf("after UseFile: %v, %+v, %d changes", m.State(), m.File(), changes.Load())
 	}
 	if err := m.Save(k, "pw"); err != nil {
 		t.Fatal(err)
@@ -95,17 +99,18 @@ func TestManagerFileOptIn(t *testing.T) {
 	if err := m.StopUsingFile(); err != nil {
 		t.Fatal(err)
 	}
-	if m.State() != NoKeyring || f.Exists() {
-		t.Errorf("after StopUsingFile: %v, exists %v", m.State(), f.Exists())
+	if m.State() != NoKeyring || f.Exists() || m.File().Fixed {
+		t.Errorf("after StopUsingFile: %v, exists %v, %+v", m.State(), f.Exists(), m.File())
 	}
 }
 
-// With a keyring the file is neither offered nor created.
+// With a keyring the file is offered only as a choice (ChooseFile):
+// UseFile does not create it.
 func TestManagerFileNotWithKeyring(t *testing.T) {
 	f := newTestFile(t)
 	m := settled(t, NewManager(newMemKeyring(), f, detected(InKeyring), func() {}))
-	if m.File().Offered {
-		t.Error("offered with a keyring")
+	if info := m.File(); !info.Offered || !info.Keyring {
+		t.Errorf("with a keyring: %+v", info)
 	}
 	if err := m.UseFile(); err == nil || f.Exists() {
 		t.Errorf("UseFile with a keyring: %v, exists %v", err, f.Exists())

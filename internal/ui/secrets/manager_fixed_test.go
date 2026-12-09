@@ -15,17 +15,22 @@ func countedDetect(s State, calls *atomic.Int32) func() State {
 	}
 }
 
-// With the setting "file" there is no detection and no keyring call at
-// all: passwords go to the file, which appears with the first one.
+// With the setting "file" the keyring is looked for (so the file can be
+// given up for it in the preferences) but never called: passwords go to
+// the file, which appears with the first one.
 func TestOpenFileNeverTouchesTheKeyring(t *testing.T) {
 	kr, f := &scripted{}, newTestFile(t)
 	var detects atomic.Int32
 	m := Open("file", kr, f, countedDetect(InKeyring, &detects), func() {})
 	if m.State() != InFile {
+		t.Fatalf("state %v before detection", m.State())
+	}
+	settled(t, m)
+	if m.State() != InFile {
 		t.Fatalf("state %v", m.State())
 	}
 	info := m.File()
-	if !info.Fixed || info.Offered || info.Exists {
+	if !info.Fixed || !info.Offered || !info.Keyring || info.Exists {
 		t.Fatalf("before saving: %+v", info)
 	}
 	if pw, err := m.Lookup(k); pw != "" || err != nil {
@@ -65,7 +70,7 @@ func TestOpenFileNeverTouchesTheKeyring(t *testing.T) {
 	if n := kr.count(); n != 0 {
 		t.Errorf("%d keyring calls", n)
 	}
-	if n := detects.Load(); n != 0 {
+	if n := detects.Load(); n != 1 {
 		t.Errorf("%d detections", n)
 	}
 }
@@ -119,8 +124,8 @@ func TestOpenFileWithoutFile(t *testing.T) {
 	if _, err := m.Lookup(k); !errors.Is(err, ErrNoKeyring) {
 		t.Errorf("Lookup: %v", err)
 	}
-	if kr.count() != 0 || detects.Load() != 0 {
-		t.Errorf("%d keyring calls, %d detections", kr.count(), detects.Load())
+	if kr.count() != 0 {
+		t.Errorf("%d keyring calls", kr.count())
 	}
 }
 

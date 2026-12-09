@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:28+0100\n"
+"POT-Creation-Date: 2026-12-09 09:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2386,11 +2386,12 @@ msgid "Save Passwords in an Unencrypted File"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
-msgid "Anyone who can read your files can read them"
+msgid "A damaged password file was set aside"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
-msgid "A damaged password file was set aside"
+msgid "Passwords not copied to the file"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
@@ -2400,12 +2401,12 @@ msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
-msgid "Password file not deleted"
+msgid "Passwords not moved: file kept"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
-msgid "Passwords not moved: file kept"
+msgid "Password file not deleted"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
@@ -2414,7 +2415,13 @@ msgid "Passwords moved to your keyring"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
-msgid "Set by the password-storage setting"
+msgid ""
+"Also for sessions without a keyring, such as Steam Game Mode. Anyone who can "
+"read your files can read them"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+msgid "Anyone who can read your files can read them"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
@@ -2487,6 +2494,10 @@ msgid "These damaged copies will be deleted as well:"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
+msgid "Without a keyring, no passwords are saved after that."
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
 #, go-format
 msgid ""
 "Each password is saved in your keyring and read back. When all of them are "
@@ -2495,6 +2506,22 @@ msgstr ""
 
 #: internal/ui/prefs/passwords.go
 msgid "Move Passwords to Your Keyring?"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+msgid "Copy Passwords to an Unencrypted File?"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+#, go-format
+msgid ""
+"The passwords of your saved connections are copied from your keyring to %s "
+"and used from there, also where there is no keyring. Every program you run "
+"can read the file, and so can anyone with access to your files or backups."
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+msgid "Copy to File"
 msgstr ""
 
 #: internal/ui/prefs/sounds.go

@@ -1,6 +1,7 @@
 package prefs
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,8 @@ func (fixedPasswords) File() secrets.FileInfo             { return secrets.FileI
 func (fixedPasswords) UseFile() error                     { return nil }
 func (fixedPasswords) StopUsingFile() error               { return nil }
 func (fixedPasswords) MoveToKeyring() error               { return nil }
+func (fixedPasswords) ChooseFile([]secrets.Key) error     { return nil }
+func (fixedPasswords) ChooseKeyring() error               { return nil }
 func (fixedPasswords) Save(secrets.Key, string) error     { return nil }
 func (fixedPasswords) Lookup(secrets.Key) (string, error) { return "", nil }
 func (fixedPasswords) Delete(secrets.Key) error           { return nil }
@@ -87,7 +90,7 @@ func TestGTKPasswordsRowFollowsTheState(t *testing.T) {
 	var dialog *adw.PreferencesDialog
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
-		_, rows := passwordsGroup(pw, b, dialog)
+		_, rows := passwordsGroup(pw, settings.NewMemory(), b, dialog)
 		row = rows.status
 	})
 	title := func() string {
@@ -110,10 +113,11 @@ func TestGTKPasswordsRowFollowsTheState(t *testing.T) {
 	onMain(func() { dialog.ForceClose() })
 }
 
-// memKeyring is a keyring in memory.
+// memKeyring is a keyring in memory; with failLookup every Lookup fails.
 type memKeyring struct {
-	mu sync.Mutex
-	pw map[secrets.Key]string
+	mu         sync.Mutex
+	pw         map[secrets.Key]string
+	failLookup bool
 }
 
 func (m *memKeyring) Save(k secrets.Key, pw string) error {
@@ -126,6 +130,9 @@ func (m *memKeyring) Save(k secrets.Key, pw string) error {
 func (m *memKeyring) Lookup(k secrets.Key) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failLookup {
+		return "", errors.New("keyring locked")
+	}
 	return m.pw[k], nil
 }
 
@@ -149,6 +156,7 @@ func TestDeletePasswordFileBody(t *testing.T) {
 		{secrets.FileInfo{Path: "/d/p.json", Damaged: []string{"/d/a", "/d/b"}},
 			"The empty password file /d/p.json will be deleted.\n\nThese damaged copies will be deleted as well:\n/d/a\n/d/b"},
 	} {
+		tc.want += "\n\nWithout a keyring, no passwords are saved after that."
 		if got := deletePasswordFileBody(tc.info); got != tc.want {
 			t.Errorf("%+v: %q, want %q", tc.info, got, tc.want)
 		}
@@ -177,7 +185,8 @@ func TestConfirmationsShowTilde(t *testing.T) {
 	info := secrets.FileInfo{Path: "/home/xy/.local/share/murmel/passwords.json", Count: 1,
 		Damaged: []string{"/home/xy/.local/share/murmel/passwords.json.corrupt-1"}}
 	want := "The 1 password saved in ~/.local/share/murmel/passwords.json will be deleted.\n\n" +
-		"These damaged copies will be deleted as well:\n~/.local/share/murmel/passwords.json.corrupt-1"
+		"These damaged copies will be deleted as well:\n~/.local/share/murmel/passwords.json.corrupt-1\n\n" +
+		"Without a keyring, no passwords are saved after that."
 	if got := deletePasswordFileBody(info); got != want {
 		t.Errorf("delete: %q", got)
 	}
@@ -189,12 +198,13 @@ func TestConfirmationsShowTilde(t *testing.T) {
 	}
 	confirmPasswordFile(nil, info, nil)
 	confirmMovePasswords(nil, info, nil)
+	confirmCopyToFile(nil, info, nil)
 	for _, body := range bodies {
 		if !strings.Contains(body, "~/.local/share/murmel/passwords.json") || strings.Contains(body, "/home/xy") {
 			t.Errorf("body without ~: %q", body)
 		}
 	}
-	if len(bodies) != 2 {
+	if len(bodies) != 3 {
 		t.Errorf("%d confirmations", len(bodies))
 	}
 }
@@ -362,7 +372,7 @@ func TestGTKPasswordFileSwitch(t *testing.T) {
 	var dialog *adw.PreferencesDialog
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
-		_, rows = passwordsGroup(m, b, dialog)
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
 	})
 	onMain(func() {
 		if !rows.file.Visible() || rows.file.Active() || rows.move.Visible() {
@@ -374,7 +384,7 @@ func TestGTKPasswordFileSwitch(t *testing.T) {
 	inFile, _ := passwordStorageText(secrets.InFile, false)
 	until(t, "file not turned on", func() bool { return f.Exists() && rows.status.Title() == inFile })
 	onMain(func() {
-		if rows.status.Subtitle() != f.Path() || !rows.file.Active() {
+		if rows.status.Subtitle() != shownFile(m.File()).Path || !rows.file.Active() {
 			t.Errorf("status subtitle %q, switch %v", rows.status.Subtitle(), rows.file.Active())
 		}
 		rows.file.SetActive(false)
@@ -395,7 +405,7 @@ func TestGTKPasswordFileSwitchCancelled(t *testing.T) {
 	var dialog *adw.PreferencesDialog
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
-		_, rows = passwordsGroup(m, b, dialog)
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
 		rows.file.SetActive(true)
 	})
 	until(t, "switch stays on", func() bool { return !rows.file.Active() })
@@ -406,7 +416,7 @@ func TestGTKPasswordFileSwitchCancelled(t *testing.T) {
 }
 
 // With a keyring and passwords left in the file, the Move row moves them
-// and disappears; the switch is not offered.
+// and disappears; the switch to the file is offered, off.
 func TestGTKPasswordMoveRow(t *testing.T) {
 	needGTK(t)
 	m, f, b := passwordsWithFile(t, secrets.InKeyring)
@@ -422,10 +432,10 @@ func TestGTKPasswordMoveRow(t *testing.T) {
 	var dialog *adw.PreferencesDialog
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
-		_, rows = passwordsGroup(m, b, dialog)
-		if rows.file.Visible() || !rows.move.Visible() || !rows.moveButton.Sensitive() {
-			t.Errorf("switch visible %v, move visible %v sensitive %v",
-				rows.file.Visible(), rows.move.Visible(), rows.moveButton.Sensitive())
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+		if !rows.file.Visible() || rows.file.Active() || !rows.move.Visible() || !rows.moveButton.Sensitive() {
+			t.Errorf("switch visible %v active %v, move visible %v sensitive %v",
+				rows.file.Visible(), rows.file.Active(), rows.move.Visible(), rows.moveButton.Sensitive())
 		}
 		coreglib.BaseObject(rows.moveButton).Emit("clicked")
 	})
@@ -459,39 +469,10 @@ func TestGTKPasswordDamagedRow(t *testing.T) {
 	var dialog *adw.PreferencesDialog
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
-		_, rows = passwordsGroup(m, b, dialog)
-		damaged := f.Damaged()
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+		damaged := shownFile(secrets.FileInfo{Damaged: f.Damaged()}).Damaged
 		if !rows.damaged.Visible() || len(damaged) != 1 || rows.damaged.Subtitle() != damaged[0] {
 			t.Errorf("damaged row visible %v subtitle %q, copies %v", rows.damaged.Visible(), rows.damaged.Subtitle(), damaged)
-		}
-		dialog.ForceClose()
-	})
-}
-
-// With the setting "file" the status row names the file and the setting;
-// the file cannot be switched off and nothing is offered to move, even
-// with a password in the file.
-func TestGTKPasswordFileSetBySetting(t *testing.T) {
-	needGTK(t)
-	b := bus.New(nil)
-	t.Cleanup(b.Close)
-	f := secrets.NewFile(filepath.Join(t.TempDir(), "passwords.json"))
-	m := secrets.Open("file", &memKeyring{pw: map[secrets.Key]string{}}, f,
-		func() secrets.State { return secrets.InKeyring }, func() { b.Emit(bus.PasswordStorageChanged{}) })
-	if err := m.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
-		t.Fatal(err)
-	}
-	inFile, _ := passwordStorageText(secrets.InFile, false)
-	onMain(func() {
-		dialog := adw.NewPreferencesDialog()
-		_, rows := passwordsGroup(m, b, dialog)
-		want := f.Path() + "\n" + "Set by the password-storage setting"
-		if rows.status.Title() != inFile || rows.status.Subtitle() != want {
-			t.Errorf("status %q / %q, want %q / %q", rows.status.Title(), rows.status.Subtitle(), inFile, want)
-		}
-		if rows.file.Visible() || rows.move.Visible() || rows.moveButton.Sensitive() {
-			t.Errorf("switch visible %v, move visible %v sensitive %v",
-				rows.file.Visible(), rows.move.Visible(), rows.moveButton.Sensitive())
 		}
 		dialog.ForceClose()
 	})

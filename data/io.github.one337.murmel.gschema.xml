@@ -185,7 +185,7 @@
       </choices>
       <default>'auto'</default>
       <summary>Password storage</summary>
-      <description>Where saved passwords are kept: "auto" uses the keyring, or the unencrypted file that can be turned on in the preferences when there is no keyring; "file" always uses the unencrypted file and never the keyring, also when a keyring is available. Read when Murmel starts.</description>
+      <description>Where saved passwords are kept: "auto" uses the keyring (without one, nothing is saved); "file" always uses the unencrypted file, also when a keyring is available. The switch "Save Passwords in an Unencrypted File" in the preferences sets it and moves the passwords; a value changed elsewhere applies when Murmel starts.</description>
     </key>
     <key name="self-mute-state" type="s">
       <default>'unmuted'</default>

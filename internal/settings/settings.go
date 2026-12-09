@@ -93,9 +93,9 @@ type Settings interface {
 	ChannelUsers() string
 	SetChannelUsers(v string)
 
-	// PasswordStorage is "auto" (the keyring, or the file the user turns
-	// on without one) or "file" (always the unencrypted file). Murmel
-	// reads it once at startup.
+	// PasswordStorage is "auto" (the keyring) or "file" (always the
+	// unencrypted file). Murmel reads it at startup; the switch in the
+	// preferences sets it while Murmel runs.
 	PasswordStorage() string
 	SetPasswordStorage(v string)
 

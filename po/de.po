@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:28+0100\n"
+"POT-Creation-Date: 2026-12-09 09:54+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2490,12 +2490,13 @@ msgid "Save Passwords in an Unencrypted File"
 msgstr "Passwörter in unverschlüsselter Datei speichern"
 
 #: internal/ui/prefs/passwords.go
-msgid "Anyone who can read your files can read them"
-msgstr "Wer deine Dateien lesen kann, kann auch die Passwörter lesen"
-
-#: internal/ui/prefs/passwords.go
 msgid "A damaged password file was set aside"
 msgstr "Eine beschädigte Passwortdatei wurde beiseitegelegt"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/prefs/passwords.go
+msgid "Passwords not copied to the file"
+msgstr "Passwörter nicht in die Datei kopiert"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
@@ -2504,13 +2505,13 @@ msgstr "Passwortdatei nicht angelegt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
-msgid "Password file not deleted"
-msgstr "Passwortdatei nicht gelöscht"
+msgid "Passwords not moved: file kept"
+msgstr "Nicht verschoben, Datei bleibt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
-msgid "Passwords not moved: file kept"
-msgstr "Nicht verschoben, Datei bleibt"
+msgid "Password file not deleted"
+msgstr "Passwortdatei nicht gelöscht"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
@@ -2518,8 +2519,14 @@ msgid "Passwords moved to your keyring"
 msgstr "In den Schlüsselbund verschoben"
 
 #: internal/ui/prefs/passwords.go
-msgid "Set by the password-storage setting"
-msgstr "Festgelegt durch die Einstellung password-storage"
+msgid ""
+"Also for sessions without a keyring, such as Steam Game Mode. Anyone who can "
+"read your files can read them"
+msgstr "Auch für Sitzungen ohne Schlüsselbund, etwa den Spielmodus von Steam. Wer deine Dateien lesen kann, kann auch die Passwörter lesen"
+
+#: internal/ui/prefs/passwords.go
+msgid "Anyone who can read your files can read them"
+msgstr "Wer deine Dateien lesen kann, kann auch die Passwörter lesen"
 
 #: internal/ui/prefs/passwords.go
 #, go-format
@@ -2598,6 +2605,10 @@ msgid "These damaged copies will be deleted as well:"
 msgstr "Diese beschädigten Kopien werden ebenfalls gelöscht:"
 
 #: internal/ui/prefs/passwords.go
+msgid "Without a keyring, no passwords are saved after that."
+msgstr "Ohne Schlüsselbund werden danach keine Passwörter gespeichert."
+
+#: internal/ui/prefs/passwords.go
 #, go-format
 msgid ""
 "Each password is saved in your keyring and read back. When all of them are "
@@ -2609,6 +2620,22 @@ msgstr ""
 #: internal/ui/prefs/passwords.go
 msgid "Move Passwords to Your Keyring?"
 msgstr "Passwörter in den Schlüsselbund verschieben?"
+
+#: internal/ui/prefs/passwords.go
+msgid "Copy Passwords to an Unencrypted File?"
+msgstr "Passwörter in eine unverschlüsselte Datei kopieren?"
+
+#: internal/ui/prefs/passwords.go
+#, go-format
+msgid ""
+"The passwords of your saved connections are copied from your keyring to %s "
+"and used from there, also where there is no keyring. Every program you run "
+"can read the file, and so can anyone with access to your files or backups."
+msgstr "Die Passwörter deiner gespeicherten Verbindungen werden aus dem Schlüsselbund nach %s kopiert und von dort verwendet, auch wo es keinen Schlüsselbund gibt. Jedes Programm, das du startest, kann die Datei lesen, ebenso alle, die Zugriff auf deine Dateien oder Sicherungen haben."
+
+#: internal/ui/prefs/passwords.go
+msgid "Copy to File"
+msgstr "In Datei kopieren"
 
 #: internal/ui/prefs/sounds.go
 msgid "Connected to a server"
@@ -3507,6 +3534,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Set by the password-storage setting"
+#~ msgstr "Festgelegt durch die Einstellung password-storage"
 
 #~ msgid "Unencrypted passwords found"
 #~ msgstr "Unverschlüsselte Passwörter"

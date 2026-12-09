@@ -72,7 +72,7 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 	pw.Add(audioOutputPage(st, audio))
 	pw.Add(chatPage(st))
 	general := generalPage(st, player, pw, sc, filepath.Join(m.DataDir(), "sounds"))
-	pwGroup, rows := passwordsGroup(passwords, b, pw)
+	pwGroup, rows := passwordsGroup(passwords, st, b, pw)
 	general.Add(pwGroup)
 	pw.Add(general)
 

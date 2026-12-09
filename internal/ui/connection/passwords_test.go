@@ -47,9 +47,11 @@ func (m *memStore) File() secrets.FileInfo {
 	return m.file
 }
 
-func (*memStore) UseFile() error       { return nil }
-func (*memStore) StopUsingFile() error { return nil }
-func (*memStore) MoveToKeyring() error { return nil }
+func (*memStore) UseFile() error                 { return nil }
+func (*memStore) StopUsingFile() error           { return nil }
+func (*memStore) MoveToKeyring() error           { return nil }
+func (*memStore) ChooseFile([]secrets.Key) error { return nil }
+func (*memStore) ChooseKeyring() error           { return nil }
 
 func (m *memStore) Save(k secrets.Key, password string) error {
 	m.mu.Lock()
