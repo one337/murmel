@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 00:14+0100\n"
+"POT-Creation-Date: 2026-12-09 00:27+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2710,12 +2710,12 @@ msgid "Default identity"
 msgstr "Standard-Identität"
 
 #: internal/ui/prefs/window.go
-msgid "Used for new connections"
-msgstr "Wird für neue Verbindungen verwendet"
-
-#: internal/ui/prefs/window.go
 msgid "Client Certificate"
 msgstr "Client-Zertifikat"
+
+#: internal/ui/prefs/window.go
+msgid "Used for new connections"
+msgstr "Wird für neue Verbindungen verwendet"
 
 #: internal/ui/prefs/window.go
 msgid ""
@@ -2817,12 +2817,13 @@ msgstr "Gerät"
 msgid "Noise Suppression"
 msgstr "Rauschunterdrückung"
 
+#. TRANSLATORS: Description of the Capture Device group in Preferences,
+#. about its row "Noise Suppression".
 #: internal/ui/prefs/window.go
 msgid ""
-"Removes steady background noise such as fans, hum or traffic from your voice"
-msgstr ""
-"Entfernt gleichmäßige Hintergrundgeräusche wie Lüfter, Brummen oder Verkehr "
-"aus deiner Stimme"
+"Noise suppression removes steady background noise such as fans, hum or "
+"traffic from your voice."
+msgstr "Die Rauschunterdrückung entfernt gleichmäßige Hintergrundgeräusche wie Lüfter, Brummen oder Verkehr aus deiner Stimme."
 
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "Low"
@@ -2869,16 +2870,16 @@ msgid "Continuously"
 msgstr "Dauerhaft"
 
 #: internal/ui/prefs/window.go
+msgid "Sending"
+msgstr "Senden"
+
+#: internal/ui/prefs/window.go
 msgid "All the time, whatever the level"
 msgstr "Immer, unabhängig vom Pegel"
 
 #: internal/ui/prefs/window.go
 msgid "When your voice is louder than the activation threshold"
 msgstr "Wenn deine Stimme lauter als die Aktivierungsschwelle ist"
-
-#: internal/ui/prefs/window.go
-msgid "Sending"
-msgstr "Senden"
 
 #: internal/ui/prefs/window.go
 msgid "Voice Detection"
@@ -2903,12 +2904,6 @@ msgid "Audio per packet"
 msgstr "Audio pro Paket"
 
 #: internal/ui/prefs/window.go
-msgid "Longer packets need less bandwidth but add delay. Default: 20 ms"
-msgstr ""
-"Längere Pakete brauchen weniger Bandbreite, erhöhen aber die Verzögerung. "
-"Standard: 20 ms"
-
-#: internal/ui/prefs/window.go
 #, go-format
 msgid "%d ms"
 msgstr "%d ms"
@@ -2929,6 +2924,14 @@ msgstr ""
 #: internal/ui/prefs/window.go
 msgid "Transmission"
 msgstr "Übertragung"
+
+#. TRANSLATORS: Description of the Transmission group in Preferences; it
+#. starts with the name of the row it is about ("Audio per packet").
+#: internal/ui/prefs/window.go
+msgid ""
+"Audio per packet: longer packets need less bandwidth but add delay. Default: "
+"20 ms"
+msgstr "Audio pro Paket: Längere Pakete brauchen weniger Bandbreite, erhöhen aber die Verzögerung. Standard: 20 ms"
 
 #: internal/ui/prefs/window.go
 #, go-format
@@ -3014,6 +3017,12 @@ msgstr ""
 "Ereignisse, die als blasse Zeilen zwischen den Nachrichten im Kanal-Chat "
 "erscheinen"
 
+#. TRANSLATORS: Description of the Connection group in Preferences; it
+#. starts with the name of the row it is about ("Quick connections").
+#: internal/ui/prefs/window.go
+msgid "Quick connections: saved servers on the start page."
+msgstr "Schnellverbindungen: gespeicherte Server auf der Startseite."
+
 #: internal/ui/prefs/window.go
 msgid "Auto-reconnect"
 msgstr "Automatisch neu verbinden"
@@ -3072,10 +3081,6 @@ msgid "Style"
 msgstr "Stil"
 
 #: internal/ui/prefs/window.go
-msgid "Light or dark; Follow System uses the desktop's setting"
-msgstr "Hell, dunkel oder wie der Desktop"
-
-#: internal/ui/prefs/window.go
 msgid "Follow System"
 msgstr "System folgen"
 
@@ -3091,19 +3096,20 @@ msgstr "Dunkel"
 msgid "Appearance"
 msgstr "Erscheinungsbild"
 
+#. TRANSLATORS: Description of the Appearance group in Preferences; it
+#. starts with the name of the row it is about ("User Overview Beside
+#. Channel Names") and names its choices Count, Avatars and With Sub-channels.
+#: internal/ui/prefs/window.go
+msgid ""
+"User overview: Count shows how many are in a channel, Avatars show who; with "
+"sub-channels, a closed channel also shows who is below it."
+msgstr "Benutzerübersicht: „Anzahl“ zeigt, wie viele in einem Kanal sind, „Avatare“ zeigt, wer; „Mit Unterkanälen“ zeigt bei einem geschlossenen Kanal auch, wer darunter ist."
+
 #. TRANSLATORS: Appearance setting: what the channel list shows beside a
 #. channel's name about the users in it.
 #: internal/ui/prefs/window.go
 msgid "User Overview Beside Channel Names"
 msgstr "Benutzerübersicht neben dem Kanalnamen"
-
-#: internal/ui/prefs/window.go
-msgid ""
-"Count shows how many are in a channel, Avatars show who; with sub-channels, "
-"a closed channel also shows who is below it"
-msgstr ""
-"Anzahl zeigt, wie viele in einem Kanal sind, Avatare zeigen, wer; mit "
-"Unterkanälen zeigt ein zugeklappter Kanal auch, wer darunter ist"
 
 #. TRANSLATORS: Choice of "User Overview Beside Channel Names": the number of users.
 #: internal/ui/prefs/window.go
@@ -3125,16 +3131,16 @@ msgid "Language"
 msgstr "Sprache"
 
 #: internal/ui/prefs/window.go
+msgid "Restart Murmel to use the new language."
+msgstr "Starte Murmel neu, um die neue Sprache zu verwenden."
+
+#: internal/ui/prefs/window.go
 msgid ""
 "Follow System uses the desktop's language, or English if Murmel has no "
 "translation for it"
 msgstr ""
 "„System folgen“ verwendet die Sprache des Desktops oder Englisch, wenn "
 "Murmel dafür keine Übersetzung hat"
-
-#: internal/ui/prefs/window.go
-msgid "Restart Murmel to use the new language."
-msgstr "Starte Murmel neu, um die neue Sprache zu verwenden."
 
 #. TRANSLATORS: no saved connections on the start page.
 #: internal/ui/prefs/window.go
@@ -3149,10 +3155,6 @@ msgstr "Alle"
 #: internal/ui/prefs/window.go
 msgid "Quick connections"
 msgstr "Schnellverbindungen"
-
-#: internal/ui/prefs/window.go
-msgid "Saved servers on the start page"
-msgstr "Gespeicherte Server auf der Startseite"
 
 #: internal/ui/presence/presence.go
 msgid "Banned from the server"
@@ -3446,6 +3448,31 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid ""
+#~ "Removes steady background noise such as fans, hum or traffic from your "
+#~ "voice"
+#~ msgstr ""
+#~ "Entfernt gleichmäßige Hintergrundgeräusche wie Lüfter, Brummen oder "
+#~ "Verkehr aus deiner Stimme"
+
+#~ msgid "Longer packets need less bandwidth but add delay. Default: 20 ms"
+#~ msgstr ""
+#~ "Längere Pakete brauchen weniger Bandbreite, erhöhen aber die Verzögerung. "
+#~ "Standard: 20 ms"
+
+#~ msgid "Light or dark; Follow System uses the desktop's setting"
+#~ msgstr "Hell, dunkel oder wie der Desktop"
+
+#~ msgid ""
+#~ "Count shows how many are in a channel, Avatars show who; with sub-"
+#~ "channels, a closed channel also shows who is below it"
+#~ msgstr ""
+#~ "Anzahl zeigt, wie viele in einem Kanal sind, Avatare zeigen, wer; mit "
+#~ "Unterkanälen zeigt ein zugeklappter Kanal auch, wer darunter ist"
+
+#~ msgid "Saved servers on the start page"
+#~ msgstr "Gespeicherte Server auf der Startseite"
 
 #~ msgid "Audio Input"
 #~ msgstr "Audioeingabe"

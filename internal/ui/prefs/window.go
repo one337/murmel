@@ -162,6 +162,7 @@ type certList struct {
 
 	identities []certs.IdentityMeta
 	combo      *adw.ComboRow
+	comboGroup *adw.PreferencesGroup // its description notes unreadable certificates
 	group      *adw.PreferencesGroup
 	rows       []gtk.Widgetter
 	syncing    bool
@@ -170,7 +171,7 @@ type certList struct {
 func (c *certList) defaultGroup() *adw.PreferencesGroup {
 	c.combo = adw.NewComboRow()
 	c.combo.SetTitle(i18n.Tr("Default identity"))
-	c.combo.SetSubtitle(i18n.Tr("Used for new connections"))
+	c.combo.SetUseSubtitle(true)
 	coreglib.BaseObject(c.combo).NotifyProperty("selected", c.on(func(c *certList) {
 		if c.syncing {
 			return
@@ -182,10 +183,11 @@ func (c *certList) defaultGroup() *adw.PreferencesGroup {
 		}
 		c.st.SetLastIdentity(c.identities[sel-1].ID)
 	}))
-	g := adw.NewPreferencesGroup()
-	g.SetTitle(i18n.Tr("Client Certificate"))
-	g.Add(c.combo)
-	return g
+	c.comboGroup = adw.NewPreferencesGroup()
+	c.comboGroup.SetTitle(i18n.Tr("Client Certificate"))
+	c.comboGroup.SetDescription(i18n.Tr("Used for new connections"))
+	c.comboGroup.Add(c.combo)
+	return c.comboGroup
 }
 
 func (c *certList) listGroup() *adw.PreferencesGroup {
@@ -255,11 +257,9 @@ func (c *certList) refresh() {
 	// Unreadable certificates: the default stays as it is.
 	c.combo.SetSensitive(err == nil)
 	if err != nil {
-		c.combo.SetSubtitle(i18n.Tr("Your certificates could not be read."))
-		c.combo.AddCSSClass("error")
+		c.comboGroup.SetDescription(i18n.Tr("Your certificates could not be read."))
 	} else {
-		c.combo.SetSubtitle(i18n.Tr("Used for new connections"))
-		c.combo.RemoveCSSClass("error")
+		c.comboGroup.SetDescription(i18n.Tr("Used for new connections"))
 	}
 
 	for _, r := range c.rows {
@@ -415,7 +415,10 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 
 	noise := adw.NewComboRow()
 	noise.SetTitle(i18n.Tr("Noise Suppression"))
-	noise.SetSubtitle(i18n.Tr("Removes steady background noise such as fans, hum or traffic from your voice"))
+	noise.SetUseSubtitle(true)
+	// TRANSLATORS: Description of the Capture Device group in Preferences,
+	// about its row "Noise Suppression".
+	devGroup.SetDescription(i18n.Tr("Noise suppression removes steady background noise such as fans, hum or traffic from your voice."))
 	noise.SetModel(gtk.NewStringList([]string{i18n.Tr("Off"), i18n.Tr("Low"), i18n.Tr("Moderate"), i18n.Tr("High"), i18n.Tr("Very High")}))
 	noise.SetSelected(uint(min(4, max(0, st.NoiseSuppression()))))
 	onNotify(noise, "selected", func(noise *adw.ComboRow) {
@@ -436,34 +439,36 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	modes := []string{"voice-activation", "push-to-talk", "continuous"}
 	modeRow := adw.NewComboRow()
 	modeRow.SetTitle(i18n.Tr("Transmit"))
+	modeRow.SetUseSubtitle(true)
 	modeRow.SetModel(gtk.NewStringList([]string{i18n.Tr("On Voice Activity"), i18n.Tr("Push-to-Talk"), i18n.Tr("Continuously")}))
 	for i, m := range modes {
 		if m == st.TransmissionMode() {
 			modeRow.SetSelected(uint(i))
 		}
 	}
-	modeRef := weakref.New(modeRow)
+	modeGroup := adw.NewPreferencesGroup()
+	modeGroup.SetTitle(i18n.Tr("Sending"))
+	modeGroup.Add(modeRow)
+	// The group describes the chosen way of sending.
+	modeRef := weakref.New(modeGroup)
 	modeHint := func() {
-		modeRow, ok := modeRef.Get()
+		modeGroup, ok := modeRef.Get()
 		if !ok {
 			return
 		}
 		switch st.TransmissionMode() {
 		case "push-to-talk":
-			modeRow.SetSubtitle(pushToTalkHint(sc))
+			modeGroup.SetDescription(pushToTalkHint(sc))
 		case "continuous":
-			modeRow.SetSubtitle(i18n.Tr("All the time, whatever the level"))
+			modeGroup.SetDescription(i18n.Tr("All the time, whatever the level"))
 		default:
-			modeRow.SetSubtitle(i18n.Tr("When your voice is louder than the activation threshold"))
+			modeGroup.SetDescription(i18n.Tr("When your voice is louder than the activation threshold"))
 		}
 	}
 	modeHint()
 	if sc != nil {
 		onClose(pw, sc.OnChange(modeHint))
 	}
-	modeGroup := adw.NewPreferencesGroup()
-	modeGroup.SetTitle(i18n.Tr("Sending"))
-	modeGroup.Add(modeRow)
 
 	vadGroup := adw.NewPreferencesGroup()
 	vadGroup.SetTitle(i18n.Tr("Voice Detection"))
@@ -496,7 +501,7 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	packetSizes := []int{1, 2, 4, 6} // 10 ms frames
 	packetRow := adw.NewComboRow()
 	packetRow.SetTitle(i18n.Tr("Audio per packet"))
-	packetRow.SetSubtitle(i18n.Tr("Longer packets need less bandwidth but add delay. Default: 20 ms"))
+	packetRow.SetUseSubtitle(true)
 	labels := make([]string, len(packetSizes))
 	for i, n := range packetSizes {
 		labels[i] = fmt.Sprintf(i18n.Tr("%d ms"), n*10)
@@ -535,6 +540,9 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	})
 	txGroup := adw.NewPreferencesGroup()
 	txGroup.SetTitle(i18n.Tr("Transmission"))
+	// TRANSLATORS: Description of the Transmission group in Preferences; it
+	// starts with the name of the row it is about ("Audio per packet").
+	txGroup.SetDescription(i18n.Tr("Audio per packet: longer packets need less bandwidth but add delay. Default: 20 ms"))
 	txGroup.Add(quality)
 	txGroup.Add(packetRow)
 
@@ -698,6 +706,9 @@ func generalPage(st settings.Settings, player *effects.Player, pw *adw.Preferenc
 
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Connection"))
+	// TRANSLATORS: Description of the Connection group in Preferences; it
+	// starts with the name of the row it is about ("Quick connections").
+	group.SetDescription(i18n.Tr("Quick connections: saved servers on the start page."))
 
 	reconnectRow := adw.NewSwitchRow()
 	reconnectRow.SetTitle(i18n.Tr("Auto-reconnect"))
@@ -813,7 +824,7 @@ func appearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	row := adw.NewComboRow()
 	// TRANSLATORS: Appearance setting: light, dark or the system's color scheme.
 	row.SetTitle(i18n.Tr("Style"))
-	row.SetSubtitle(i18n.Tr("Light or dark; Follow System uses the desktop's setting"))
+	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList([]string{i18n.Tr("Follow System"), i18n.Tr("Light"), i18n.Tr("Dark")}))
 	for i, v := range colorSchemes {
 		if v == st.ColorScheme() {
@@ -827,6 +838,10 @@ func appearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	})
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Appearance"))
+	// TRANSLATORS: Description of the Appearance group in Preferences; it
+	// starts with the name of the row it is about ("User Overview Beside
+	// Channel Names") and names its choices Count, Avatars and With Sub-channels.
+	group.SetDescription(i18n.Tr("User overview: Count shows how many are in a channel, Avatars show who; with sub-channels, a closed channel also shows who is below it."))
 	group.Add(row)
 	group.Add(channelUsersRow(st))
 	return group
@@ -838,7 +853,7 @@ func channelUsersRow(st settings.Settings) *adw.ComboRow {
 	// TRANSLATORS: Appearance setting: what the channel list shows beside a
 	// channel's name about the users in it.
 	row.SetTitle(i18n.Tr("User Overview Beside Channel Names"))
-	row.SetSubtitle(i18n.Tr("Count shows how many are in a channel, Avatars show who; with sub-channels, a closed channel also shows who is below it"))
+	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList([]string{
 		// TRANSLATORS: Choice of "User Overview Beside Channel Names": the number of users.
 		i18n.Tr("Count"),
@@ -870,7 +885,7 @@ func languageGroup(st settings.Settings, pw *adw.PreferencesDialog) *adw.Prefere
 	}
 	row := adw.NewComboRow()
 	row.SetTitle(i18n.Tr("Language"))
-	row.SetSubtitle(i18n.Tr("Follow System uses the desktop's language, or English if Murmel has no translation for it"))
+	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList(names))
 	for i, c := range codes {
 		if c == st.Language() {
@@ -889,6 +904,7 @@ func languageGroup(st settings.Settings, pw *adw.PreferencesDialog) *adw.Prefere
 		})
 	})
 	group := adw.NewPreferencesGroup()
+	group.SetDescription(i18n.Tr("Follow System uses the desktop's language, or English if Murmel has no translation for it"))
 	group.Add(row)
 	return group
 }
@@ -905,7 +921,7 @@ func quickConnectionsRow(st settings.Settings) *adw.ComboRow {
 	labels = append(labels, i18n.Tr("All"))
 	row := adw.NewComboRow()
 	row.SetTitle(i18n.Tr("Quick connections"))
-	row.SetSubtitle(i18n.Tr("Saved servers on the start page"))
+	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList(labels))
 	row.SetSelected(quickChoice(st.StartPageConnections()))
 	onNotify(row, "selected", func(row *adw.ComboRow) {
