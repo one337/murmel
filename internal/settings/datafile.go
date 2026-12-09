@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"sync"
 	"time"
 )
@@ -52,14 +51,14 @@ func (d localAudioData) current() localAudioData { d.Version = dataVersion; retu
 // (GSettings, or Memory without an installed schema); the saved servers
 // and the per-user volumes and mutes, which grow with use, are kept in
 // data files instead (servers.json and local-audio.json in the data
-// directory). Values found in the old GSettings keys are moved there once.
+// directory).
 //
 // Changes to the data files are written saveDelay after the last one;
 // Flush writes what is still pending and must run before the process
 // exits. Changes to the data file values are not reported through
 // ConnectChanged.
 type Store struct {
-	Settings
+	Base
 
 	servers *dataFile[serversData]
 	audio   *dataFile[localAudioData]
@@ -67,36 +66,15 @@ type Store struct {
 
 // NewStore returns a Store over base whose data files live in dir; with
 // dir "" they are kept in memory only.
-func NewStore(base Settings, dir string) *Store {
+func NewStore(base Base, dir string) *Store {
 	s := &Store{
-		Settings: base,
-		servers:  openDataFile[serversData](dir, serversFile),
-		audio:    openDataFile[localAudioData](dir, localAudioFile),
+		Base:    base,
+		servers: openDataFile[serversData](dir, serversFile),
+		audio:   openDataFile[localAudioData](dir, localAudioFile),
 	}
-
-	gsServers := base.Servers()
-	s.servers.load(func(d *serversData) {
-		d.Servers = gsServers
-	}, func(d serversData) bool {
-		return serversEqual(d.Servers, gsServers)
-	}, len(gsServers) > 0, func() {
-		base.Reset("server-list")
-	})
-
-	gsVolumes, gsMutes := base.UserVolumes(), base.UserLocalMutes()
-	s.audio.load(func(d *localAudioData) {
-		d.Volumes, d.Mutes = gsVolumes, gsMutes
-	}, func(d localAudioData) bool {
-		return maps.Equal(d.Volumes, gsVolumes) && maps.Equal(d.Mutes, gsMutes)
-	}, len(gsVolumes) > 0 || len(gsMutes) > 0, func() {
-		base.Reset("user-volumes")
-		base.Reset("user-local-mutes")
-	})
+	s.servers.load()
+	s.audio.load()
 	return s
-}
-
-func serversEqual(a, b []ServerEntry) bool {
-	return len(a) == len(b) && (len(a) == 0 || reflect.DeepEqual(a, b))
 }
 
 func (s *Store) Servers() []ServerEntry {
@@ -129,20 +107,6 @@ func (s *Store) SetUserLocalMutes(v map[string]bool) {
 	s.audio.change(func(d *localAudioData) { d.Mutes = maps.Clone(v) })
 }
 
-// Reset empties a data file value; other keys go to base.
-func (s *Store) Reset(key string) {
-	switch key {
-	case "server-list":
-		s.SetServers(nil)
-	case "user-volumes":
-		s.SetUserVolumes(nil)
-	case "user-local-mutes":
-		s.SetUserLocalMutes(nil)
-	default:
-		s.Settings.Reset(key)
-	}
-}
-
 // Flush writes pending changes now. Call it before the process exits.
 func (s *Store) Flush() {
 	s.servers.flush()
@@ -170,15 +134,11 @@ func openDataFile[T versioned[T]](dir, name string) *dataFile[T] {
 	return f
 }
 
-// load reads the file. Without one, the old GSettings values (fill) are
-// moved into a new file when there are any (hasOld): the file is written,
-// read back and compared (same), and only then the old values are
-// cleared (clearOld).
-func (f *dataFile[T]) load(fill func(*T), same func(T) bool, hasOld bool, clearOld func()) {
+// load reads the file; without one the data starts empty.
+func (f *dataFile[T]) load() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.path == "" {
-		fill(&f.data)
 		return
 	}
 
@@ -194,38 +154,10 @@ func (f *dataFile[T]) load(fill func(*T), same func(T) bool, hasOld bool, clearO
 			f.data, f.readOnly = parsed, true
 		default:
 			f.data = parsed
-			if hasOld {
-				slog.Info("settings: data file in use, old GSettings values left as they are", "file", f.path)
-			}
 		}
-		return
 	case !errors.Is(err, os.ErrNotExist):
 		f.moveAside(err)
-		return
 	}
-
-	fill(&f.data)
-	if !hasOld {
-		return
-	}
-	if err := f.write(f.data); err != nil {
-		slog.Warn("settings: moving values to the data file failed, they stay in GSettings", "file", f.path, "err", err)
-		return
-	}
-	back, err := os.ReadFile(f.path)
-	if err == nil {
-		var version int
-		var got T
-		if version, got, err = decode[T](back); err == nil && (version != dataVersion || !same(got)) {
-			err = errors.New("the file read back differs")
-		}
-	}
-	if err != nil {
-		slog.Warn("settings: moving values to the data file failed, they stay in GSettings", "file", f.path, "err", err)
-		_ = os.Remove(f.path)
-		return
-	}
-	clearOld()
 }
 
 // moveAside renames an unreadable file to <name>.corrupt-<time>, so it is

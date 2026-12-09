@@ -7,7 +7,7 @@ import (
 )
 
 // Local volume and mute of other users: only for oneself, remembered per
-// user and server (settings user-volumes and user-local-mutes) and applied
+// user and server (settings UserVolumes and UserLocalMutes) and applied
 // whenever that user is on the server. A user is recognised by the
 // certificate (across name changes), otherwise by name. All of this runs
 // on the main loop.

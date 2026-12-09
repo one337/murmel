@@ -16,9 +16,7 @@ const (
 	JitterTargetFramesMax = 8
 )
 
-// ServerEntry is one saved server (see Store; the fields keep the names
-// of the former server-list key, "name", "host", "port", "username",
-// "identity-id"). Label is the user's own name for it ("" for none); an
+// ServerEntry is one saved server (see Store). Label is the user's own name for it ("" for none); an
 // entry saved before labels existed has none.
 type ServerEntry struct {
 	Name       string `json:"name"`
@@ -29,22 +27,43 @@ type ServerEntry struct {
 	Label      string `json:"label,omitempty"`
 }
 
-// Settings is the typed accessor layer over the GSchema keys. See the
+// Settings is the application's settings: the GSchema keys (Base) and
+// the saved servers and per-user volumes and mutes, which Store keeps in
+// data files.
+//
+// All methods must be called from the GTK main thread (see package doc).
+type Settings interface {
+	Base
+
+	// Servers returns the saved servers in their order; the slice is a
+	// copy.
+	Servers() []ServerEntry
+	SetServers(v []ServerEntry)
+
+	// UserVolumes returns the local volume per user (user key, see
+	// UserAudioKey → 0..2, 1 = 100 %); the map is a copy.
+	UserVolumes() map[string]float64
+	SetUserVolumes(v map[string]float64)
+
+	// UserLocalMutes returns the users muted for oneself (user key →
+	// true); the map is a copy.
+	UserLocalMutes() map[string]bool
+	SetUserLocalMutes(v map[string]bool)
+}
+
+// Base is the typed accessor layer over the GSchema keys. See the
 // package doc comment for the key ↔ accessor ↔ preferences widget mapping table.
 //
 // All methods must be called from the GTK main thread (see package doc).
 // Setters that violate a schema range are refused by the GSettings backend
 // (the previous value is kept); UI layers are expected to constrain values
 // beforehand.
-type Settings interface {
+type Base interface {
 	FirstRun() bool
 	SetFirstRun(v bool)
 
 	LastIdentity() string
 	SetLastIdentity(v string)
-
-	Servers() []ServerEntry
-	SetServers(v []ServerEntry)
 
 	AudioInputDevice() string
 	SetAudioInputDevice(v string)
@@ -130,16 +149,6 @@ type Settings interface {
 	SoundEvents() map[string]string
 	SetSoundEvents(v map[string]string)
 
-	// UserVolumes returns the local volume per user (user key, see
-	// UserAudioKey → 0..2, 1 = 100 %); the map is a copy.
-	UserVolumes() map[string]float64
-	SetUserVolumes(v map[string]float64)
-
-	// UserLocalMutes returns the users muted for oneself (user key →
-	// true); the map is a copy.
-	UserLocalMutes() map[string]bool
-	SetUserLocalMutes(v map[string]bool)
-
 	AutoReconnect() bool
 	SetAutoReconnect(v bool)
 
@@ -184,7 +193,7 @@ type Settings interface {
 // and the per-user volumes and mutes live in data files under
 // $XDG_DATA_HOME/murmel either way (see Store).
 func New() *Store {
-	var base Settings = NewMemory()
+	var base Base = NewMemory()
 	if gs, err := NewGSettings(); err == nil {
 		base = gs
 	}

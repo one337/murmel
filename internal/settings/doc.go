@@ -9,7 +9,8 @@
 //
 // # Implementations
 //
-// Two implementations of the [Settings] interface exist:
+// [Settings] is implemented by [Store] and [Memory]; the schema keys
+// alone ([Base]) also by [GSettings]:
 //
 //   - [GSettings]: the real implementation backed by GSettings (dconf inside
 //     the Flatpak, the GSettings "memory" backend in tests). Created via
@@ -27,9 +28,7 @@
 // The saved servers and the per-user volumes and mutes grow with use, so
 // they are not kept in GSettings (dconf) but by [Store] in JSON files in
 // the data directory ($XDG_DATA_HOME/murmel): servers.json and
-// local-audio.json, each with a "version" field. Values still found in the
-// former GSettings keys (server-list, user-volumes, user-local-mutes) are
-// moved there once; the keys stay in the schema for that move only.
+// local-audio.json, each with a "version" field.
 //
 // # Threading
 //
@@ -50,7 +49,6 @@
 //	Schema key           Typed accessors                            Preferences widget
 //	first-run            FirstRun / SetFirstRun                     (none: first-run flow)
 //	last-identity        LastIdentity / SetLastIdentity             identity picker
-//	server-list          Servers / SetServers                       saved servers (data file)
 //	audio-input-device   AudioInputDevice / SetAudioInputDevice     input device combo
 //	audio-output-device  AudioOutputDevice / SetAudioOutputDevice   output device combo
 //	vad-threshold        VADThreshold / SetVADThreshold             sensitivity scale
@@ -72,8 +70,6 @@
 //	chat-log             ChatLogEvents / SetChatLogEvents           chat log switches
 //	sounds-enabled       SoundsEnabled / SetSoundsEnabled           sounds expander switch
 //	sound-events         SoundEvents / SetSoundEvents               per-event sound combos
-//	user-volumes         UserVolumes / SetUserVolumes               volume slider in the user menu (data file)
-//	user-local-mutes     UserLocalMutes / SetUserLocalMutes         "Mute for me" in the user menu (data file)
 //	auto-reconnect       AutoReconnect / SetAutoReconnect           reconnect switch
 //	start-page-connections StartPageConnections / Set…            "Quick connections" (General → Connection)
 //	window-width         WindowWidth / SetWindowWidth              (none: saved on close)
@@ -81,7 +77,4 @@
 //	window-maximized     WindowMaximized / SetWindowMaximized      (none: saved on close)
 //	self-mute-state      SelfMuteState / SetSelfMuteState          (none: the mute and deafen buttons)
 //	sidebar-width        SidebarWidth / SetSidebarWidth            (none: dragging the sidebar's edge)
-//
-// In GSettings, server-list entries were [ServerEntry] values serialized
-// as compact JSON strings inside the string array.
 package settings

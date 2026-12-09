@@ -12,7 +12,6 @@ func memoryDefaults() map[string]any {
 	return map[string]any{
 		"first-run":               true,
 		"last-identity":           "",
-		"server-list":             []ServerEntry{},
 		"audio-input-device":      "",
 		"audio-output-device":     "",
 		"vad-threshold":           0.35,
@@ -32,10 +31,8 @@ func memoryDefaults() map[string]any {
 		"sounds-enabled":          true,
 		"sound-events":            map[string]string{},
 		"chat-log":                map[string]bool{},
-		"user-volumes":            map[string]float64{},
 		"transmission-mode":       "voice-activation",
 		"global-shortcuts":        false,
-		"user-local-mutes":        map[string]bool{},
 		"auto-reconnect":          true,
 		"start-page-connections":  3,
 		"window-width":            900,
@@ -43,6 +40,16 @@ func memoryDefaults() map[string]any {
 		"window-maximized":        false,
 		"sidebar-width":           0,
 		"self-mute-state":         "unmuted",
+	}
+}
+
+// dataDefaults are the values Store keeps in data files; Memory keeps
+// them in memory like the others.
+func dataDefaults() map[string]any {
+	return map[string]any{
+		"servers":          []ServerEntry{},
+		"user-volumes":     map[string]float64{},
+		"user-local-mutes": map[string]bool{},
 	}
 }
 
@@ -61,9 +68,11 @@ type Memory struct {
 
 // NewMemory returns an empty Memory store seeded with the schema defaults.
 func NewMemory() *Memory {
+	defaults := memoryDefaults()
+	maps.Copy(defaults, dataDefaults())
 	return &Memory{
 		values:   map[string]any{},
-		defaults: memoryDefaults(),
+		defaults: defaults,
 		handlers: map[int]func(key string){},
 	}
 }
@@ -138,7 +147,7 @@ func (m *Memory) SelfMuteState() string         { return m.get("self-mute-state"
 func (m *Memory) SetSelfMuteState(v string)     { m.set("self-mute-state", v) }
 
 func (m *Memory) Servers() []ServerEntry {
-	v := m.get("server-list")
+	v := m.get("servers")
 	if v == nil {
 		return nil
 	}
@@ -149,7 +158,7 @@ func (m *Memory) SetServers(v []ServerEntry) {
 	if v == nil {
 		v = []ServerEntry{}
 	}
-	m.set("server-list", append([]ServerEntry{}, v...))
+	m.set("servers", append([]ServerEntry{}, v...))
 }
 
 func (m *Memory) Reset(key string) {

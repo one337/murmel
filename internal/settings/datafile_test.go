@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 )
 
 // countWrites counts the data file writes for the test; fail makes them
@@ -30,13 +32,11 @@ func countWrites(t *testing.T, fail bool) *atomic.Int32 {
 	return &n
 }
 
-// oldSettings is a base with values in the former GSettings keys.
-func oldSettings() *Memory {
-	m := NewMemory()
-	m.SetServers([]ServerEntry{sampleServer()})
-	m.SetUserVolumes(map[string]float64{"h:1|cert:aa": 0.5})
-	m.SetUserLocalMutes(map[string]bool{"h:1|name:bob": true})
-	return m
+// sampleValues sets one value of each kind the data files keep.
+func sampleValues(s Settings) {
+	s.SetServers([]ServerEntry{sampleServer()})
+	s.SetUserVolumes(map[string]float64{"h:1|cert:aa": 0.5})
+	s.SetUserLocalMutes(map[string]bool{"h:1|name:bob": true})
 }
 
 func readJSON(t *testing.T, path string) map[string]any {
@@ -65,20 +65,14 @@ func checkValues(t *testing.T, s Settings) {
 	}
 }
 
-func checkCleared(t *testing.T, base Settings) {
-	t.Helper()
-	if len(base.Servers()) != 0 || len(base.UserVolumes()) != 0 || len(base.UserLocalMutes()) != 0 {
-		t.Errorf("old values not cleared: %v %v %v", base.Servers(), base.UserVolumes(), base.UserLocalMutes())
-	}
-}
-
-func TestMigrationMovesOldValues(t *testing.T) {
+// The data files are written readable by the user only, with a version,
+// and read on the next start.
+func TestDataFilesAreKept(t *testing.T) {
 	dir := t.TempDir()
-	base := oldSettings()
-	s := NewStore(base, dir)
+	s := NewStore(NewMemory(), dir)
+	sampleValues(s)
+	s.Flush()
 
-	checkValues(t, s)
-	checkCleared(t, base)
 	for _, name := range []string{serversFile, localAudioFile} {
 		path := filepath.Join(dir, name)
 		fi, err := os.Stat(path)
@@ -92,88 +86,39 @@ func TestMigrationMovesOldValues(t *testing.T) {
 			t.Errorf("%s version = %v, want 1", name, v)
 		}
 	}
-
-	// Next start: the values come from the files, GSettings stays empty.
-	again := NewMemory()
-	checkValues(t, NewStore(again, dir))
-	checkCleared(t, again)
+	checkValues(t, NewStore(NewMemory(), dir))
 }
 
-// The move works against real GSettings too, which are cleared after it.
-func TestMigrationFromGSettings(t *testing.T) {
+// Murmel starts on GSettings whose schema has no keys for the data file
+// values: they are read from and saved to the data files only.
+func TestStartWithGSettings(t *testing.T) {
 	g := ensureGSettings(t)
-	g.SetServers([]ServerEntry{sampleServer()})
-	g.SetUserVolumes(map[string]float64{"h:1|cert:aa": 0.5})
-	g.SetUserLocalMutes(map[string]bool{"h:1|name:bob": true})
-	t.Cleanup(func() {
-		for _, k := range []string{"server-list", "user-volumes", "user-local-mutes"} {
-			g.Reset(k)
+	schema := gio.SettingsSchemaSourceGetDefault().Lookup(SchemaID, true)
+	for _, key := range []string{"server-list", "user-volumes", "user-local-mutes"} {
+		if schema.HasKey(key) {
+			t.Errorf("schema still has the key %s", key)
 		}
-	})
+	}
 
-	checkValues(t, NewStore(g, t.TempDir()))
-	checkCleared(t, g)
+	dir := t.TempDir()
+	s := NewStore(g, dir)
+	if len(s.Servers()) != 0 || len(s.UserVolumes()) != 0 || len(s.UserLocalMutes()) != 0 {
+		t.Fatalf("first start not empty: %v %v %v", s.Servers(), s.UserVolumes(), s.UserLocalMutes())
+	}
+	sampleValues(s)
+	s.Flush()
+	checkValues(t, NewStore(g, dir))
 }
 
-func TestNoOldValuesWritesNothing(t *testing.T) {
+func TestNoChangesWritesNothing(t *testing.T) {
 	writes := countWrites(t, false)
 	dir := t.TempDir()
 	NewStore(NewMemory(), dir)
 	if n := writes.Load(); n != 0 {
-		t.Fatalf("%d writes without anything to move", n)
+		t.Fatalf("%d writes without a change", n)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Fatalf("files written: %v", entries)
-	}
-}
-
-func TestMigrationWriteFailsKeepsGSettings(t *testing.T) {
-	countWrites(t, true)
-	dir := t.TempDir()
-	base := oldSettings()
-	s := NewStore(base, dir)
-
-	checkValues(t, s)    // usable in this session
-	checkValues(t, base) // and still in GSettings for the next try
-	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-		t.Fatalf("files left: %v", entries)
-	}
-}
-
-func TestMigrationReadBackMismatchKeepsGSettings(t *testing.T) {
-	orig := writeData
-	writeData = func(path string, data []byte) error {
-		// A file that reads back as something else.
-		return orig(path, []byte(`{"version": 1, "servers": [], "volumes": {"x": 1.5}}`))
-	}
-	t.Cleanup(func() { writeData = orig })
-	dir := t.TempDir()
-	base := oldSettings()
-	NewStore(base, dir)
-
-	checkValues(t, base)
-	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-		t.Fatalf("files left after a failed check: %v", entries)
-	}
-}
-
-// With a file present, it is used and the old keys are left alone.
-func TestExistingFileWinsOverGSettings(t *testing.T) {
-	dir := t.TempDir()
-	NewStore(oldSettings(), dir) // writes the files
-
-	base := NewMemory()
-	other := []ServerEntry{{Name: "Other", Host: "other.example.org", Port: 1}}
-	base.SetServers(other)
-	base.SetUserVolumes(map[string]float64{"z": 2})
-	s := NewStore(base, dir)
-
-	checkValues(t, s)
-	if got := base.Servers(); !reflect.DeepEqual(got, other) {
-		t.Errorf("old server-list changed: %+v", got)
-	}
-	if got := base.UserVolumes(); !maps.Equal(got, map[string]float64{"z": 2}) {
-		t.Errorf("old user-volumes changed: %v", got)
 	}
 }
 
@@ -184,7 +129,7 @@ func TestCorruptFileIsMovedAside(t *testing.T) {
 	if err := os.WriteFile(path, broken, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := NewStore(oldSettings(), dir)
+	s := NewStore(NewMemory(), dir)
 	s.servers.delay = time.Millisecond
 
 	if got := s.Servers(); len(got) != 0 {
@@ -337,22 +282,12 @@ func TestFlushWritesPendingChange(t *testing.T) {
 	}
 }
 
-func TestResetEmptiesDataFileValues(t *testing.T) {
-	dir := t.TempDir()
-	s := NewStore(oldSettings(), dir)
-	s.Reset("server-list")
-	s.Reset("user-volumes")
-	s.Reset("user-local-mutes")
-	s.Flush()
-	checkCleared(t, NewStore(NewMemory(), dir))
-}
-
 // Without a data directory the values live in memory only.
 func TestStoreWithoutDataDir(t *testing.T) {
 	writes := countWrites(t, false)
-	s := NewStore(oldSettings(), "")
+	s := NewStore(NewMemory(), "")
+	sampleValues(s)
 	checkValues(t, s)
-	s.SetServers(nil)
 	s.Flush()
 	if n := writes.Load(); n != 0 {
 		t.Fatalf("%d writes without a data directory", n)
@@ -361,7 +296,9 @@ func TestStoreWithoutDataDir(t *testing.T) {
 
 func TestDataFileFormat(t *testing.T) {
 	dir := t.TempDir()
-	NewStore(oldSettings(), dir)
+	s := NewStore(NewMemory(), dir)
+	sampleValues(s)
+	s.Flush()
 	data, err := os.ReadFile(filepath.Join(dir, serversFile))
 	if err != nil {
 		t.Fatal(err)

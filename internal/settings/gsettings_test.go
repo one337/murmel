@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -121,50 +120,6 @@ func TestGSettingsChangedSignal(t *testing.T) {
 	g.Reset("vad-threshold")
 }
 
-// TestGSettingsServerListSerialization pins the documented wire format:
-// compact JSON per array element, malformed entries skipped on load.
-func TestGSettingsServerListSerialization(t *testing.T) {
-	g := ensureGSettings(t)
-
-	want := []ServerEntry{sampleServer()}
-	g.SetServers(want)
-	if got := g.Servers(); len(got) != 1 || got[0] != want[0] {
-		t.Fatalf("server-list roundtrip = %+v, want %+v", got, want)
-	}
-
-	raw := g.gs.Strv("server-list")
-	if len(raw) != 1 {
-		t.Fatalf("server-list raw = %q, want 1 element", raw)
-	}
-	if s, err := unmarshalEntry(raw[0]); err != nil || s != want[0] {
-		t.Fatalf("raw element %q does not round-trip: %+v, %v", raw[0], s, err)
-	}
-
-	g.gs.SetStrv("server-list", []string{"{not json", raw[0]})
-	if got := g.Servers(); len(got) != 1 || got[0] != want[0] {
-		t.Fatalf("malformed entry not skipped: %+v", got)
-	}
-	g.Reset("server-list")
-}
-
-func TestEntryMarshalFormat(t *testing.T) {
-	s, err := marshalEntry(sampleServer())
-	if err != nil {
-		t.Fatalf("marshalEntry: %v", err)
-	}
-	for _, want := range []string{
-		`"name":"Community"`,
-		`"host":"mumble.example.org"`,
-		`"port":64738`,
-		`"username":"alice"`,
-		`"identity-id":"sha256:abcd1234"`,
-	} {
-		if !strings.Contains(s, want) {
-			t.Errorf("marshaled entry %q missing %s", s, want)
-		}
-	}
-}
-
 // TestNewFactory documents New()'s runtime selection: GSettings when the
 // schema is resolvable in this environment, Memory otherwise, with the
 // data files in $XDG_DATA_HOME/murmel.
@@ -176,11 +131,11 @@ func TestNewFactory(t *testing.T) {
 
 	s := New()
 	if SchemaAvailable() {
-		if _, ok := s.Settings.(*GSettings); !ok {
-			t.Fatalf("schema available but New() uses %T, want *GSettings", s.Settings)
+		if _, ok := s.Base.(*GSettings); !ok {
+			t.Fatalf("schema available but New() uses %T, want *GSettings", s.Base)
 		}
-	} else if _, ok := s.Settings.(*Memory); !ok {
-		t.Fatalf("schema unavailable but New() uses %T, want *Memory", s.Settings)
+	} else if _, ok := s.Base.(*Memory); !ok {
+		t.Fatalf("schema unavailable but New() uses %T, want *Memory", s.Base)
 	}
 	if want := filepath.Join(data, "murmel", serversFile); s.servers.path != want {
 		t.Fatalf("servers file = %q, want %q", s.servers.path, want)
