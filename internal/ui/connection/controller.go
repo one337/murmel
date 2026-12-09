@@ -2068,6 +2068,7 @@ func (c *Controller) showErrorDialog(class errorClass, err error) {
 	alert := adw.NewAlertDialog(heading, body)
 	alert.AddResponse("ok", i18n.Tr("OK"))
 	alert.SetDefaultResponse("ok")
+	alert.SetCloseResponse("ok")
 	alert.Present(c.win)
 }
 

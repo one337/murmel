@@ -175,6 +175,8 @@ func offerBackup(parent gtk.Widgetter, m *certs.Manager, meta certs.IdentityMeta
 				slog.Info("identity backup failed", "err", err)
 				failed := adw.NewAlertDialog(i18n.Tr("Backup Failed"), err.Error())
 				failed.AddResponse("ok", i18n.Tr("OK"))
+				failed.SetDefaultResponse("ok")
+				failed.SetCloseResponse("ok")
 				failed.Present(parent)
 				return
 			}
