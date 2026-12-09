@@ -647,6 +647,12 @@ func (w *Window) registerActions() {
 	pane := gio.NewSimpleAction("switch-pane", nil)
 	pane.ConnectActivate(func(*glib.Variant) { w.switchPane() })
 	w.AddAction(pane)
+
+	// F8: to the sidebar's edge and back. Behind an open dialog the
+	// handle takes no focus.
+	edge := gio.NewSimpleAction("sidebar-edge", nil)
+	edge.ConnectActivate(func(*glib.Variant) { w.handle.toggleFocus(&w.ApplicationWindow.Window) })
+	w.AddAction(edge)
 }
 
 // switchPane moves the keyboard focus between the channel list and the

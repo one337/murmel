@@ -22,6 +22,7 @@ func (a *App) showShortcuts() {
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Preferences"), "<Control>comma"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Fullscreen"), "F11"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Move between the channel list and the message field"), "F6"))
+	general.Add(adw.NewShortcutsItem(i18n.Tr("Move to the sidebar's edge and back, to change its width"), "F8"))
 	general.Add(adw.NewShortcutsItem(i18n.Tr("Quit"), "<Control>q"))
 	d.Add(general)
 

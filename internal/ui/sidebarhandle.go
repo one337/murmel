@@ -80,6 +80,10 @@ type sidebarHandle struct {
 	set int
 	// shown is what assistive technologies were last told.
 	shown [3]int
+	// back is where F8 takes the focus back to from the handle, if
+	// anything had the focus (hasBack).
+	back    weakref.Ref[*gtk.Widget]
+	hasBack bool
 }
 
 func newSidebarHandle(split *adw.NavigationSplitView, sidebar, content *adw.NavigationPage, st settings.Settings) *sidebarHandle {
@@ -286,6 +290,30 @@ func paneMin(page *adw.NavigationPage) int {
 func (h *sidebarHandle) clamp(w int) int {
 	lo, hi := h.limits()
 	return min(max(w, lo), hi)
+}
+
+// toggleFocus moves the keyboard focus to the handle (F8, as for the
+// handle of a GtkPaned) and from the handle back to where it was. Nothing
+// happens while the handle is hidden (narrow window).
+func (h *sidebarHandle) toggleFocus(win *gtk.Window) {
+	if !h.box.Mapped() {
+		return
+	}
+	if h.box.HasFocus() {
+		if !h.hasBack {
+			return
+		}
+		if w, ok := h.back.Get(); ok && w.Mapped() {
+			w.GrabFocus()
+		}
+		return
+	}
+	f := win.Focus()
+	h.hasBack = f != nil
+	if h.hasBack {
+		h.back = weakref.New(gtk.BaseWidget(f))
+	}
+	h.box.GrabFocus()
 }
 
 // key moves the edge with the arrow keys, to the narrowest with Home and

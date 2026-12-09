@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -493,4 +495,71 @@ func TestGTKSidebarHandleDragFollowsThePointer(t *testing.T) {
 	if got := st.SidebarWidth(); got != auto+60 {
 		t.Errorf("kept width %d, want %d", got, auto+60)
 	}
+}
+
+// F8 takes the keyboard focus to the handle and from there back to where
+// it was, as for the handle of a GtkPaned; not in the narrow layout and
+// not while a dialog is open.
+func TestGTKSidebarHandleF8(t *testing.T) {
+	needGTK(t)
+	app, b := testAppWith(t, settings.NewMemory())
+	w := app.window
+	var field *gtk.Button
+	onMain(func() {
+		if accels := app.AccelsForAction("win.sidebar-edge"); !slices.Contains(accels, "F8") {
+			t.Errorf("sidebar-edge keys %v, want F8", accels)
+		}
+		field = gtk.NewButtonWithLabel("message field")
+		field.SetSizeRequest(testChat, -1)
+		w.Chat().Set(field)
+		w.stack.SetHhomogeneous(false)
+		w.Present()
+	})
+	b.Emit(bus.Connected{})
+	waitMain(t, "the connected window laid out", func() bool { return w.connected && field.Mapped() && w.handle.box.Mapped() })
+	f8 := func() { onMain(func() { gtk.BaseWidget(w).ActivateAction("win.sidebar-edge", nil) }) }
+	focusOn := func(what string, want gtk.Widgetter) {
+		t.Helper()
+		onMain(func() {
+			if f := w.Focus(); f == nil || !sameWidget(f, want) {
+				t.Errorf("%s: focus not where it should be", what)
+			}
+		})
+	}
+	// Nothing has the focus yet: F8 goes to the handle and stays there.
+	onMain(func() { w.SetFocus(nil) })
+	f8()
+	focusOn("F8 with nothing focused", w.handle.box)
+	f8()
+	focusOn("F8 again with nothing to go back to", w.handle.box)
+
+	onMain(func() { field.GrabFocus() })
+	f8()
+	focusOn("F8 from the chat", w.handle.box)
+	f8()
+	focusOn("F8 on the handle", field)
+
+	var dialog *adw.Dialog
+	onMain(func() {
+		dialog = adw.NewDialog()
+		dialog.SetChild(gtk.NewButtonWithLabel("dialog"))
+		dialog.Present(w)
+	})
+	waitMain(t, "the dialog shown with the focus", func() bool { return w.VisibleDialog() != nil && w.Focus() != nil })
+	var before gtk.Widgetter
+	onMain(func() { before = w.Focus() })
+	f8()
+	onMain(func() {
+		if f := w.Focus(); before == nil || f == nil || !sameWidget(f, before) || sameWidget(f, w.handle.box) {
+			t.Error("F8 with a dialog open moved the focus")
+		}
+	})
+	onMain(func() { dialog.ForceClose() })
+	waitMain(t, "the dialog closed", func() bool { return w.VisibleDialog() == nil })
+
+	onMain(func() { w.setCollapsed(true) })
+	waitMain(t, "the handle hidden", func() bool { return !w.handle.box.Mapped() })
+	onMain(func() { field.GrabFocus() })
+	f8()
+	focusOn("F8 in the narrow layout", field)
 }
