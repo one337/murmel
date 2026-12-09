@@ -375,21 +375,21 @@ func TestGTKPasswordFileSwitch(t *testing.T) {
 		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
 	})
 	onMain(func() {
-		if !rows.file.Visible() || rows.file.Active() || rows.move.Visible() {
+		if !rows.file.Visible() || rows.fileSwitch.State() || rows.move.Visible() {
 			t.Errorf("without a file: switch visible %v active %v, move visible %v",
-				rows.file.Visible(), rows.file.Active(), rows.move.Visible())
+				rows.file.Visible(), rows.fileSwitch.State(), rows.move.Visible())
 		}
-		rows.file.SetActive(true)
+		rows.fileSwitch.SetActive(!rows.fileSwitch.Active())
 	})
 	inFile, _ := passwordStorageText(secrets.InFile, false)
 	until(t, "file not turned on", func() bool { return f.Exists() && rows.status.Title() == inFile })
 	onMain(func() {
-		if rows.status.Subtitle() != shownFile(m.File()).Path || !rows.file.Active() {
-			t.Errorf("status subtitle %q, switch %v", rows.status.Subtitle(), rows.file.Active())
+		if rows.status.Subtitle() != shownFile(m.File()).Path || !rows.fileSwitch.State() {
+			t.Errorf("status subtitle %q, switch %v", rows.status.Subtitle(), rows.fileSwitch.State())
 		}
-		rows.file.SetActive(false)
+		rows.fileSwitch.SetActive(!rows.fileSwitch.Active())
 	})
-	until(t, "file not turned off", func() bool { return !f.Exists() && !rows.file.Active() })
+	until(t, "file not turned off", func() bool { return !f.Exists() && !rows.fileSwitch.State() })
 	if got := asked(); len(got) != 2 {
 		t.Errorf("asked %v", got)
 	}
@@ -406,9 +406,9 @@ func TestGTKPasswordFileSwitchCancelled(t *testing.T) {
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
 		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
-		rows.file.SetActive(true)
+		rows.fileSwitch.SetActive(!rows.fileSwitch.Active())
 	})
-	until(t, "switch stays on", func() bool { return !rows.file.Active() })
+	until(t, "switch stays on", func() bool { return !rows.fileSwitch.State() })
 	if f.Exists() {
 		t.Error("file created after cancelling")
 	}
@@ -433,9 +433,9 @@ func TestGTKPasswordMoveRow(t *testing.T) {
 	onMain(func() {
 		dialog = adw.NewPreferencesDialog()
 		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
-		if !rows.file.Visible() || rows.file.Active() || !rows.move.Visible() || !rows.moveButton.Sensitive() {
+		if !rows.file.Visible() || rows.fileSwitch.State() || !rows.move.Visible() || !rows.moveButton.Sensitive() {
 			t.Errorf("switch visible %v active %v, move visible %v sensitive %v",
-				rows.file.Visible(), rows.file.Active(), rows.move.Visible(), rows.moveButton.Sensitive())
+				rows.file.Visible(), rows.fileSwitch.State(), rows.move.Visible(), rows.moveButton.Sensitive())
 		}
 		coreglib.BaseObject(rows.moveButton).Emit("clicked")
 	})
@@ -583,6 +583,117 @@ func TestGTKPasswordOpenFolderFails(t *testing.T) {
 		return labelsShowing(dialog)["Could not open the folder"]
 	})
 	onMain(func() {
+		dialog.ForceClose()
+		win.Destroy()
+	})
+}
+
+// holdConfirm replaces confirm: it keeps the question open until the
+// returned function answers it.
+func holdConfirm(t *testing.T) func(ok bool) {
+	var mu sync.Mutex
+	var pending func(bool)
+	real := confirm
+	t.Cleanup(func() { confirm = real })
+	confirm = func(_ gtk.Widgetter, _, _, _ string, _ adw.ResponseAppearance, answer func(bool)) {
+		mu.Lock()
+		pending = answer
+		mu.Unlock()
+	}
+	return func(ok bool) {
+		mu.Lock()
+		a := pending
+		pending = nil
+		mu.Unlock()
+		if a == nil {
+			t.Fatal("nothing was asked")
+		}
+		onMain(func() { a(ok) })
+	}
+}
+
+// While the question is open, the switch's state (and the setting) stay as
+// they were; cancelled, nothing changed; confirmed, the state follows once
+// the file is in use.
+func TestGTKPasswordFileSwitchWaitsForTheAnswer(t *testing.T) {
+	needGTK(t)
+	m, f, b := passwordsWithFile(t, secrets.NoKeyring)
+	answer := holdConfirm(t)
+	st := settings.NewMemory()
+	before := st.PasswordStorage()
+	var rows *passwordRows
+	var dialog *adw.PreferencesDialog
+	onMain(func() {
+		dialog = adw.NewPreferencesDialog()
+		_, rows = passwordsGroup(m, st, b, dialog)
+		rows.fileSwitch.SetActive(!rows.fileSwitch.Active())
+		if rows.fileSwitch.State() {
+			t.Error("the switch is on while the question is open")
+		}
+	})
+	answer(false)
+	onMain(func() {
+		if rows.fileSwitch.State() || rows.fileSwitch.Active() {
+			t.Errorf("after cancelling: state %v, active %v", rows.fileSwitch.State(), rows.fileSwitch.Active())
+		}
+	})
+	if f.Exists() || st.PasswordStorage() != before {
+		t.Errorf("after cancelling: file %v, setting %q", f.Exists(), st.PasswordStorage())
+	}
+
+	onMain(func() { rows.fileSwitch.SetActive(!rows.fileSwitch.Active()) })
+	onMain(func() {
+		if rows.fileSwitch.State() {
+			t.Error("the switch is on while the second question is open")
+		}
+	})
+	answer(true)
+	until(t, "the switch not on after the file is in use", func() bool {
+		return f.Exists() && rows.fileSwitch.State() && rows.fileSwitch.Active()
+	})
+	if st.PasswordStorage() != "file" {
+		t.Errorf("setting %q, want file", st.PasswordStorage())
+	}
+	onMain(func() { dialog.ForceClose() })
+}
+
+// The switch has the keyboard focus while the question is open (a click
+// does not focus it), so it gets the focus back afterwards and the page
+// stays where it was.
+func TestGTKPasswordFileSwitchKeepsTheFocus(t *testing.T) {
+	needGTK(t)
+	m, _, b := passwordsWithFile(t, secrets.NoKeyring)
+	var focused bool
+	real := confirm
+	t.Cleanup(func() { confirm = real })
+	var rows *passwordRows
+	confirm = func(_ gtk.Widgetter, _, _, _ string, _ adw.ResponseAppearance, answer func(bool)) {
+		focused = rows.fileSwitch.IsFocus()
+		answer(false)
+	}
+	var dialog *adw.PreferencesDialog
+	var win *gtk.Window
+	onMain(func() {
+		win = gtk.NewWindow()
+		win.SetDefaultSize(600, 500)
+		win.Present()
+		dialog = adw.NewPreferencesDialog()
+		group, r := passwordsGroup(m, settings.NewMemory(), b, dialog)
+		rows = r
+		page := adw.NewPreferencesPage()
+		page.Add(group)
+		dialog.Add(page)
+		dialog.Present(win)
+	})
+	until(t, "the switch shown", func() bool { return rows.fileSwitch.Mapped() })
+	onMain(func() {
+		if rows.fileSwitch.IsFocus() {
+			t.Fatal("the switch has the focus before the click")
+		}
+		rows.fileSwitch.SetActive(true)
+		if !focused {
+			t.Error("the switch had no focus while the question was open")
+		}
 		dialog.ForceClose()
 		win.Destroy()
 	})

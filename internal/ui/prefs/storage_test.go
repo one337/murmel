@@ -63,14 +63,20 @@ func newStorageCase(t *testing.T, keyring bool, storage string, withFile bool) *
 }
 
 // flip turns the switch on or off, as a click does.
-func (c *storageCase) flip(on bool) { onMain(func() { c.rows.file.SetActive(on) }) }
+func (c *storageCase) flip(on bool) {
+	onMain(func() {
+		if c.rows.fileSwitch.Active() != on {
+			c.rows.fileSwitch.SetActive(on)
+		}
+	})
+}
 
 // settle waits until state, setting, switch and move row agree.
 func (c *storageCase) settle(t *testing.T, what string, state secrets.State, storage string) {
 	t.Helper()
 	until(t, what+": state "+state.String()+", setting "+storage, func() bool {
 		return c.m.State() == state && c.st.PasswordStorage() == storage &&
-			c.rows.file.Active() == (state == secrets.InFile) && c.rows.file.Visible() && !c.rows.move.Visible()
+			c.rows.fileSwitch.State() == (state == secrets.InFile) && c.rows.file.Visible() && !c.rows.move.Visible()
 	})
 }
 

@@ -25,8 +25,10 @@ import (
 type passwordRows struct {
 	// status says where passwords are saved.
 	status *adw.ActionRow
-	// file turns the unencrypted file on and off (only without a keyring).
-	file *adw.SwitchRow
+	// file turns the unencrypted file on and off with fileSwitch, which
+	// shows the change only once it is confirmed and done.
+	file       *adw.ActionRow
+	fileSwitch *gtk.Switch
 	// damaged names unreadable password files that were set aside.
 	damaged *adw.ActionRow
 	// move offers to move passwords left in the file into the keyring.
@@ -41,7 +43,8 @@ type passwordRows struct {
 // them (a strong reference there would keep them alive).
 type weakPasswordRows struct {
 	status, damaged, move weakref.Ref[*adw.ActionRow]
-	file                  weakref.Ref[*adw.SwitchRow]
+	file                  weakref.Ref[*adw.ActionRow]
+	fileSwitch            weakref.Ref[*gtk.Switch]
 	moveButton            weakref.Ref[*gtk.Button]
 	statusFolder          weakref.Ref[*gtk.Button]
 	// syncing is set while the rows follow the state, so the switch's
@@ -52,7 +55,7 @@ type weakPasswordRows struct {
 func (r *passwordRows) weak() weakPasswordRows {
 	return weakPasswordRows{
 		status: weakref.New(r.status), damaged: weakref.New(r.damaged), move: weakref.New(r.move),
-		file: weakref.New(r.file), moveButton: weakref.New(r.moveButton), statusFolder: weakref.New(r.statusFolder),
+		file: weakref.New(r.file), fileSwitch: weakref.New(r.fileSwitch), moveButton: weakref.New(r.moveButton), statusFolder: weakref.New(r.statusFolder),
 		syncing: new(bool),
 	}
 }
@@ -65,7 +68,8 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	group.SetTitle(i18n.Tr("Passwords"))
 	r := &passwordRows{
 		status:       adw.NewActionRow(),
-		file:         adw.NewSwitchRow(),
+		file:         adw.NewActionRow(),
+		fileSwitch:   gtk.NewSwitch(),
 		damaged:      adw.NewActionRow(),
 		move:         adw.NewActionRow(),
 		moveButton:   gtk.NewButtonWithLabel(i18n.Tr("Move to Keyring")),
@@ -77,6 +81,9 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	}
 	r.file.SetUseMarkup(false)
 	r.file.SetTitle(i18n.Tr("Save Passwords in an Unencrypted File"))
+	r.fileSwitch.SetVAlign(gtk.AlignCenter)
+	r.file.AddSuffix(r.fileSwitch)
+	r.file.SetActivatableWidget(r.fileSwitch)
 	r.damaged.SetTitle(i18n.Tr("A damaged password file was set aside"))
 	r.damaged.AddCSSClass("warning")
 	r.moveButton.SetVAlign(gtk.AlignCenter)
@@ -132,12 +139,18 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	r.statusFolder.ConnectClicked(showFolder)
 	r.moveFolder.ConnectClicked(showFolder)
 
-	onNotify(r.file, "active", func(sw *adw.SwitchRow) {
+	// The switch moves at once, its state (on or off) follows only once the
+	// change is confirmed and done; declined or failed, it moves back.
+	r.fileSwitch.ConnectStateSet(func(on bool) bool {
 		if *w.syncing {
-			return
+			return false
 		}
+		// A click does not focus the switch; with the focus on it, it
+		// gets the focus back after the question.
+		w.fileSwitch.Do(func(sw *gtk.Switch) { sw.GrabFocus() })
 		info := passwords.File()
-		// The setting follows once the passwords are where it says.
+		// The setting follows once the passwords are where it says (the
+		// switch's state with the change of storage).
 		setStorage := func(v string) func() { return func() { st.SetPasswordStorage(v) } }
 		// askThen runs op after the confirmation, or shows the state
 		// again when it is declined.
@@ -153,14 +166,14 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 			})
 		}
 		switch {
-		case sw.Active() && info.Keyring:
+		case on && info.Keyring:
 			askThen(confirmCopyToFile, func() {
 				keys := savedKeys(st.Servers())
 				run(func() error { return passwords.ChooseFile(keys) },
 					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					i18n.Tr("Passwords not copied to the file"), setStorage("file"))
 			})
-		case sw.Active():
+		case on:
 			askThen(confirmPasswordFile, func() {
 				// TRANSLATORS: One-line notification; keep it under about 40 characters.
 				run(passwords.UseFile, i18n.Tr("Password file not created"), setStorage("file"))
@@ -176,6 +189,7 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 				run(passwords.StopUsingFile, i18n.Tr("Password file not deleted"), setStorage("auto"))
 			})
 		}
+		return true
 	})
 	r.moveButton.ConnectClicked(func() {
 		ask(func(parent gtk.Widgetter) {
@@ -204,11 +218,12 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	status, ok1 := w.status.Get()
 	file, ok2 := w.file.Get()
+	sw, ok7 := w.fileSwitch.Get()
 	damaged, ok3 := w.damaged.Get()
 	move, ok4 := w.move.Get()
 	button, ok5 := w.moveButton.Get()
 	folder, ok6 := w.statusFolder.Get()
-	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 {
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 || !ok7 {
 		return
 	}
 	state, info := passwords.State(), shownFile(passwords.File())
@@ -222,7 +237,8 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 
 	*w.syncing = true
 	file.SetVisible(info.Offered)
-	file.SetActive(state == secrets.InFile)
+	sw.SetActive(state == secrets.InFile)
+	sw.SetState(state == secrets.InFile)
 	if info.Keyring {
 		file.SetSubtitle(i18n.Tr("Also for sessions without a keyring, such as Steam Game Mode. Anyone who can read your files can read them"))
 	} else {
