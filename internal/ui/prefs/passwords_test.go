@@ -477,3 +477,113 @@ func TestGTKPasswordDamagedRow(t *testing.T) {
 		dialog.ForceClose()
 	})
 }
+
+// folderCalls replaces openFolder: it records the paths and answers with
+// err.
+func folderCalls(t *testing.T, err error) func() []string {
+	var mu sync.Mutex
+	var paths []string
+	real := openFolder
+	t.Cleanup(func() { openFolder = real })
+	openFolder = func(_ *gtk.Window, path string, done func(error)) {
+		mu.Lock()
+		paths = append(paths, path)
+		mu.Unlock()
+		done(err)
+	}
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), paths...)
+	}
+}
+
+// checkFolderButton fails unless b is a shown "Open Folder" button that
+// names itself to screen readers.
+func checkFolderButton(t *testing.T, what string, b *gtk.Button) {
+	t.Helper()
+	if !b.IsVisible() || b.TooltipText() != "Open Folder" || b.IconName() != "folder-open-symbolic" ||
+		!gtk.TestAccessibleHasProperty(b, gtk.AccessiblePropertyLabel) {
+		t.Errorf("%s: visible %v, tooltip %q, icon %q, named %v", what, b.IsVisible(), b.TooltipText(), b.IconName(),
+			gtk.TestAccessibleHasProperty(b, gtk.AccessiblePropertyLabel))
+	}
+}
+
+// The status row of the unencrypted file and the row of passwords left in
+// it open the folder of the file itself (not of the shortened path shown).
+func TestGTKPasswordOpenFolder(t *testing.T) {
+	needGTK(t)
+	m, f, b := passwordsWithFile(t, secrets.NoKeyring)
+	if err := m.UseFile(); err != nil {
+		t.Fatal(err)
+	}
+	opened := folderCalls(t, nil)
+	var rows *passwordRows
+	var dialog *adw.PreferencesDialog
+	onMain(func() {
+		dialog = adw.NewPreferencesDialog()
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+		checkFolderButton(t, "status row", rows.statusFolder)
+		coreglib.BaseObject(rows.statusFolder).Emit("clicked")
+	})
+	if got := opened(); len(got) != 1 || got[0] != f.Path() {
+		t.Errorf("opened %q, want %q", got, f.Path())
+	}
+	onMain(func() { dialog.ForceClose() })
+
+	m, f, b = passwordsWithFile(t, secrets.InKeyring)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	opened = folderCalls(t, nil)
+	onMain(func() {
+		dialog = adw.NewPreferencesDialog()
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+		if rows.statusFolder.IsVisible() {
+			t.Error("the keyring's status row offers a folder")
+		}
+		checkFolderButton(t, "move row", rows.moveFolder)
+		coreglib.BaseObject(rows.moveFolder).Emit("clicked")
+	})
+	if got := opened(); len(got) != 1 || got[0] != f.Path() {
+		t.Errorf("opened %q, want %q", got, f.Path())
+	}
+	onMain(func() { dialog.ForceClose() })
+}
+
+// When the folder cannot be opened, a notification says so.
+func TestGTKPasswordOpenFolderFails(t *testing.T) {
+	needGTK(t)
+	m, _, b := passwordsWithFile(t, secrets.NoKeyring)
+	if err := m.UseFile(); err != nil {
+		t.Fatal(err)
+	}
+	folderCalls(t, errors.New("no file manager"))
+	var rows *passwordRows
+	var dialog *adw.PreferencesDialog
+	var win *gtk.Window
+	onMain(func() {
+		win = gtk.NewWindow()
+		win.SetDefaultSize(600, 500)
+		win.Present()
+		dialog = adw.NewPreferencesDialog()
+		group, r := passwordsGroup(m, settings.NewMemory(), b, dialog)
+		rows = r
+		page := adw.NewPreferencesPage()
+		page.Add(group)
+		dialog.Add(page)
+		dialog.Present(win)
+	})
+	until(t, "the folder button shown", func() bool { return rows.statusFolder.Mapped() })
+	onMain(func() { coreglib.BaseObject(rows.statusFolder).Emit("clicked") })
+	until(t, "no notification that the folder could not be opened", func() bool {
+		return labelsShowing(dialog)["Could not open the folder"]
+	})
+	onMain(func() {
+		dialog.ForceClose()
+		win.Destroy()
+	})
+}

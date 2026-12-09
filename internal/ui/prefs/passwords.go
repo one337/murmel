@@ -8,12 +8,15 @@ import (
 	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -29,6 +32,9 @@ type passwordRows struct {
 	// move offers to move passwords left in the file into the keyring.
 	move       *adw.ActionRow
 	moveButton *gtk.Button
+	// statusFolder and moveFolder open the folder of the file the
+	// status row and the move row name.
+	statusFolder, moveFolder *gtk.Button
 }
 
 // weakPasswordRows holds the rows weakly, for signal handlers attached to
@@ -37,6 +43,7 @@ type weakPasswordRows struct {
 	status, damaged, move weakref.Ref[*adw.ActionRow]
 	file                  weakref.Ref[*adw.SwitchRow]
 	moveButton            weakref.Ref[*gtk.Button]
+	statusFolder          weakref.Ref[*gtk.Button]
 	// syncing is set while the rows follow the state, so the switch's
 	// change is not taken for the user's.
 	syncing *bool
@@ -45,7 +52,8 @@ type weakPasswordRows struct {
 func (r *passwordRows) weak() weakPasswordRows {
 	return weakPasswordRows{
 		status: weakref.New(r.status), damaged: weakref.New(r.damaged), move: weakref.New(r.move),
-		file: weakref.New(r.file), moveButton: weakref.New(r.moveButton), syncing: new(bool),
+		file: weakref.New(r.file), moveButton: weakref.New(r.moveButton), statusFolder: weakref.New(r.statusFolder),
+		syncing: new(bool),
 	}
 }
 
@@ -56,11 +64,13 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Passwords"))
 	r := &passwordRows{
-		status:     adw.NewActionRow(),
-		file:       adw.NewSwitchRow(),
-		damaged:    adw.NewActionRow(),
-		move:       adw.NewActionRow(),
-		moveButton: gtk.NewButtonWithLabel(i18n.Tr("Move to Keyring")),
+		status:       adw.NewActionRow(),
+		file:         adw.NewSwitchRow(),
+		damaged:      adw.NewActionRow(),
+		move:         adw.NewActionRow(),
+		moveButton:   gtk.NewButtonWithLabel(i18n.Tr("Move to Keyring")),
+		statusFolder: folderButton(),
+		moveFolder:   folderButton(),
 	}
 	for _, row := range []*adw.ActionRow{r.status, r.damaged, r.move} {
 		row.SetUseMarkup(false)
@@ -70,6 +80,8 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	r.damaged.SetTitle(i18n.Tr("A damaged password file was set aside"))
 	r.damaged.AddCSSClass("warning")
 	r.moveButton.SetVAlign(gtk.AlignCenter)
+	r.status.AddSuffix(r.statusFolder)
+	r.move.AddSuffix(r.moveFolder)
 	r.move.AddSuffix(r.moveButton)
 	group.Add(r.status)
 	group.Add(r.file)
@@ -105,6 +117,20 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 		}()
 	}
 	w.sync(passwords)
+
+	showFolder := func() {
+		pwRef.Do(func(pw *adw.PreferencesDialog) {
+			openFolder(gfileio.WindowOf(pw), passwords.File().Path, func(err error) {
+				if err != nil {
+					slog.Warn("open folder", "err", err)
+					// TRANSLATORS: One-line notification; keep it under about 40 characters.
+					toast(i18n.Tr("Could not open the folder"))
+				}
+			})
+		})
+	}
+	r.statusFolder.ConnectClicked(showFolder)
+	r.moveFolder.ConnectClicked(showFolder)
 
 	onNotify(r.file, "active", func(sw *adw.SwitchRow) {
 		if *w.syncing {
@@ -181,7 +207,8 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	damaged, ok3 := w.damaged.Get()
 	move, ok4 := w.move.Get()
 	button, ok5 := w.moveButton.Get()
-	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
+	folder, ok6 := w.statusFolder.Get()
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 {
 		return
 	}
 	state, info := passwords.State(), shownFile(passwords.File())
@@ -191,6 +218,7 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	}
 	status.SetTitle(title)
 	status.SetSubtitle(subtitle)
+	folder.SetVisible(state == secrets.InFile)
 
 	*w.syncing = true
 	file.SetVisible(info.Offered)
@@ -242,6 +270,27 @@ var confirm = func(parent gtk.Widgetter, heading, body, action string, appearanc
 	alert.SetCloseResponse("cancel")
 	alert.ConnectResponse(func(response string) { answer(response == "ok") })
 	alert.Present(parent)
+}
+
+// folderButton is a button that opens the folder of the password file.
+func folderButton() *gtk.Button {
+	b := gtk.NewButtonFromIconName("folder-open-symbolic")
+	b.AddCSSClass("flat")
+	b.SetVAlign(gtk.AlignCenter)
+	b.SetTooltipText(i18n.Tr("Open Folder"))
+	b.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Open Folder"))})
+	return b
+}
+
+// openFolder shows the folder that holds path in the file manager, with
+// the file selected (in a sandbox through the desktop portal), and tells
+// done whether it could. Tests replace it.
+var openFolder = func(parent *gtk.Window, path string, done func(error)) {
+	l := gtk.NewFileLauncher(gio.NewFileForPath(path))
+	l.OpenContainingFolder(context.Background(), parent, func(res gio.AsyncResulter) {
+		done(l.OpenContainingFolderFinish(res))
+	})
 }
 
 // shownFile is info with its paths as shown to the user (see tildePath).

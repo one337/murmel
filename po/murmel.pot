@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:54+0100\n"
+"POT-Creation-Date: 2026-12-09 10:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2391,6 +2391,11 @@ msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
+msgid "Could not open the folder"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/prefs/passwords.go
 msgid "Passwords not copied to the file"
 msgstr ""
 
@@ -2455,6 +2460,10 @@ msgstr ""
 
 #: internal/ui/prefs/passwords.go
 msgid "Looking for a keyring…"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
+msgid "Open Folder"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:54+0100\n"
+"POT-Creation-Date: 2026-12-09 10:44+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2495,6 +2495,11 @@ msgstr "Eine beschädigte Passwortdatei wurde beiseitegelegt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
+msgid "Could not open the folder"
+msgstr "Ordner konnte nicht geöffnet werden"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/prefs/passwords.go
 msgid "Passwords not copied to the file"
 msgstr "Passwörter nicht in die Datei kopiert"
 
@@ -2522,7 +2527,9 @@ msgstr "In den Schlüsselbund verschoben"
 msgid ""
 "Also for sessions without a keyring, such as Steam Game Mode. Anyone who can "
 "read your files can read them"
-msgstr "Auch für Sitzungen ohne Schlüsselbund, etwa den Spielmodus von Steam. Wer deine Dateien lesen kann, kann auch die Passwörter lesen"
+msgstr ""
+"Auch für Sitzungen ohne Schlüsselbund, etwa den Spielmodus von Steam. Wer "
+"deine Dateien lesen kann, kann auch die Passwörter lesen"
 
 #: internal/ui/prefs/passwords.go
 msgid "Anyone who can read your files can read them"
@@ -2564,6 +2571,10 @@ msgstr ""
 #: internal/ui/prefs/passwords.go
 msgid "Looking for a keyring…"
 msgstr "Schlüsselbund wird gesucht …"
+
+#: internal/ui/prefs/passwords.go
+msgid "Open Folder"
+msgstr "Ordner öffnen"
 
 #: internal/ui/prefs/passwords.go
 msgid "Save Passwords Unencrypted?"
@@ -2631,7 +2642,11 @@ msgid ""
 "The passwords of your saved connections are copied from your keyring to %s "
 "and used from there, also where there is no keyring. Every program you run "
 "can read the file, and so can anyone with access to your files or backups."
-msgstr "Die Passwörter deiner gespeicherten Verbindungen werden aus dem Schlüsselbund nach %s kopiert und von dort verwendet, auch wo es keinen Schlüsselbund gibt. Jedes Programm, das du startest, kann die Datei lesen, ebenso alle, die Zugriff auf deine Dateien oder Sicherungen haben."
+msgstr ""
+"Die Passwörter deiner gespeicherten Verbindungen werden aus dem "
+"Schlüsselbund nach %s kopiert und von dort verwendet, auch wo es keinen "
+"Schlüsselbund gibt. Jedes Programm, das du startest, kann die Datei lesen, "
+"ebenso alle, die Zugriff auf deine Dateien oder Sicherungen haben."
 
 #: internal/ui/prefs/passwords.go
 msgid "Copy to File"
