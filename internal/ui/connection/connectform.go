@@ -130,6 +130,8 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.server.Add(f.password)
 
 	// --- Account group
+	f.account = adw.NewPreferencesGroup()
+	f.account.SetTitle(i18n.Tr("Account"))
 	f.user = adw.NewEntryRow()
 	f.user.SetTitle(i18n.Tr("Username"))
 	f.user.SetText(req.Username)
@@ -148,6 +150,9 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	}
 	f.identityRow = adw.NewComboRow()
 	f.identityRow.SetTitle(i18n.Tr("User Certificate"))
+	// The chosen certificate shows in full as the subtitle; notes about
+	// the certificates go to the group's description.
+	f.identityRow.SetUseSubtitle(true)
 	f.identityRow.SetModel(f.identityStore)
 	f.identityNote("")
 	coreglib.BaseObject(f.identityRow).NotifyProperty("selected", with(func(f *connectForm) { f.identityNote("") }))
@@ -206,8 +211,6 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	}
 	f.user.ConnectChanged(with(func(f *connectForm) { f.avatarRow.SetName(f.user.Text()) }))
 
-	f.account = adw.NewPreferencesGroup()
-	f.account.SetTitle(i18n.Tr("Account"))
 	f.account.Add(f.user)
 	f.account.Add(f.avatarRow)
 	f.account.Add(f.identityRow)
@@ -224,18 +227,13 @@ func (f *connectForm) setPassword(pw string) {
 	f.settingPassword = false
 }
 
-// identityNote shows problem under the certificate row, or (problem "")
-// that the stored certificates could not be read, if so.
+// identityNote shows problem as the Account group's description, or
+// (problem "") that the stored certificates could not be read, if so.
 func (f *connectForm) identityNote(problem string) {
 	if problem == "" && !f.listed {
 		problem = i18n.Tr("Your certificates could not be read.")
 	}
-	f.identityRow.SetSubtitle(problem)
-	if problem != "" {
-		f.identityRow.AddCSSClass("error")
-	} else {
-		f.identityRow.RemoveCSSClass("error")
-	}
+	f.account.SetDescription(problem)
 }
 
 // rememberIdentity says whether connecting stores id as the last used
@@ -265,7 +263,7 @@ func (f *connectForm) importedIdentity(meta certs.IdentityMeta, existing bool) {
 	}
 	f.selectIdentity(meta.ID)
 	note := fmt.Sprintf(i18n.Tr("This certificate is already saved as “%s”."), meta.Name)
-	f.identityRow.SetSubtitle(note)
+	f.account.SetDescription(note)
 	f.identityRow.Announce(note, gtk.AccessibleAnnouncementPriorityMedium)
 }
 

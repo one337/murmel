@@ -49,8 +49,10 @@ func newServerRow(e settings.ServerEntry) *serverRow {
 	r.row.SetUseMarkup(false) // the name and host are the user's text
 	title, subtitle := rowTitles(e)
 	r.row.SetTitle(title)
-	r.row.SetTitleLines(1)
+	// Long names and addresses wrap to a second line before they are cut.
+	r.row.SetTitleLines(2)
 	r.row.SetSubtitle(subtitle)
+	r.row.SetSubtitleLines(2)
 
 	r.users = gtk.NewLabel("")
 	r.users.AddCSSClass("caption")
