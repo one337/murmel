@@ -23,25 +23,33 @@ func passwordProblem(err error, removing bool) string {
 	var fileErr *secrets.FileError
 	if errors.As(err, &fileErr) {
 		if removing {
+			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			return i18n.Tr("Password not deleted: file error")
 		}
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		return i18n.Tr("Password not saved: file error")
 	}
 	switch secrets.KindOf(err) {
 	case secrets.Refused:
 		if removing {
+			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			return i18n.Tr("Password not deleted: keyring locked")
 		}
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		return i18n.Tr("Password not saved: keyring locked")
 	case secrets.Gone:
 		if removing {
+			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			return i18n.Tr("Password not deleted: no keyring")
 		}
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		return i18n.Tr("Password not saved: no keyring")
 	}
 	if removing {
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		return i18n.Tr("Password not deleted: keyring error")
 	}
+	// TRANSLATORS: One-line notification; keep it under about 40 characters.
 	return i18n.Tr("Password not saved: keyring error")
 }
 

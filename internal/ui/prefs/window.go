@@ -124,6 +124,8 @@ func onClose(d *adw.PreferencesDialog, f func()) {
 // certificate list, which lives as long as pw.
 func identityPage(st settings.Settings, m *certs.Manager, pw *adw.PreferencesDialog) (*adw.PreferencesPage, *certList) {
 	page := adw.NewPreferencesPage()
+	// TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+	// share one row at the bottom: one short word if possible.
 	page.SetTitle(i18n.Tr("Identity"))
 	page.SetName("identity")
 	page.SetIconName("system-users-symbolic")
@@ -217,8 +219,12 @@ func (c *certList) listGroup() *adw.PreferencesGroup {
 					c.st.SetLastIdentity(meta.ID)
 					c.refresh()
 					if existing {
+						// TRANSLATORS: Shown in a one-line notification in the preferences (and as a
+						// note below the account in the Server Manager); keep it short.
 						c.toast(fmt.Sprintf(i18n.Tr("This certificate is already saved as “%s”."), meta.Name))
 					} else {
+						// TRANSLATORS: One-line notification; keep it under about 40 characters
+						// besides the name in %s.
 						c.toast(fmt.Sprintf(i18n.Tr("Imported identity %s"), meta.Name))
 					}
 				}
@@ -357,8 +363,12 @@ func (c *certList) certRow(meta certs.IdentityMeta) *adw.ActionRow {
 // exportResult is the toast after exporting meta.
 func exportResult(meta certs.IdentityMeta, err error) string {
 	if err != nil {
+		// TRANSLATORS: One-line notification; keep the text before %v short: %v is an
+		// error message.
 		return fmt.Sprintf(i18n.Tr("Export failed: %v"), err)
 	}
+	// TRANSLATORS: One-line notification; keep it under about 40 characters
+	// besides the name in %s.
 	return fmt.Sprintf(i18n.Tr("Exported identity %s"), meta.Name)
 }
 
@@ -377,6 +387,8 @@ func (c *certList) confirmDelete(meta certs.IdentityMeta) {
 			return
 		}
 		if err := c.m.Delete(meta.ID); err != nil {
+			// TRANSLATORS: One-line notification; keep the text before %v short: %v is an
+			// error message.
 			c.toast(fmt.Sprintf(i18n.Tr("Delete failed: %v"), err))
 			return
 		}
@@ -384,6 +396,8 @@ func (c *certList) confirmDelete(meta certs.IdentityMeta) {
 			c.st.SetLastIdentity("")
 		}
 		c.refresh()
+		// TRANSLATORS: One-line notification; keep it under about 40 characters
+		// besides the name in %s.
 		c.toast(fmt.Sprintf(i18n.Tr("Deleted identity %s"), meta.Name))
 	})
 	c.pw.Do(func(pw *adw.PreferencesDialog) { alert.Present(pw) })
@@ -403,7 +417,9 @@ func shortFingerprint(fp string) string {
 
 func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
-	// TRANSLATORS: Preferences page with the microphone settings.
+	// TRANSLATORS: Preferences page with the microphone settings. In narrow
+	// windows the five page titles share one row at the bottom: one short word
+	// if possible.
 	page.SetTitle(i18n.Tr("Input"))
 	page.SetName("audio-input")
 	page.SetIconName("audio-input-microphone-symbolic")
@@ -625,7 +641,9 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 
 func audioOutputPage(st settings.Settings, audio device.Opener) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
-	// TRANSLATORS: Preferences page with the speaker and headphone settings.
+	// TRANSLATORS: Preferences page with the speaker and headphone settings. In
+	// narrow windows the five page titles share one row at the bottom: one short
+	// word if possible.
 	page.SetTitle(i18n.Tr("Output"))
 	page.SetName("audio-output")
 	page.SetIconName("audio-speakers-symbolic")
@@ -659,6 +677,8 @@ func audioOutputPage(st settings.Settings, audio device.Opener) *adw.Preferences
 
 func chatPage(st settings.Settings) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
+	// TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+	// share one row at the bottom: one short word if possible.
 	page.SetTitle(i18n.Tr("Chat"))
 	page.SetName("chat")
 	page.SetIconName("chat-message-new-symbolic")
@@ -697,6 +717,8 @@ func generalPage(st settings.Settings, player *effects.Player, pw *adw.Preferenc
 		return gfileio.WindowOf(pw)
 	}
 	page := adw.NewPreferencesPage()
+	// TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+	// share one row at the bottom: one short word if possible.
 	page.SetTitle(i18n.Tr("General"))
 	page.SetName(ui.PrefsGeneralPage)
 	page.SetIconName("preferences-other-symbolic")
@@ -900,6 +922,7 @@ func languageGroup(st settings.Settings, pw *adw.PreferencesDialog) *adw.Prefere
 		}
 		st.SetLanguage(codes[i])
 		pwRef.Do(func(pw *adw.PreferencesDialog) {
+			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			pw.AddToast(adw.NewToast(i18n.Tr("Restart Murmel to use the new language.")))
 		})
 	})

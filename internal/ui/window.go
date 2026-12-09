@@ -555,8 +555,10 @@ func (w *Window) subscribe() {
 		}
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.AudioDeviceProblem) {
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		msg := i18n.Tr("The microphone stopped delivering audio. Choose another input device.")
 		if ev.Output {
+			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			msg = i18n.Tr("The output device is not playing audio. Choose another output device.")
 		}
 		toast := adw.NewToast(msg)

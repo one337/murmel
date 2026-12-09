@@ -115,6 +115,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 						w.sync(passwords)
 						return
 					}
+					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					run(passwords.UseFile, i18n.Tr("Password file not created"), nil)
 				})
 			})
@@ -126,6 +127,7 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 					w.sync(passwords)
 					return
 				}
+				// TRANSLATORS: One-line notification; keep it under about 40 characters.
 				run(passwords.StopUsingFile, i18n.Tr("Password file not deleted"), nil)
 			})
 		})
@@ -138,7 +140,9 @@ func passwordsGroup(passwords secrets.Passwords, b *bus.Bus, pw *adw.Preferences
 				}
 				w.moveButton.Do(func(b *gtk.Button) { b.SetSensitive(false) })
 				run(passwords.MoveToKeyring,
+					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					i18n.Tr("Passwords not moved: file kept"),
+					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					func() { toast(i18n.Tr("Passwords moved to your keyring")) })
 			})
 		})

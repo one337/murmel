@@ -97,14 +97,22 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	e := &channelEditor{b: b, info: info}
 
 	e.stack = adw.NewViewStack()
+	// TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+	// share one row at the bottom: one short word if possible.
 	e.addPage(PageGeneral, i18n.Tr("General"), "document-properties-symbolic", e.generalPage(), formWidth)
 	e.descPage = gtk.NewBox(gtk.OrientationVertical, 0)
+	// TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+	// share one row at the bottom: one short word if possible.
 	e.stack.AddTitledWithIcon(e.descPage, PageDescription, i18n.Tr("Description"), "format-justify-left-symbolic")
 	e.groupsBox = pageBox()
 	e.groupsBox.Append(loadingLabel())
+	// TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+	// share one row at the bottom: one short word if possible.
 	e.addPage(PageGroups, i18n.Tr("Groups"), "system-users-symbolic", e.groupsBox, formWidth)
 	e.permsBox = pageBox()
 	e.permsBox.Append(loadingLabel())
+	// TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+	// share one row at the bottom: one short word if possible.
 	e.addPage(PagePermissions, i18n.Tr("Permissions"), "security-high-symbolic", e.permsBox, formWidth)
 
 	e.saveBtn = gtk.NewButtonWithLabel(i18n.Tr("Save"))

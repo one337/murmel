@@ -21,8 +21,10 @@ Translations are welcome as pull requests.
 
 2. Translate the `msgstr` entries, with a text editor or a gettext editor
    such as Poedit or GNOME Translation Editor. Comments starting with `#.`
-   explain short or ambiguous messages. Keep placeholders like `%s` and
-   `%d`; to change their order use `%[2]s` style indexes.
+   explain short or ambiguous messages; some give a length guide, e.g.
+   for notifications, which show on one line in the narrowest window. Keep
+   placeholders like `%s` and `%d`; to change their order use `%[2]s` style
+   indexes.
 3. Add the language code (`de`) on its own line to `po/LINGUAS`.
 4. Check it: `tools/install-translations.sh` must pass (it runs
    `msgfmt --check`, as CI does).
@@ -53,7 +55,9 @@ Translate what is empty or `fuzzy` (and remove the `fuzzy` mark).
 - Wrap user-visible text in `i18n.Tr("…")`; a number that decides the
   grammar goes through `i18n.TrN("%d item", "%d items", n)`.
 - Write whole sentences with placeholders instead of joining pieces, and
-  put a `// TRANSLATORS: …` comment above messages that need context.
+  put a `// TRANSLATORS: …` comment above messages that need context; for
+  messages with little room (notifications, tab and page titles) the
+  comment gives a length guide.
 - Regenerate the template with `tools/update-pot.sh` (CI fails when it is
   out of date).
 - Murmel loads translations from `share/locale` next to its `bin`

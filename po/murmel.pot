@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 07:25+0100\n"
+"POT-Creation-Date: 2026-12-09 07:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -56,6 +56,8 @@ msgid ""
 "ones and those from the user list are shown."
 msgstr ""
 
+#. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/admin/aclpages.go internal/ui/admin/channeledit.go
 msgid "Groups"
 msgstr ""
@@ -322,15 +324,23 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
+#. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+#. share one row at the bottom: one short word if possible.
+#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/admin/channeledit.go internal/ui/prefs/window.go
 #: internal/ui/shortcutsdialog.go
 msgid "General"
 msgstr ""
 
+#. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/admin/channeledit.go
 msgid "Description"
 msgstr ""
 
+#. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/admin/channeledit.go
 msgid "Permissions"
 msgstr ""
@@ -1543,6 +1553,8 @@ msgstr ""
 msgid "Your certificates could not be read."
 msgstr ""
 
+#. TRANSLATORS: Shown in a one-line notification in the preferences (and as a
+#. note below the account in the Server Manager); keep it short.
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 #, go-format
 msgid "This certificate is already saved as “%s”."
@@ -1824,10 +1836,12 @@ msgid ""
 "The connection was closed because of an error in the data from the server."
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go
 msgid "Not saved: the avatar could not be stored"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go internal/ui/connection/passwords.go
 msgid "Password not saved: keyring error"
 msgstr ""
@@ -1866,30 +1880,37 @@ msgstr ""
 msgid "Save adds it to your saved connections"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: file error"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring locked"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: keyring locked"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: no keyring"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not saved: no keyring"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring error"
 msgstr ""
@@ -2367,18 +2388,22 @@ msgstr ""
 msgid "A damaged password file was set aside"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
 msgid "Password file not created"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
 msgid "Password file not deleted"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
 msgid "Passwords not moved: file kept"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/passwords.go
 msgid "Passwords moved to your keyring"
 msgstr ""
@@ -2576,6 +2601,7 @@ msgstr ""
 msgid "Choose Sound"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/sounds.go
 msgid "This file is not a usable sound (WAV or Ogg Vorbis)."
 msgstr ""
@@ -2585,6 +2611,8 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
+#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/prefs/window.go
 msgid "Identity"
 msgstr ""
@@ -2623,6 +2651,8 @@ msgstr ""
 msgid "Import…"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters
+#. besides the name in %s.
 #: internal/ui/prefs/window.go
 #, go-format
 msgid "Imported identity %s"
@@ -2653,11 +2683,15 @@ msgstr ""
 msgid "Delete certificate"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep the text before %v short: %v is an
+#. error message.
 #: internal/ui/prefs/window.go
 #, go-format
 msgid "Export failed: %v"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters
+#. besides the name in %s.
 #: internal/ui/prefs/window.go
 #, go-format
 msgid "Exported identity %s"
@@ -2675,17 +2709,23 @@ msgid ""
 "undone."
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep the text before %v short: %v is an
+#. error message.
 #: internal/ui/prefs/window.go
 #, go-format
 msgid "Delete failed: %v"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters
+#. besides the name in %s.
 #: internal/ui/prefs/window.go
 #, go-format
 msgid "Deleted identity %s"
 msgstr ""
 
-#. TRANSLATORS: Preferences page with the microphone settings.
+#. TRANSLATORS: Preferences page with the microphone settings. In narrow
+#. windows the five page titles share one row at the bottom: one short word
+#. if possible.
 #: internal/ui/prefs/window.go
 msgid "Input"
 msgstr ""
@@ -2850,7 +2890,9 @@ msgstr ""
 msgid "Not assigned"
 msgstr ""
 
-#. TRANSLATORS: Preferences page with the speaker and headphone settings.
+#. TRANSLATORS: Preferences page with the speaker and headphone settings. In
+#. narrow windows the five page titles share one row at the bottom: one short
+#. word if possible.
 #: internal/ui/prefs/window.go
 msgid "Output"
 msgstr ""
@@ -2873,6 +2915,8 @@ msgid ""
 "delay. Default: 30 ms"
 msgstr ""
 
+#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+#. share one row at the bottom: one short word if possible.
 #: internal/ui/prefs/window.go
 msgid "Chat"
 msgstr ""
@@ -2998,6 +3042,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/window.go
 msgid "Restart Murmel to use the new language."
 msgstr ""
@@ -3290,10 +3335,12 @@ msgstr ""
 msgid "Reconnecting…"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
 msgid "The microphone stopped delivering audio. Choose another input device."
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
 msgid "The output device is not playing audio. Choose another output device."
 msgstr ""
