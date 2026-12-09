@@ -301,6 +301,46 @@ func TestGTKShowMovePasswords(t *testing.T) {
 	}
 }
 
+// In a narrow window with German texts, the banner's jump puts the focus
+// on the row that names the passwords left in the file and scrolls so that
+// the button row below it is in view as well.
+func TestGTKShowMovePasswordsNarrow(t *testing.T) {
+	needGTK(t)
+	german(t)
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, f, b := passwordsWithFile(t, secrets.InKeyring)
+	t.Cleanup(b.Close)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	var win *adw.Window
+	var pw *Window
+	onMain(func() {
+		win = adw.NewWindow()
+		win.SetSizeRequest(360, 640)
+		win.Present()
+		pw = Show(win, settings.NewMemory(), mgr, m, nil, audiotest.Opener{}, b, nil)
+		ShowPage(ui.PrefsMovePasswords)
+	})
+	t.Cleanup(func() {
+		onMain(func() {
+			pw.ForceClose()
+			win.Destroy()
+		})
+	})
+	until(t, "the focus is not on the row, with the row and the button row in view", func() bool {
+		focus := pw.Focus()
+		onRow := focus != nil && coreglib.BaseObject(focus).Native() == coreglib.BaseObject(pw.moveRow).Native()
+		return onRow && inView(pw.moveRow) && inView(pw.moveButton)
+	})
+}
+
 // inView reports whether w lies wholly inside the visible part of the
 // scrolled window around it.
 func inView(w gtk.Widgetter) bool {

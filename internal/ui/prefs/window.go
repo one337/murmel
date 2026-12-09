@@ -42,8 +42,10 @@ import (
 // time the user opens Preferences. Present it with w.Present(parent).
 type Window struct {
 	*adw.PreferencesDialog
-	// moveRow moves passwords from the unencrypted file to the keyring.
-	moveRow *adw.ActionRow
+	// moveRow names passwords left in the unencrypted file; moveButton,
+	// the row below it, moves them to the keyring.
+	moveRow    *adw.ActionRow
+	moveButton *adw.ButtonRow
 }
 
 // Shortcuts is the global shortcuts as the preferences show them (the
@@ -76,7 +78,7 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 	general.Add(pwGroup)
 	pw.Add(general)
 
-	return &Window{PreferencesDialog: pw, moveRow: rows.move}
+	return &Window{PreferencesDialog: pw, moveRow: rows.move, moveButton: rows.moveButton}
 }
 
 // shown is the dialog Show presented and that is still open.
@@ -98,8 +100,9 @@ func Show(parent gtk.Widgetter, st settings.Settings, m *certs.Manager, password
 
 // ShowPage turns the open preferences to the page named name; "" or no
 // open preferences change nothing. ui.PrefsMovePasswords turns to the
-// general page and puts the focus on the row that moves passwords to the
-// keyring, while it is shown.
+// general page and puts the focus on the row that names passwords left in
+// the file, while it is shown, scrolled so that the button row below it
+// is in view too.
 func ShowPage(name string) {
 	if shown == nil || name == "" {
 		return
@@ -114,9 +117,17 @@ func ShowPage(name string) {
 	}
 	// The page scrolls to the focused row only once the row has its
 	// place: the focus waits for the next frame.
-	dialog := weakref.New(shown.PreferencesDialog)
+	dialog, button := weakref.New(shown.PreferencesDialog), weakref.New(shown.moveButton)
 	shown.moveRow.AddTickCallback(func(row gtk.Widgetter, _ gdk.FrameClocker) bool {
 		dialog.Do(func(d *adw.PreferencesDialog) { d.SetFocus(row) })
+		button.Do(func(b *adw.ButtonRow) {
+			for p := gtk.BaseWidget(b).Parent(); p != nil; p = gtk.BaseWidget(p).Parent() {
+				if vp, ok := p.(*gtk.Viewport); ok {
+					vp.ScrollTo(b, nil)
+					return
+				}
+			}
+		})
 		return false
 	})
 }
