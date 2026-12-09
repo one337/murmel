@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:25+0100\n"
+"POT-Creation-Date: 2026-12-09 09:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1923,10 +1923,6 @@ msgstr ""
 msgid "Keyring error"
 msgstr ""
 
-#: internal/ui/connection/passwords.go
-msgid "Unencrypted passwords found"
-msgstr ""
-
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
 msgstr ""
@@ -2305,6 +2301,15 @@ msgstr ""
 msgid "Moved to %s"
 msgstr ""
 
+#: internal/ui/passwordbanner.go
+msgid "Some saved passwords are not encrypted"
+msgstr ""
+
+#: internal/ui/passwordbanner.go internal/ui/prefs/window.go
+#: internal/ui/shortcutsdialog.go internal/ui/window.go
+msgid "Preferences"
+msgstr ""
+
 #. TRANSLATORS: Permission: edit the channel's groups and permissions.
 #: internal/ui/permname/permname.go
 msgid "Write ACL"
@@ -2604,11 +2609,6 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/sounds.go
 msgid "Not a WAV or Ogg Vorbis sound"
-msgstr ""
-
-#: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
-#: internal/ui/window.go
-msgid "Preferences"
 msgstr ""
 
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles

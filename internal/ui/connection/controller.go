@@ -199,7 +199,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	bus.SubscribeCtx(ctx, appBus, c.onUserUnregisterRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onACLRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onACLSaveRequested)
-	c.noticeLeftPasswords()
+	c.reportLeftPasswords()
 
 	// Audio settings apply live to the running voice engine.
 	disconnect := st.ConnectChanged(c.onSettingChanged)

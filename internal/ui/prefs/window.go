@@ -16,6 +16,7 @@ import (
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/audio/device"
@@ -41,6 +42,8 @@ import (
 // time the user opens Preferences. Present it with w.Present(parent).
 type Window struct {
 	*adw.PreferencesDialog
+	// moveRow moves passwords from the unencrypted file to the keyring.
+	moveRow *adw.ActionRow
 }
 
 // Shortcuts is the global shortcuts as the preferences show them (the
@@ -69,11 +72,11 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 	pw.Add(audioOutputPage(st, audio))
 	pw.Add(chatPage(st))
 	general := generalPage(st, player, pw, sc, filepath.Join(m.DataDir(), "sounds"))
-	pwGroup, _ := passwordsGroup(passwords, b, pw)
+	pwGroup, rows := passwordsGroup(passwords, b, pw)
 	general.Add(pwGroup)
 	pw.Add(general)
 
-	return &Window{pw}
+	return &Window{PreferencesDialog: pw, moveRow: rows.move}
 }
 
 // shown is the dialog Show presented and that is still open.
@@ -94,11 +97,28 @@ func Show(parent gtk.Widgetter, st settings.Settings, m *certs.Manager, password
 }
 
 // ShowPage turns the open preferences to the page named name; "" or no
-// open preferences change nothing.
+// open preferences change nothing. ui.PrefsMovePasswords turns to the
+// general page and puts the focus on the row that moves passwords to the
+// keyring, while it is shown.
 func ShowPage(name string) {
-	if shown != nil && name != "" {
-		shown.SetVisiblePageName(name)
+	if shown == nil || name == "" {
+		return
 	}
+	if name != ui.PrefsMovePasswords {
+		shown.SetVisiblePageName(name)
+		return
+	}
+	shown.SetVisiblePageName(ui.PrefsGeneralPage)
+	if !shown.moveRow.Visible() {
+		return
+	}
+	// The page scrolls to the focused row only once the row has its
+	// place: the focus waits for the next frame.
+	dialog := weakref.New(shown.PreferencesDialog)
+	shown.moveRow.AddTickCallback(func(row gtk.Widgetter, _ gdk.FrameClocker) bool {
+		dialog.Do(func(d *adw.PreferencesDialog) { d.SetFocus(row) })
+		return false
+	})
 }
 
 // onClose runs f once when the dialog is closed or destroyed, whichever

@@ -2,7 +2,6 @@ package connection
 
 import (
 	"errors"
-	"sync"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -86,17 +85,14 @@ type announcer interface {
 	Announce(message string, priority gtk.AccessibleAnnouncementPriority)
 }
 
-// noticeLeftPasswords says once per start, as soon as it is known, that
-// passwords are still in the unencrypted file although there is a keyring.
-func (c *Controller) noticeLeftPasswords() {
-	var once sync.Once
-	check := func() {
-		if c.passwords.State() == secrets.InKeyring && c.passwords.File().Exists {
-			once.Do(func() {
-				c.appBus.Emit(bus.PasswordProblem{Text: i18n.Tr("Unencrypted passwords found"), Preferences: true})
-			})
-		}
+// reportLeftPasswords tells, at start and after every change of where
+// passwords are saved, whether some are still in the unencrypted file
+// although there is a keyring to move them to.
+func (c *Controller) reportLeftPasswords() {
+	report := func() {
+		left := c.passwords.State() == secrets.InKeyring && c.passwords.File().Exists
+		c.appBus.Emit(bus.UnencryptedPasswordsLeft{Left: left})
 	}
-	bus.SubscribeCtx(c.appCtx, c.appBus, func(bus.PasswordStorageChanged) { check() })
-	check()
+	bus.SubscribeCtx(c.appCtx, c.appBus, func(bus.PasswordStorageChanged) { report() })
+	report()
 }

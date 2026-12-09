@@ -15,6 +15,7 @@ type conversation struct {
 	page     *adw.NavigationPage
 	header   *adw.HeaderBar
 	title    *adw.WindowTitle
+	banners  *gtk.Box // right under the header
 	scroll   *gtk.ScrolledWindow
 	list     *gtk.ListBox
 	jump     *gtk.Revealer
@@ -86,8 +87,11 @@ func newConversation(tag, title, emptyText string) *conversation {
 	c.header = adw.NewHeaderBar()
 	c.header.SetTitleWidget(c.title)
 
+	c.banners = gtk.NewBox(gtk.OrientationVertical, 0)
+
 	toolbar := adw.NewToolbarView()
 	toolbar.AddTopBar(c.header)
+	toolbar.AddTopBar(c.banners)
 	if tag != channelTag {
 		toolbar.SetContent(withComposerBar(overlay, c.composer.root))
 	} else {

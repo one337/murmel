@@ -59,6 +59,9 @@ type View struct {
 	// continues; lastWelcome then suppresses the repeated welcome text.
 	resuming    bool
 	lastWelcome string
+	// newBanner builds the banner under every conversation's header (nil:
+	// none).
+	newBanner func() gtk.Widgetter
 }
 
 // NewView assembles the view and subscribes to the bus. sender may be nil
@@ -124,6 +127,15 @@ func (v *View) onPresence(ev presence.Event) {
 
 // Root returns the region's top widget for the window's chat slot.
 func (v *View) Root() gtk.Widgetter { return v.nav }
+
+// UseBanner puts a banner from newBanner under the header of every
+// conversation, the ones already open and those still to come.
+func (v *View) UseBanner(newBanner func() gtk.Widgetter) {
+	v.newBanner = newBanner
+	for _, c := range v.all() {
+		c.banners.Append(newBanner())
+	}
+}
 
 // AddChannelHeaderWidget packs w at the start of the channel chat's
 // header (the window's narrow-layout mute toggle).
@@ -310,6 +322,9 @@ func (v *View) dm(key convKey, name string) *conversation {
 	c := newConversation("dm:"+string(key), name,
 		fmt.Sprintf(i18n.Tr("Private conversation with %s"), name))
 	v.configure(c)
+	if v.newBanner != nil {
+		c.banners.Append(v.newBanner())
+	}
 	c.composer.SetSend(func(html, plain string) {
 		session, ok := sessionFor(v.bus.State(), key)
 		if !ok {

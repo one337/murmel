@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 09:25+0100\n"
+"POT-Creation-Date: 2026-12-09 09:28+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1988,10 +1988,6 @@ msgstr "Passwort nicht lesbar"
 msgid "Keyring error"
 msgstr "Schlüsselbund-Fehler"
 
-#: internal/ui/connection/passwords.go
-msgid "Unencrypted passwords found"
-msgstr "Unverschlüsselte Passwörter"
-
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
 msgstr "Gespeicherte Verbindungen"
@@ -2409,6 +2405,15 @@ msgstr "Aus %s"
 msgid "Moved to %s"
 msgstr "Gewechselt nach %s"
 
+#: internal/ui/passwordbanner.go
+msgid "Some saved passwords are not encrypted"
+msgstr "Einige gespeicherte Passwörter sind nicht verschlüsselt"
+
+#: internal/ui/passwordbanner.go internal/ui/prefs/window.go
+#: internal/ui/shortcutsdialog.go internal/ui/window.go
+msgid "Preferences"
+msgstr "Einstellungen"
+
 #. TRANSLATORS: Permission: edit the channel's groups and permissions.
 #: internal/ui/permname/permname.go
 msgid "Write ACL"
@@ -2718,11 +2723,6 @@ msgstr "Klang auswählen"
 #: internal/ui/prefs/sounds.go
 msgid "Not a WAV or Ogg Vorbis sound"
 msgstr "Kein WAV- oder Ogg-Vorbis-Ton"
-
-#: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
-#: internal/ui/window.go
-msgid "Preferences"
-msgstr "Einstellungen"
 
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
 #. share one row at the bottom: one short word if possible.
@@ -3507,6 +3507,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Unencrypted passwords found"
+#~ msgstr "Unverschlüsselte Passwörter"
 
 #~ msgid "Not saved: the avatar could not be stored"
 #~ msgstr "Nicht gespeichert: Der Avatar konnte nicht gespeichert werden"

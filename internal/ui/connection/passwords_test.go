@@ -281,38 +281,59 @@ func TestSaveSubtitle(t *testing.T) {
 	}
 }
 
-// Passwords left in the file next to a keyring are mentioned once per
-// start, and not at all without such a file.
-func TestGTKLeftPasswordsNoticedOnce(t *testing.T) {
+// Whether passwords are left in the unencrypted file next to a keyring is
+// reported at start and again after every change of the storage: only a
+// keyring with the file still there counts, never the chosen file and
+// never a missing keyring.
+func TestGTKLeftPasswordsReported(t *testing.T) {
 	needGTK(t) // the bus delivers on the GLib main loop
-	for _, left := range []bool{true, false} {
-		b := bus.New(nil)
-		got := make(chan bus.PasswordProblem, 4)
-		bus.Subscribe(b, func(ev bus.PasswordProblem) { got <- ev })
-		m := &memStore{file: secrets.FileInfo{Exists: left, Count: 1}}
-		ctx, cancel := context.WithCancel(context.Background())
-		c := &Controller{passwords: m, appBus: b, appCtx: ctx}
-		c.noticeLeftPasswords()
-		b.Emit(bus.PasswordStorageChanged{})
-		b.Emit(bus.PasswordStorageChanged{})
-		n := 0
-		for done := time.After(500 * time.Millisecond); ; {
-			select {
-			case ev := <-got:
-				if !ev.Preferences {
-					t.Errorf("notice %q does not offer the preferences", ev.Text)
-				}
-				n++
-				continue
-			case <-done:
-			}
-			break
+	b := bus.New(nil)
+	defer b.Close()
+	got := make(chan bool, 8)
+	bus.Subscribe(b, func(ev bus.UnencryptedPasswordsLeft) { got <- ev.Left })
+	problems := make(chan string, 8)
+	bus.Subscribe(b, func(ev bus.PasswordProblem) { problems <- ev.Text })
+	next := func(what string) bool {
+		t.Helper()
+		select {
+		case left := <-got:
+			return left
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: nothing reported", what)
+			return false
 		}
-		if want := map[bool]int{true: 1, false: 0}[left]; n != want {
-			t.Errorf("file left %v: %d notices, want %d", left, n, want)
+	}
+	m := &memStore{state: secrets.InKeyring, file: secrets.FileInfo{Exists: true, Count: 2}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := &Controller{passwords: m, appBus: b, appCtx: ctx}
+	c.reportLeftPasswords()
+	if !next("at start") {
+		t.Error("keyring and file at start: not reported as left")
+	}
+	for _, step := range []struct {
+		name   string
+		state  secrets.State
+		exists bool
+		want   bool
+	}{
+		{"file chosen", secrets.InFile, true, false},
+		{"no keyring", secrets.NoKeyring, true, false},
+		{"keyring again", secrets.InKeyring, true, true},
+		{"moved", secrets.InKeyring, false, false},
+	} {
+		m.mu.Lock()
+		m.state, m.file.Exists = step.state, step.exists
+		m.mu.Unlock()
+		b.Emit(bus.PasswordStorageChanged{})
+		if left := next(step.name); left != step.want {
+			t.Errorf("%s: left %v, want %v", step.name, left, step.want)
 		}
-		cancel()
-		b.Close()
+	}
+	select {
+	case text := <-problems:
+		t.Errorf("passwords left in the file reported as a problem: %q", text)
+	default:
 	}
 }
 

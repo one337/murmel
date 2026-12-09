@@ -73,6 +73,7 @@ func main() {
 
 		chatView := chat.NewView(ctx, b, ctrl)
 		chatView.AddChannelHeaderWidget(win.NarrowVoiceControls())
+		chatView.UseBanner(win.NewPasswordBanner)
 		chatView.UseSettings(st)
 		win.Chat().Set(chatView.Root())
 		win.Chat().SetFocus(chatView.FocusComposer)

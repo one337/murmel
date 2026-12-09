@@ -144,6 +144,10 @@ func (a *App) SoundPlayer() *effects.Player { return a.soundPlayer }
 // the passwords among them.
 const PrefsGeneralPage = "general"
 
+// PrefsMovePasswords opens the preferences on the general page at the row
+// that moves passwords from the unencrypted file to the keyring.
+const PrefsMovePasswords = "move-passwords"
+
 // OnPreferences installs the handler invoked when the user opens Preferences:
 // app.preferences opens them on the first page (page ""), and
 // app.preferences-page on the page its parameter names.

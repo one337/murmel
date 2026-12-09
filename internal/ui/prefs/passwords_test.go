@@ -226,6 +226,86 @@ func TestGTKShowPage(t *testing.T) {
 	})
 }
 
+// The banner about passwords left in the file opens the preferences on the
+// general page with the focus on the row that moves them; without such
+// passwords the row is hidden and gets no focus.
+func TestGTKShowMovePasswords(t *testing.T) {
+	needGTK(t)
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	win := testWindow(t)
+	for _, left := range []bool{true, false} {
+		m, f, b := passwordsWithFile(t, secrets.InKeyring)
+		if left {
+			if err := f.Create(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var pw *Window
+		onMain(func() {
+			pw = Show(win, settings.NewMemory(), mgr, m, nil, audiotest.Opener{}, b, nil)
+			ShowPage(ui.PrefsMovePasswords)
+		})
+		onMain(func() {
+			if got := pw.VisiblePageName(); got != ui.PrefsGeneralPage {
+				t.Errorf("left %v: page %q", left, got)
+			}
+			if pw.moveRow.Visible() != left {
+				t.Errorf("left %v: row shown %v", left, pw.moveRow.Visible())
+			}
+		})
+		onRow := func() bool {
+			focus := pw.Focus()
+			return focus != nil && coreglib.BaseObject(focus).Native() == coreglib.BaseObject(pw.moveRow).Native()
+		}
+		if left {
+			// The focus is on the row, scrolled fully into view.
+			until(t, "the focus is not on the row, fully in view", func() bool { return onRow() && inView(pw.moveRow) })
+		} else {
+			// A row that shows only later, while the preferences are open,
+			// does not take the focus then.
+			if err := f.Create(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+				t.Fatal(err)
+			}
+			b.Emit(bus.PasswordStorageChanged{})
+			until(t, "the row does not show", func() bool { return pw.moveRow.Visible() && pw.moveRow.Height() > 0 })
+			time.Sleep(300 * time.Millisecond) // frames pass
+			onMain(func() {
+				if onRow() {
+					t.Error("a row shown later took the focus")
+				}
+			})
+		}
+		onMain(func() { pw.ForceClose() })
+		b.Close()
+	}
+}
+
+// inView reports whether w lies wholly inside the visible part of the
+// scrolled window around it.
+func inView(w gtk.Widgetter) bool {
+	var scroll *gtk.ScrolledWindow
+	for p := gtk.BaseWidget(w).Parent(); p != nil && scroll == nil; p = gtk.BaseWidget(p).Parent() {
+		scroll, _ = coreglib.BaseObject(p).Cast().(*gtk.ScrolledWindow)
+	}
+	if scroll == nil {
+		return false
+	}
+	r, ok := gtk.BaseWidget(w).ComputeBounds(scroll)
+	if !ok || r.Height() <= 0 {
+		return false
+	}
+	return r.Y() >= 0 && r.Y()+r.Height() <= float32(scroll.Height())
+}
+
 // answerConfirm makes every confirmation answer ok and records headings.
 func answerConfirm(t *testing.T, ok bool) func() []string {
 	var mu sync.Mutex

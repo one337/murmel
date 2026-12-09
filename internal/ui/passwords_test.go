@@ -32,25 +32,6 @@ func TestGTKPasswordProblemIsShown(t *testing.T) {
 	waitMain(t, "the toast", func() bool { return hasLabel(app.window.toasts, text) })
 }
 
-// A problem that can be dealt with in the preferences offers a button
-// that opens them on the page with the passwords; other problems have no
-// button.
-func TestGTKPasswordProblemPreferencesButton(t *testing.T) {
-	needGTK(t)
-	onMain(func() {
-		toast := passwordProblemToast(bus.PasswordProblem{Text: "x", Preferences: true}, false)
-		target := toast.ActionTargetValue()
-		if toast.ButtonLabel() != "Preferences" || toast.ActionName() != "app.preferences-page" ||
-			target == nil || target.String() != PrefsGeneralPage {
-			t.Errorf("with preferences: button %q, action %q, target %v", toast.ButtonLabel(), toast.ActionName(), target)
-		}
-		toast = passwordProblemToast(bus.PasswordProblem{Text: "x"}, false)
-		if toast.ButtonLabel() != "" || toast.ActionName() != "" {
-			t.Errorf("without preferences: button %q, action %q", toast.ButtonLabel(), toast.ActionName())
-		}
-	})
-}
-
 // app.preferences opens the preferences on their first page,
 // app.preferences-page on the page it names.
 func TestGTKPreferencesActions(t *testing.T) {

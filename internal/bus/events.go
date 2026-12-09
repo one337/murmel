@@ -424,6 +424,15 @@ type AudioDeviceProblem struct {
 // the keyring was looked for at start, or it went away.
 type PasswordStorageChanged struct{}
 
+// UnencryptedPasswordsLeft says whether saved passwords are still in the
+// unencrypted file although a keyring could hold them. It is sent at start
+// and after every PasswordStorageChanged.
+type UnencryptedPasswordsLeft struct {
+	Left bool
+}
+
+func (UnencryptedPasswordsLeft) isBusEvent() {}
+
 // ChannelPasswordWrong reports that the server refused joining a channel
 // (or, with Listen, listening in on it) a second time with a password the
 // user gave for it: the user is not asked again.
@@ -436,9 +445,6 @@ type ChannelPasswordWrong struct {
 // after the dialog that asked for it was closed. Text tells the user why.
 type PasswordProblem struct {
 	Text string
-	// Preferences offers to open the preferences, where the problem can
-	// be dealt with.
-	Preferences bool
 }
 
 // ChatTargetChanged announces a new chat target: where newly composed

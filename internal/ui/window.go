@@ -96,6 +96,8 @@ type Window struct {
 	sidebarPage *adw.NavigationPage
 	contentPage *adw.NavigationPage
 	chatBtn     *gtk.Button
+	// passwordBanners say that saved passwords are still unencrypted.
+	passwordBanners *passwordBanners
 	// serverTitle shows the connected server's name in the sidebar header.
 	serverTitle *adw.WindowTitle
 	// narrowMute is a mute toggle for the chat header in the narrow
@@ -144,6 +146,7 @@ func newWindow(app *App) *Window {
 	w.shortcuts = newGlobalShortcuts(w)
 	w.sidebar = newSlot()
 	w.chat = newSlot()
+	w.passwordBanners = newPasswordBanners()
 
 	// --- Sidebar page: channel tree with the primary menu in its header.
 	w.chatBtn = gtk.NewButtonFromIconName("go-next-symbolic")
@@ -166,6 +169,7 @@ func newWindow(app *App) *Window {
 
 	sidebarToolbar := adw.NewToolbarView()
 	sidebarToolbar.AddTopBar(sidebarHeader)
+	sidebarToolbar.AddTopBar(w.passwordBanners.sidebar)
 	sidebarToolbar.SetContent(w.sidebar.holder)
 	sidebarToolbar.AddBottomBar(w.status.root)
 
@@ -183,6 +187,7 @@ func newWindow(app *App) *Window {
 	emptyHeader.SetTitleWidget(adw.NewWindowTitle(i18n.Tr("Murmel"), ""))
 	emptyToolbar := adw.NewToolbarView()
 	emptyToolbar.AddTopBar(emptyHeader)
+	emptyToolbar.AddTopBar(w.passwordBanners.start)
 	w.empty = newStartPage()
 	emptyToolbar.SetContent(w.empty.page)
 
@@ -385,6 +390,7 @@ func (w *Window) setCollapsed(collapsed bool) {
 	}
 	w.chatBtn.SetVisible(collapsed && w.connected)
 	w.narrowVoice.SetVisible(collapsed)
+	w.passwordBanners.show(w.passwordBanners.left, collapsed)
 	// A narrow window shows sidebar and chat one at a time.
 	w.handle.box.SetVisible(!collapsed)
 }
@@ -565,6 +571,9 @@ func (w *Window) subscribe() {
 		toast.SetTimeout(8)
 		w.toasts.AddToast(toast)
 	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UnencryptedPasswordsLeft) {
+		w.passwordBanners.show(ev.Left, w.split.Collapsed())
+	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.PasswordProblem) {
 		w.toasts.AddToast(passwordProblemToast(ev, w.VisibleDialog() != nil))
 	})
@@ -694,11 +703,6 @@ func (w *Window) GlobalShortcuts() *globalShortcuts { return w.shortcuts }
 func passwordProblemToast(ev bus.PasswordProblem, dialogOpen bool) *adw.Toast {
 	t := adw.NewToast(ev.Text)
 	t.SetUseMarkup(false)
-	if ev.Preferences {
-		t.SetButtonLabel(i18n.Tr("Preferences"))
-		t.SetActionName("app.preferences-page")
-		t.SetActionTargetValue(glib.NewVariantString(PrefsGeneralPage))
-	}
 	if dialogOpen {
 		t.SetTimeout(0)
 	} else {
