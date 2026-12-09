@@ -19,12 +19,12 @@ const (
 	minDraggedSidebarWidth = 210
 	// sidebarKeyStep is how far an arrow key moves the sidebar's edge.
 	sidebarKeyStep = 16
-	// sidebarHandleWidth is the width of the strip at the sidebar's end,
-	// next to the separator line, that takes the pointer.
-	sidebarHandleWidth = 6
+	// sidebarHandleWidth is the width of the strip over the separator
+	// line that takes the pointer: as much on either side of the line.
+	sidebarHandleWidth = 9
 )
 
-// sidebarHandleBox is the strip at the sidebar's end. It is a box only to
+// sidebarHandleBox is the strip over the sidebar's edge. It is a box only to
 // tell assistive technologies the sidebar width as the separator's value:
 // GTK offers the value of widgets that are an accessible range.
 type sidebarHandleBox struct {
@@ -71,10 +71,10 @@ type sidebarHandle struct {
 	keys     *gtk.EventControllerKey
 
 	// start is the sidebar width when a drag began, from the handle's
-	// place in the split view then; moved tells whether the drag changed
-	// the width.
+	// place in the split view then; moved tells whether the pointer went
+	// past the drag threshold, reset whether this press was a double-click.
 	start, startX int
-	moved         bool
+	moved, reset  bool
 	// set is the width last given to the sidebar, 0 while it follows
 	// the window.
 	set int
@@ -91,13 +91,12 @@ func newSidebarHandle(split *adw.NavigationSplitView, sidebar, content *adw.Navi
 	h.box.SetFocusOnClick(false)
 	h.box.SetCursorFromName("col-resize")
 	h.box.SetSizeRequest(sidebarHandleWidth, -1)
+	h.box.SetHAlign(gtk.AlignStart)
 	h.box.SetVAlign(gtk.AlignFill)
 	// Shown only with the keyboard focus (style.css).
 	grip := gtk.NewBox(gtk.OrientationVertical, 0)
 	grip.AddCSSClass("sidebar-grip")
-	// At the strip's start: its focus ring fits inside the sidebar, which
-	// cuts off what reaches past its edge.
-	grip.SetHAlign(gtk.AlignStart)
+	grip.SetHAlign(gtk.AlignCenter)
 	grip.SetVAlign(gtk.AlignCenter)
 	grip.SetVExpand(true)
 	h.box.Append(grip)
@@ -121,21 +120,27 @@ func newSidebarHandle(split *adw.NavigationSplitView, sidebar, content *adw.Navi
 		h.moved = false
 	})
 	h.drag.ConnectDragUpdate(func(dx, _ float64) {
-		if d := h.dragged(dx); d != h.start || h.moved {
-			h.moved = true
-			h.apply(d)
+		// Only a pointer moved sideways past the usual threshold drags: a
+		// hand that shakes a little while clicking leaves the edge, and
+		// with it the place of a double-click's second press, where it is.
+		if h.reset || !h.moved && !h.box.DragCheckThreshold(0, 0, int(dx), 0) {
+			return
 		}
+		h.moved = true
+		h.apply(h.dragged(dx))
 	})
 	h.drag.ConnectDragEnd(func(dx, _ float64) {
 		if h.moved {
 			h.settings.SetSidebarWidth(h.dragged(dx))
 		}
+		h.reset = false
 	})
 	h.box.AddController(h.drag)
 
 	h.click = gtk.NewGestureClick()
 	h.click.ConnectPressed(func(n int, _, _ float64) {
 		if n == 2 {
+			h.reset = true
 			h.settings.SetSidebarWidth(0)
 			h.apply(0)
 		}
@@ -165,6 +170,33 @@ func (h *sidebarHandle) dragged(dx float64) int {
 		moved = -moved
 	}
 	return h.clamp(h.start + moved)
+}
+
+// place lays the handle over the separator line, the first pixel of the
+// chat's pane (its last one right to left), as much on either side.
+// Without the panes the overlay places it by its alignment (gotk4 needs a
+// rectangle all the same).
+func (h *sidebarHandle) place(gtk.Widgetter) (*gdk.Rectangle, bool) {
+	r := gdk.NewRectangle(0, 0, 0, 0)
+	content, ok := h.content.Get()
+	overlay := h.box.Parent()
+	if !ok || overlay == nil {
+		return &r, false
+	}
+	var pane gtk.Widgetter = content
+	if p := content.Parent(); p != nil {
+		pane = p
+	}
+	b, ok := gtk.BaseWidget(pane).ComputeBounds(overlay)
+	if !ok {
+		return &r, false
+	}
+	line := int(b.X())
+	if h.box.Direction() == gtk.TextDirRTL {
+		line = int(b.X()+b.Width()) - 1
+	}
+	r = gdk.NewRectangle(line-sidebarHandleWidth/2, 0, sidebarHandleWidth, gtk.BaseWidget(overlay).Height())
+	return &r, true
 }
 
 // x is where the handle lies in the split view.

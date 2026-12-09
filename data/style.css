@@ -436,7 +436,7 @@ row.drop-target-maybe {
 /* The handle on the sidebar's edge: the separator line alone shows where
    to drag; with the keyboard focus a grip with the focus ring appears. */
 .sidebar-handle > .sidebar-grip {
-  min-width: 4px;
+  min-width: 5px;
   min-height: 32px;
   border-radius: 2px;
 }

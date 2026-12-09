@@ -76,21 +76,38 @@ func limits(w *Window) (lo, hi int) {
 	return lo, hi
 }
 
-// handleX waits until the handle lies at x in the split view.
-func handleX(t *testing.T, w *Window, want int) {
+// handleOnLine waits until the separator line lies at x in the split view
+// and the handle over it, as much on either side.
+func handleOnLine(t *testing.T, w *Window, x int) {
 	t.Helper()
-	var got int
-	waitMain(t, "the handle at the sidebar's end", func() bool {
+	var line, got int
+	waitMain(t, "the handle over the separator line", func() bool {
+		line = separatorLine(w)
 		p, ok := w.handle.box.ComputePoint(w.split, graphene.NewPointAlloc())
 		if !ok {
 			return false
 		}
 		got = int(p.X())
-		return got == want
+		return line == x && got == x-sidebarHandleWidth/2
 	})
-	if got != want {
-		t.Errorf("handle at x %d, want %d", got, want)
+	if line != x || got != x-sidebarHandleWidth/2 {
+		t.Errorf("separator line at x %d, handle at %d; want the line at %d and the handle at %d",
+			line, got, x, x-sidebarHandleWidth/2)
 	}
+}
+
+// separatorLine is where the split view draws the line between sidebar
+// and chat: the chat pane's first pixel, its last one right to left
+// (style.css gives it a border there).
+func separatorLine(w *Window) int {
+	b, ok := gtk.BaseWidget(w.contentPage.Parent()).ComputeBounds(w.split)
+	if !ok {
+		return -1
+	}
+	if w.handle.box.Direction() == gtk.TextDirRTL {
+		return int(b.X()+b.Width()) - 1
+	}
+	return int(b.X())
 }
 
 const testChat = 100 // px the stand-in chat needs
@@ -101,7 +118,7 @@ func TestGTKSidebarHandleDragSetsWidth(t *testing.T) {
 	needGTK(t)
 	st := settings.NewMemory()
 	w, auto := handleWindow(t, st, testChat)
-	handleX(t, w, auto-sidebarHandleWidth)
+	handleOnLine(t, w, auto)
 	onMain(func() {
 		b := w.handle.box
 		if b.Width() != sidebarHandleWidth || b.Height() != w.split.Height() {
@@ -117,7 +134,7 @@ func TestGTKSidebarHandleDragSetsWidth(t *testing.T) {
 	if got := st.SidebarWidth(); got != auto+60 {
 		t.Errorf("kept width %d, want %d", got, auto+60)
 	}
-	handleX(t, w, auto+60-sidebarHandleWidth)
+	handleOnLine(t, w, auto+60)
 	// Assistive technologies hear the width the sidebar got.
 	lo, hi := limits(w)
 	var told [3]int
@@ -173,8 +190,77 @@ func TestGTKSidebarHandleDragStopsAtLimits(t *testing.T) {
 	}
 }
 
+// dragThreshold is how far the pointer moves before a press drags.
+func dragThreshold(t *testing.T) int {
+	t.Helper()
+	var d int
+	onMain(func() {
+		d = gtk.SettingsGetDefault().ObjectProperty("gtk-dnd-drag-threshold").(int)
+	})
+	if d <= 0 {
+		t.Fatalf("drag threshold %d px", d)
+	}
+	return d
+}
+
+// click presses and releases on the handle as GTK reports it, the
+// pointer shaking by the offsets given in between; n counts the presses
+// of a double-click.
+func click(w *Window, n int, shake ...float64) {
+	onMain(func() {
+		w.handle.drag.Emit("drag-begin", 4.0, 100.0)
+		w.handle.click.Emit("pressed", n, 4.0, 100.0)
+		dx := 0.0
+		for _, dx = range shake {
+			w.handle.drag.Emit("drag-update", dx, 1.0)
+		}
+		w.handle.click.Emit("released", n, 4.0+dx, 101.0)
+		w.handle.drag.Emit("drag-end", dx, 1.0)
+	})
+}
+
+// A press whose pointer moves no further than the drag threshold leaves
+// the edge where it is; past it the edge follows the pointer from the
+// press on.
+func TestGTKSidebarHandleDragThreshold(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	w, auto := handleWindow(t, st, testChat)
+	d := float64(dragThreshold(t))
+	click(w, 1, 1, -2, d, -d)
+	onMain(func() {
+		if w.handle.set != 0 {
+			t.Errorf("a click shaking up to %v px gave the sidebar %d px", d, w.handle.set)
+		}
+	})
+	if got := st.SidebarWidth(); got != 0 {
+		t.Errorf("a click shaking up to %v px kept width %d", d, got)
+	}
+	// Up and down along the line does not drag either.
+	onMain(func() {
+		w.handle.drag.Emit("drag-begin", 4.0, 100.0)
+		w.handle.drag.Emit("drag-update", 0.0, 4*d)
+		w.handle.drag.Emit("drag-end", 0.0, 4*d)
+	})
+	if got := st.SidebarWidth(); got != 0 {
+		t.Errorf("a drag along the line kept width %d", got)
+	}
+	onMain(func() {
+		w.handle.drag.Emit("drag-begin", 4.0, 100.0)
+		w.handle.drag.Emit("drag-update", d, 0.0)
+		w.handle.drag.Emit("drag-update", d+1, 0.0)
+		w.handle.drag.Emit("drag-end", d+1, 0.0)
+	})
+	sidebarWidth(t, w, "the sidebar dragged just past the threshold", auto+int(d)+1)
+	if got := st.SidebarWidth(); got != auto+int(d)+1 {
+		t.Errorf("kept width %d, want %d", got, auto+int(d)+1)
+	}
+}
+
 // Double-click returns to the width that follows the window and forgets
-// the dragged one; a click without moving keeps the width.
+// the dragged one, also when the pointer shakes a little; a click keeps
+// the width, and the second press does not drag even when the pointer
+// moves on.
 func TestGTKSidebarHandleDoubleClickResets(t *testing.T) {
 	needGTK(t)
 	auto := func() int {
@@ -185,23 +271,19 @@ func TestGTKSidebarHandleDoubleClickResets(t *testing.T) {
 	st.SetSidebarWidth(auto + 50)
 	w, _ := handleWindow(t, st, testChat)
 	sidebarWidth(t, w, "the kept width", auto+50)
-	onMain(func() {
-		w.handle.drag.Emit("drag-begin", 3.0, 100.0)
-		w.handle.click.Emit("pressed", 1, 3.0, 100.0)
-		w.handle.drag.Emit("drag-end", 0.0, 0.0)
-	})
+	d := float64(dragThreshold(t))
+	click(w, 1, 1, 2)
 	if got := st.SidebarWidth(); got != auto+50 {
-		t.Errorf("a click without moving changed the kept width to %d", got)
+		t.Errorf("a click changed the kept width to %d", got)
 	}
-	onMain(func() {
-		w.handle.drag.Emit("drag-begin", 3.0, 100.0)
-		w.handle.click.Emit("pressed", 2, 3.0, 100.0)
-		w.handle.drag.Emit("drag-end", 0.0, 0.0)
-	})
+	click(w, 2, -1, 1, 3*d)
 	sidebarWidth(t, w, "the sidebar after a double-click", auto)
 	if got := st.SidebarWidth(); got != 0 {
 		t.Errorf("kept width %d after a double-click, want 0", got)
 	}
+	// The next press drags again.
+	drag(w, 30)
+	sidebarWidth(t, w, "the sidebar dragged after the double-click", auto+30)
 }
 
 // The arrow keys move the edge in steps, Home and End take it to the
@@ -273,7 +355,7 @@ func TestGTKSidebarHandleRightToLeft(t *testing.T) {
 	sidebarWidth(t, w, "the sidebar after Right", auto+60)
 	var split int
 	onMain(func() { split = w.split.Width() })
-	handleX(t, w, split-(auto+60))
+	handleOnLine(t, w, split-(auto+60)-1)
 }
 
 // A kept width comes back with the next window; one below the narrowest
@@ -402,7 +484,7 @@ func TestGTKSidebarHandleDragFollowsThePointer(t *testing.T) {
 		w.handle.drag.Emit("drag-update", 30.0, 0.0)
 	})
 	sidebarWidth(t, w, "the sidebar after the first 30 px", auto+30)
-	handleX(t, w, auto+30-sidebarHandleWidth)
+	handleOnLine(t, w, auto+30)
 	onMain(func() {
 		w.handle.drag.Emit("drag-update", 30.0, 0.0)
 		w.handle.drag.Emit("drag-end", 30.0, 0.0)

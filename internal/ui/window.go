@@ -173,12 +173,7 @@ func newWindow(app *App) *Window {
 	sidebarToolbar.SetContent(w.sidebar.holder)
 	sidebarToolbar.AddBottomBar(w.status.root)
 
-	// The sidebar ends in the handle that drags its edge (added with the
-	// split view below).
-	sidebarToolbar.SetHExpand(true)
-	sidebarBox := gtk.NewBox(gtk.OrientationHorizontal, 0)
-	sidebarBox.Append(sidebarToolbar)
-	w.sidebarPage = adw.NewNavigationPage(sidebarBox, i18n.Tr("Murmel"))
+	w.sidebarPage = adw.NewNavigationPage(sidebarToolbar, i18n.Tr("Murmel"))
 	w.sidebarPage.SetTag("sidebar")
 
 	// --- Content page: empty state ↔ chat. The chat brings its own
@@ -235,10 +230,15 @@ func newWindow(app *App) *Window {
 	// that is what a collapsed window shows first.
 	w.split.SetShowContent(true)
 	w.split.AddCSSClass("split-wide")
+	// The sidebar's edge can be dragged; the handle lies over the
+	// separator line, across the whole height.
 	w.handle = newSidebarHandle(w.split, w.sidebarPage, w.contentPage, app.settings)
-	sidebarBox.Append(w.handle.box)
+	edge := gtk.NewOverlay()
+	edge.SetChild(w.split)
+	edge.AddOverlay(w.handle.box)
+	edge.ConnectGetChildPosition(w.handle.place)
 	w.toasts = adw.NewToastOverlay()
-	w.toasts.SetChild(w.split)
+	w.toasts.SetChild(edge)
 	w.SetContent(w.toasts)
 
 	w.AddBreakpoint(w.newNarrowBreakpoint())
