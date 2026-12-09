@@ -29,8 +29,11 @@ const (
 	// switcherWidth is the width the header needs to show every page
 	// title beside Cancel and Save, in the longest translation (German).
 	switcherWidth = 800
-	maxPosition   = 10000
-	maxUsersCap   = 10000
+	// The dialog's minimum size: it fits the narrowest window.
+	dialogMinWidth  = 360
+	dialogMinHeight = 294
+	maxPosition     = 10000
+	maxUsersCap     = 10000
 )
 
 // channelEditor is the "Edit Channel" dialog: one page per aspect of the
@@ -64,6 +67,7 @@ type channelEditor struct {
 
 	// Description page; desc is nil until the description is known.
 	desc     *descEditor
+	narrow   bool // the dialog is in its narrow form
 	descPage *gtk.Box
 
 	// acl is nil until the server sent it (or refused: aclDenied).
@@ -106,6 +110,12 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	e.saveBtn = gtk.NewButtonWithLabel(i18n.Tr("Save"))
 	e.saveBtn.AddCSSClass("suggested-action")
 	cancelBtn := gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
+	// Narrow, Cancel is an icon so that the title fits.
+	cancelIcon := gtk.NewButtonFromIconName("window-close-symbolic")
+	cancelIcon.SetTooltipText(i18n.Tr("Cancel"))
+	cancelIcon.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Cancel"))})
+	cancelIcon.SetVisible(false)
 
 	switcher := adw.NewViewSwitcher()
 	switcher.SetStack(e.stack)
@@ -115,6 +125,7 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	hdr.SetShowEndTitleButtons(false)
 	hdr.SetShowStartTitleButtons(false)
 	hdr.PackStart(cancelBtn)
+	hdr.PackStart(cancelIcon)
 	hdr.PackEnd(e.saveBtn)
 	hdr.SetTitleWidget(switcher)
 
@@ -134,13 +145,19 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	dialog.SetContentWidth(editorWidth)
 	dialog.SetContentHeight(editorHeight)
 	dialog.SetChild(toolbar)
+	e.dialog = weakref.New(dialog)
+	e.self = weakref.Owned(dialog, e)
 	narrow := adw.NewBreakpoint(adw.NewBreakpointConditionLength(
 		adw.BreakpointConditionMaxWidth, switcherWidth, adw.LengthUnitSp))
 	narrow.AddSetter(bar, "reveal", true)
 	narrow.AddSetter(hdr, "title-widget", narrowTitle)
+	narrow.AddSetter(cancelBtn, "visible", false)
+	narrow.AddSetter(cancelIcon, "visible", true)
+	narrow.ConnectApply(e.on(func(e *channelEditor) { e.setNarrow(true) }))
+	narrow.ConnectUnapply(e.on(func(e *channelEditor) { e.setNarrow(false) }))
 	dialog.AddBreakpoint(narrow)
-	e.dialog = weakref.New(dialog)
-	e.self = weakref.Owned(dialog, e)
+	// Breakpoints need a minimum size; the narrowest window fits it.
+	dialog.SetSizeRequest(dialogMinWidth, dialogMinHeight)
 
 	if page != "" && e.stack.ChildByName(page) != nil {
 		e.stack.SetVisibleChildName(page)
@@ -160,7 +177,9 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 		}
 	})
 
-	cancelBtn.ConnectClicked(e.on(func(e *channelEditor) { e.dialog.Do(func(d *adw.Dialog) { d.Close() }) }))
+	closeDialog := e.on(func(e *channelEditor) { e.dialog.Do(func(d *adw.Dialog) { d.Close() }) })
+	cancelBtn.ConnectClicked(closeDialog)
+	cancelIcon.ConnectClicked(closeDialog)
 	e.saveBtn.ConnectClicked(e.on((*channelEditor).save))
 	e.pwProtect.ConnectClicked(e.on((*channelEditor).protectListening))
 
@@ -207,10 +226,19 @@ func (e *channelEditor) on(fn func(e *channelEditor)) func() {
 	}
 }
 
+// setNarrow follows the dialog's narrow form.
+func (e *channelEditor) setNarrow(on bool) {
+	e.narrow = on
+	if e.desc != nil {
+		e.desc.setNarrow(on)
+	}
+}
+
 func (e *channelEditor) loadDescription(html string) {
 	st := e.b.State()
 	limit := st.MaxImageMessageLength
 	e.desc = newDescEditor(html, limit)
+	e.desc.setNarrow(e.narrow)
 	e.desc.root.SetVExpand(true)
 	e.descPage.Append(e.desc.root)
 }

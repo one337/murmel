@@ -5,6 +5,7 @@ import (
 	"strings"
 	"weak"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
@@ -42,6 +43,8 @@ type descEditor struct {
 	buffer  *gtk.TextBuffer
 	preview *gtk.Box
 	status  *gtk.Label
+	layout  *adw.MultiLayoutView // "wide" or "narrow"
+	pvHead  []gtk.Widgetter      // the preview's title, not needed beside the switcher
 
 	bold, italic, heading, item, bulletTag *gtk.TextTag
 	links                                  map[uintptr]string // link tag → href
@@ -182,18 +185,46 @@ func newDescEditor(html string, limit int) *descEditor {
 	pvTitle.SetMarginStart(12)
 	pvTitle.SetMarginTop(10)
 	pvTitle.SetMarginBottom(6)
+	pvSep := gtk.NewSeparator(gtk.OrientationHorizontal)
+	e.pvHead = []gtk.Widgetter{pvTitle, pvSep}
 	preview := gtk.NewBox(gtk.OrientationVertical, 0)
 	preview.AddCSSClass("card")
 	preview.SetHExpand(true)
 	preview.Append(pvTitle)
-	preview.Append(gtk.NewSeparator(gtk.OrientationHorizontal))
+	preview.Append(pvSep)
 	preview.Append(pvScroll)
 
+	// Wide, editor and preview stand side by side; narrow, a switcher
+	// shows one of them at a time.
 	panes := gtk.NewBox(gtk.OrientationHorizontal, 12)
 	panes.SetHomogeneous(true)
-	panes.SetVExpand(true)
-	panes.Append(editor)
-	panes.Append(preview)
+	panes.Append(adw.NewLayoutSlot("editor"))
+	panes.Append(adw.NewLayoutSlot("preview"))
+	wide := adw.NewLayout(panes)
+	wide.SetName("wide")
+
+	tabs := adw.NewViewStack()
+	tabs.SetVExpand(true)
+	// TRANSLATORS: Switcher of the channel description in narrow windows:
+	// the page to write the description; the other one is "Preview".
+	tabs.AddTitled(adw.NewLayoutSlot("editor"), "edit", i18n.Tr("Edit"))
+	tabs.AddTitled(adw.NewLayoutSlot("preview"), "preview", i18n.Tr("Preview"))
+	switcher := adw.NewInlineViewSwitcher()
+	switcher.SetStack(tabs)
+	switcher.SetHAlign(gtk.AlignCenter)
+	single := gtk.NewBox(gtk.OrientationVertical, 10)
+	single.Append(switcher)
+	single.Append(tabs)
+	narrow := adw.NewLayout(single)
+	narrow.SetName("narrow")
+
+	e.layout = adw.NewMultiLayoutView()
+	e.layout.SetVExpand(true)
+	e.layout.AddLayout(wide)
+	e.layout.AddLayout(narrow)
+	e.layout.SetChild("editor", editor)
+	e.layout.SetChild("preview", preview)
+	e.layout.SetLayoutName("wide")
 
 	hint := gtk.NewLabel(i18n.Tr("An image at the very start that is at least 480 px wide is shown as a banner across the channel header."))
 	hint.AddCSSClass("dimmed")
@@ -213,10 +244,23 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.root.SetMarginBottom(12)
 	e.root.SetMarginStart(12)
 	e.root.SetMarginEnd(12)
-	e.root.Append(panes)
+	e.root.Append(e.layout)
 	e.root.Append(foot)
 	e.renderPreview()
 	return e
+}
+
+// setNarrow shows editor and preview one at a time (narrow) or side by
+// side.
+func (e *descEditor) setNarrow(on bool) {
+	if on {
+		e.layout.SetLayoutName("narrow")
+	} else {
+		e.layout.SetLayoutName("wide")
+	}
+	for _, w := range e.pvHead {
+		gtk.BaseWidget(w).SetVisible(!on)
+	}
 }
 
 // on returns a callback that runs fn with the editor while it exists.

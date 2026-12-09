@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 00:27+0100\n"
+"POT-Creation-Date: 2026-12-09 07:19+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -459,6 +459,12 @@ msgstr "Bild einfügen …"
 #: internal/ui/admin/descedit.go
 msgid "Preview"
 msgstr "Vorschau"
+
+#. TRANSLATORS: Switcher of the channel description in narrow windows:
+#. the page to write the description; the other one is "Preview".
+#: internal/ui/admin/descedit.go
+msgid "Edit"
+msgstr "Bearbeiten"
 
 #: internal/ui/admin/descedit.go
 msgid ""
@@ -2823,7 +2829,9 @@ msgstr "Rauschunterdrückung"
 msgid ""
 "Noise suppression removes steady background noise such as fans, hum or "
 "traffic from your voice."
-msgstr "Die Rauschunterdrückung entfernt gleichmäßige Hintergrundgeräusche wie Lüfter, Brummen oder Verkehr aus deiner Stimme."
+msgstr ""
+"Die Rauschunterdrückung entfernt gleichmäßige Hintergrundgeräusche wie "
+"Lüfter, Brummen oder Verkehr aus deiner Stimme."
 
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "Low"
@@ -2931,7 +2939,9 @@ msgstr "Übertragung"
 msgid ""
 "Audio per packet: longer packets need less bandwidth but add delay. Default: "
 "20 ms"
-msgstr "Audio pro Paket: Längere Pakete brauchen weniger Bandbreite, erhöhen aber die Verzögerung. Standard: 20 ms"
+msgstr ""
+"Audio pro Paket: Längere Pakete brauchen weniger Bandbreite, erhöhen aber "
+"die Verzögerung. Standard: 20 ms"
 
 #: internal/ui/prefs/window.go
 #, go-format
@@ -3103,7 +3113,10 @@ msgstr "Erscheinungsbild"
 msgid ""
 "User overview: Count shows how many are in a channel, Avatars show who; with "
 "sub-channels, a closed channel also shows who is below it."
-msgstr "Benutzerübersicht: „Anzahl“ zeigt, wie viele in einem Kanal sind, „Avatare“ zeigt, wer; „Mit Unterkanälen“ zeigt bei einem geschlossenen Kanal auch, wer darunter ist."
+msgstr ""
+"Benutzerübersicht: „Anzahl“ zeigt, wie viele in einem Kanal sind, „Avatare“ "
+"zeigt, wer; „Mit Unterkanälen“ zeigt bei einem geschlossenen Kanal auch, wer "
+"darunter ist."
 
 #. TRANSLATORS: Appearance setting: what the channel list shows beside a
 #. channel's name about the users in it.
