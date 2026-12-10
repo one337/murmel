@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 18:46+0100\n"
+"POT-Creation-Date: 2026-12-09 21:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3549,6 +3549,11 @@ msgstr "Kein Ton vom Mikrofon"
 #: internal/ui/window.go
 msgid "No audio on the output device"
 msgstr "Kein Ton am Ausgabegerät"
+
+#. TRANSLATORS: Button on a notification that tries again what failed.
+#: internal/ui/window.go
+msgid "Retry"
+msgstr "Wiederholen"
 
 #: data/io.github.one337.murmel.desktop.in
 msgid "Voice chat on Mumble servers"

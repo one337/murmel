@@ -514,7 +514,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 		} else {
 			d.pw = pwMove
 		}
-		c.storeEdit(d, func(text string) { c.appBus.Emit(bus.PasswordProblem{Text: text}) }, func(bool) {})
+		c.storeEdit(d, func(text string, retry func()) { c.appBus.Emit(bus.PasswordProblem{Text: text, Retry: retry}) }, func(bool) {})
 	case f.saveRow.Active():
 		if f.avatarChanged || texture != nil {
 			if err := f.avatars.Save(avatarpick.AccountKey(h, p, user), texture); err != nil {

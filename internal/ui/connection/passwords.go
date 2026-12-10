@@ -52,6 +52,13 @@ func passwordProblem(err error, removing bool) string {
 	return i18n.Tr("Password not saved: keyring error")
 }
 
+// saveRetryable reports whether saving may work when it is tried again: the
+// keyring refused it (locked, or its unlock prompt was cancelled).
+func saveRetryable(err error) bool {
+	var fileErr *secrets.FileError
+	return err != nil && !errors.As(err, &fileErr) && secrets.KindOf(err) == secrets.Refused
+}
+
 // unreadableTitle names in the password field why looking up the saved
 // password failed with err; "" when there is nothing to say: it worked, or
 // there is no keyring. A locked keyring, a cancelled unlock prompt and a

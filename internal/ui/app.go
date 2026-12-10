@@ -148,6 +148,13 @@ const PrefsGeneralPage = "general"
 // that moves passwords from the unencrypted file to the keyring.
 const PrefsMovePasswords = "move-passwords"
 
+// PrefsInputPage and PrefsOutputPage name the preferences pages of the
+// microphone and of the output device.
+const (
+	PrefsInputPage  = "audio-input"
+	PrefsOutputPage = "audio-output"
+)
+
 // OnPreferences installs the handler invoked when the user opens Preferences:
 // app.preferences opens them on the first page (page ""), and
 // app.preferences-page on the page its parameter names.

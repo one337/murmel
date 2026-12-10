@@ -391,7 +391,13 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	dialog.AddBreakpoint(narrow)
 
 	bar.saveBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
-		report := func(text string) { toastsRef.Do(func(o *adw.ToastOverlay) { o.AddToast(adw.NewToast(text)) }) }
+		report := func(text string, retry func()) {
+			toastsRef.Do(func(o *adw.ToastOverlay) {
+				toast := adw.NewToast(text)
+				ui.OfferRetry(toast, retry)
+				o.AddToast(toast)
+			})
+		}
 		refresh := func() {
 			if s := savedRef.Value(); s != nil {
 				host, port, user, ok := c.shownConnection()
@@ -500,9 +506,10 @@ func displayName(e settings.ServerEntry) string {
 
 // saveFromForm saves the form's connection without connecting: in the
 // place of the edited one, or as a new one at the end, which the form then
-// edits. The password goes to the keyring at once. report shows a problem;
-// refresh updates the mark of the connected account.
-func (c *Controller) saveFromForm(f *connectForm, s *savedList, b *editBar, report func(string), refresh func()) {
+// edits. The password goes to the keyring at once. report shows a problem,
+// with a way to try again when retry is not nil; refresh updates the mark
+// of the connected account.
+func (c *Controller) saveFromForm(f *connectForm, s *savedList, b *editBar, report func(text string, retry func()), refresh func()) {
 	e, ok := f.formEntry()
 	if !ok {
 		f.host.AddCSSClass("error")
@@ -564,21 +571,36 @@ func (c *Controller) saveServerEntry(e settings.ServerEntry) {
 func (c *Controller) saveServer(e settings.ServerEntry, password string) {
 	c.saveServerEntry(e)
 	key := secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
+	if password != "" {
+		c.savePassword(key, password)
+		return
+	}
+	// Removing is only tidying up here (no password given): the user
+	// hears about a failed save only.
 	go func() {
-		var err error
-		if password != "" {
-			err = c.passwords.Save(key, password)
-		} else {
-			err = c.passwords.Delete(key)
+		if err := c.passwords.Delete(key); err != nil {
+			slog.Info("keyring: password not removed", "err", err)
 		}
+	}()
+}
+
+// savePassword stores password in the keyring in the background and
+// reports a failure; one the keyring refused can be retried from there.
+func (c *Controller) savePassword(key secrets.Key, password string) {
+	go func() {
+		err := c.passwords.Save(key, password)
 		if err != nil {
 			slog.Info("keyring: password not saved", "err", err)
 		}
-		// Removing is only tidying up here (no password given): the user
-		// hears about a failed save only.
-		if text := passwordProblem(err, false); password != "" && text != "" {
-			c.appBus.Emit(bus.PasswordProblem{Text: text})
+		text := passwordProblem(err, false)
+		if text == "" {
+			return
 		}
+		ev := bus.PasswordProblem{Text: text}
+		if saveRetryable(err) {
+			ev.Retry = func() { c.savePassword(key, password) }
+		}
+		c.appBus.Emit(ev)
 	}()
 }
 

@@ -248,6 +248,56 @@ func TestGTKSaveServerReportsProblems(t *testing.T) {
 	}
 }
 
+// A password the keyring refused can be saved again from the report, as
+// long as needed; other problems offer no retry.
+func TestGTKSaveServerOffersRetry(t *testing.T) {
+	needGTK(t) // the bus delivers on the GLib main loop
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	got := make(chan bus.PasswordProblem, 4)
+	bus.Subscribe(b, func(ev bus.PasswordProblem) { got <- ev })
+	next := func(what string) bus.PasswordProblem {
+		t.Helper()
+		select {
+		case ev := <-got:
+			return ev
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: not reported", what)
+			return bus.PasswordProblem{}
+		}
+	}
+	m := &memStore{}
+	c := &Controller{settings: settings.NewMemory(), passwords: m, appBus: b}
+
+	m.setFor(secrets.InKeyring, errRefused)
+	c.saveServer(testEntry, "secret")
+	first := next("refused")
+	if first.Retry == nil {
+		t.Fatal("a refused save offers no retry")
+	}
+	first.Retry()
+	again := next("refused again")
+	if again.Text != first.Text || again.Retry == nil {
+		t.Fatalf("refused again: %q, retry %v; want the same report", again.Text, again.Retry != nil)
+	}
+	m.setFor(secrets.InKeyring, nil)
+	again.Retry()
+	eventually(t, "the password saved", func() bool { pw, _ := m.stored(testKey); return pw == "secret" })
+	select {
+	case ev := <-got:
+		t.Errorf("reported %q after it worked", ev.Text)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	for _, err := range []error{errGone, errOther, &secrets.FileError{}} {
+		m.setFor(secrets.InKeyring, err)
+		c.saveServer(testEntry, "secret")
+		if ev := next(err.Error()); ev.Retry != nil {
+			t.Errorf("%v: retry offered", err)
+		}
+	}
+}
+
 // Without a keyring the prompt cannot remember the password and says why.
 func TestGTKRememberRowWithoutKeyring(t *testing.T) {
 	needGTK(t)
@@ -517,4 +567,20 @@ func hasLabel(w gtk.Widgetter, text string) bool {
 		}
 	}
 	return false
+}
+
+// findButton returns the button below w labelled label, or nil.
+func findButton(w gtk.Widgetter, label string) *gtk.Button {
+	if w == nil {
+		return nil
+	}
+	if b, ok := w.(*gtk.Button); ok && b.Label() == label {
+		return b
+	}
+	for child := gtk.BaseWidget(w).FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
+		if b := findButton(child, label); b != nil {
+			return b
+		}
+	}
+	return nil
 }

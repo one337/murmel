@@ -563,12 +563,17 @@ func (w *Window) subscribe() {
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.AudioDeviceProblem) {
 		// TRANSLATORS: One-line notification; keep it under about 40 characters.
 		msg := i18n.Tr("No audio from the microphone")
+		page := PrefsInputPage
 		if ev.Output {
 			// TRANSLATORS: One-line notification; keep it under about 40 characters.
 			msg = i18n.Tr("No audio on the output device")
+			page = PrefsOutputPage
 		}
 		toast := adw.NewToast(msg)
 		toast.SetTimeout(8)
+		toast.SetButtonLabel(i18n.Tr("Preferences"))
+		toast.SetActionName("app.preferences-page")
+		toast.SetActionTargetValue(glib.NewVariantString(page))
 		w.toasts.AddToast(toast)
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UnencryptedPasswordsLeft) {
@@ -714,5 +719,17 @@ func passwordProblemToast(ev bus.PasswordProblem, dialogOpen bool) *adw.Toast {
 	} else {
 		t.SetTimeout(10)
 	}
+	OfferRetry(t, ev.Retry)
 	return t
+}
+
+// OfferRetry gives toast a button that runs retry, while the toast shows;
+// with retry nil the toast stays without one.
+func OfferRetry(toast *adw.Toast, retry func()) {
+	if retry == nil {
+		return
+	}
+	// TRANSLATORS: Button on a notification that tries again what failed.
+	toast.SetButtonLabel(i18n.Tr("Retry"))
+	toast.ConnectButtonClicked(retry)
 }

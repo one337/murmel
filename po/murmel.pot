@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 18:46+0100\n"
+"POT-Creation-Date: 2026-12-09 21:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3387,6 +3387,11 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
 msgid "No audio on the output device"
+msgstr ""
+
+#. TRANSLATORS: Button on a notification that tries again what failed.
+#: internal/ui/window.go
+msgid "Retry"
 msgstr ""
 
 #: data/io.github.one337.murmel.desktop.in

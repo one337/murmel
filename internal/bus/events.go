@@ -443,8 +443,11 @@ type ChannelPasswordWrong struct {
 
 // PasswordProblem reports that a password could not be saved or removed
 // after the dialog that asked for it was closed. Text tells the user why.
+// Retry, when set, saves the same password again; it is offered while the
+// notification shows.
 type PasswordProblem struct {
-	Text string
+	Text  string
+	Retry func()
 }
 
 // ChatTargetChanged announces a new chat target: where newly composed

@@ -81,9 +81,10 @@ func (d *edit) apply(list []settings.ServerEntry) ([]settings.ServerEntry, bool)
 
 // storeEdit stores d: first the password and avatar under the new account,
 // then the list, then it removes them from the old account. If writing the
-// new ones fails, everything stays as it was and report gets the problem.
-// done (main loop) learns whether the edit was stored. Main loop only.
-func (c *Controller) storeEdit(d edit, report func(string), done func(ok bool)) {
+// new ones fails, everything stays as it was and report gets the problem,
+// with retry set when the keyring refused (it stores d again). done (main
+// loop) learns whether the edit was stored. Main loop only.
+func (c *Controller) storeEdit(d edit, report func(text string, retry func()), done func(ok bool)) {
 	if _, ok := d.apply(c.settings.Servers()); !ok {
 		done(false)
 		return
@@ -102,7 +103,7 @@ func (c *Controller) storeEdit(d edit, report func(string), done func(ok bool)) 
 		if err := avatars.Save(newAvatar, data); err != nil {
 			slog.Info("avatar not saved", "err", err)
 			// TRANSLATORS: One-line notification; keep it under about 40 characters.
-			report(i18n.Tr("Avatar not saved"))
+			report(i18n.Tr("Avatar not saved"), nil)
 			done(false)
 			return
 		}
@@ -125,7 +126,11 @@ func (c *Controller) storeEdit(d edit, report func(string), done func(ok bool)) 
 					// TRANSLATORS: One-line notification; keep it under about 40 characters.
 					text = i18n.Tr("Password not saved: keyring error")
 				}
-				report(text)
+				var retry func()
+				if saveRetryable(err) {
+					retry = func() { c.storeEdit(d, report, done) }
+				}
+				report(text, retry)
 				done(false)
 				return false
 			}

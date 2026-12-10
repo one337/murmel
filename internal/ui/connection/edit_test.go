@@ -5,12 +5,14 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/avatarpick"
@@ -214,6 +216,42 @@ func TestGTKSaveFailureKeepsEverything(t *testing.T) {
 	})
 }
 
+// A save the keyring refused can be tried again from the dialog's
+// notification: Retry stores the same edit once the keyring takes it.
+func TestGTKSaveFailureCanBeRetried(t *testing.T) {
+	needGTK(t)
+	x := openManager(t)
+	if err := x.m.Save(accountOf(editB), "bee-secret"); err != nil {
+		t.Fatal(err)
+	}
+	x.choose(t, editB)
+	eventually(t, "the stored password in the form", func() bool {
+		var pw string
+		onMain(func() { pw = x.f.password.Text() })
+		return pw == "bee-secret"
+	})
+	x.m.mu.Lock()
+	x.m.saveErr = errRefused
+	x.m.mu.Unlock()
+	onMain(func() { x.f.user.SetText("bea") })
+	x.click(saveButton)
+	var retry *gtk.Button
+	eventually(t, "Retry in the dialog", func() bool {
+		onMain(func() { retry = findButton(x.dialog.Child(), "Retry") })
+		return retry != nil
+	})
+	x.m.mu.Lock()
+	x.m.saveErr = nil
+	x.m.mu.Unlock()
+	onMain(func() { retry.Emit("clicked") })
+	newKey := secrets.Key{Host: editB.Host, Port: editB.Port, Username: "bea"}
+	eventually(t, "the edit stored", func() bool {
+		pw, _ := x.m.stored(newKey)
+		s := x.servers()
+		return pw == "bee-secret" && len(s) == 3 && s[1].Username == "bea"
+	})
+}
+
 // Without a chosen connection, Save adds a new one at the end, with its
 // password stored at once; the form then edits it.
 func TestGTKSaveAddsANewConnection(t *testing.T) {
@@ -316,6 +354,49 @@ func TestGTKConnectWhileEditingReplacesInPlace(t *testing.T) {
 			t.Errorf("Save Connection off: saved %+v, want unchanged", s)
 		}
 	}
+}
+
+// Connect while editing reports a password the keyring refused to move to
+// the changed account on the application bus, with a retry that moves it
+// once the keyring takes it.
+func TestGTKConnectWhileEditingOffersRetry(t *testing.T) {
+	needGTK(t)
+	x := openManager(t)
+	got := make(chan bus.PasswordProblem, 2)
+	bus.Subscribe(x.c.appBus, func(ev bus.PasswordProblem) { got <- ev })
+	if err := x.m.Save(accountOf(editB), "bee-secret"); err != nil {
+		t.Fatal(err)
+	}
+	x.choose(t, editB)
+	eventually(t, "the stored password in the form", func() bool {
+		var pw string
+		onMain(func() { pw = x.f.password.Text() })
+		return pw == "bee-secret"
+	})
+	x.m.mu.Lock()
+	x.m.saveErr = errRefused
+	x.m.mu.Unlock()
+	onMain(func() { x.f.user.SetText("bea") })
+	x.click(connectButton)
+	var ev bus.PasswordProblem
+	select {
+	case ev = <-got:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refused save was not reported")
+	}
+	if ev.Retry == nil {
+		t.Fatal("no retry offered")
+	}
+	x.m.mu.Lock()
+	x.m.saveErr = nil
+	x.m.mu.Unlock()
+	onMain(ev.Retry)
+	newKey := secrets.Key{Host: editB.Host, Port: editB.Port, Username: "bea"}
+	eventually(t, "the edit stored", func() bool {
+		pw, _ := x.m.stored(newKey)
+		s := x.servers()
+		return pw == "bee-secret" && len(s) == 3 && s[1].Username == "bea"
+	})
 }
 
 // The narrow dialog keeps the bar to one line (the explanation only for

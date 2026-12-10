@@ -452,7 +452,7 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	// windows the five page titles share one row at the bottom: one short word
 	// if possible.
 	page.SetTitle(i18n.Tr("Input"))
-	page.SetName("audio-input")
+	page.SetName(ui.PrefsInputPage)
 	page.SetIconName("audio-input-microphone-symbolic")
 
 	devGroup := adw.NewPreferencesGroup()
@@ -676,7 +676,7 @@ func audioOutputPage(st settings.Settings, audio device.Opener) *adw.Preferences
 	// narrow windows the five page titles share one row at the bottom: one short
 	// word if possible.
 	page.SetTitle(i18n.Tr("Output"))
-	page.SetName("audio-output")
+	page.SetName(ui.PrefsOutputPage)
 	page.SetIconName("audio-speakers-symbolic")
 
 	devGroup := adw.NewPreferencesGroup()
