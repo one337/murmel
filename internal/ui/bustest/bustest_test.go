@@ -1,4 +1,4 @@
-package ui
+package bustest
 
 import (
 	"bufio"
@@ -15,8 +15,8 @@ import (
 // A test program that is killed (as on a time-out) takes its message bus
 // with it: no dbus-daemon is left running.
 func TestBusEndsOnAbort(t *testing.T) {
-	if os.Getenv("UI_BUS_CHILD") == "1" {
-		addr := startSessionBus(t)
+	if os.Getenv("BUSTEST_CHILD") == "1" {
+		addr := Start(t, "")
 		if _, err := os.Stdout.WriteString("BUS " + addr + "\n"); err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +34,7 @@ func TestBusEndsOnAbort(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
-	cmd.Env = append(os.Environ(), "UI_BUS_CHILD=1", "TMPDIR="+tmp)
+	cmd.Env = append(os.Environ(), "BUSTEST_CHILD=1", "TMPDIR="+tmp)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -60,9 +60,10 @@ func TestBusEndsOnAbort(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the child started no bus")
 	}
-	// unix:path=<dir>/dbus-…: the daemon's configuration lies in <dir>.
-	path, _, _ := strings.Cut(strings.TrimPrefix(a, "unix:path="), ",")
-	pid := busDaemon(t, filepath.Dir(path))
+	busDir := folder(a)
+	// The killed child cannot remove its bus folder itself.
+	t.Cleanup(func() { _ = os.RemoveAll(busDir) })
+	pid := busDaemon(t, busDir)
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -102,4 +103,26 @@ func daemonRuns(pid int) bool {
 	// pid (comm) state …
 	_, rest, ok := strings.Cut(string(data), ") ")
 	return ok && !strings.HasPrefix(rest, "Z")
+}
+
+// A test's bus folder goes with the test.
+func TestBusFolderIsRemoved(t *testing.T) {
+	var dir string
+	t.Run("bus", func(t *testing.T) {
+		addr := Start(t, "")
+		dir = folder(addr)
+		if _, err := os.Stat(filepath.Join(dir, "session.conf")); err != nil {
+			t.Fatalf("no bus folder: %v", err)
+		}
+	})
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("%s is left after the test (%v)", dir, err)
+	}
+}
+
+// folder returns the folder of the bus at addr (unix:path=<folder>/dbus-…),
+// where its configuration lies too.
+func folder(addr string) string {
+	path, _, _ := strings.Cut(strings.TrimPrefix(addr, "unix:path="), ",")
+	return filepath.Dir(path)
 }

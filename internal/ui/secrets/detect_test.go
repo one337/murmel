@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
+	"github.com/one337/murmel/internal/ui/bustest"
 	"github.com/one337/murmel/internal/ui/portal/portaltest"
 )
 
@@ -53,14 +54,14 @@ func startableSecretService(t *testing.T) string {
 func TestDetectOnTheHost(t *testing.T) {
 	ctx := context.Background()
 	t.Run("secret service runs", func(t *testing.T) {
-		addr := privateBus(t, "")
+		addr := bustest.Start(t, "")
 		own(t, addr, secretServiceName)
 		if got := DetectOn(ctx, connect(t, addr), false); got != InKeyring {
 			t.Errorf("got %v", got)
 		}
 	})
 	t.Run("secret service startable", func(t *testing.T) {
-		addr := privateBus(t, startableSecretService(t))
+		addr := bustest.Start(t, startableSecretService(t))
 		conn := connect(t, addr)
 		if got := DetectOn(ctx, conn, false); got != InKeyring {
 			t.Errorf("got %v", got)
@@ -73,7 +74,7 @@ func TestDetectOnTheHost(t *testing.T) {
 		}
 	})
 	t.Run("no secret service", func(t *testing.T) {
-		addr := privateBus(t, "")
+		addr := bustest.Start(t, "")
 		if got := DetectOn(ctx, connect(t, addr), false); got != NoKeyring {
 			t.Errorf("got %v", got)
 		}
@@ -94,7 +95,7 @@ func TestDetectInASandbox(t *testing.T) {
 		{"no portal", nil, NoKeyring},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			addr := privateBus(t, "")
+			addr := bustest.Start(t, "")
 			if tc.portal != nil {
 				(&portaltest.Portal{Versions: tc.portal}).ServeAt(t, addr)
 			}

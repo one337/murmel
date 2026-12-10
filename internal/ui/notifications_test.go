@@ -1,11 +1,9 @@
 package ui
 
 import (
-	"bufio"
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +13,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/bustest"
 	"github.com/one337/murmel/internal/ui/presence"
 )
 
@@ -395,7 +394,7 @@ func TestGTKNoNotificationWithoutSessionBus(t *testing.T) {
 func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 	needGTK(t)
 	if os.Getenv("MURMEL_TEST_OWN_SESSION_BUS") == "" {
-		addr := startSessionBus(t)
+		addr := bustest.Start(t, "")
 		cmd := exec.Command(os.Args[0], "-test.run=^TestGTKNotificationIsSentWithSessionBus$", "-test.v", "-test.count=1") //nolint:gosec // runs this test program itself again
 		cmd.Env = append(os.Environ(), "MURMEL_TEST_OWN_SESSION_BUS=1", "DBUS_SESSION_BUS_ADDRESS="+addr)
 		out, err := cmd.CombinedOutput()
@@ -451,54 +450,4 @@ func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 			t.Errorf("the service got %+v, want Title and Body", got[0])
 		}
 	})
-}
-
-// busGuard runs a dbus-daemon command line in a shell that stops the bus
-// as soon as its input closes. The test program holds that input open;
-// the kernel closes it when the program ends in any way, also when it is
-// killed after a time-out (dbus-daemon drops a parent-death signal).
-const busGuard = `"$0" "$@" & bus=$!; cat >/dev/null; kill "$bus"; wait "$bus"`
-
-// startSessionBus starts a message bus of the test's own and returns its
-// address; it ends with the test.
-func startSessionBus(t *testing.T) string {
-	t.Helper()
-	if _, err := exec.LookPath("dbus-daemon"); err != nil {
-		t.Skip("dbus-daemon not installed")
-	}
-	dir, err := os.MkdirTemp("", "bus")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.RemoveAll(dir); err != nil {
-			t.Error(err)
-		}
-	})
-	conf := filepath.Join(dir, "session.conf")
-	if err := os.WriteFile(conf, []byte(`<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig><type>session</type><listen>unix:dir=`+dir+`</listen><auth>EXTERNAL</auth>
-<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
-</busconfig>`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("sh", "-c", busGuard, "dbus-daemon", "--config-file="+conf, "--nofork", "--print-address=1")
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = stdin.Close(); _ = cmd.Wait() })
-	addr, err := bufio.NewReader(stdout).ReadString('\n')
-	if err != nil {
-		t.Fatalf("dbus-daemon: %v", err)
-	}
-	return strings.TrimSpace(addr)
 }

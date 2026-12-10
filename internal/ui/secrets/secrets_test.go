@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/one337/murmel/internal/ui/bustest"
 	"github.com/one337/murmel/internal/ui/secrets/secretstest"
 )
 
@@ -215,7 +215,7 @@ func TestKeyringOtherFailure(t *testing.T) {
 // On a session bus without a Secret Service, and none to start, every call
 // fails as Gone.
 func TestKeyringWithoutSecretService(t *testing.T) {
-	addr := privateBus(t, "")
+	addr := bustest.Start(t, "")
 	got := runHelper(t, "fail",
 		"DBUS_SESSION_BUS_ADDRESS="+addr,
 		"SECRET_BACKEND=service")
@@ -224,90 +224,4 @@ func TestKeyringWithoutSecretService(t *testing.T) {
 			t.Errorf("%s: %+v, want a Gone failure", call, r)
 		}
 	}
-}
-
-// busGuard runs a dbus-daemon command line in a shell that stops the bus
-// as soon as its input closes. The test program holds that input open;
-// the kernel closes it when the program ends in any way, also when it is
-// killed after a time-out (dbus-daemon drops a parent-death signal).
-const busGuard = `"$0" "$@" & bus=$!; cat >/dev/null; kill "$bus"; wait "$bus"`
-
-// privateBus starts a dbus-daemon and returns its address; the test stops
-// it. It can start only the services in serviceDir (none when ""). Without
-// dbus-daemon the test is skipped, except in CI, where it fails.
-func privateBus(t *testing.T, serviceDir string) string {
-	t.Helper()
-	daemon, err := exec.LookPath("dbus-daemon")
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatal("dbus-daemon is needed")
-		}
-		t.Skip("no dbus-daemon")
-	}
-	// A short folder of its own, not t.TempDir: the bus socket lies in it,
-	// and with a long TMPDIR its path would pass the limit of 108 bytes.
-	dir, err := os.MkdirTemp("/tmp", "murmel-bus-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.RemoveAll(dir); err != nil {
-			t.Error(err)
-		}
-	})
-	conf := filepath.Join(dir, "session.conf")
-	// No standard service directories: only serviceDir can be started.
-	services := ""
-	if serviceDir != "" {
-		services = "<servicedir>" + serviceDir + "</servicedir>"
-	}
-	err = os.WriteFile(conf, []byte(`<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:dir=`+dir+`</listen>
-  <auth>EXTERNAL</auth>
-  `+services+`
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow eavesdrop="true"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>
-`), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("sh", "-c", busGuard, daemon, "--config-file="+conf, "--nofork", "--print-address=1")
-	cmd.Env = []string{"HOME=" + dir}
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = stdin.Close()
-		_ = cmd.Wait()
-	})
-	line := make(chan string, 1)
-	go func() {
-		l, _ := bufio.NewReader(stdout).ReadString('\n')
-		line <- strings.TrimSpace(l)
-	}()
-	select {
-	case addr := <-line:
-		if addr == "" {
-			t.Fatal("dbus-daemon printed no address")
-		}
-		return addr
-	case <-time.After(10 * time.Second):
-		t.Fatal("dbus-daemon did not start")
-	}
-	return ""
 }
