@@ -93,15 +93,6 @@ fi
 config="$userdata/$account/config"
 controller="$steam_root/steamapps/common/Steam Controller Configs/$account/config"
 
-gsettings_murmel() {
-	flatpak run --command=gsettings "$app" "$@" 2>/dev/null
-}
-# has_password_storage tells whether the installed Murmel has the setting
-# that keeps saved passwords in a file (shared by Game and Desktop Mode).
-has_password_storage() {
-	gsettings_murmel range "$app" password-storage >/dev/null
-}
-
 workdir=$(mktemp -d)
 trap 'rm -rf -- "$workdir"' EXIT
 
@@ -178,24 +169,6 @@ if ((!uninstall)); then
 		sum=$(sha256sum "$workdir/$file")
 		[[ ${sum%% *} == "${sha256[$file]}" ]] || die "$file does not match its checksum."
 	done
-
-	share=0
-	if has_password_storage; then
-		if [[ $(gsettings_murmel get "$app" password-storage) == "'file'" ]]; then
-			say 'Saved passwords are already shared by Game Mode and Desktop Mode.'
-		elif [[ -t 0 ]]; then
-			say ''
-			say 'In Game Mode, Murmel cannot reach the keyring, so passwords saved in'
-			say 'Desktop Mode are missing there. Murmel can keep all saved passwords in'
-			say 'one file instead, shared by both modes. That file is not encrypted.'
-			read -r -p 'Share saved passwords between Game Mode and Desktop Mode? [y/N] ' reply || reply=''
-			[[ $reply == [Yy]* ]] && share=1
-		else
-			say 'Saved passwords stay as they are (no terminal to ask whether to share them).'
-		fi
-	else
-		say 'This Murmel version cannot share saved passwords between Game Mode and Desktop Mode.'
-	fi
 fi
 
 steam_running() {
@@ -219,7 +192,11 @@ for file in "${files[@]}"; do
 done
 mode=install
 ((uninstall)) && mode=uninstall
-python3 - "$mode" "$config" "$controller" "$workdir" "$app" "$fullscreen" "$(command -v flatpak)" "${sums[@]}" <<'PY'
+ask=0
+[[ -t 0 ]] && ask=1
+# The terminal stays reachable on descriptor 3 for a question; the program
+# itself comes on standard input.
+python3 - "$mode" "$config" "$controller" "$workdir" "$app" "$fullscreen" "$(command -v flatpak)" "$ask" "${sums[@]}" 3<&0 <<'PY'
 import hashlib
 import io
 import os
@@ -230,11 +207,12 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 
-mode, config, controller, assets, app, fullscreen, flatpak = sys.argv[1:8]
+mode, config, controller, assets, app, fullscreen, flatpak, ask = sys.argv[1:9]
 config, controller, assets = Path(config), Path(controller), Path(assets)
-sums = dict(arg.split("=", 1) for arg in sys.argv[8:])
+sums = dict(arg.split("=", 1) for arg in sys.argv[9:])
 name = "Murmel"
 # Steam finds the controller settings of a non-Steam shortcut under its
 # name in lower case.
@@ -243,6 +221,11 @@ icon_dir = Path.home() / ".local/share/murmel-steam"
 icon = icon_dir / "murmel-icon.png"
 grid = {"portrait": "p.png", "landscape": ".png", "hero": "_hero.png", "logo": "_logo.png"}
 layout_name = "murmel-controller-neptune.vdf"
+# Checksums of the controller layouts earlier versions of this script
+# installed (without their url line, like sums[layout_name]).
+earlier_layouts = {
+    "098d0d7679dd97f5ac4def795185ddb52d8ac0ea19e26f8a5d5833384424713f",
+}
 
 
 class Stop(Exception):
@@ -386,6 +369,18 @@ def backup(path):
         atomic_write(path.with_name(path.name + ".murmel-backup"), path.read_bytes())
 
 
+def stamped_backup(path):
+    """Keeps the current content in a new backup named with the time."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = path.with_name(f"{path.name}.{stamp}.murmel-backup")
+    n = 2
+    while target.exists():
+        target = path.with_name(f"{path.name}.{stamp}-{n}.murmel-backup")
+        n += 1
+    atomic_write(target, path.read_bytes())
+    return target
+
+
 def require_steam_closed():
     for process in ("steam", "steamwebhelper"):
         result = subprocess.run(["pgrep", "-u", str(os.geteuid()), "-x", process], stdout=subprocess.DEVNULL)
@@ -468,6 +463,41 @@ def strip_url(raw):
     return dump_text(items).encode("utf-8")
 
 
+def layout_kind(raw):
+    """Tells what raw is: "current", "earlier" (the unchanged layout of an
+    earlier version) or "changed" (anything else, such as a layout changed
+    on the Deck)."""
+    try:
+        digest = sha(strip_url(raw))
+    except (Stop, UnicodeDecodeError):
+        return "changed"
+    if digest == sums[layout_name]:
+        return "current"
+    return "earlier" if digest in earlier_layouts else "changed"
+
+
+def replace_changed(paths):
+    """Asks on the terminal whether to replace layouts changed on the Deck;
+    without a terminal, or without a yes, they stay."""
+    print("The Murmel controller layout was changed on the Steam Deck:")
+    for path in paths:
+        print(f"  {path}")
+    if ask != "1":
+        print("It stays as it is (no terminal to ask whether to replace it).")
+        return False
+    print("Replace it with the layout of this version? The changed layout is kept as a backup.")
+    print("Replace? [y/N] ", end="", flush=True)
+    try:
+        with os.fdopen(3, "r", closefd=False) as terminal:
+            reply = terminal.readline()
+    except OSError:
+        reply = ""
+    if reply.strip().lower().startswith("y"):
+        return True
+    print("The changed layout stays.")
+    return False
+
+
 def changes_check(originals):
     require_steam_closed()
     for path, original in originals.items():
@@ -531,6 +561,7 @@ def install():
         writes[config / "grid" / f"{appid}{suffix}"] = images[kind]
 
     touched = []
+    changed = {}
     for configset, layout_file in deck_configsets().items():
         originals[configset] = read(configset)
         if originals[configset] is None:
@@ -549,15 +580,28 @@ def install():
             entries.insert(pos, [key, block])
         layout_path = controller / key / layout_file
         originals[layout_path] = read(layout_path)
-        writes[layout_path] = layout_for(layout_path)
+        if originals[layout_path] is not None and layout_kind(originals[layout_path]) == "changed":
+            changed[layout_path] = layout_for(layout_path)
+        else:
+            writes[layout_path] = layout_for(layout_path)
         writes[configset] = dump_text(items).encode("utf-8")
         touched.append(configset.name)
 
+    if changed and replace_changed(list(changed)):
+        layout_backups = list(changed)
+        writes.update(changed)
+    else:
+        layout_backups = []
+
     changes_check(originals)
     for path, content in writes.items():
-        if read(path) != content:
+        if read(path) == content:
+            continue
+        if path in layout_backups:
+            print(f"Kept the changed layout as {stamped_backup(path)}")
+        elif path.parent != controller / key:
             backup(path)
-            atomic_write(path, content)
+        atomic_write(path, content)
     changes_check({vdf: originals[vdf]})
     if new_vdf != originals[vdf]:
         backup(vdf)
@@ -610,7 +654,7 @@ def uninstall():
         layout_path = controller / key / layout_file
         content = read(layout_path)
         if content is not None:
-            if sha(strip_url(content)) == sums[layout_name]:
+            if layout_kind(content) != "changed":
                 deletes.append(layout_path)
             else:
                 kept.append(f"{layout_path} (changed since it was installed)")
@@ -627,6 +671,17 @@ def uninstall():
             writes[configset] = dump_text(items).encode("utf-8")
         else:
             kept.append(f"the Murmel entry in {configset.name} (another layout was chosen)")
+
+    # Backups of layouts: those of a layout this script installed go, those
+    # of a layout changed on the Deck stay.
+    if (controller / key).is_dir():
+        for path in sorted((controller / key).glob("*.murmel-backup")):
+            if not path.is_file():
+                continue
+            if layout_kind(path.read_bytes()) != "changed":
+                deletes.append(path)
+            else:
+                kept.append(f"{path} (a backup of a layout changed on the Steam Deck)")
 
     changes_check(originals)
     for path, content in writes.items():
@@ -662,17 +717,12 @@ except (OSError, UnicodeDecodeError, struct.error, Stop) as exc:
 PY
 
 if ((uninstall)); then
-	if ((${#installed[@]})) && has_password_storage &&
-		[[ $(gsettings_murmel get "$app" password-storage) == "'file'" ]]; then
-		gsettings_murmel reset "$app" password-storage
-		say 'Saved passwords are no longer shared: Murmel uses the keyring again where there is one.'
-		say 'Passwords already saved in the file stay there.'
-	fi
 	say "Murmel itself stays installed; to remove it too: flatpak uninstall $app"
+	say 'Where Murmel saves passwords is set in Murmel: Preferences → General → Passwords.'
 	exit 0
 fi
-if ((share)); then
-	gsettings_murmel set "$app" password-storage file
-	say 'Saved passwords are now shared by Game Mode and Desktop Mode.'
-fi
+say ''
+say 'In Game Mode, Murmel cannot reach the keyring, so passwords saved there in'
+say 'Desktop Mode are missing. To use saved passwords in both modes, turn on'
+say '"Save Passwords in an Unencrypted File" in Murmel: Preferences → General → Passwords.'
 say 'Switch back to Game Mode to start Murmel.'
