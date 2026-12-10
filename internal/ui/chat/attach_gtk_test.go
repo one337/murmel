@@ -1,0 +1,312 @@
+package chat
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/ui/gsignaltest"
+)
+
+// testFiles writes files for the tests: two images, a PDF and a file
+// without a name extension that is no image.
+func testFiles(t *testing.T) (png1, png2, pdf, noext string) {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name string, data []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	return write("one.png", pngData(t, 40, 30)), write("two.png", pngData(t, 30, 40)),
+		write("paper.pdf", []byte("%PDF-1.4\n%\n")), write("notes", []byte("just some words, no picture"))
+}
+
+func fileURI(p string) string { return "file://" + p }
+
+// uriList is the clipboard as a file manager (Nautilus) fills it on Copy:
+// its own list, the URIs, and the paths as text.
+func uriList(paths ...string) *gdk.ContentProvider {
+	uris, gnome := "", "copy"
+	for _, p := range paths {
+		uris += fileURI(p) + "\r\n"
+		gnome += "\n" + fileURI(p)
+	}
+	return gdk.NewContentProviderUnion([]*gdk.ContentProvider{
+		gdk.NewContentProviderForBytes("x-special/gnome-copied-files", glib.NewBytes([]byte(gnome))),
+		gdk.NewContentProviderForBytes("text/uri-list", glib.NewBytes([]byte(uris))),
+		gdk.NewContentProviderForBytes("text/plain;charset=utf-8", glib.NewBytes([]byte(strings.Join(paths, "\n")))),
+	})
+}
+
+// paste fills the clipboard with p and pastes as the field's menu (and
+// Ctrl+V) does.
+func paste(c *composer, p *gdk.ContentProvider) {
+	onMain(func() {
+		c.view.Clipboard().SetContent(p)
+		c.view.ActivateAction("clipboard.paste", nil)
+	})
+}
+
+// fieldText is the text in the message field.
+func fieldText(c *composer) string {
+	var s string
+	onMain(func() {
+		s = c.buffer.Text(c.buffer.StartIter(), c.buffer.EndIter(), true)
+	})
+	return s
+}
+
+// waitNote waits until the slot under the field shows text.
+func waitNote(t *testing.T, c *composer, text string) {
+	t.Helper()
+	waitUntil(t, "the note "+text, func() bool { return c.counter.Visible() && c.counter.Text() == text })
+}
+
+// waitAttached waits until an image is attached and shown above the text.
+func waitAttached(t *testing.T, c *composer) {
+	t.Helper()
+	waitUntil(t, "the attached image", func() bool { return c.image != "" && c.attachment.Visible() })
+}
+
+// attachChat is a chat window and the channel chat's message field.
+func attachChat(t *testing.T) (*View, *composer) {
+	t.Helper()
+	v, _ := chatWindow(t)
+	return v, v.channel.composer
+}
+
+// A file pasted from a file manager is attached as with the file dialog:
+// shown above the text, not sent, no path in the text.
+func TestGTKPastedImageFileIsAttached(t *testing.T) {
+	needGTK(t)
+	v, c := attachChat(t)
+	png1, _, _, _ := testFiles(t)
+	paste(c, uriList(png1))
+	waitAttached(t, c)
+	if s := fieldText(c); s != "" {
+		t.Errorf("text in the field: %q", s)
+	}
+	onMain(func() {
+		if n := len(v.channel.hist.items); n != 0 {
+			t.Errorf("%d rows: the image was sent", n)
+		}
+	})
+}
+
+// Image data on the clipboard (a screenshot, "Copy Image") is attached.
+func TestGTKPastedImageDataIsAttached(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))))
+	waitAttached(t, c)
+	if s := fieldText(c); s != "" {
+		t.Errorf("text in the field: %q", s)
+	}
+}
+
+// Text stays text, and so does a link copied in a browser (a URI that is
+// no file on this computer); nothing is attached.
+func TestGTKPastedTextStaysText(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	paste(c, gdk.NewContentProviderForBytes("text/plain;charset=utf-8", glib.NewBytes([]byte("hello"))))
+	waitUntil(t, "the pasted text", func() bool { return c.buffer.CharCount() == 5 })
+	link := "https://example.org/page"
+	paste(c, gdk.NewContentProviderUnion([]*gdk.ContentProvider{
+		gdk.NewContentProviderForBytes("text/uri-list", glib.NewBytes([]byte(link+"\r\n"))),
+		gdk.NewContentProviderForBytes("text/plain;charset=utf-8", glib.NewBytes([]byte(link))),
+	}))
+	waitUntil(t, "the pasted link", func() bool { return c.buffer.CharCount() == 5+len(link) })
+	if s := fieldText(c); s != "hello"+link {
+		t.Errorf("field %q, want %q", s, "hello"+link)
+	}
+	onMain(func() {
+		if c.image != "" || c.counter.Visible() {
+			t.Errorf("attached %v, note %q", c.image != "", c.counter.Text())
+		}
+	})
+}
+
+// A file that is no image gives a note and no path in the text: by its
+// name (a PDF), or once it cannot be read as an image (no extension; the
+// file dialog takes this path too).
+func TestGTKPastedFileThatIsNoImage(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	_, _, pdf, noext := testFiles(t)
+	for _, p := range []string{pdf, noext} {
+		onMain(func() { c.update() })
+		paste(c, uriList(p))
+		waitNote(t, c, "Only images can be attached")
+		onMain(func() {
+			if c.image != "" || !c.counter.HasCSSClass("error") {
+				t.Errorf("%s: attached %v, shown as an error %v", filepath.Base(p), c.image != "", c.counter.HasCSSClass("error"))
+			}
+		})
+		if s := fieldText(c); s != "" {
+			t.Errorf("%s: text in the field: %q", filepath.Base(p), s)
+		}
+	}
+}
+
+// Of several files the first image is attached, with a note.
+func TestGTKPastedFilesAttachTheFirstImage(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	png1, png2, pdf, _ := testFiles(t)
+	paste(c, uriList(pdf, png2, png1))
+	waitAttached(t, c)
+	waitNote(t, c, "Only the first image was attached")
+	onMain(func() {
+		if c.counter.HasCSSClass("error") {
+			t.Error("the note is shown as an error")
+		}
+		if w := c.thumb.Paintable(); w == nil || w.IntrinsicWidth() >= w.IntrinsicHeight() {
+			t.Error("the preview is not the first image (30×40)")
+		}
+	})
+}
+
+// A server that takes no images: a note instead of an attachment.
+func TestGTKPastedImageOnAServerWithoutImages(t *testing.T) {
+	needGTK(t)
+	for _, off := range []func(c *composer){
+		func(c *composer) { c.SetImageLimit(0) },
+		func(c *composer) { c.SetHTMLAllowed(false) },
+	} {
+		_, c := attachChat(t)
+		png1, _, _, _ := testFiles(t)
+		onMain(func() { off(c) })
+		paste(c, uriList(png1))
+		waitNote(t, c, "This server does not accept images")
+		onMain(func() { c.update() })
+		paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))))
+		waitNote(t, c, "This server does not accept images")
+		onMain(func() {
+			if c.image != "" {
+				t.Error("an image was attached")
+			}
+		})
+	}
+}
+
+// A locked field takes nothing.
+func TestGTKPasteInALockedField(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	png1, _, _, _ := testFiles(t)
+	onMain(func() { c.SetLocked("offline") })
+	paste(c, uriList(png1))
+	waitFrames(t, c.view, 3)
+	onMain(func() {
+		if c.image != "" || c.counter.Visible() {
+			t.Errorf("attached %v, note %q", c.image != "", c.counter.Text())
+		}
+	})
+}
+
+// dropTargets are the drop targets for files on the message field and on
+// the scrollback (capture phase, so that the text view does not insert a
+// path).
+func dropTargets(t *testing.T, conv *conversation) []*gtk.DropTarget {
+	t.Helper()
+	var out []*gtk.DropTarget
+	onMain(func() {
+		for _, w := range []gtk.Widgetter{conv.composer.frame, conv.scroll} {
+			ctrls := gtk.BaseWidget(w).ObserveControllers()
+			for i := uint(0); i < ctrls.NItems(); i++ {
+				if d, ok := ctrls.Item(i).Cast().(*gtk.DropTarget); ok && d.PropagationPhase() == gtk.PhaseCapture {
+					out = append(out, d)
+				}
+			}
+		}
+	})
+	if len(out) != 2 {
+		t.Fatalf("%d drop targets in the capture phase on the field and the scrollback, want 2", len(out))
+	}
+	return out
+}
+
+// Files dropped on the message field or the scrollback take the same path
+// as pasted ones.
+func TestGTKDroppedFiles(t *testing.T) {
+	needGTK(t)
+	for i := range 2 {
+		v, c := attachChat(t)
+		target := dropTargets(t, v.channel)[i]
+		png1, png2, pdf, _ := testFiles(t)
+		var ok bool
+		onMain(func() { ok = gsignaltest.EmitDropFiles(target, []string{fileURI(pdf)}) })
+		waitNote(t, c, "Only images can be attached")
+		onMain(func() { ok = ok && gsignaltest.EmitDropFiles(target, []string{fileURI(png1), fileURI(png2)}) })
+		waitAttached(t, c)
+		waitNote(t, c, "Only the first image was attached")
+		if !ok {
+			t.Errorf("target %d refused a drop", i)
+		}
+		if s := fieldText(c); s != "" {
+			t.Errorf("target %d: text in the field: %q", i, s)
+		}
+	}
+}
+
+// Dropped image data is attached; a dropped link stays text; a locked
+// field takes no drop.
+func TestGTKDroppedImageDataLinksAndLock(t *testing.T) {
+	needGTK(t)
+	v, c := attachChat(t)
+	target := dropTargets(t, v.channel)[0]
+	onMain(func() {
+		tex, err := gdk.NewTextureFromBytes(glib.NewBytes(pngData(t, 20, 20)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !gsignaltest.EmitDrop(target, coreglib.NewValue(tex)) {
+			t.Error("image data refused")
+		}
+	})
+	waitAttached(t, c)
+	onMain(func() {
+		c.setImage("")
+		gsignaltest.EmitDropFiles(target, []string{"https://example.org/x"})
+	})
+	if s := fieldText(c); s != "https://example.org/x" {
+		t.Errorf("dropped link: field %q", s)
+	}
+	png1, _, _, _ := testFiles(t)
+	onMain(func() {
+		c.SetLocked("offline")
+		if gsignaltest.EmitDropFiles(target, []string{fileURI(png1)}) {
+			t.Error("a locked field took the drop")
+		}
+	})
+}
+
+// A note shown while an earlier one is still up stays its full 5 s: the
+// earlier one's time does not end it.
+func TestGTKANewerNoteKeepsItsTime(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	_, _, pdf, _ := testFiles(t)
+	paste(c, uriList(pdf))
+	waitNote(t, c, "Only images can be attached")
+	time.Sleep(3 * time.Second)
+	onMain(func() { c.showNote("later") })
+	time.Sleep(2500 * time.Millisecond) // the first note's 5 s are over
+	onMain(func() {
+		if !c.counter.Visible() || c.counter.Text() != "later" {
+			t.Errorf("5.5 s after the first note, 2.5 s after the second: shown %v %q", c.counter.Visible(), c.counter.Text())
+		}
+	})
+	waitUntil(t, "the second note gone", func() bool { return !c.counter.Visible() })
+}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:42+0100\n"
+"POT-Creation-Date: 2026-12-10 20:02+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1137,6 +1137,25 @@ msgstr "Lautstärke zurücksetzen"
 msgid "%d%%"
 msgstr "%d %%"
 
+#: internal/ui/chat/attach.go
+msgid "Attach Image"
+msgstr "Bild anhängen"
+
+#. TRANSLATORS: Shown under the message field when several files were pasted or dropped: one image per message.
+#: internal/ui/chat/attach.go
+msgid "Only the first image was attached"
+msgstr "Nur das erste Bild wurde angehängt"
+
+#. TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
+#: internal/ui/chat/attach.go
+msgid "Only images can be attached"
+msgstr "Nur Bilder können angehängt werden"
+
+#. TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
+#: internal/ui/chat/attach.go
+msgid "This server does not accept images"
+msgstr "Dieser Server nimmt keine Bilder an"
+
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"
 msgstr "Weniger anzeigen"
@@ -1170,10 +1189,6 @@ msgstr "Bild entfernen"
 #: internal/ui/chat/composer.go
 msgid "Send message"
 msgstr "Nachricht senden"
-
-#: internal/ui/chat/composer.go
-msgid "Attach Image"
-msgstr "Bild anhängen"
 
 #: internal/ui/chat/composer.go
 msgid "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"

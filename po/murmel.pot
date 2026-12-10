@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:42+0100\n"
+"POT-Creation-Date: 2026-12-10 20:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1113,6 +1113,25 @@ msgstr ""
 msgid "%d%%"
 msgstr ""
 
+#: internal/ui/chat/attach.go
+msgid "Attach Image"
+msgstr ""
+
+#. TRANSLATORS: Shown under the message field when several files were pasted or dropped: one image per message.
+#: internal/ui/chat/attach.go
+msgid "Only the first image was attached"
+msgstr ""
+
+#. TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
+#: internal/ui/chat/attach.go
+msgid "Only images can be attached"
+msgstr ""
+
+#. TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
+#: internal/ui/chat/attach.go
+msgid "This server does not accept images"
+msgstr ""
+
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"
 msgstr ""
@@ -1143,10 +1162,6 @@ msgstr ""
 
 #: internal/ui/chat/composer.go
 msgid "Send message"
-msgstr ""
-
-#: internal/ui/chat/composer.go
-msgid "Attach Image"
 msgstr ""
 
 #: internal/ui/chat/composer.go

@@ -21,6 +21,13 @@ const imageMarkupOverhead = 512
 
 var errImageTooLarge = errors.New("the image cannot be made small enough for this server")
 
+// notImageError is data that cannot be read as an image; its text is the
+// decoder's.
+type notImageError struct{ err error }
+
+func (e *notImageError) Error() string { return e.err.Error() }
+func (e *notImageError) Unwrap() error { return e.err }
+
 // encodeImage decodes image file data and returns it as a JPEG data: URI that
 // fits limit bytes (the server's image message length): it scales the
 // image down and lowers the quality step by step until it fits.
@@ -28,7 +35,7 @@ var errImageTooLarge = errors.New("the image cannot be made small enough for thi
 func encodeImage(data []byte, limit int) (string, error) {
 	src, err := gfileio.Pixbuf(data)
 	if err != nil {
-		return "", err
+		return "", &notImageError{err}
 	}
 	budget := limit - imageMarkupOverhead
 	for _, side := range []int{800, 640, 480, 360, 240, 160} {

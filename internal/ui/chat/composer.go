@@ -2,17 +2,14 @@ package chat
 
 import (
 	"fmt"
-	"log/slog"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
-	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
-	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -64,7 +61,11 @@ type composer struct {
 
 	maxLen     int
 	imageLimit int
-	send       func(htmlText, plain string)
+	// htmlAllowed: the server takes formatting and images.
+	htmlAllowed bool
+	// shown counts the messages shown in the counter slot.
+	shown uint
+	send  func(htmlText, plain string)
 
 	// Attached image (data: URI) and its preview strip.
 	// locked is why the field is off, shown in a line above it; "" when on.
@@ -77,7 +78,7 @@ type composer struct {
 }
 
 func newComposer() *composer {
-	c := &composer{maxLen: defaultMaxMessageLength, imageLimit: defaultImageMessageLength}
+	c := &composer{maxLen: defaultMaxMessageLength, imageLimit: defaultImageMessageLength, htmlAllowed: true}
 
 	c.buffer = gtk.NewTextBuffer(nil)
 	c.boldTag = gtk.NewTextTag("bold")
@@ -117,6 +118,7 @@ func newComposer() *composer {
 	keys := gtk.NewEventControllerKey()
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool { return c.onKey(keyval, state) })
 	c.view.AddController(keys)
+	c.view.ConnectPasteClipboard(c.onPaste)
 
 	// The entry grows with its content up to a few lines, then scrolls.
 	scroll := gtk.NewScrolledWindow()
@@ -195,6 +197,7 @@ func newComposer() *composer {
 	c.frame.Append(c.attachment)
 	c.frame.Append(scroll)
 	c.frame.Append(c.toolbar)
+	c.frame.AddController(c.newDropTarget())
 
 	// Why the field is locked, right above it.
 	c.hint = gtk.NewLabel("")
@@ -275,39 +278,6 @@ func (c *composer) applyTyping(from, to int) {
 	}
 }
 
-// pickImage lets the user choose an image file and attaches it, scaled
-// and compressed to fit the server's image limit.
-func (c *composer) pickImage() {
-	gfileio.OpenImage(c.root, i18n.Tr("Attach Image"), func(file *gio.File) {
-		name, limit := file.Basename(), c.imageLimit
-		c.imageBtn.SetSensitive(false)
-		ctx := gfileio.ForWidget(c.root)
-		gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
-			if err != nil {
-				c.imageBtn.SetSensitive(true)
-				slog.Info("chat: image not read", "file", name, "err", err)
-				c.showError(gfileio.Message(err))
-				return
-			}
-			go func() {
-				uri, err := encodeImage(data, limit)
-				glib.IdleAdd(func() {
-					if ctx.Err() != nil {
-						return
-					}
-					c.imageBtn.SetSensitive(true)
-					if err != nil {
-						slog.Info("chat: image not attached", "file", name, "err", err)
-						c.showError(err.Error())
-						return
-					}
-					c.setImage(uri)
-				})
-			}()
-		})
-	})
-}
-
 // setImage attaches an image data: URI ("" removes it).
 func (c *composer) setImage(uri string) {
 	c.image = uri
@@ -325,11 +295,24 @@ func (c *composer) setImage(uri string) {
 }
 
 // showError briefly shows a problem in the counter slot.
-func (c *composer) showError(text string) {
+func (c *composer) showError(text string) { c.showMessage(text, true) }
+
+// showNote briefly shows a note in the counter slot.
+func (c *composer) showNote(text string) { c.showMessage(text, false) }
+
+// showMessage shows text for 5 s; a later message gets its own 5 s.
+func (c *composer) showMessage(text string, isError bool) {
 	c.counter.SetText(text)
-	c.counter.AddCSSClass("error")
+	setClass(c.counter, "error", isError)
 	c.counter.SetVisible(true)
-	glib.TimeoutSecondsAdd(5, func() bool { c.update(); return false })
+	c.shown++
+	shown := c.shown
+	glib.TimeoutSecondsAdd(5, func() bool {
+		if shown == c.shown {
+			c.update()
+		}
+		return false
+	})
 }
 
 // SetImageLimit applies the server's limit for messages with images
@@ -341,6 +324,7 @@ func (c *composer) SetImageLimit(n int) {
 
 // SetHTMLAllowed hides formatting and images on servers without HTML.
 func (c *composer) SetHTMLAllowed(on bool) {
+	c.htmlAllowed = on
 	c.boldBtn.SetVisible(on)
 	c.italicBtn.SetVisible(on)
 	c.imageBtn.SetVisible(on && c.imageLimit > 0)
