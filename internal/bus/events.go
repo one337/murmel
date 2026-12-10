@@ -412,13 +412,10 @@ type ConnectionInfo struct {
 	MaxBandwidth  int // server per-user limit in bit/s (0 = unknown)
 }
 
-// AudioDeviceProblem reports that an audio device stopped working while
-// connected — e.g. an output that accepts no audio. The UI tells the user
-// to pick another device.
-type AudioDeviceProblem struct {
-	// Output is true for the playback device, false for capture.
-	Output bool
-}
+// AudioDeviceProblem reports that the output device plays nothing while
+// connected: it accepts no audio even with the largest buffer. The UI
+// tells the user to pick another device.
+type AudioDeviceProblem struct{}
 
 // PasswordStorageChanged announces that where passwords are saved changed:
 // the keyring was looked for at start, or it went away.

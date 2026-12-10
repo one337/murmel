@@ -301,7 +301,7 @@ func (e *Engine) escalatePlayback() {
 	if e.playStep+1 >= len(playbackPeriods) {
 		e.devMu.Unlock()
 		slog.Warn("voice engine: output device is not playing audio", "device", e.outputName())
-		e.b.Emit(bus.AudioDeviceProblem{Output: true})
+		e.b.Emit(bus.AudioDeviceProblem{})
 		return
 	}
 	e.playStep++

@@ -560,20 +560,13 @@ func (w *Window) subscribe() {
 			w.split.SetShowContent(true)
 		}
 	})
-	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.AudioDeviceProblem) {
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.AudioDeviceProblem) {
 		// TRANSLATORS: One-line notification; keep it under about 40 characters.
-		msg := i18n.Tr("No audio from the microphone")
-		page := PrefsInputPage
-		if ev.Output {
-			// TRANSLATORS: One-line notification; keep it under about 40 characters.
-			msg = i18n.Tr("No audio on the output device")
-			page = PrefsOutputPage
-		}
-		toast := adw.NewToast(msg)
+		toast := adw.NewToast(i18n.Tr("No audio on the output device"))
 		toast.SetTimeout(8)
 		toast.SetButtonLabel(i18n.Tr("Preferences"))
 		toast.SetActionName("app.preferences-page")
-		toast.SetActionTargetValue(glib.NewVariantString(page))
+		toast.SetActionTargetValue(glib.NewVariantString(PrefsOutputPage))
 		w.toasts.AddToast(toast)
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UnencryptedPasswordsLeft) {

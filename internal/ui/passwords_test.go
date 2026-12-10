@@ -55,40 +55,28 @@ func TestGTKPasswordProblemRetry(t *testing.T) {
 	waitMain(t, "the retry", func() bool { return retried.Load() == 1 })
 }
 
-// The audio notifications offer Preferences, opening the page of the
-// device without sound.
+// The notification about an output device that plays nothing offers
+// Preferences, opening the output page.
 func TestGTKAudioProblemOpensItsPreferencesPage(t *testing.T) {
 	needGTK(t)
 	app, b := testApp(t)
-	pages := make(chan string, 2)
+	pages := make(chan string, 1)
 	onMain(func() { app.OnPreferences(func(page string) { pages <- page }) })
-	last := ""
-	for _, c := range []struct {
-		output     bool
-		text, page string
-	}{
-		{false, "No audio from the microphone", PrefsInputPage},
-		{true, "No audio on the output device", PrefsOutputPage},
-	} {
-		if last != "" {
-			waitMain(t, "the previous toast gone", func() bool { return !hasLabel(app.window.toasts, last) })
+	text := "No audio on the output device"
+	b.Emit(bus.AudioDeviceProblem{})
+	var button *gtk.Button
+	waitMain(t, text, func() bool {
+		button = toastButton(app.window.toasts, "Preferences")
+		return hasLabel(app.window.toasts, text) && button != nil
+	})
+	onMain(func() { button.Activate() })
+	select {
+	case got := <-pages:
+		if got != PrefsOutputPage {
+			t.Errorf("opened page %q, want %q", got, PrefsOutputPage)
 		}
-		b.Emit(bus.AudioDeviceProblem{Output: c.output})
-		var button *gtk.Button
-		waitMain(t, c.text, func() bool {
-			button = toastButton(app.window.toasts, "Preferences")
-			return hasLabel(app.window.toasts, c.text) && button != nil
-		})
-		onMain(func() { button.Activate() })
-		select {
-		case got := <-pages:
-			if got != c.page {
-				t.Errorf("%s: opened page %q, want %q", c.text, got, c.page)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s: the preferences were not opened", c.text)
-		}
-		last = c.text
+	case <-time.After(5 * time.Second):
+		t.Fatal("the preferences were not opened")
 	}
 }
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 01:07+0100\n"
+"POT-Creation-Date: 2026-12-10 09:05+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3576,11 +3576,6 @@ msgstr "Verbindung wird wiederhergestellt …"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
-msgid "No audio from the microphone"
-msgstr "Kein Ton vom Mikrofon"
-
-#. TRANSLATORS: One-line notification; keep it under about 40 characters.
-#: internal/ui/window.go
 msgid "No audio on the output device"
 msgstr "Kein Ton am Ausgabegerät"
 
@@ -3596,6 +3591,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "No audio from the microphone"
+#~ msgstr "Kein Ton vom Mikrofon"
 
 #~ msgid "Add a rule for a registered user"
 #~ msgstr "Regel für einen registrierten Benutzer hinzufügen"
