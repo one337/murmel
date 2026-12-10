@@ -190,6 +190,9 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	cancelIcon.ConnectClicked(closeDialog)
 	e.saveBtn.ConnectClicked(e.on((*channelEditor).save))
 	e.pwProtect.ConnectClicked(e.on((*channelEditor).protectListening))
+	// The pages are built before e.self is set: their signals that need the
+	// editor are connected here.
+	e.name.ConnectChanged(e.on(func(e *channelEditor) { e.name.RemoveCSSClass("error") }))
 	// The permission notes follow the password: it adds rules of its own.
 	e.password.ConnectChanged(e.on(func(e *channelEditor) {
 		if e.perms != nil {
@@ -287,7 +290,6 @@ func (e *channelEditor) generalPage() gtk.Widgetter {
 	e.name = adw.NewEntryRow()
 	e.name.SetTitle(i18n.Tr("Name"))
 	e.name.SetText(e.info.Name)
-	e.name.ConnectChanged(e.on(func(e *channelEditor) { e.name.RemoveCSSClass("error") }))
 
 	e.position = adw.NewSpinRowWithRange(-maxPosition, maxPosition, 1)
 	e.position.SetTitle(i18n.Tr("Position"))
