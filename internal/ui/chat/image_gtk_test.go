@@ -96,8 +96,8 @@ func TestGTKChatImageOpensWithSenderAndTime(t *testing.T) {
 	})
 	onMain(func() {
 		lb := findWidget(host, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("lightbox") })
-		if got := labelsOf(lb); !strings.Contains(got, "anna · "+at) {
-			t.Errorf("full-size image titled %q, want sender and time %q", got, "anna · "+at)
+		if got := labelsOf(lb); !strings.Contains(got, "anna\n"+at+"\n") {
+			t.Errorf("full-size image shows %q, want the sender and the time %q", got, "anna\n"+at+"\n")
 		}
 	})
 }

@@ -32,7 +32,8 @@ type shownImage struct {
 	at   time.Time
 }
 
-// title is "sender · time", or what of it is known.
+// title is "sender · time", or what of it is known: the picture's
+// description for screen readers.
 func (img shownImage) title() string {
 	var parts []string
 	if img.from != "" {
@@ -75,8 +76,10 @@ func hostOf(w gtk.Widgetter) *gtk.Overlay {
 	return nil
 }
 
-// openLightbox shows img over the whole window: opaque, with the sender
-// and time, Save Image and Close; Escape closes, Ctrl+S saves. Everything
+// openLightbox shows img over the whole window: opaque, with Back at the
+// top left (a cross there would look like closing the window), the sender
+// and time beside it and Save Image at the end; Escape goes back, Ctrl+S
+// saves. Everything
 // under it is out of reach meanwhile. Closing returns the focus to from.
 // Without a host (outside the main window) the image opens in a dialog.
 func openLightbox(from gtk.Widgetter, img shownImage) {
@@ -91,18 +94,32 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 	root := gtk.NewBox(gtk.OrientationVertical, 0)
 	root.AddCSSClass("lightbox")
 
-	title := gtk.NewLabel(img.title())
-	title.AddCSSClass("heading")
-	title.SetHExpand(true)
-	title.SetXAlign(0)
-	title.SetEllipsize(pango.EllipsizeMiddle)
+	// TRANSLATORS: Button at the top left of a chat image shown over the
+	// whole window: back to the chat.
+	back := iconButton("go-previous-symbolic", i18n.Tr("Back"))
 	save := iconButton("document-save-symbolic", i18n.Tr("Save Image"))
-	closeBtn := iconButton("window-close-symbolic", i18n.Tr("Close"))
+	who := gtk.NewBox(gtk.OrientationVertical, 0)
+	who.SetHExpand(true)
+	who.SetVAlign(gtk.AlignCenter)
+	if img.from != "" {
+		name := gtk.NewLabel(img.from)
+		name.AddCSSClass("heading")
+		name.SetXAlign(0)
+		name.SetEllipsize(pango.EllipsizeEnd)
+		who.Append(name)
+	}
+	if !img.at.IsZero() {
+		at := gtk.NewLabel(clock.Time(img.at))
+		at.AddCSSClass("caption")
+		at.AddCSSClass("dimmed")
+		at.SetXAlign(0)
+		who.Append(at)
+	}
 	bar := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	bar.AddCSSClass("lightbox-bar")
-	bar.Append(title)
+	bar.Append(back)
+	bar.Append(who)
 	bar.Append(save)
-	bar.Append(closeBtn)
 	handle := gtk.NewWindowHandle()
 	handle.SetChild(bar)
 
@@ -129,7 +146,7 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 		under.SetSensitive(true)
 		fromRef.Do(func(w *gtk.Widget) { w.GrabFocus() })
 	}
-	closeBtn.SetActionName("lightbox.close")
+	back.SetActionName("lightbox.close")
 	save.SetActionName("lightbox.save")
 
 	// Escape and Ctrl+S run the same actions as the buttons.
@@ -149,7 +166,7 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 
 	under.SetSensitive(false)
 	host.AddOverlay(root)
-	closeBtn.GrabFocus()
+	back.GrabFocus()
 }
 
 func iconButton(icon, name string) *gtk.Button {

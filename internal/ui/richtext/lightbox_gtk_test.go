@@ -16,6 +16,8 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/ui/clock"
 )
 
 func bigPNG(t *testing.T, w, h int) (string, []byte) {
@@ -123,7 +125,7 @@ func iconButtonNamed(w gtk.Widgetter, tooltip string) *gtk.Button {
 }
 
 // TestGTKLightbox: clicking an image opens it over the window's whole
-// content, which is out of reach meanwhile; the focus starts on Close and
+// content, which is out of reach meanwhile; the focus starts on Back and
 // returns to the image; Escape and Ctrl+S are bound to closing and saving,
 // and saving offers the image's own data under a name with sender, time
 // and the format's extension.
@@ -163,8 +165,8 @@ func TestGTKLightbox(t *testing.T) {
 				t.Error("the content under the lightbox can still be reached")
 			}
 			b, ok := coreglib.BaseObject(win.Focus()).Cast().(*gtk.Button)
-			if win.Focus() == nil || !ok || b.TooltipText() != "Close" {
-				t.Error("the focus is not on Close")
+			if win.Focus() == nil || !ok || b.TooltipText() != "Back" {
+				t.Error("the focus is not on Back")
 			}
 		})
 	}
@@ -182,13 +184,37 @@ func TestGTKLightbox(t *testing.T) {
 	}
 
 	open()
+	var nameLabel, timeLabel *gtk.Label
 	onMain(func() {
 		lb := lightboxOf(host)
 		if !strings.Contains(textOf(lb), "Ben") {
 			t.Error("the lightbox does not name the sender")
 		}
-		if iconButtonNamed(lb, "Save Image") == nil || iconButtonNamed(lb, "Close") == nil {
-			t.Error("Save Image or Close missing")
+		back, save := iconButtonNamed(lb, "Back"), iconButtonNamed(lb, "Save Image")
+		if back == nil || save == nil {
+			t.Fatal("Back or Save Image missing")
+		}
+		// Back at the top left, then the sender and the time on two
+		// lines, Save Image at the end.
+		same := func(a, b gtk.Widgetter) bool {
+			return a != nil && b != nil && coreglib.BaseObject(a).Native() == coreglib.BaseObject(b).Native()
+		}
+		bar := gtk.BaseWidget(back.Parent())
+		if !same(bar.FirstChild(), back) || !same(bar.LastChild(), save) {
+			t.Error("Back is not first or Save Image not last in the bar")
+		}
+		var lines []string
+		var labels []*gtk.Label
+		for c := gtk.BaseWidget(gtk.BaseWidget(back).NextSibling()).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+			if l, ok := coreglib.BaseObject(c).Cast().(*gtk.Label); ok {
+				lines = append(lines, l.Text())
+				labels = append(labels, l)
+			}
+		}
+		if want := []string{"Ben", clock.Time(at)}; strings.Join(lines, "|") != strings.Join(want, "|") {
+			t.Errorf("beside Back %q, want the sender and the time on two lines %q", lines, want)
+		} else {
+			nameLabel, timeLabel = labels[0], labels[1]
 		}
 		keys := map[string]string{}
 		ctrls := lb.ObserveControllers()
@@ -208,6 +234,18 @@ func TestGTKLightbox(t *testing.T) {
 		iconButtonNamed(lb, "Save Image").Emit("clicked")
 		lb.ActivateAction("lightbox.save", nil) // what Ctrl+S runs
 	})
+	// The time is on a line below the sender (measured once laid out).
+	if nameLabel != nil {
+		waitFor(t, "the sender and the time laid out", func() bool { return nameLabel.Height() > 0 && timeLabel.Height() > 0 })
+		onMain(func() {
+			bar := gtk.BaseWidget(nameLabel.Parent())
+			name, ok1 := nameLabel.ComputeBounds(bar)
+			tm, ok2 := timeLabel.ComputeBounds(bar)
+			if !ok1 || !ok2 || tm.Y() < name.Y()+name.Height()-0.5 {
+				t.Error("the time is not on a line below the sender")
+			}
+		})
+	}
 	rec.mu.Lock()
 	if len(rec.names) != 2 {
 		t.Errorf("saved %d times, want 2", len(rec.names))
@@ -240,9 +278,9 @@ func TestGTKLightbox(t *testing.T) {
 			}
 		}
 		walk(lb)
-		iconButtonNamed(lb, "Close").Emit("clicked")
+		iconButtonNamed(lb, "Back").Emit("clicked")
 	})
-	closed("Close")
+	closed("Back")
 	// The closed lightbox and its full-size picture are freed.
 	start := time.Now()
 	for finalized.Load() < 2 {

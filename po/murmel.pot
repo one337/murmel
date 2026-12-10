@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 14:09+0100\n"
+"POT-Creation-Date: 2026-12-10 14:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -280,7 +280,6 @@ msgid "Save"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/richtext/lightbox.go
 msgid "Close"
 msgstr ""
 
@@ -3161,6 +3160,12 @@ msgstr ""
 #: internal/ui/richtext/lightbox.go
 #, go-format
 msgid "Image from %s"
+msgstr ""
+
+#. TRANSLATORS: Button at the top left of a chat image shown over the
+#. whole window: back to the chat.
+#: internal/ui/richtext/lightbox.go
+msgid "Back"
 msgstr ""
 
 #: internal/ui/richtext/lightbox.go
