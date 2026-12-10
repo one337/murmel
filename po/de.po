@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:39+0100\n"
+"POT-Creation-Date: 2026-12-10 23:47+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1146,6 +1146,11 @@ msgstr "Bild anhängen"
 msgid "Only the first image was attached"
 msgstr "Nur das erste Bild wurde angehängt"
 
+#. TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
+#: internal/ui/chat/attach.go
+msgid "This image is too large for this server"
+msgstr "Dieses Bild ist zu groß für diesen Server"
+
 #. TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
 #: internal/ui/chat/attach.go
 msgid "Only images can be attached"
@@ -1160,6 +1165,11 @@ msgstr "Dieser Server nimmt keine Bilder an"
 #: internal/ui/chat/attach.go
 msgid "This image can’t be read"
 msgstr "Dieses Bild kann nicht gelesen werden"
+
+#. TRANSLATORS: Shown under the message field when a chosen, pasted or dropped file cannot be read.
+#: internal/ui/chat/attach.go
+msgid "The file can’t be read"
+msgstr "Die Datei kann nicht gelesen werden"
 
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"

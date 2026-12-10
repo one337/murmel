@@ -85,7 +85,7 @@ func (c *composer) attachFile(file *gio.File, after string) {
 		if err != nil {
 			c.imageBtn.SetSensitive(true)
 			slog.Info("chat: image not read", "file", name, "err", err)
-			c.showError(gfileio.Message(err))
+			c.showError(readErrorText(err))
 			return
 		}
 		c.attachData(ctx, name, data, namedImage(name), after)
@@ -119,12 +119,15 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 				slog.Info("chat: image not attached", "file", name, "err", err)
 				var notImage *notImageError
 				switch {
+				case errors.Is(err, errImageTooLarge):
+					// TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
+					c.showError(i18n.Tr("This image is too large for this server"))
 				case errors.As(err, &notImage) && image:
 					c.showError(unreadableImageText())
 				case errors.As(err, &notImage):
 					c.showError(notImageText())
 				default:
-					c.showError(err.Error())
+					c.showError(unreadableImageText())
 				}
 				return
 			}
@@ -276,4 +279,14 @@ func noImagesText() string {
 func unreadableImageText() string {
 	// TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
 	return i18n.Tr("This image can’t be read")
+}
+
+// readErrorText is a short note for a file that could not be read; the
+// details (path, the system's text) go to the log only.
+func readErrorText(err error) string {
+	if errors.Is(err, gfileio.ErrTooLarge) {
+		return gfileio.Message(err)
+	}
+	// TRANSLATORS: Shown under the message field when a chosen, pasted or dropped file cannot be read.
+	return i18n.Tr("The file can’t be read")
 }

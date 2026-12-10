@@ -168,6 +168,11 @@ func newComposer() *composer {
 	c.attachment.SetVisible(false)
 
 	c.counter = gtk.NewLabel("")
+	// A note wraps instead of making the window wider.
+	c.counter.SetWrap(true)
+	c.counter.SetWrapMode(pango.WrapWordChar)
+	c.counter.SetJustify(gtk.JustifyRight)
+	c.counter.SetXAlign(1)
 	c.counter.AddCSSClass("caption")
 	c.counter.AddCSSClass("dimmed")
 	c.counter.AddCSSClass("numeric")

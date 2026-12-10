@@ -338,3 +338,38 @@ func TestGTKPastedImageThatCannotBeRead(t *testing.T) {
 		}
 	})
 }
+
+// A file that cannot be read gets a short note without its path or the
+// system's text; a long note wraps, and the window still fits 360 px.
+func TestGTKUnreadableFileNoteIsShortAndWraps(t *testing.T) {
+	needGTK(t)
+	v, _, _, win := lockWindow(t, 360, perms(textAllowed), perms(textAllowed))
+	c := v.channel.composer
+	missing := filepath.Join(t.TempDir(), strings.Repeat("a-very-long-folder-name/", 8), "picture.png")
+	paste(c, uriList(missing))
+	waitNote(t, c, "The file can’t be read")
+	// The longest note there is, to see it wrap.
+	onMain(func() { c.showError("This image is too large for this server") })
+	waitUntil(t, "the note laid out", func() bool { return c.counter.Width() > 0 })
+	var minW, winW, lines, noteW int
+	onMain(func() {
+		minW, _, _, _ = gtk.BaseWidget(win).Measure(gtk.OrientationHorizontal, -1)
+		winW, noteW, lines = win.Width(), c.counter.Width(), c.counter.Layout().LineCount()
+	})
+	if minW > 360 || winW > 360 || noteW > winW {
+		t.Errorf("window needs %d px (now %d px), note %d px; want at most 360", minW, winW, noteW)
+	}
+	if lines < 2 {
+		t.Errorf("the long note has %d line(s) at 360 px, want it wrapped", lines)
+	}
+}
+
+// An image that cannot be made small enough for the server's limit says
+// so in a short sentence.
+func TestGTKImageTooLargeForTheServer(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	onMain(func() { c.SetImageLimit(600) })
+	paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))))
+	waitNote(t, c, "This image is too large for this server")
+}
