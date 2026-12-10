@@ -228,20 +228,33 @@ func TestGTKScrolledUpEveryLineOffersJump(t *testing.T) {
 
 // FocusComposer puts the focus into the message field of the conversation
 // on screen: the channel's, or a private conversation's once it is shown.
+// The window's focus widget is checked, not HasFocus: that one is only true
+// while the window is active, and without a window manager that depends on
+// where the pointer is.
 func TestGTKFocusComposerFollowsTheVisibleConversation(t *testing.T) {
 	needGTK(t)
-	v, _ := chatWindow(t)
+	v, _, win := chatWindowWith(t)
+	isFocus := func(w gtk.Widgetter) bool {
+		f := win.Focus()
+		return f != nil && coreglib.BaseObject(f).Native() == coreglib.BaseObject(w).Native()
+	}
+	focusName := func() string {
+		if f := win.Focus(); f != nil {
+			return typeName(f)
+		}
+		return "nothing"
+	}
 	onMain(func() {
-		if !v.FocusComposer() || !v.channel.composer.view.HasFocus() {
-			t.Error("the channel's message field did not get the focus")
+		if !v.FocusComposer() || !isFocus(v.channel.composer.view) {
+			t.Errorf("focus on %s, want the channel's message field", focusName())
 		}
 		v.openDM(convKey("u:7"), "anna")
 	})
 	settleFrames()
 	onMain(func() {
 		v.channel.composer.view.GrabFocus()
-		if !v.FocusComposer() || !v.dms[convKey("u:7")].composer.view.HasFocus() {
-			t.Error("the private conversation's message field did not get the focus")
+		if !v.FocusComposer() || !isFocus(v.dms[convKey("u:7")].composer.view) {
+			t.Errorf("focus on %s, want the private conversation's message field", focusName())
 		}
 	})
 }
