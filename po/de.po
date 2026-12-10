@@ -1525,7 +1525,7 @@ msgstr "Willkommensnachricht"
 #: internal/ui/chat/view.go
 #, go-format
 msgid "Private conversation with %s"
-msgstr "Private Unterhaltung mit %s"
+msgstr "Privatgespräch mit %s"
 
 #: internal/ui/chat/view.go
 msgid "the user is offline"
