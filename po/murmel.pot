@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:05+0100\n"
+"POT-Creation-Date: 2026-12-10 09:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -265,7 +265,7 @@ msgstr ""
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr ""
 
@@ -3143,6 +3143,36 @@ msgstr ""
 
 #: internal/ui/presence/presence.go
 msgid "Kicked from the server"
+msgstr ""
+
+#. TRANSLATORS: Question before a chat link that starts another program (e.g. steam://).
+#: internal/ui/richtext/links.go
+msgid "Open in Another App?"
+msgstr ""
+
+#. TRANSLATORS: %s is the whole link.
+#: internal/ui/richtext/links.go
+#, go-format
+msgid ""
+"This link opens another app on your computer:\n"
+"%s"
+msgstr ""
+
+#. TRANSLATORS: Question before a chat link whose text is another address than its target.
+#: internal/ui/richtext/links.go
+msgid "Open Link?"
+msgstr ""
+
+#. TRANSLATORS: The first %s is the link's text, the second the address it leads to.
+#: internal/ui/richtext/links.go
+#, go-format
+msgid ""
+"The link text says “%s”, but the link leads to\n"
+"%s"
+msgstr ""
+
+#: internal/ui/richtext/links.go
+msgid "Open Link"
 msgstr ""
 
 #: internal/ui/richtext/widget.go

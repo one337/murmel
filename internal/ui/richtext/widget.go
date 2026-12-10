@@ -25,6 +25,11 @@ type Options struct {
 // Build renders blocks into a vertical box.
 func Build(blocks []Block, opt Options) *gtk.Box {
 	box := gtk.NewBox(gtk.OrientationVertical, 4)
+	// A link that runs over paragraphs is looked up in all of them.
+	var links []Link
+	for _, b := range blocks {
+		links = append(links, b.Links...)
+	}
 	images := 0
 	for _, b := range blocks {
 		if b.Image != nil {
@@ -39,14 +44,16 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 			box.Append(pic)
 			continue
 		}
-		box.Append(paragraph(b.Markup, opt))
+		box.Append(paragraph(b.Markup, opt, links))
 	}
 	return box
 }
 
 // paragraph is a wrapping label. Markup the parser produced is valid by
 // construction; should Pango still reject it, the text is shown plain.
-func paragraph(markup string, opt Options) *gtk.Label {
+// A click on one of its links goes through openLink, never through GTK's
+// own handler.
+func paragraph(markup string, opt Options, links []Link) *gtk.Label {
 	l := gtk.NewLabel("")
 	l.SetWrap(true)
 	l.SetWrapMode(pango.WrapWordChar)
@@ -59,6 +66,13 @@ func paragraph(markup string, opt Options) *gtk.Label {
 	} else {
 		l.SetMarkup(markup)
 	}
+	// The handler belongs to l: holding l strongly would keep it alive
+	// (see internal/ui/weakref).
+	ref := weakref.New(l)
+	l.ConnectActivateLink(func(uri string) bool {
+		ref.Do(func(l *gtk.Label) { openLink(l, uri, links) })
+		return true
+	})
 	return l
 }
 

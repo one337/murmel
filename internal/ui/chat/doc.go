@@ -6,8 +6,12 @@
 // shown through richtext, which turns only a known subset into Pango markup
 // it builds itself (richtext.Parse; text is escaped, so the sender's own
 // markup never reaches Pango):
-//   - links survive only with the schemes http, https, mailto and mumble
-//     (richtext.safeLink); others are dropped and leave their text;
+//   - links survive only with the schemes richtext opens (richtext.schemes:
+//     http, https, mailto and mumble directly, steam after a question that
+//     shows the whole link); others are dropped and leave their text.
+//     Addresses written as text become links. A click goes through
+//     richtext.openLink, which also asks first when a link's text is
+//     another address than its target; the tooltip shows the target;
 //   - images are shown only from data:image URIs (richtext.decodeDataURI,
 //     at most 4 MiB decoded); a remote image is never fetched: it becomes
 //     a link if its scheme is allowed, otherwise the text "[image]"

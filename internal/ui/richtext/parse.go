@@ -22,6 +22,8 @@ const maxImageBytes = 4 << 20
 type Block struct {
 	Markup string // Pango markup; "" for an image
 	Image  []byte // decoded image file (PNG, JPEG, …)
+	// Links are the links in Markup with the text they show.
+	Links []Link
 }
 
 // inline maps HTML inline elements to Pango markup tags.
@@ -53,6 +55,7 @@ func Parse(s string) []Block {
 	if !strings.Contains(s, "<") {
 		return plainBlocks(html.UnescapeString(s))
 	}
+
 	p := &parser{}
 	d := xml.NewDecoder(strings.NewReader(s))
 	d.Strict = false
@@ -78,12 +81,13 @@ func Parse(s string) []Block {
 	return p.blocks
 }
 
+// plainBlocks is a text without markup: one paragraph that keeps its
+// line breaks, its addresses made links.
 func plainBlocks(s string) []Block {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return nil
-	}
-	return []Block{{Markup: html.EscapeString(s)}}
+	p := &parser{pre: 1, bol: true}
+	p.text(strings.TrimSpace(s))
+	p.flush()
+	return p.blocks
 }
 
 // open is an open Pango tag: its HTML element and the markup that opened it.
@@ -101,9 +105,54 @@ type parser struct {
 	pre    int  // depth inside <pre>
 	space  bool // a collapsed space is pending
 	bol    bool // at the beginning of a line
+	// link is the open link (href ""=none) and the text it shows so far;
+	// links are the finished ones of the current paragraph.
+	link     string
+	linkText strings.Builder
+	links    []Link
 }
 
+// text adds character data; addresses in it that are not inside a link
+// already become links.
 func (p *parser) text(s string) {
+	if p.link != "" {
+		p.linkText.WriteString(s)
+		p.plainText(s)
+		return
+	}
+	for s != "" {
+		loc := bareLink.FindStringIndex(s)
+		if loc == nil {
+			p.plainText(s)
+			return
+		}
+		addr := trimLink(s[loc[0]:loc[1]])
+		p.plainText(s[:loc[0]])
+		if kindOf(addr) != linkNever {
+			p.openLink("a", addr)
+			p.linkText.WriteString(addr)
+			p.plainText(addr)
+			p.pop("a")
+		} else {
+			p.plainText(addr)
+		}
+		s = s[loc[0]+len(addr):]
+	}
+}
+
+// openLink starts a link to href; title is the target the tooltip shows.
+func (p *parser) openLink(element, href string) {
+	p.link = href
+	p.linkText.Reset()
+	p.push(element, "a", `<a href="`+html.EscapeString(href)+`" title="`+tooltipMarkup(shownTarget(href))+`">`)
+}
+
+// tooltipMarkup escapes a link target for the title attribute: GtkLabel
+// shows a link's title as markup, so it is escaped once for that and once
+// for the attribute.
+func tooltipMarkup(s string) string { return html.EscapeString(html.EscapeString(s)) }
+
+func (p *parser) plainText(s string) {
 	if p.pre > 0 {
 		p.write(s)
 		return
@@ -127,6 +176,9 @@ func (p *parser) write(s string) {
 }
 
 func (p *parser) newline() {
+	if p.link != "" {
+		p.linkText.WriteString("\n")
+	}
 	if p.b.Len() > 0 && !p.bol {
 		p.b.WriteString("\n")
 		p.bol = true
@@ -161,8 +213,8 @@ func (p *parser) start(t xml.StartElement) {
 		p.image(attr(t, "src"))
 		return
 	case "a":
-		if href := attr(t, "href"); safeLink(href) {
-			p.push(name, "a", `<a href="`+html.EscapeString(href)+`">`)
+		if href := strings.TrimSpace(attr(t, "href")); safeLink(href) && p.link == "" {
+			p.openLink(name, href)
 		}
 		return
 	}
@@ -213,6 +265,10 @@ func (p *parser) pop(element string) {
 	}
 	for j := len(p.stack) - 1; j >= i; j-- {
 		p.b.WriteString("</" + p.stack[j].tag + ">")
+		if p.stack[j].tag == "a" && p.link != "" {
+			p.links = append(p.links, Link{Href: p.link, Text: strings.TrimSpace(p.linkText.String())})
+			p.link = ""
+		}
 	}
 	reopen := append([]open(nil), p.stack[i+1:]...)
 	p.stack = p.stack[:i]
@@ -228,9 +284,16 @@ func (p *parser) flush() {
 		p.b.WriteString("</" + v.tag + ">")
 	}
 	m := strings.TrimRight(strings.TrimLeft(p.b.String(), "\n "), "\n ")
-	if visible(m) {
-		p.blocks = append(p.blocks, Block{Markup: m})
+	if p.link != "" {
+		// The link goes on in the next paragraph: what it showed so far
+		// belongs to this one.
+		p.links = append(p.links, Link{Href: p.link, Text: strings.TrimSpace(p.linkText.String())})
+		p.linkText.Reset()
 	}
+	if visible(m) {
+		p.blocks = append(p.blocks, Block{Markup: m, Links: p.links})
+	}
+	p.links = nil
 	p.b.Reset()
 	p.bol = true
 	p.space = false
@@ -253,8 +316,8 @@ func (p *parser) image(src string) {
 	if src == "" {
 		return
 	}
-	if safeLink(src) {
-		p.push("img", "a", `<a href="`+html.EscapeString(src)+`">`)
+	if safeLink(src) && p.link == "" {
+		p.openLink("img", src)
 		p.text("[image]")
 		p.pop("img")
 		return
@@ -309,18 +372,8 @@ func truncate(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// safeLink allows only schemes a click may open.
-func safeLink(href string) bool {
-	u, err := url.Parse(strings.TrimSpace(href))
-	if err != nil {
-		return false
-	}
-	switch strings.ToLower(u.Scheme) {
-	case "http", "https", "mailto", "mumble":
-		return true
-	}
-	return false
-}
+// safeLink allows only schemes a click may open (see schemes).
+func safeLink(href string) bool { return kindOf(href) != linkNever }
 
 func attr(t xml.StartElement, name string) string {
 	for _, a := range t.Attr {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:05+0100\n"
+"POT-Creation-Date: 2026-12-10 09:37+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -279,7 +279,7 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -3301,6 +3301,40 @@ msgstr "Vom Server gebannt"
 #: internal/ui/presence/presence.go
 msgid "Kicked from the server"
 msgstr "Vom Server geworfen"
+
+#. TRANSLATORS: Question before a chat link that starts another program (e.g. steam://).
+#: internal/ui/richtext/links.go
+msgid "Open in Another App?"
+msgstr "In anderer App öffnen?"
+
+#. TRANSLATORS: %s is the whole link.
+#: internal/ui/richtext/links.go
+#, go-format
+msgid ""
+"This link opens another app on your computer:\n"
+"%s"
+msgstr ""
+"Dieser Link öffnet eine andere App auf deinem Rechner:\n"
+"%s"
+
+#. TRANSLATORS: Question before a chat link whose text is another address than its target.
+#: internal/ui/richtext/links.go
+msgid "Open Link?"
+msgstr "Link öffnen?"
+
+#. TRANSLATORS: The first %s is the link's text, the second the address it leads to.
+#: internal/ui/richtext/links.go
+#, go-format
+msgid ""
+"The link text says “%s”, but the link leads to\n"
+"%s"
+msgstr ""
+"Der Linktext lautet „%s“, der Link führt aber zu\n"
+"%s"
+
+#: internal/ui/richtext/links.go
+msgid "Open Link"
+msgstr "Link öffnen"
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
