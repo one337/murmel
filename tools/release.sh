@@ -2,7 +2,8 @@
 # release.sh — cut a Murmel release and publish it into web/.
 #
 # Usage:
-#   tools/release.sh <version>     release x.y.z: bump, commit, tag, build, publish
+#   tools/release.sh <version>     release x.y.z: bump, commit, signed tag, build,
+#                                  publish
 #   tools/release.sh --refs-only   only regenerate the web/ descriptor files
 #                                  and the latest bundle (e.g. after changing
 #                                  WEB_URL in tools/release.conf), then upload
@@ -39,10 +40,11 @@
 # Release notes default to the feat/fix commit subjects since the last
 # tag; set RELEASE_NOTES (one item per line) to write them by hand.
 #
-# Requires a clean git tree for a release. The signing key lives outside
-# the project (see tools/release.conf). Signing starts a gpg-agent for
-# that key's GnuPG home; the script stops it after the last signature and
-# again when it ends, also on errors and interrupts.
+# Requires a clean git tree for a release. The signing keys live outside
+# the project (see tools/release.conf): GPG_KEY signs the Flatpak
+# repository, TAG_KEY the release tag. Signing starts a gpg-agent for their
+# GnuPG home; the script stops it after the tag, after the last signature
+# of the repository and again when it ends, also on errors and interrupts.
 
 set -euo pipefail
 # The user's own GnuPG home as the script found it, before the cd and the
@@ -64,6 +66,42 @@ FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 GPG_ARGS=(--gpg-sign="$GPG_KEY" --gpg-homedir="$GPG_HOME")
 
 die() { printf 'release: %s\n' "$*" >&2; exit 1; }
+
+# check_tag_key makes sure the release tag can be signed before anything is
+# changed: TAG_KEY names a secret signing key in GPG_HOME that is neither
+# expired nor revoked, and one of its user IDs has git's committer address
+# (the tagger), so GitHub can show the tag as verified. The key is never
+# printed.
+check_tag_key() {
+	local email listing
+	[ -n "${TAG_KEY:-}" ] ||
+		die "TAG_KEY is not set: put the fingerprint of the tag signing key in tools/release.conf (see docs/releasing.md)"
+	listing=$(gpg --homedir "$GPG_HOME" --batch --with-colons --list-secret-keys -- "$TAG_KEY" 2>/dev/null) ||
+		die "TAG_KEY is not a secret key in $GPG_HOME"
+	awk -F: '$1 == "sec" && $2 !~ /[erd]/ && $12 ~ /S/ { ok = 1 } END { exit !ok }' <<<"$listing" ||
+		die "TAG_KEY cannot sign: it is expired, revoked or has no signing capability"
+	email=$(git var GIT_COMMITTER_IDENT | sed -n 's/^.*<\([^>]*\)>.*$/\1/p')
+	[ -n "$email" ] || die "git has no committer address to tag with"
+	awk -F: -v want="<$email>" '$1 == "uid" && $2 !~ /[erd]/ && index($10, want) { ok = 1 } END { exit !ok }' <<<"$listing" ||
+		die "TAG_KEY has no valid user ID with the committer address $email; GitHub could not verify the tag"
+}
+
+# tag_release makes the signed tag v<version> and checks its signature; if
+# the check fails, the tag is removed again. The passphrase, if any, is
+# asked by gpg's pinentry. The agent is stopped right after.
+tag_release() {
+	if [ -t 0 ]; then
+		GPG_TTY=$(tty)
+		export GPG_TTY
+	fi
+	GNUPGHOME=$GPG_HOME git -c gpg.format=openpgp -c gpg.program=gpg -c user.signingKey="$TAG_KEY" \
+		tag -s -m "Murmel $1" "v$1" || die "signing the tag v$1 failed; the release commit stays, the tag was not made"
+	if ! GNUPGHOME=$GPG_HOME git -c gpg.program=gpg tag -v "v$1" >/dev/null 2>&1; then
+		git tag -d "v$1" >/dev/null
+		die "the signature of tag v$1 could not be verified; the tag was removed"
+	fi
+	stop_gpg_agent
+}
 
 # stop_gpg_agent stops the gpg-agent of GPG_HOME together with its
 # scdaemon, keyboxd and dirmngr, so that no agent holding the release key
@@ -409,6 +447,7 @@ version=${1:-}
 git rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "tag v$version exists"
 check_stable
 check_steamdeck
+check_tag_key
 ensure_upload_target
 
 echo "$version" > VERSION
@@ -417,7 +456,7 @@ appstreamcli validate --no-net "$METAINFO" >/dev/null 2>&1 ||
 	echo "release: warning: appstreamcli validate reports issues" >&2
 git add VERSION "$METAINFO"
 git commit -q -m "chore(release): v$version"
-git tag -a "v$version" -m "Murmel $version"
+tag_release "$version"
 advance_stable "$version"
 
 build_and_publish
