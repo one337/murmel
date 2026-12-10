@@ -1,21 +1,37 @@
 /* Murmel application stylesheet — loaded automatically by AdwApplication
  * from the GResource base path (/io/github/one337/murmel/style.css). */
 
+/* What marks oneself (one's own channel, the ring around one's own
+   avatar, one's own messages) comes from here only, derived from the
+   system's accent colour. The tint amounts are shared so that a tint mixed
+   into another colour matches the plain one. */
+:root {
+  --self-accent: var(--accent-bg-color);
+  --self-color: var(--accent-color);
+  --self-tint-amount: 16%;
+  --self-tint-strong-amount: 28%;
+  --self-tint: color-mix(in srgb, var(--self-accent) var(--self-tint-amount), transparent);
+  --self-tint-strong: color-mix(in srgb, var(--self-accent) var(--self-tint-strong-amount), transparent);
+  /* Links on a tint: darker (lighter in dark style) than the plain link
+     colour, for a contrast of at least 4.5:1 with every accent colour. */
+  --self-link: color-mix(in srgb, var(--accent-color) 80%, var(--view-fg-color));
+}
+
 /* Channel the local user is currently in. */
 row.current-channel {
-  background-color: alpha(var(--accent-bg-color), 0.16);
+  background-color: var(--self-tint);
 }
 row.current-channel:selected {
-  background-color: alpha(var(--accent-bg-color), 0.28);
+  background-color: var(--self-tint-strong);
 }
 /* Only the row's own name and marker: context menus are popovers inside
    the row and must not inherit this styling. */
 row.current-channel label.channel-name {
   font-weight: bold;
-  color: var(--accent-color);
+  color: var(--self-color);
 }
 row.current-channel image.here-icon {
-  color: var(--accent-color);
+  color: var(--self-color);
 }
 
 /* The local user's own row. */
@@ -360,13 +376,13 @@ image.muted-speaking {
   --overview-row: color-mix(in srgb, currentColor 19%, var(--overview-base));
 }
 row.current-channel .overview-avatar {
-  --overview-row: color-mix(in srgb, var(--accent-bg-color) 16%, var(--overview-base));
+  --overview-row: color-mix(in srgb, var(--self-accent) var(--self-tint-amount), var(--overview-base));
 }
 row.current-channel:selected .overview-avatar {
-  --overview-row: color-mix(in srgb, var(--accent-bg-color) 28%, var(--overview-base));
+  --overview-row: color-mix(in srgb, var(--self-accent) var(--self-tint-strong-amount), var(--overview-base));
 }
 .overview-avatar.own {
-  background-color: var(--accent-bg-color);
+  background-color: var(--self-accent);
 }
 .overview-avatar.listener {
   background-color: color-mix(in srgb, currentColor 65%, var(--overview-row));
@@ -464,4 +480,25 @@ row.drop-target-maybe {
   background-color: alpha(currentColor, 0.3);
   outline: 2px solid alpha(var(--accent-color), 0.5);
   outline-offset: 0;
+}
+
+/* Colours the level meter paints with (levelmeter: invisible swatches),
+   so they follow the accent colour, the dark style and high contrast. */
+.level-meter .meter-accent {
+  color: var(--accent-bg-color);
+}
+.level-meter .meter-success {
+  color: var(--success-bg-color);
+}
+.level-meter .meter-error {
+  color: var(--error-bg-color);
+}
+.level-meter .meter-edge {
+  color: var(--view-bg-color);
+}
+
+/* Link colour of the description editor's link marks (a text tag cannot
+   use CSS; admin reads it from an invisible swatch). Same as GTK links. */
+.link-color-swatch {
+  color: var(--accent-color);
 }

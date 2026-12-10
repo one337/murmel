@@ -1,0 +1,150 @@
+package levelmeter
+
+import (
+	"os"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/rendertest"
+)
+
+// The GTK tests need GTK and a display. tools/verify.sh runs them under
+// xvfb-run with MURMEL_GTK_TESTS=1 in a throwaway HOME; without it they
+// are skipped, so a plain `go test` never opens a display.
+
+var gtkReady bool
+
+// GTK must run on the main thread: TestMain keeps it there and runs the
+// GLib main loop while the tests run on other goroutines.
+func init() { runtime.LockOSThread() }
+
+func TestMain(m *testing.M) {
+	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
+		os.Exit(m.Run())
+	}
+	adw.Init()
+	gtkReady = true
+	loop := glib.NewMainLoop(nil, false)
+	code := 0
+	go func() {
+		code = m.Run()
+		glib.IdleAdd(func() bool { loop.Quit(); return false })
+	}()
+	loop.Run()
+	os.Exit(code)
+}
+
+func needGTK(t *testing.T) {
+	t.Helper()
+	if gtkReady {
+		return
+	}
+	if os.Getenv("CI") != "" {
+		t.Fatal("GTK test cannot run in CI: GTK did not start (tools/verify.sh runs it under xvfb-run with MURMEL_GTK_TESTS=1)")
+	}
+	t.Skip("needs GTK and a display: run with MURMEL_GTK_TESTS=1 under xvfb-run (tools/verify.sh)")
+}
+
+func onMain(f func()) {
+	done := make(chan struct{})
+	glib.IdleAdd(func() bool { f(); close(done); return false })
+	<-done
+}
+
+// colours sets libadwaita's colour variables for the test (above the
+// theme) and loads Murmel's style sheet; the returned function removes
+// both again.
+func colours(t *testing.T, css string) func() {
+	t.Helper()
+	display := gdk.DisplayGetDefault()
+	app := gtk.NewCSSProvider()
+	app.LoadFromPath("../../../data/style.css")
+	gtk.StyleContextAddProviderForDisplay(display, app, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+	vars := gtk.NewCSSProvider()
+	vars.LoadFromString(css)
+	gtk.StyleContextAddProviderForDisplay(display, vars, gtk.STYLE_PROVIDER_PRIORITY_USER)
+	return func() {
+		gtk.StyleContextRemoveProviderForDisplay(display, vars)
+		gtk.StyleContextRemoveProviderForDisplay(display, app)
+	}
+}
+
+func near(c [4]byte, r, g, b byte) bool { return within(c, r, g, b, 3) }
+
+// within allows tol per channel (anti-aliased edges blend a little).
+func within(c [4]byte, r, g, b byte, tol int) bool {
+	d := func(a, b byte) int { return max(int(a)-int(b), int(b)-int(a)) }
+	return d(c[0], r) <= tol && d(c[1], g) <= tol && d(c[2], b) <= tol
+}
+
+// TestGTKMeterPaintsWithStyleColours: the threshold handle has the accent
+// colour, the level above the threshold the success colour and the clip
+// zone the error colour, all from the style (not fixed values).
+func TestGTKMeterPaintsWithStyleColours(t *testing.T) {
+	needGTK(t)
+	var m *Meter
+	var win *gtk.Window
+	var undo func()
+	onMain(func() {
+		undo = colours(t, `:root { --accent-bg-color: rgb(0,200,0); --success-bg-color: rgb(200,0,200);
+			--error-bg-color: rgb(0,0,200); --view-bg-color: rgb(250,250,0); }`)
+		m = New(settings.NewMemory(), bus.New(nil), audiotest.Opener{})
+		win = gtk.NewWindow()
+		win.SetDefaultSize(400, 120)
+		win.SetChild(m.Root())
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(func() { win.Destroy(); undo() }) })
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var w int
+		onMain(func() { w = m.area.Width() })
+		if w > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the meter got no size")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	onMain(func() {
+		m.threshold, m.level, m.peak = 0.5, 0.99, 0
+		m.area.QueueDraw()
+	})
+	// The drawing is taken from the widget's last frame.
+	time.Sleep(200 * time.Millisecond)
+	onMain(func() {
+		pix, ok := rendertest.Draw(m.area)
+		if !ok {
+			t.Error("the meter draws nothing")
+			return
+		}
+		left, tw := m.track()
+		mid := pix.H / 2
+		at := func(f float64, dy int) [4]byte {
+			c, _ := pix.At(int(left+tw*f), mid+dy)
+			return c
+		}
+		if c := at(0.5, 0); !near(c, 0, 200, 0) {
+			t.Errorf("handle %v, want the accent colour", c)
+		}
+		if c := at(0.5, int(knobRadius)-1); !within(c, 250, 250, 0, 20) {
+			t.Errorf("handle edge %v, want the view background", c)
+		}
+		if c := at(0.75, 0); !near(c, 200, 0, 200) {
+			t.Errorf("level above the threshold %v, want the success colour", c)
+		}
+		if c := at(0.975, 0); !near(c, 0, 0, 200) {
+			t.Errorf("clip zone %v, want the error colour", c)
+		}
+	})
+}

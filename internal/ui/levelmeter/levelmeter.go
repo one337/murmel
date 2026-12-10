@@ -12,7 +12,9 @@ import (
 	"time"
 	"weak"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/cairo"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -52,6 +54,8 @@ type Meter struct {
 	area  *gtk.DrawingArea
 	value *gtk.Label
 	state *gtk.Label
+	// Invisible swatches whose style colours the meter paints with.
+	accent, success, failure, edge *gtk.Box
 
 	st    settings.Settings
 	b     *bus.Bus
@@ -168,6 +172,26 @@ func New(st settings.Settings, b *bus.Bus, audio device.Opener) *Meter {
 	root.Append(m.area)
 	root.Append(scale)
 	root.Append(info)
+	m.accent = swatch(root, "meter-accent")
+	m.success = swatch(root, "meter-success")
+	m.failure = swatch(root, "meter-error")
+	m.edge = swatch(root, "meter-edge")
+	// The drawing's own style does not change with the accent colour or
+	// high contrast (a switch to dark changes its text colour and redraws
+	// it anyway): while shown, those redraw it.
+	var styleWatch []coreglib.SignalHandle
+	sm := adw.StyleManagerGetDefault()
+	root.ConnectMap(func() {
+		for _, prop := range []string{"accent-color-rgba", "high-contrast"} {
+			styleWatch = append(styleWatch, sm.NotifyProperty(prop, redraw))
+		}
+	})
+	root.ConnectUnmap(func() {
+		for _, h := range styleWatch {
+			sm.HandlerDisconnect(h)
+		}
+		styleWatch = nil
+	})
 	root.ConnectMap(func() {
 		if m := ws.Value(); m != nil {
 			m.start()
@@ -180,6 +204,26 @@ func New(st settings.Settings, b *bus.Bus, audio device.Opener) *Meter {
 	})
 	m.updateLabels()
 	return m
+}
+
+// swatch adds an invisible box with class to root: its style colour is a
+// colour the meter paints with (style.css), which follows the accent
+// colour, the dark style and high contrast.
+func swatch(root *gtk.Box, class string) *gtk.Box {
+	b := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	b.AddCSSClass(class)
+	b.SetVisible(false)
+	root.Append(b)
+	return b
+}
+
+// rgb is w's style colour.
+func rgb(w *gtk.Box) (r, g, b float64) {
+	c := w.Color()
+	if c == nil {
+		return 0.5, 0.5, 0.5
+	}
+	return float64(c.Red()), float64(c.Green()), float64(c.Blue())
 }
 
 // Root returns the widget to pack (nil once it no longer exists).
@@ -363,7 +407,6 @@ func (m *Meter) draw(area *gtk.DrawingArea, cr *cairo.Context, width, height int
 	if fg != nil {
 		r, g, b = float64(fg.Red()), float64(fg.Green()), float64(fg.Blue())
 	}
-	dark := r+g+b > 1.5 // light text → dark theme
 	setFG := func(a float64) { cr.SetSourceRGBA(r, g, b, a) }
 
 	// Track and scale ticks every 10 dB.
@@ -391,12 +434,14 @@ func (m *Meter) draw(area *gtk.DrawingArea, cr *cairo.Context, width, height int
 		cr.Rectangle(left, top, min(lvX, thrX)-left, trackHeight)
 		cr.Fill()
 		if lvX > thrX {
-			cr.SetSourceRGBA(0.180, 0.761, 0.494, 1) // green #2ec27e
+			sr, sg, sb := rgb(m.success)
+			cr.SetSourceRGBA(sr, sg, sb, 1)
 			cr.Rectangle(thrX, top, min(lvX, clipX)-thrX, trackHeight)
 			cr.Fill()
 		}
 		if lvX > clipX {
-			cr.SetSourceRGBA(0.878, 0.106, 0.141, 1) // red #e01b24
+			er, eg, eb := rgb(m.failure)
+			cr.SetSourceRGBA(er, eg, eb, 1)
 			cr.Rectangle(clipX, top, lvX-clipX, trackHeight)
 			cr.Fill()
 		}
@@ -411,21 +456,15 @@ func (m *Meter) draw(area *gtk.DrawingArea, cr *cairo.Context, width, height int
 	cr.Restore()
 
 	// Threshold handle: a line across the track and a round knob.
-	ar, ag, ab := 0.208, 0.518, 0.894 // accent #3584e4
-	if dark {
-		ar, ag, ab = 0.471, 0.682, 0.929 // #78aeed
-	}
+	ar, ag, ab := rgb(m.accent)
 	cr.SetSourceRGBA(ar, ag, ab, 1)
 	cr.Rectangle(math.Round(thrX)-1, top-3, 2, trackHeight+6)
 	cr.Fill()
 	cr.Arc(thrX, mid, knobRadius-1, 0, 2*math.Pi)
 	cr.SetSourceRGBA(ar, ag, ab, 1)
 	cr.FillPreserve()
-	if dark {
-		cr.SetSourceRGBA(0.12, 0.12, 0.14, 1)
-	} else {
-		cr.SetSourceRGBA(1, 1, 1, 1)
-	}
+	gr, gg, gb := rgb(m.edge)
+	cr.SetSourceRGBA(gr, gg, gb, 1)
 	cr.SetLineWidth(2)
 	cr.Stroke()
 	if area.HasFocus() {

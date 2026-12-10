@@ -48,7 +48,11 @@ type descEditor struct {
 
 	bold, italic, heading, item, bulletTag *gtk.TextTag
 	links                                  map[uintptr]string // link tag → href
-	images                                 map[uintptr][]byte // texture → image file
+	linkTags                               []*gtk.TextTag
+	// linkSwatch is an invisible box whose style colour is the link colour
+	// (style.css): a text tag cannot use CSS.
+	linkSwatch *gtk.Box
+	images     map[uintptr][]byte // texture → image file
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	typing             struct{ bold, italic bool }
@@ -83,6 +87,9 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.item = e.newTag("item", "left-margin", 28)
 	glib.BaseObject(e.item).SetObjectProperty("indent", -14)
 	e.bulletTag = e.newTag("bullet", "editable", false)
+	e.linkSwatch = gtk.NewBox(gtk.OrientationHorizontal, 0)
+	e.linkSwatch.AddCSSClass("link-color-swatch")
+	e.linkSwatch.SetVisible(false)
 
 	e.buffer.ConnectInsertText(func(at *gtk.TextIter, text string, _ int) {
 		e := ws.Value()
@@ -246,8 +253,57 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.root.SetMarginEnd(12)
 	e.root.Append(e.layout)
 	e.root.Append(foot)
+	e.root.Append(e.linkSwatch)
+	// Link marks follow the link colour while the editor is shown.
+	var styleWatch []glib.SignalHandle
+	sm := adw.StyleManagerGetDefault()
+	// A change of style is announced before the new style is computed:
+	// the swatch has the new colour only after that.
+	recolour := func() {
+		gioglib.IdleAdd(func() {
+			if e := ws.Value(); e != nil {
+				e.recolourLinks()
+			}
+		})
+	}
+	e.root.ConnectMap(func() {
+		recolour()
+		for _, prop := range []string{"dark", "accent-color-rgba", "high-contrast"} {
+			styleWatch = append(styleWatch, sm.NotifyProperty(prop, recolour))
+		}
+	})
+	e.root.ConnectUnmap(func() {
+		for _, h := range styleWatch {
+			sm.HandlerDisconnect(h)
+		}
+		styleWatch = nil
+	})
 	e.renderPreview()
 	return e
+}
+
+// newLinkTag is the underlined mark of a link to href, in the link colour.
+func (e *descEditor) newLinkTag(href string) *gtk.TextTag {
+	tag := gtk.NewTextTag("")
+	glib.BaseObject(tag).SetObjectProperty("underline", pango.UnderlineSingle)
+	if c := e.linkSwatch.Color(); c != nil {
+		glib.BaseObject(tag).SetObjectProperty("foreground", c.String())
+	}
+	e.buffer.TagTable().Add(tag)
+	e.links[key(tag)] = href
+	e.linkTags = append(e.linkTags, tag)
+	return tag
+}
+
+// recolourLinks gives every link mark the current link colour.
+func (e *descEditor) recolourLinks() {
+	c := e.linkSwatch.Color()
+	if c == nil {
+		return
+	}
+	for _, tag := range e.linkTags {
+		glib.BaseObject(tag).SetObjectProperty("foreground", c.String())
+	}
 }
 
 // setNarrow shows editor and preview one at a time (narrow) or side by
@@ -552,12 +608,7 @@ func (e *descEditor) linkButton() *gtk.MenuButton {
 		}
 		e.removeLinks(start, end)
 		if href != "" {
-			tag := gtk.NewTextTag("")
-			glib.BaseObject(tag).SetObjectProperty("underline", pango.UnderlineSingle)
-			glib.BaseObject(tag).SetObjectProperty("foreground", "#3584e4")
-			e.buffer.TagTable().Add(tag)
-			e.links[key(tag)] = href
-			e.buffer.ApplyTag(tag, start, end)
+			e.buffer.ApplyTag(e.newLinkTag(href), start, end)
 		}
 		popRef.Do(func(pop *gtk.Popover) { pop.Popdown() })
 		e.schedulePreview()
@@ -699,12 +750,7 @@ func (e *descEditor) load(lines []descLine) {
 				e.buffer.ApplyTag(e.italic, start, end)
 			}
 			if r.Link != "" {
-				tag := gtk.NewTextTag("")
-				glib.BaseObject(tag).SetObjectProperty("underline", pango.UnderlineSingle)
-				glib.BaseObject(tag).SetObjectProperty("foreground", "#3584e4")
-				e.buffer.TagTable().Add(tag)
-				e.links[key(tag)] = r.Link
-				e.buffer.ApplyTag(tag, start, end)
+				e.buffer.ApplyTag(e.newLinkTag(r.Link), start, end)
 			}
 		}
 		switch l.Kind {
