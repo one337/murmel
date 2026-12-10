@@ -174,8 +174,9 @@ scrolledwindow.saved-connections {
 /* Chat bubbles: other people's on the start side in a slight shade of the
    text colour, one's own on the end side in the tint that marks oneself
    (see :root), with normal text and links that keep their contrast. */
+/* The same space above and below the text in every bubble. */
 .bubble {
-  padding: 6px 10px 4px 10px;
+  padding: 5px 10px;
   border-radius: 16px;
   background-color: color-mix(in srgb, currentColor 7%, var(--view-bg-color));
 }
@@ -205,10 +206,10 @@ scrolledwindow.saved-connections {
   padding: 4px;
 }
 .bubble.image-bubble label {
-  margin: 2px 6px 0 6px;
+  margin: 1px 6px 0 6px;
 }
 .bubble.image-bubble > .bubble-stamp {
-  margin: 0 6px 2px 0;
+  margin: 0 6px 1px 0;
 }
 .bubble button.rich-image-button,
 .bubble picture.rich-image {

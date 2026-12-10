@@ -128,6 +128,9 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 
 	bubble := gtk.NewBox(gtk.OrientationVertical, 0)
 	bubble.AddCSSClass("bubble")
+	// Beside a taller avatar the bubble keeps its own height (it would
+	// stretch to the avatar's, with the text at its top).
+	bubble.SetVAlign(gtk.AlignStart)
 	if st.own {
 		bubble.AddCSSClass("own")
 	} else {
