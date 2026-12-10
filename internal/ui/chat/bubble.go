@@ -107,18 +107,19 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 		}
 	}
 	var content gtk.Widgetter
+	var texts []*gtk.Label
 	if len(st.blocks) > 0 {
-		content = richtext.Build(st.blocks, richtext.Options{
-			MaxImageWidth: bubbleImageMaxWidth, MaxImageHeight: bubbleImageMaxHeight, Selectable: true,
+		content, texts = richtext.BuildText(st.blocks, richtext.Options{
+			MaxImageWidth: bubbleImageMaxWidth, MaxImageHeight: bubbleImageMaxHeight,
 			MaxWidthChars: bubbleMaxChars, From: st.sender, At: st.at})
 	} else {
 		l := gtk.NewLabel(st.content)
 		l.SetWrap(true)
 		l.SetWrapMode(pango.WrapWordChar)
 		l.SetXAlign(0)
-		l.SetSelectable(true)
 		l.SetMaxWidthChars(bubbleMaxChars)
 		content = l
+		texts = []*gtk.Label{l}
 	}
 	stamp := shownOnly(clock.Time(st.at))
 	stamp.AddCSSClass("bubble-stamp")
@@ -181,7 +182,7 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 	outer.Append(side)
 
 	row := listRow(outer)
-	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar}
+	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar, texts: texts}
 	r.narrow = func(narrow bool) {
 		if st.own {
 			side.SetMarginStart(bubbleGap(narrow))

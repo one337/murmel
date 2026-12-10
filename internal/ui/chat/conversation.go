@@ -2,6 +2,7 @@ package chat
 
 import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
@@ -46,6 +47,13 @@ type conversation struct {
 	pin bool
 	// scrollQueued: a jump to the bottom waits for the next frame.
 	scrollQueued bool
+
+	// The keyboard (see keyboard.go): the message last focused, the one
+	// whose text is selectable, and the window's focus while the list is
+	// realized.
+	lastFocus, textRow *chatRow
+	focusRoot          *gtk.Root
+	focusWatch         coreglib.SignalHandle
 }
 
 func newConversation(tag, title, emptyText string) *conversation {
@@ -64,6 +72,7 @@ func newConversation(tag, title, emptyText string) *conversation {
 	empty.SetWrapMode(pango.WrapWordChar)
 	empty.SetJustify(gtk.JustifyCenter)
 	c.list.SetPlaceholder(empty)
+	c.setupKeyboard()
 
 	viewport := richtext.NewViewport()
 	viewport.SetChild(c.list)
@@ -212,6 +221,7 @@ func (c *conversation) append(st rowStyle) {
 	c.list.Append(row.row)
 	dropped, ok := c.hist.push(row)
 	if ok {
+		c.forget(dropped)
 		c.list.Remove(dropped.row)
 		c.regroup(0)
 	}
@@ -219,6 +229,7 @@ func (c *conversation) append(st rowStyle) {
 		c.regroup(n - 2)
 	}
 	c.regroup(len(c.hist.items) - 1)
+	c.setEntryRow()
 	c.pin = wasAnchored
 	if wasAnchored {
 		c.scrollToBottomSoon()
@@ -276,12 +287,23 @@ func (c *conversation) setNamesOnly(on bool) {
 // again); a view at the bottom stays there.
 func (c *conversation) rebuild() {
 	wasAnchored := c.pin || c.atBottom()
+	last := -1
+	for i, old := range c.hist.items {
+		if old == c.lastFocus {
+			last = i
+		}
+	}
+	c.lastFocus, c.textRow = nil, nil
 	c.list.RemoveAll()
 	for i, old := range c.hist.items {
 		row := c.build(old.st)
 		c.hist.items[i] = row
 		c.list.Append(row.row)
 	}
+	if last >= 0 {
+		c.lastFocus = c.hist.items[last]
+	}
+	c.setEntryRow()
 	for i := range c.hist.items {
 		c.regroup(i)
 	}
@@ -328,6 +350,7 @@ func (c *conversation) appendOwn(st rowStyle) {
 
 // clear removes every message.
 func (c *conversation) clear() {
+	c.lastFocus, c.textRow = nil, nil
 	for _, row := range c.hist.clear() {
 		c.list.Remove(row.row)
 	}

@@ -20,7 +20,7 @@ type Options struct {
 	// MaxImageWidth and MaxImageHeight bound displayed images (px); larger
 	// images scale down, keeping their aspect ratio.
 	MaxImageWidth, MaxImageHeight int
-	// Selectable makes text selectable (chat messages).
+	// Selectable makes text selectable (the channel description).
 	Selectable bool
 	// MaxWidthChars bounds how wide text lines grow (in characters; 0 =
 	// as wide as the space).
@@ -33,7 +33,14 @@ type Options struct {
 
 // Build renders blocks into a vertical box.
 func Build(blocks []Block, opt Options) *gtk.Box {
+	box, _ := BuildText(blocks, opt)
+	return box
+}
+
+// BuildText is Build that also returns the text paragraphs, in order.
+func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label) {
 	box := gtk.NewBox(gtk.OrientationVertical, 4)
+	var paragraphs []*gtk.Label
 	// A link that runs over paragraphs is looked up in all of them.
 	var links []Link
 	for _, b := range blocks {
@@ -53,9 +60,11 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 			box.Append(pic)
 			continue
 		}
-		box.Append(paragraph(b.Markup, opt, b.Links, links))
+		p := paragraph(b.Markup, opt, b.Links, links)
+		paragraphs = append(paragraphs, p)
+		box.Append(p)
 	}
-	return box
+	return box, paragraphs
 }
 
 // NewViewport returns a viewport for rich text in a scrolled window: it

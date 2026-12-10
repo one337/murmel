@@ -63,6 +63,18 @@ type chatRow struct {
 	narrow func(narrow bool)
 	// avatar is the sender's avatar beside a bubble (nil: none).
 	avatar *adw.Avatar
+	// texts are the message's text labels (see setTextMode).
+	texts []*gtk.Label
+}
+
+// setTextMode makes the message's text selectable, and so a focus stop
+// for the keyboard, or not. Not selectable, the text is no stop of its
+// own, only its links are: GTK reaches a selectable label's links only
+// while nothing in it is selected, and it selects all of it on focus.
+func (r *chatRow) setTextMode(on bool) {
+	for _, l := range r.texts {
+		l.SetSelectable(on)
+	}
 }
 
 func (r *chatRow) refreshTime() {
@@ -146,16 +158,19 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 
 	body := gtk.NewBox(gtk.OrientationVertical, 2)
 	body.Append(header)
+	var texts []*gtk.Label
 	if len(st.blocks) > 0 {
-		body.Append(richtext.Build(st.blocks, richtext.Options{
-			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight, Selectable: true,
-			From: st.sender, At: st.at}))
+		var content *gtk.Box
+		content, texts = richtext.BuildText(st.blocks, richtext.Options{
+			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight,
+			From: st.sender, At: st.at})
+		body.Append(content)
 	} else {
 		content := gtk.NewLabel(st.content)
 		content.SetWrap(true)
 		content.SetWrapMode(pango.WrapWordChar)
 		content.SetXAlign(0.0)
-		content.SetSelectable(true)
+		texts = []*gtk.Label{content}
 		body.Append(content)
 	}
 
@@ -181,7 +196,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar}
+	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar, texts: texts}
 	r.name()
 	return r
 }
