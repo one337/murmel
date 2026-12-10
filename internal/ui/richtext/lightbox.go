@@ -1,0 +1,202 @@
+package richtext
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
+
+	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/clock"
+	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/weakref"
+)
+
+// LightboxHost is the style class of the overlay a full-size image opens
+// in: the window puts it over all of its content.
+const LightboxHost = "lightbox-host"
+
+// shownImage is an embedded image and where it came from.
+type shownImage struct {
+	tex  *gdk.Texture
+	data []byte // the file as received, saved as it is
+	from string // sender; "" when unknown
+	at   time.Time
+}
+
+// title is "sender · time", or what of it is known.
+func (img shownImage) title() string {
+	var parts []string
+	if img.from != "" {
+		parts = append(parts, img.from)
+	}
+	if !img.at.IsZero() {
+		parts = append(parts, clock.Time(img.at))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// fileName suggests a name to save the image under, with the extension of
+// its format.
+func (img shownImage) fileName() string {
+	// TRANSLATORS: Suggested file name for an image whose sender is unknown.
+	name := i18n.Tr("Image")
+	if img.from != "" {
+		// TRANSLATORS: Suggested file name for an image from the chat; %s is the sender.
+		name = fmt.Sprintf(i18n.Tr("Image from %s"), img.from)
+	}
+	if !img.at.IsZero() {
+		name += " " + img.at.Format("2006-01-02 15-04-05")
+	}
+	name = strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r < ' ' {
+			return '_'
+		}
+		return r
+	}, name)
+	return name + imageExtension(img.data)
+}
+
+// hostOf finds the overlay marked LightboxHost above w.
+func hostOf(w gtk.Widgetter) *gtk.Overlay {
+	for p := gtk.BaseWidget(w).Parent(); p != nil; p = gtk.BaseWidget(p).Parent() {
+		if o, ok := coreglib.BaseObject(p).Cast().(*gtk.Overlay); ok && o.HasCSSClass(LightboxHost) {
+			return o
+		}
+	}
+	return nil
+}
+
+// openLightbox shows img over the whole window: opaque, with the sender
+// and time, Save Image and Close; Escape closes, Ctrl+S saves. Everything
+// under it is out of reach meanwhile. Closing returns the focus to from.
+// Without a host (outside the main window) the image opens in a dialog.
+func openLightbox(from gtk.Widgetter, img shownImage) {
+	host := hostOf(from)
+	if host == nil {
+		showFull(from, img.tex)
+		return
+	}
+	under := gtk.BaseWidget(host.Child())
+	fromRef := weakref.New(gtk.BaseWidget(from))
+
+	root := gtk.NewBox(gtk.OrientationVertical, 0)
+	root.AddCSSClass("lightbox")
+
+	title := gtk.NewLabel(img.title())
+	title.AddCSSClass("heading")
+	title.SetHExpand(true)
+	title.SetXAlign(0)
+	title.SetEllipsize(pango.EllipsizeMiddle)
+	save := iconButton("document-save-symbolic", i18n.Tr("Save Image"))
+	closeBtn := iconButton("window-close-symbolic", i18n.Tr("Close"))
+	bar := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	bar.AddCSSClass("lightbox-bar")
+	bar.Append(title)
+	bar.Append(save)
+	bar.Append(closeBtn)
+	handle := gtk.NewWindowHandle()
+	handle.SetChild(bar)
+
+	pic := gtk.NewPictureForPaintable(img.tex)
+	pic.SetContentFit(gtk.ContentFitContain)
+	pic.SetCanShrink(true)
+	pic.SetVExpand(true)
+	pic.AddCSSClass("lightbox-picture")
+	pic.SetAlternativeText(img.title())
+
+	root.Append(handle)
+	root.Append(pic)
+
+	// The actions belong to root: holding root strongly would keep it and
+	// the full-size texture alive after closing (see internal/ui/weakref).
+	rootRef := weakref.New(root)
+	closed := false
+	closeBox := func() {
+		if closed {
+			return
+		}
+		closed = true
+		rootRef.Do(func(root *gtk.Box) { host.RemoveOverlay(root) })
+		under.SetSensitive(true)
+		fromRef.Do(func(w *gtk.Widget) { w.GrabFocus() })
+	}
+	closeBtn.SetActionName("lightbox.close")
+	save.SetActionName("lightbox.save")
+
+	// Escape and Ctrl+S run the same actions as the buttons.
+	actions := gio.NewSimpleActionGroup()
+	closeAction := gio.NewSimpleAction("close", nil)
+	closeAction.ConnectActivate(func(*glib.Variant) { closeBox() })
+	saveAction := gio.NewSimpleAction("save", nil)
+	saveAction.ConnectActivate(func(*glib.Variant) { saveImage(host, img) })
+	actions.AddAction(closeAction)
+	actions.AddAction(saveAction)
+	root.InsertActionGroup("lightbox", actions)
+	keys := gtk.NewShortcutController()
+	keys.SetScope(gtk.ShortcutScopeManaged)
+	keys.AddShortcut(gtk.NewShortcut(gtk.NewKeyvalTrigger(gdk.KEY_Escape, 0), gtk.NewNamedAction("lightbox.close")))
+	keys.AddShortcut(gtk.NewShortcut(gtk.NewKeyvalTrigger(gdk.KEY_s, gdk.ControlMask), gtk.NewNamedAction("lightbox.save")))
+	root.AddController(keys)
+
+	under.SetSensitive(false)
+	host.AddOverlay(root)
+	closeBtn.GrabFocus()
+}
+
+func iconButton(icon, name string) *gtk.Button {
+	b := gtk.NewButtonFromIconName(icon)
+	b.AddCSSClass("osd")
+	b.AddCSSClass("circular")
+	b.SetTooltipText(name)
+	b.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(name)})
+	return b
+}
+
+// saveFile lets the user choose where to save data (through the file
+// chooser portal in a sandbox) and calls done with the result; not at all
+// when the user cancels. Tests replace it.
+var saveFile = func(parent gtk.Widgetter, name string, data []byte, done func(error)) {
+	fd := gtk.NewFileDialog()
+	fd.SetTitle(i18n.Tr("Save Image"))
+	fd.SetModal(true)
+	fd.SetInitialName(name)
+	fd.Save(context.Background(), gfileio.WindowOf(parent), func(res gio.AsyncResulter) {
+		file, err := fd.SaveFinish(res)
+		if err != nil || file == nil {
+			return // cancelled
+		}
+		gfileio.Save(gfileio.ForWidget(parent), file, data, done)
+	})
+}
+
+func saveImage(host gtk.Widgetter, img shownImage) {
+	ref := weakref.New(gtk.BaseWidget(host))
+	saveFile(host, img.fileName(), img.data, func(err error) {
+		if err == nil {
+			return
+		}
+		ref.Do(func(w *gtk.Widget) {
+			if t := toastsOf(w); t != nil {
+				t.AddToast(adw.NewToast(i18n.Tr("Image not saved")))
+			}
+		})
+	})
+}
+
+func toastsOf(w gtk.Widgetter) *adw.ToastOverlay {
+	for p := gtk.Widgetter(w); p != nil; p = gtk.BaseWidget(p).Parent() {
+		if t, ok := coreglib.BaseObject(p).Cast().(*adw.ToastOverlay); ok {
+			return t
+		}
+	}
+	return nil
+}

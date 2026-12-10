@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:37+0100\n"
+"POT-Creation-Date: 2026-12-10 12:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -280,6 +280,7 @@ msgid "Save"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
+#: internal/ui/richtext/lightbox.go
 msgid "Close"
 msgstr ""
 
@@ -3145,6 +3146,25 @@ msgstr ""
 msgid "Kicked from the server"
 msgstr ""
 
+#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
+#: internal/ui/richtext/lightbox.go
+msgid "Image"
+msgstr ""
+
+#. TRANSLATORS: Suggested file name for an image from the chat; %s is the sender.
+#: internal/ui/richtext/lightbox.go
+#, go-format
+msgid "Image from %s"
+msgstr ""
+
+#: internal/ui/richtext/lightbox.go
+msgid "Save Image"
+msgstr ""
+
+#: internal/ui/richtext/lightbox.go
+msgid "Image not saved"
+msgstr ""
+
 #. TRANSLATORS: Question before a chat link that starts another program (e.g. steam://).
 #: internal/ui/richtext/links.go
 msgid "Open in Another App?"
@@ -3177,6 +3197,11 @@ msgstr ""
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
+msgstr ""
+
+#. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
+#: internal/ui/richtext/widget.go
+msgid "Open Image"
 msgstr ""
 
 #: internal/ui/serverhold.go

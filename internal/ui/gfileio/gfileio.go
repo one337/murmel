@@ -94,6 +94,19 @@ func SaveRemote(ctx context.Context, file *gio.File, data []byte, done func(erro
 	}()
 }
 
+// Save replaces file with data as an ordinary file and calls done on the
+// main loop. Once ctx ends the write is cancelled and done does not run.
+func Save(ctx context.Context, file *gio.File, data []byte, done func(error)) {
+	go func() {
+		_, err := file.ReplaceContents(ctx, string(data), "", false, gio.FileCreateReplaceDestination)
+		glib.IdleAdd(func() {
+			if ctx.Err() == nil {
+				done(err)
+			}
+		})
+	}()
+}
+
 // Message describes a Load or SaveRemote error for the user.
 func Message(err error) string {
 	if errors.Is(err, ErrTooLarge) {

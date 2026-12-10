@@ -13,6 +13,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 const (
@@ -237,8 +238,12 @@ func newWindow(app *App) *Window {
 	edge.SetChild(w.split)
 	edge.AddOverlay(w.handle.box)
 	edge.ConnectGetChildPosition(w.handle.place)
+	// A chat image opens at full size over all of it (richtext).
+	host := gtk.NewOverlay()
+	host.AddCSSClass(richtext.LightboxHost)
+	host.SetChild(edge)
 	w.toasts = adw.NewToastOverlay()
-	w.toasts.SetChild(edge)
+	w.toasts.SetChild(host)
 	w.SetContent(w.toasts)
 
 	w.AddBreakpoint(w.newNarrowBreakpoint())

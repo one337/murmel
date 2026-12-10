@@ -175,6 +175,26 @@ scrolledwindow.saved-connections {
 picture.rich-image {
   border-radius: 8px;
 }
+button.rich-image-button {
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* A chat image at full size: opaque and dark in light and dark style,
+   like image viewers, so the image is seen as it is. */
+.lightbox {
+  background-color: black;
+  color: white;
+}
+.lightbox-bar {
+  padding: 6px 6px 6px 12px;
+}
+.lightbox-picture {
+  margin: 0 12px 12px 12px;
+}
 .composer-attachment {
   padding: 8px 8px 0 8px;
 }

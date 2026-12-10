@@ -2,8 +2,10 @@ package richtext
 
 import (
 	"regexp"
+	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -20,6 +22,10 @@ type Options struct {
 	MaxImageWidth, MaxImageHeight int
 	// Selectable makes text selectable (chat messages).
 	Selectable bool
+	// From and At name the message's sender and time for its images'
+	// full-size view; empty where unknown.
+	From string
+	At   time.Time
 }
 
 // Build renders blocks into a vertical box.
@@ -84,9 +90,10 @@ func imageNotShown() gtk.Widgetter {
 	return l
 }
 
-// picture shows an embedded image scaled into the bounds; a click opens
-// it at full size. nil when the data is refused (see CheckImage) or is not
-// a loadable image.
+// picture shows an embedded image scaled into the bounds and never wider
+// than the space it gets; it is a button that opens the image at full
+// size. nil when the data is refused (see CheckImage) or is not a loadable
+// image.
 func picture(data []byte, opt Options) gtk.Widgetter {
 	if !CheckImage(data, MaxImageSide) {
 		return nil
@@ -95,32 +102,29 @@ func picture(data []byte, opt Options) gtk.Widgetter {
 	if err != nil || tex == nil {
 		return nil
 	}
-	w, h := Fit(tex.Width(), tex.Height(), opt.MaxImageWidth, opt.MaxImageHeight)
+	w, _ := Fit(tex.Width(), tex.Height(), opt.MaxImageWidth, opt.MaxImageHeight)
 	pic := gtk.NewPictureForPaintable(tex)
 	pic.SetContentFit(gtk.ContentFitContain)
 	pic.SetCanShrink(true)
-	pic.SetSizeRequest(w, h)
-	pic.SetHAlign(gtk.AlignStart)
-	pic.SetVAlign(gtk.AlignStart)
-	pic.SetHExpand(false)
-	pic.SetVExpand(false)
-	// A fixed frame keeps the picture at w×h: GtkPicture otherwise grows
-	// to the width it is offered.
-	frame := gtk.NewBox(gtk.OrientationHorizontal, 0)
-	frame.SetHAlign(gtk.AlignStart)
-	frame.SetSizeRequest(w, h)
 	pic.AddCSSClass("rich-image")
-	pic.SetCursorFromName("zoom-in")
-	click := gtk.NewGestureClick()
-	// The gesture belongs to pic: holding pic strongly would keep it (and
-	// its texture) alive after the row is gone (see internal/ui/weakref).
-	picRef := weakref.New(pic)
-	click.ConnectReleased(func(int, float64, float64) {
-		picRef.Do(func(pic *gtk.Picture) { showFull(pic, tex) })
-	})
-	pic.AddController(click)
-	frame.Append(pic)
-	return frame
+	btn := gtk.NewButton()
+	btn.SetChild(pic)
+	btn.AddCSSClass("rich-image-button")
+	btn.SetCursorFromName("zoom-in")
+	// TRANSLATORS: Screen reader name and tooltip of an image in the chat.
+	btn.SetTooltipText(i18n.Tr("Open Image"))
+	btn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Open Image"))})
+	img := shownImage{tex: tex, data: data, from: opt.From, at: opt.At}
+	btn.ConnectClicked(func() { openLightbox(btn, img) })
+	// The clamp keeps the image at most w wide (its height follows) and
+	// lets it shrink with the space.
+	clamp := adw.NewClamp()
+	clamp.SetMaximumSize(w)
+	clamp.SetTighteningThreshold(w)
+	clamp.SetHAlign(gtk.AlignStart)
+	clamp.SetChild(btn)
+	return clamp
 }
 
 // Fit scales w×h down into maxW×maxH (0 = unbounded), keeping the aspect

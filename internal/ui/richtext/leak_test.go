@@ -147,7 +147,8 @@ func TestGTKImagesAreFreedWithTheirRow(t *testing.T) {
 const leakDeadline = 30 * time.Second
 
 // Clicking an image still opens it after garbage collection: the click
-// gesture holds the picture only weakly, the window holds it for real.
+// handler holds the button only weakly, the window holds it for real.
+// Without a lightbox host the image opens in a dialog.
 func TestGTKImageClickOpensViewAfterGC(t *testing.T) {
 	needGTK(t)
 	html := `<img src="` + pngDataURI(t) + `"/>`
@@ -166,27 +167,12 @@ func TestGTKImageClickOpensViewAfterGC(t *testing.T) {
 	}
 	opened := false
 	onMain(func() {
-		var click *gtk.GestureClick
-		var walk func(w gtk.Widgetter)
-		walk = func(w gtk.Widgetter) {
-			if _, ok := coreglib.BaseObject(w).Cast().(*gtk.Picture); ok {
-				ctrls := gtk.BaseWidget(w).ObserveControllers()
-				for i := uint(0); i < ctrls.NItems(); i++ {
-					if g, ok := ctrls.Item(i).Cast().(*gtk.GestureClick); ok {
-						click = g
-					}
-				}
-			}
-			for c := gtk.BaseWidget(w).FirstChild(); c != nil && click == nil; c = gtk.BaseWidget(c).NextSibling() {
-				walk(c)
-			}
-		}
-		walk(win.Content())
-		if click == nil {
-			t.Error("no click gesture on the picture")
+		btn := imageButton(win.Content())
+		if btn == nil {
+			t.Error("no image button")
 			return
 		}
-		coreglib.BaseObject(click).Emit("released", 1, 0.0, 0.0)
+		btn.Emit("clicked")
 		if d := win.VisibleDialog(); d != nil {
 			opened = true
 			d.ForceClose()
@@ -195,4 +181,17 @@ func TestGTKImageClickOpensViewAfterGC(t *testing.T) {
 	if !opened {
 		t.Fatal("the click did not open the image after GC")
 	}
+}
+
+// imageButton finds the first image button below w.
+func imageButton(w gtk.Widgetter) *gtk.Button {
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if b, ok := coreglib.BaseObject(c).Cast().(*gtk.Button); ok && b.HasCSSClass("rich-image-button") {
+			return b
+		}
+		if b := imageButton(c); b != nil {
+			return b
+		}
+	}
+	return nil
 }

@@ -19,6 +19,9 @@
 //   - an embedded image is decoded only if its header names PNG, JPEG, GIF
 //     or WebP of at most 2048×2048 pixels (richtext.CheckImage, before
 //     gdk decodes it), and at most 8 per message (richtext.Build);
+//     shown at most as wide as the row; a click (or Enter) opens it over
+//     the whole window (richtext.openLightbox), where it can be saved as
+//     received;
 //   - should Pango reject the markup anyway, the paragraph is shown as
 //     plain text (richtext.paragraph).
 //

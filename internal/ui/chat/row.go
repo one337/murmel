@@ -95,7 +95,8 @@ func newRow(st rowStyle) *chatRow {
 	body.Append(header)
 	if len(st.blocks) > 0 {
 		body.Append(richtext.Build(st.blocks, richtext.Options{
-			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight, Selectable: true}))
+			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight, Selectable: true,
+			From: st.sender, At: st.at}))
 	} else {
 		content := gtk.NewLabel(st.content)
 		content.SetWrap(true)

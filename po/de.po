@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:37+0100\n"
+"POT-Creation-Date: 2026-12-10 12:50+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -294,6 +294,7 @@ msgid "Save"
 msgstr "Speichern"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
+#: internal/ui/richtext/lightbox.go
 msgid "Close"
 msgstr "Schließen"
 
@@ -3302,6 +3303,25 @@ msgstr "Vom Server gebannt"
 msgid "Kicked from the server"
 msgstr "Vom Server geworfen"
 
+#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
+#: internal/ui/richtext/lightbox.go
+msgid "Image"
+msgstr "Bild"
+
+#. TRANSLATORS: Suggested file name for an image from the chat; %s is the sender.
+#: internal/ui/richtext/lightbox.go
+#, go-format
+msgid "Image from %s"
+msgstr "Bild von %s"
+
+#: internal/ui/richtext/lightbox.go
+msgid "Save Image"
+msgstr "Bild speichern"
+
+#: internal/ui/richtext/lightbox.go
+msgid "Image not saved"
+msgstr "Bild nicht gespeichert"
+
 #. TRANSLATORS: Question before a chat link that starts another program (e.g. steam://).
 #: internal/ui/richtext/links.go
 msgid "Open in Another App?"
@@ -3339,6 +3359,11 @@ msgstr "Link öffnen"
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
 msgstr "Bild nicht angezeigt"
+
+#. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
+#: internal/ui/richtext/widget.go
+msgid "Open Image"
+msgstr "Bild öffnen"
 
 #: internal/ui/serverhold.go
 msgid "Deafened on the server"
