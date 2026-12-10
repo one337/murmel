@@ -3,6 +3,8 @@ package chat
 import (
 	"html"
 	"strings"
+
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // span is a run of composer text with uniform formatting.
@@ -13,7 +15,7 @@ type span struct {
 
 // spansToHTML serializes composer spans into the HTML subset Mumble
 // clients render: escaped text, <b>/<i> for formatting, <br/> for line
-// breaks. Adjacent spans with the same formatting merge. The output is
+// breaks, <a> around addresses. Adjacent spans with the same formatting merge. The output is
 // well-formed XML: servers parse long messages (images) as XML and drop
 // them when that fails.
 func spansToHTML(spans []span) string {
@@ -47,11 +49,24 @@ func spansToHTML(spans []span) string {
 			if i > 0 {
 				b.WriteString("<br/>")
 			}
-			b.WriteString(html.EscapeString(line))
+			writeLine(&b, line)
 		}
 	}
 	closeTags()
 	return b.String()
+}
+
+// writeLine writes one line of text escaped; addresses a click may open
+// become links, as the official client sends them.
+func writeLine(b *strings.Builder, line string) {
+	at := 0
+	for _, r := range richtext.Addresses(line) {
+		b.WriteString(html.EscapeString(line[at:r[0]]))
+		addr := html.EscapeString(line[r[0]:r[1]])
+		b.WriteString(`<a href="` + addr + `">` + addr + `</a>`)
+		at = r[1]
+	}
+	b.WriteString(html.EscapeString(line[at:]))
 }
 
 // trimSpans removes leading and trailing whitespace across the spans.

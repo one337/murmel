@@ -120,24 +120,17 @@ func (p *parser) text(s string) {
 		p.plainText(s)
 		return
 	}
-	for s != "" {
-		loc := bareLink.FindStringIndex(s)
-		if loc == nil {
-			p.plainText(s)
-			return
-		}
-		addr := trimLink(s[loc[0]:loc[1]])
-		p.plainText(s[:loc[0]])
-		if kindOf(addr) != linkNever {
-			p.openLink("a", addr)
-			p.linkText.WriteString(addr)
-			p.plainText(addr)
-			p.pop("a")
-		} else {
-			p.plainText(addr)
-		}
-		s = s[loc[0]+len(addr):]
+	at := 0
+	for _, r := range Addresses(s) {
+		addr := s[r[0]:r[1]]
+		p.plainText(s[at:r[0]])
+		p.openLink("a", addr)
+		p.linkText.WriteString(addr)
+		p.plainText(addr)
+		p.pop("a")
+		at = r[1]
 	}
+	p.plainText(s[at:])
 }
 
 // openLink starts a link to href; title is the target the tooltip shows.

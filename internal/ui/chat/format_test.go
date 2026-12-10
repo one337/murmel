@@ -27,6 +27,10 @@ func TestSpansToHTML(t *testing.T) {
 		{"merge", []span{{text: "a", bold: true}, {text: "b", bold: true}}, "<b>ab</b>"},
 		{"nested", []span{{text: "x", bold: true, italic: true}, {text: "y", italic: true}}, "<b><i>x</i></b><i>y</i>"},
 		{"markup stays text", []span{{text: "<b>no</b>"}}, "&lt;b&gt;no&lt;/b&gt;"},
+		{"links", []span{{text: "see https://example.org/?a=1&b=2, or mumble://example.net/Lobby."}},
+			`see <a href="https://example.org/?a=1&amp;b=2">https://example.org/?a=1&amp;b=2</a>, or <a href="mumble://example.net/Lobby">mumble://example.net/Lobby</a>.`},
+		{"bold link", []span{{text: "go ", bold: true}, {text: "steam://run/1", bold: true}}, `<b>go <a href="steam://run/1">steam://run/1</a></b>`},
+		{"other schemes stay text", []span{{text: "file:///etc/passwd javascript:x"}}, "file:///etc/passwd javascript:x"},
 	} {
 		if got := spansToHTML(tt.spans); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
@@ -113,7 +117,7 @@ func TestEncodeImageFitsLimit(t *testing.T) {
 
 // TestSpansToHTMLIsXML: servers parse long (image) messages as XML.
 func TestSpansToHTMLIsXML(t *testing.T) {
-	out := spansToHTML([]span{{text: "a & b\n<c> 'd' \"e\"", bold: true}, {text: "\nf", italic: true}})
+	out := spansToHTML([]span{{text: "a & b\n<c> 'd' \"e\" https://example.org/?x=\"1\"&y='2'", bold: true}, {text: "\nf", italic: true}})
 	d := xml.NewDecoder(strings.NewReader("<document>" + out + "</document>"))
 	for {
 		_, err := d.Token()

@@ -53,9 +53,27 @@ type Link struct {
 	Href, Text string
 }
 
-// bareLink finds addresses written as plain text. Only the schemes of
-// schemes are looked for; mailto has no "//".
+// bareLink finds addresses written as plain text: exactly the schemes of
+// schemes (TestBareLinksFollowTheSchemes); mailto has no "//".
 var bareLink = regexp.MustCompile(`(?i)\b(?:(?:https?|mumble|steam)://|mailto:)[^\s<>"]+`)
+
+// Addresses finds the addresses written as text in s that a click may
+// open, as [start, end) byte ranges: the same ones Parse makes links.
+func Addresses(s string) [][2]int {
+	var out [][2]int
+	at := 0
+	for at < len(s) {
+		loc := bareLink.FindStringIndex(s[at:])
+		if loc == nil {
+			break
+		}
+		start := at + loc[0]
+		end := start + len(trimLink(s[start:at+loc[1]]))
+		out = append(out, [2]int{start, end})
+		at = end
+	}
+	return out
+}
 
 // trimLink drops punctuation that ends the sentence rather than the
 // address, and a closing bracket without an opening one in the address.

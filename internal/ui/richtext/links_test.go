@@ -59,6 +59,23 @@ func TestBareAddressesBecomeLinks(t *testing.T) {
 	}
 }
 
+func TestBareLinksFollowTheSchemes(t *testing.T) {
+	for scheme := range schemes {
+		addr := scheme + "://host.example/x"
+		if scheme == "mailto" {
+			addr = "mailto:anna@host.example"
+		}
+		if got := Addresses("a " + addr + " b"); len(got) != 1 || got[0] != [2]int{2, 2 + len(addr)} {
+			t.Errorf("%s written as text: found %v", addr, got)
+		}
+	}
+	for _, addr := range []string{"ftp://host.example/", "file:///etc/passwd", "javascript:alert(1)", "irc://host.example/"} {
+		if got := Addresses(addr); len(got) != 0 {
+			t.Errorf("%s written as text: found %v", addr, got)
+		}
+	}
+}
+
 func TestLinksAreRecordedWithTheirText(t *testing.T) {
 	blocks := Parse(`<p>Rules: <a href="https://example.org/rules">the <b>rules</b></a></p><p>and https://example.net/</p>`)
 	var links []Link
