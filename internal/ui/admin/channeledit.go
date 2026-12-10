@@ -190,6 +190,12 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	cancelIcon.ConnectClicked(closeDialog)
 	e.saveBtn.ConnectClicked(e.on((*channelEditor).save))
 	e.pwProtect.ConnectClicked(e.on((*channelEditor).protectListening))
+	// The permission notes follow the password: it adds rules of its own.
+	e.password.ConnectChanged(e.on(func(e *channelEditor) {
+		if e.perms != nil {
+			e.perms.updateHints()
+		}
+	}))
 
 	// The description may still have to be fetched (only its hash known).
 	if info.DescriptionPending {
@@ -357,8 +363,16 @@ func (e *channelEditor) aclLoaded() {
 	}
 	e.work = newACLWork(e.acl, userCatalog(e.acl, e.b.State().Users, e.registered))
 	e.groups = newGroupsPage(e.work, e.groupsBox)
-	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
 	e.origPW = channelPassword(e.acl.Rules)
+	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
+	ws := e.self
+	e.perms.saved = func() []bus.ACLRuleInfo {
+		if e := ws.Value(); e != nil {
+			rules, _ := e.rulesToSave()
+			return rules
+		}
+		return nil
+	}
 	if e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules) {
 		e.pwHint.SetVisible(true)
 		e.describePassword(i18n.Tr("Listening in is possible without this password."))
@@ -372,6 +386,9 @@ func (e *channelEditor) aclLoaded() {
 // keeps users without it from listening in, and says so.
 func (e *channelEditor) protectListening() {
 	e.protectPW = true
+	if e.perms != nil {
+		e.perms.updateHints()
+	}
 	e.pwHint.SetVisible(false)
 	e.pwDone.SetVisible(true)
 	e.describePassword(e.pwDone.Label())
@@ -421,15 +438,7 @@ func (e *channelEditor) save() {
 	}
 
 	if w := e.work; w != nil {
-		pw := e.password.Text()
-		// Only a password set, changed, removed or protected rewrites the
-		// password rules; other changes leave them as they are.
-		rewrite := pw != e.origPW || e.protectPW
-		if w.dirty || rewrite {
-			rules := slices.Clone(w.ownRules)
-			if rewrite {
-				rules = withPassword(rules, pw)
-			}
+		if rules, rewrite := e.rulesToSave(); w.dirty || rewrite {
 			e.b.Emit(bus.ACLSaveRequested{
 				ChannelID: e.info.ID,
 				Inherits:  w.inherits,
@@ -439,6 +448,19 @@ func (e *channelEditor) save() {
 		}
 	}
 	e.dialog.Do(func(d *adw.Dialog) { d.Close() })
+}
+
+// rulesToSave returns the channel's own rules as saving writes them, and
+// whether the password rewrites them: only a password set, changed,
+// removed or protected does; other changes leave them as they are.
+func (e *channelEditor) rulesToSave() ([]bus.ACLRuleInfo, bool) {
+	rules := slices.Clone(e.work.ownRules)
+	pw := e.password.Text()
+	rewrite := pw != e.origPW || e.protectPW
+	if rewrite {
+		rules = withPassword(rules, pw)
+	}
+	return rules, rewrite
 }
 
 // ownGroups are the groups an ACL write must repeat: the server replaces

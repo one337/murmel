@@ -401,6 +401,12 @@ type permsPage struct {
 	// forms switch the permission rows shown to the narrow (true) or
 	// wide form.
 	forms []func(narrow bool)
+	// hints update the notes of the rules shown, in their order, from
+	// the rules as saving would write them (at: the rule's index there).
+	hints []func(rules []bus.ACLRuleInfo, at int, password bool)
+	// saved returns the rules as saving would write them, with the
+	// password from the General page; nil: the rules as they are.
+	saved func() []bus.ACLRuleInfo
 }
 
 func newPermsPage(w *aclWork, box *gtk.Box, root, listeners, narrow bool) *permsPage {
@@ -445,6 +451,7 @@ func (p *permsPage) onBool(fn func(p *permsPage, on bool)) func(bool) {
 func (p *permsPage) render() {
 	clearBox(p.box)
 	p.forms = nil
+	p.hints = nil
 
 	inherit := adw.NewSwitchRow()
 	inherit.SetTitle(i18n.Tr("Inherit permissions from the parent channel"))
@@ -495,6 +502,7 @@ func (p *permsPage) render() {
 	own.Add(addGroup)
 	own.Add(addUser)
 	p.box.Append(own)
+	p.updateHints()
 }
 
 // neighbour is the index of the next visible rule before (dir -1) or after
@@ -517,6 +525,18 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	exp.SetSubtitleLines(2)
 	exp.SetExpanded(p.expanded[i])
 	expRef := weakref.New(exp)
+	// Shown while an allowed permission has no effect, so that it is seen
+	// with the rule collapsed too.
+	// TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
+	warnText := i18n.Tr("Some allowed permissions have no effect here")
+	warn := gtk.NewImageFromIconName("dialog-warning-symbolic")
+	warn.AddCSSClass("warning")
+	warn.SetTooltipText(warnText)
+	warn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(warnText)})
+	warn.SetVisible(false)
+	exp.AddPrefix(warn)
+	warnRef := weakref.New(warn)
+	var notes []permNote
 	coreglib.BaseObject(exp).NotifyProperty("expanded", p.on(func(p *permsPage) {
 		expRef.Do(func(exp *adw.ExpanderRow) { p.expanded[i] = exp.Expanded() })
 	}))
@@ -562,7 +582,11 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	here := adw.NewSwitchRow()
 	here.SetTitle(i18n.Tr("Applies to this channel"))
 	here.SetActive(r.AppliesCurrent)
-	onActive(here, p.onBool(func(p *permsPage, on bool) { p.w.ownRules[i].AppliesCurrent = on; p.w.dirty = true }))
+	onActive(here, p.onBool(func(p *permsPage, on bool) {
+		p.w.ownRules[i].AppliesCurrent = on
+		p.w.dirty = true
+		p.updateHints()
+	}))
 	subs := adw.NewSwitchRow()
 	subs.SetTitle(i18n.Tr("Applies to sub-channels"))
 	subs.SetActive(r.AppliesChildren)
@@ -586,6 +610,7 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 			if follow, ok := coupledListen(bit, st); ok && setListen != nil {
 				setListen(follow)
 			}
+			p.updateHints()
 		})
 		var subtitle string
 		if bit == int(gumble.PermissionListen) {
@@ -593,19 +618,88 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 			// TRANSLATORS: Subtitle of the permission Listen in a rule.
 			subtitle = i18n.Tr("Follows Enter when you allow or deny it; can be changed afterwards")
 		}
-		row, form := switchRow(perm.name(), subtitle, sw)
+		row, form, setNote := switchRow(perm.name(), subtitle, sw)
 		form(p.narrow)
 		p.forms = append(p.forms, form)
+		notes = append(notes, permNote{bit, setNote})
 		exp.AddRow(row)
 	}
+	p.hints = append(p.hints, func(rules []bus.ACLRuleInfo, at int, password bool) {
+		p.showHints(rules, at, password, warnRef, notes)
+	})
 	return exp
+}
+
+// permNote is a permission row of a rule and the function that sets its
+// note.
+type permNote struct {
+	bit int
+	set func(note string, warn bool)
+}
+
+// showHints marks the permissions rule at (in rules, as saving would
+// write them) allows that surely have no effect in this channel, with
+// the warning icon in the rule's header, and says at Traverse what
+// allowing it opens.
+func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, warn weakref.Ref[*gtk.Image], notes []permNote) {
+	dead := ineffective(rules, at)
+	opens := traverseOpens(rules, at)
+	var none, open string
+	if password {
+		// TRANSLATORS: Note at an allowed permission of an ACL rule in a channel with a password.
+		none = i18n.Tr("No effect here without the password: without Traverse, the server grants no permissions in this channel")
+		// TRANSLATORS: Note at the permission Traverse of an ACL rule in a channel with a password.
+		open = i18n.Tr("Allowing it also opens the way into the sub-channels without the password")
+	} else {
+		// TRANSLATORS: Note at an allowed permission of an ACL rule.
+		none = i18n.Tr("No effect here: without Traverse, the server grants no permissions in this channel")
+		// TRANSLATORS: Note at the permission Traverse of an ACL rule.
+		open = i18n.Tr("Allowing it also opens the way into the sub-channels")
+	}
+	for _, n := range notes {
+		switch {
+		case dead&n.bit != 0:
+			n.set(none, true)
+		case n.bit == int(gumble.PermissionTraverse) && opens:
+			n.set(open, false)
+		default:
+			n.set("", false)
+		}
+	}
+	warn.Do(func(img *gtk.Image) { img.SetVisible(dead != 0) })
+}
+
+// updateHints recomputes the notes of every rule, after a change to any
+// rule or to the password.
+func (p *permsPage) updateHints() {
+	rules := p.w.ownRules
+	if p.saved != nil {
+		rules = p.saved()
+	}
+	password := channelPassword(rules) != ""
+	// The rules shown keep their order in what saving writes; only the
+	// hidden password rules differ.
+	var at []int
+	for j, r := range rules {
+		if !hiddenRule(r) {
+			at = append(at, j)
+		}
+	}
+	for k, f := range p.hints {
+		if k < len(at) {
+			f(rules, at[k], password)
+		}
+	}
 }
 
 // switchRow is a row with a title, an optional subtitle and control. Wide,
 // it looks like an action row with control as its suffix; narrow, control
-// stands below the title and takes the whole width. The returned function
-// switches between the two forms on the same widgets.
-func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, func(narrow bool)) {
+// stands below the title and takes the whole width. The first returned
+// function switches between the two forms on the same widgets; the second
+// shows a note below the subtitle ("" hides it), as a warning with an icon
+// before the title or as a plain subtitle. Screen readers get subtitle
+// and note as the row's description.
+func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, func(narrow bool), func(note string, warn bool)) {
 	row := adw.NewPreferencesRow()
 	row.SetTitle(title)
 	row.SetActivatable(false)
@@ -614,11 +708,17 @@ func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, f
 	texts := gtk.NewBox(gtk.OrientationVertical, 0)
 	texts.SetHExpand(true)
 	texts.SetVAlign(gtk.AlignCenter)
+	titleLine := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	icon := gtk.NewImageFromIconName("dialog-warning-symbolic")
+	icon.AddCSSClass("warning")
+	icon.SetVisible(false)
+	titleLine.Append(icon)
 	label := gtk.NewLabel(title)
 	label.AddCSSClass("title")
 	label.SetXAlign(0)
 	label.SetWrap(true)
-	texts.Append(label)
+	titleLine.Append(label)
+	texts.Append(titleLine)
 	var sub *gtk.Label
 	if subtitle != "" {
 		row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(subtitle)})
@@ -627,18 +727,64 @@ func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, f
 		sub.SetWrap(true)
 		texts.Append(sub)
 	}
+	note := gtk.NewLabel("")
+	note.SetXAlign(0)
+	note.SetWrap(true)
+	note.SetVisible(false)
+	texts.Append(note)
 	header.Append(texts)
 	control.SetHExpand(false)
 	header.Append(control)
 	row.SetChild(header)
 
 	headerRef, textsRef, controlRef := weakref.New(header), weakref.New(texts), weakref.New(control)
+	rowRef, iconRef, noteRef := weakref.New(row), weakref.New(icon), weakref.New(note)
 	hasSub := sub != nil
 	var subRef weakref.Ref[*gtk.Label]
 	if hasSub {
 		subRef = weakref.New(sub)
 	}
+	narrowNow, warnNow := false, false
+	// noteClasses gives the note the look of a subtitle in the current
+	// form, coloured as a warning when it is one.
+	noteClasses := func(note *gtk.Label) {
+		for _, c := range []string{"subtitle", "dimmed", "caption", "warning"} {
+			note.RemoveCSSClass(c)
+		}
+		switch {
+		case warnNow:
+			note.AddCSSClass("caption")
+			note.AddCSSClass("warning")
+		case narrowNow:
+			note.AddCSSClass("dimmed")
+			note.AddCSSClass("caption")
+		default:
+			note.AddCSSClass("subtitle")
+		}
+	}
+	setNote := func(text string, warn bool) {
+		warnNow = warn && text != ""
+		noteRef.Do(func(note *gtk.Label) {
+			note.SetLabel(text)
+			note.SetVisible(text != "")
+			noteClasses(note)
+		})
+		iconRef.Do(func(icon *gtk.Image) { icon.SetVisible(warnNow) })
+		desc := subtitle
+		if text != "" {
+			desc = strings.TrimSpace(subtitle + "\n" + text)
+		}
+		rowRef.Do(func(row *adw.PreferencesRow) {
+			if desc == "" {
+				row.ResetProperty(gtk.AccessiblePropertyDescription)
+				return
+			}
+			row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(desc)})
+		})
+	}
 	return row, func(narrow bool) {
+		narrowNow = narrow
+		noteRef.Do(noteClasses)
 		// Wide, the style classes of an action row's parts give the
 		// row its look; narrow, the row's own spacing.
 		classes := func(w *gtk.Widget, wide, narrowClasses []string) {
@@ -684,7 +830,7 @@ func switchRow(title, subtitle string, control *gtk.Box) (*adw.PreferencesRow, f
 				gtk.BaseWidget(c).SetHExpand(narrow)
 			}
 		})
-	}
+	}, setNote
 }
 
 // namedIconButton is a button with an icon, named text for screen readers

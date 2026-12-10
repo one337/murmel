@@ -111,10 +111,13 @@ func TestGTKChannelEditorRulesFitNarrow(t *testing.T) {
 	})
 	onMain(func() {
 		for _, r := range rows {
+			// The name stands in the title line, after the warning icon.
 			texts := gtk.BaseWidget(r.Child()).FirstChild()
-			label, _ := gtk.BaseWidget(texts).FirstChild().(*gtk.Label)
-			if label == nil {
-				t.Fatalf("%q: no name above the states", r.Title())
+			titleLine := gtk.BaseWidget(texts).FirstChild()
+			label, _ := gtk.BaseWidget(titleLine).LastChild().(*gtk.Label)
+			if label == nil || !label.HasCSSClass("title") {
+				t.Errorf("%q: no name above the states", r.Title())
+				continue
 			}
 			if _, nat, _, _ := label.Measure(gtk.OrientationHorizontal, -1); nat > label.Width() {
 				t.Errorf("%q needs %d px on one line, has %d", r.Title(), nat, label.Width())

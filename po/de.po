@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 21:00+0100\n"
+"POT-Creation-Date: 2026-12-10 01:07+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -161,6 +161,11 @@ msgstr ""
 msgid "No rules in this channel"
 msgstr "Keine Regeln in diesem Kanal"
 
+#. TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid "Some allowed permissions have no effect here"
+msgstr "Einige erlaubte Rechte wirken hier nicht"
+
 #: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
 msgid "Move Up"
 msgstr "Nach oben"
@@ -196,6 +201,35 @@ msgid "Follows Enter when you allow or deny it; can be changed afterwards"
 msgstr ""
 "Folgt „Betreten“, wenn du es erlaubst oder verbietest; danach einzeln "
 "änderbar"
+
+#. TRANSLATORS: Note at an allowed permission of an ACL rule in a channel with a password.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"No effect here without the password: without Traverse, the server grants no "
+"permissions in this channel"
+msgstr ""
+"Wirkt hier ohne Passwort nicht: Ohne „Durchqueren“ gibt der Server in diesem "
+"Kanal keine Rechte"
+
+#. TRANSLATORS: Note at the permission Traverse of an ACL rule in a channel with a password.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"Allowing it also opens the way into the sub-channels without the password"
+msgstr "Erlauben öffnet ohne Passwort auch den Weg in die Unterkanäle"
+
+#. TRANSLATORS: Note at an allowed permission of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"No effect here: without Traverse, the server grants no permissions in this "
+"channel"
+msgstr ""
+"Wirkt hier nicht: Ohne „Durchqueren“ gibt der Server in diesem Kanal keine "
+"Rechte"
+
+#. TRANSLATORS: Note at the permission Traverse of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid "Allowing it also opens the way into the sub-channels"
+msgstr "Erlauben öffnet auch den Weg in die Unterkanäle"
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
 #: internal/ui/admin/aclpages.go

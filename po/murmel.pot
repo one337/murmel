@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 21:00+0100\n"
+"POT-Creation-Date: 2026-12-10 01:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -153,6 +153,11 @@ msgstr ""
 msgid "No rules in this channel"
 msgstr ""
 
+#. TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid "Some allowed permissions have no effect here"
+msgstr ""
+
 #: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
 msgid "Move Up"
 msgstr ""
@@ -185,6 +190,31 @@ msgstr ""
 #. TRANSLATORS: Subtitle of the permission Listen in a rule.
 #: internal/ui/admin/aclpages.go
 msgid "Follows Enter when you allow or deny it; can be changed afterwards"
+msgstr ""
+
+#. TRANSLATORS: Note at an allowed permission of an ACL rule in a channel with a password.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"No effect here without the password: without Traverse, the server grants no "
+"permissions in this channel"
+msgstr ""
+
+#. TRANSLATORS: Note at the permission Traverse of an ACL rule in a channel with a password.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"Allowing it also opens the way into the sub-channels without the password"
+msgstr ""
+
+#. TRANSLATORS: Note at an allowed permission of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid ""
+"No effect here: without Traverse, the server grants no permissions in this "
+"channel"
+msgstr ""
+
+#. TRANSLATORS: Note at the permission Traverse of an ACL rule.
+#: internal/ui/admin/aclpages.go
+msgid "Allowing it also opens the way into the sub-channels"
 msgstr ""
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.

@@ -82,9 +82,11 @@ func permRow(w gtk.Widgetter, title string) (gtk.Widgetter, string) {
 		}
 	case *adw.PreferencesRow:
 		if r.Title() == title {
+			// The subtitle is the first label below the title line;
+			// the note follows it.
 			var sub string
 			texts := gtk.BaseWidget(r.Child()).FirstChild()
-			if l, ok := gtk.BaseWidget(texts).LastChild().(*gtk.Label); ok && !l.HasCSSClass("title") {
+			if l, ok := gtk.BaseWidget(gtk.BaseWidget(texts).FirstChild()).NextSibling().(*gtk.Label); ok && l.Visible() {
 				sub = l.Text()
 			}
 			return r, sub

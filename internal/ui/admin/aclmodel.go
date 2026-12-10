@@ -70,6 +70,96 @@ func coupledListen(bit int, st permState) (permState, bool) {
 	return st, true
 }
 
+// Permissions Write grants on its own (ChanACL::effectivePermissions):
+// Traverse, Enter, Mute/Deafen, Move, Make Channel, Link Channel, Text
+// Message, Make Temporary Channel and Listen, on the root also Kick, Ban,
+// Register, Register Self and Reset User Content. Speak and Whisper are not
+// among them.
+const writeGrants = int(gumble.PermissionTraverse | gumble.PermissionEnter | gumble.PermissionMuteDeafen |
+	gumble.PermissionMove | gumble.PermissionMakeChannel | gumble.PermissionLinkChannel |
+	gumble.PermissionTextMessage | gumble.PermissionMakeTemporaryChannel | gumble.PermissionListen |
+	gumble.PermissionKick | gumble.PermissionBan | gumble.PermissionRegister |
+	gumble.PermissionRegisterSelf | gumble.PermissionResetUserContent)
+
+// coversAll reports whether rule r surely applies to everyone rule t
+// applies to: r is for @all, or both name the same group or user.
+func coversAll(r, t bus.ACLRuleInfo) bool {
+	switch {
+	case r.UserID == 0 && r.GroupName == "all":
+		return true
+	case t.UserID != 0:
+		return r.UserID == t.UserID
+	default:
+		return r.UserID == 0 && r.GroupName == t.GroupName
+	}
+}
+
+// mayApply reports whether rule r may apply to someone rule t applies to:
+// a group may hold anyone; a user rule only to the same user, or to
+// someone in t's group.
+func mayApply(r, t bus.ACLRuleInfo) bool {
+	return r.UserID == 0 || t.UserID == 0 || r.UserID == t.UserID
+}
+
+// traverseDenied reports whether the server surely gives those rule t
+// applies to no Traverse at the end of this channel's rules, leaving out
+// the rule at index skip (-1: none). The server sets Traverse from every
+// rule that applies to a user, whether it applies to this channel or only
+// to sub-channels, and without Traverse (and Write) at the end of a
+// channel grants nothing there. So it is sure when a rule of this channel
+// denies Traverse to all of them and no later one may allow it again;
+// rules of parent channels cannot undo that. Allowing it with the
+// channel password (the token rule of a password pair) is left out: then
+// it holds for those without the password.
+func traverseDenied(rules []bus.ACLRuleInfo, t bus.ACLRuleInfo, skip int) bool {
+	last := -1
+	for j, r := range rules {
+		if j != skip && r.Denied&int(gumble.PermissionTraverse) != 0 && coversAll(r, t) {
+			last = j
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	for j := last + 1; j < len(rules); j++ {
+		r := rules[j]
+		if j != skip && r.Granted&int(gumble.PermissionTraverse) != 0 && mayApply(r, t) && !isPasswordRule(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// ineffective lists the permissions rule i allows that surely do nothing in
+// this channel: Traverse is denied to those it is for, so the server grants
+// them nothing here, and Write would grant the permission anyway. Speak and
+// Whisper are never listed (Write does not grant them, and Write may come
+// from rules of parent channels that are not shown); neither are the
+// permissions of a rule that allows Write or does not apply to this
+// channel.
+func ineffective(rules []bus.ACLRuleInfo, i int) int {
+	r := rules[i]
+	if !r.AppliesCurrent || r.Granted&int(gumble.PermissionWrite) != 0 || !traverseDenied(rules, r, -1) {
+		return 0
+	}
+	return r.Granted & writeGrants &^ int(gumble.PermissionTraverse)
+}
+
+// traverseOpens reports whether allowing Traverse in rule i lets those it
+// is for into this channel (and so on into its sub-channels) where they
+// would otherwise surely have no Traverse: it is denied now, or would be
+// without this rule's Allow, and allowing it here lifts that.
+func traverseOpens(rules []bus.ACLRuleInfo, i int) bool {
+	with := func(st permState) []bus.ACLRuleInfo {
+		out := slices.Clone(rules)
+		setRuleState(&out[i], int(gumble.PermissionTraverse), st)
+		return out
+	}
+	t := rules[i]
+	return (traverseDenied(rules, t, -1) || traverseDenied(with(permInherit), t, -1)) &&
+		!traverseDenied(with(permAllow), t, -1)
+}
+
 // builtinGroups are the groups Mumble computes itself.
 var builtinGroups = []string{"all", "auth", "in", "out", "sub"}
 
