@@ -453,6 +453,12 @@ func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 	})
 }
 
+// busGuard runs a dbus-daemon command line in a shell that stops the bus
+// as soon as its input closes. The test program holds that input open;
+// the kernel closes it when the program ends in any way, also when it is
+// killed after a time-out (dbus-daemon drops a parent-death signal).
+const busGuard = `"$0" "$@" & bus=$!; cat >/dev/null; kill "$bus"; wait "$bus"`
+
 // startSessionBus starts a message bus of the test's own and returns its
 // address; it ends with the test.
 func startSessionBus(t *testing.T) string {
@@ -477,7 +483,11 @@ func startSessionBus(t *testing.T) string {
 </busconfig>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("dbus-daemon", "--config-file="+conf, "--nofork", "--print-address=1")
+	cmd := exec.Command("sh", "-c", busGuard, "dbus-daemon", "--config-file="+conf, "--nofork", "--print-address=1")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -485,7 +495,7 @@ func startSessionBus(t *testing.T) string {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	t.Cleanup(func() { _ = stdin.Close(); _ = cmd.Wait() })
 	addr, err := bufio.NewReader(stdout).ReadString('\n')
 	if err != nil {
 		t.Fatalf("dbus-daemon: %v", err)
