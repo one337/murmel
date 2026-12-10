@@ -61,7 +61,18 @@ func (c *composer) attachFiles(files []*gio.File) {
 // type guessed from the name is an image, or cannot be told.
 func mayBeImage(name string) bool {
 	uncertain, typ := gio.ContentTypeGuess(name, nil)
-	return uncertain || strings.HasPrefix(gio.ContentTypeGetMIMEType(typ), "image/")
+	return uncertain || isImageType(typ)
+}
+
+// namedImage reports whether the name says the file is an image (GLib may
+// call the guess uncertain when several image types match, as for .png).
+func namedImage(name string) bool {
+	_, typ := gio.ContentTypeGuess(name, nil)
+	return isImageType(typ)
+}
+
+func isImageType(typ string) bool {
+	return strings.HasPrefix(gio.ContentTypeGetMIMEType(typ), "image/")
 }
 
 // attachFile reads file and attaches it; after, if not empty, is shown
@@ -77,7 +88,7 @@ func (c *composer) attachFile(file *gio.File, after string) {
 			c.showError(gfileio.Message(err))
 			return
 		}
-		c.attachData(ctx, name, data, after)
+		c.attachData(ctx, name, data, namedImage(name), after)
 	})
 }
 
@@ -87,12 +98,14 @@ func (c *composer) attachTexture(t *gdk.Texture) {
 		c.showError(noImagesText())
 		return
 	}
-	c.attachData(gfileio.ForWidget(c.root), "", t.SaveToPNGBytes().Data(), "")
+	c.attachData(gfileio.ForWidget(c.root), "", t.SaveToPNGBytes().Data(), true, "")
 }
 
 // attachData scales and compresses image data to fit the server's limit
-// (in the background) and attaches it.
-func (c *composer) attachData(ctx context.Context, name string, data []byte, after string) {
+// (in the background) and attaches it. image: the data is an image by its
+// type, so that data that cannot be decoded is an unreadable image, not
+// some other kind of file.
+func (c *composer) attachData(ctx context.Context, name string, data []byte, image bool, after string) {
 	limit := c.imageLimit
 	c.imageBtn.SetSensitive(false)
 	go func() {
@@ -105,9 +118,12 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, aft
 			if err != nil {
 				slog.Info("chat: image not attached", "file", name, "err", err)
 				var notImage *notImageError
-				if errors.As(err, &notImage) {
+				switch {
+				case errors.As(err, &notImage) && image:
+					c.showError(unreadableImageText())
+				case errors.As(err, &notImage):
 					c.showError(notImageText())
-				} else {
+				default:
 					c.showError(err.Error())
 				}
 				return
@@ -163,7 +179,7 @@ func (c *composer) onPaste() {
 			}
 			if err != nil || t == nil {
 				slog.Info("chat: pasted image not read", "err", err)
-				c.showError(notImageText())
+				c.showError(unreadableImageText())
 				return
 			}
 			c.attachTexture(gdk.BaseTexture(t))
@@ -255,4 +271,9 @@ func notImageText() string {
 func noImagesText() string {
 	// TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
 	return i18n.Tr("This server does not accept images")
+}
+
+func unreadableImageText() string {
+	// TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
+	return i18n.Tr("This image can’t be read")
 }

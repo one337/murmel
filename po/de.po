@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:02+0100\n"
+"POT-Creation-Date: 2026-12-10 23:39+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1156,6 +1156,11 @@ msgstr "Nur Bilder können angehängt werden"
 msgid "This server does not accept images"
 msgstr "Dieser Server nimmt keine Bilder an"
 
+#. TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
+#: internal/ui/chat/attach.go
+msgid "This image can’t be read"
+msgstr "Dieses Bild kann nicht gelesen werden"
+
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"
 msgstr "Weniger anzeigen"
@@ -2094,8 +2099,8 @@ msgid "Images"
 msgstr "Bilder"
 
 #: internal/ui/gfileio/gfileio.go
-msgid "The file is too large."
-msgstr "Die Datei ist zu groß."
+msgid "The file is too large"
+msgstr "Die Datei ist zu groß"
 
 #: internal/ui/globalshortcuts.go
 msgid "Push-to-talk"
@@ -3716,6 +3721,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "The file is too large."
+#~ msgstr "Die Datei ist zu groß."
 
 #~ msgid "No audio from the microphone"
 #~ msgstr "Kein Ton vom Mikrofon"

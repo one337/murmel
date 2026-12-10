@@ -110,7 +110,7 @@ func Save(ctx context.Context, file *gio.File, data []byte, done func(error)) {
 // Message describes a Load or SaveRemote error for the user.
 func Message(err error) string {
 	if errors.Is(err, ErrTooLarge) {
-		return i18n.Tr("The file is too large.")
+		return i18n.Tr("The file is too large")
 	}
 	return err.Error()
 }

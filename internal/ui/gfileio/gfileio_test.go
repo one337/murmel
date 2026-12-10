@@ -83,8 +83,9 @@ func TestLoadRefusesTooLargeFile(t *testing.T) {
 	if !ok || !errors.Is(r.err, ErrTooLarge) {
 		t.Fatalf("Load err = %v (done: %v), want ErrTooLarge", r.err, ok)
 	}
-	if Message(r.err) == r.err.Error() {
-		t.Error("Message does not describe ErrTooLarge for the user")
+	// A short note, without a closing period like the other short notes.
+	if got := Message(r.err); got != "The file is too large" {
+		t.Errorf("Message(ErrTooLarge) = %q, want the short note", got)
 	}
 }
 

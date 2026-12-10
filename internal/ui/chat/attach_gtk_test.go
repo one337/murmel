@@ -69,7 +69,14 @@ func fieldText(c *composer) string {
 // waitNote waits until the slot under the field shows text.
 func waitNote(t *testing.T, c *composer, text string) {
 	t.Helper()
-	waitUntil(t, "the note "+text, func() bool { return c.counter.Visible() && c.counter.Text() == text })
+	shown, visible := "", false
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		onMain(func() { shown, visible = c.counter.Text(), c.counter.Visible() })
+		if visible && shown == text {
+			return
+		}
+	}
+	t.Fatalf("timed out waiting for the note %q: shown %v %q", text, visible, shown)
 }
 
 // waitAttached waits until an image is attached and shown above the text.
@@ -309,4 +316,25 @@ func TestGTKANewerNoteKeepsItsTime(t *testing.T) {
 		}
 	})
 	waitUntil(t, "the second note gone", func() bool { return !c.counter.Visible() })
+}
+
+// A file that is an image by its name but cannot be decoded, and image data
+// that cannot be decoded, say so; they are not called "no image".
+func TestGTKPastedImageThatCannotBeRead(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	broken := filepath.Join(t.TempDir(), "kaputt.png")
+	if err := os.WriteFile(broken, []byte("not really a picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	paste(c, uriList(broken))
+	waitNote(t, c, "This image can’t be read")
+	onMain(func() { c.update() })
+	paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes([]byte("not really a picture"))))
+	waitNote(t, c, "This image can’t be read")
+	onMain(func() {
+		if c.image != "" || !c.counter.HasCSSClass("error") {
+			t.Errorf("attached %v, shown as an error %v", c.image != "", c.counter.HasCSSClass("error"))
+		}
+	})
 }

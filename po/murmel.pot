@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:02+0100\n"
+"POT-Creation-Date: 2026-12-10 23:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1132,6 +1132,11 @@ msgstr ""
 msgid "This server does not accept images"
 msgstr ""
 
+#. TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
+#: internal/ui/chat/attach.go
+msgid "This image can’t be read"
+msgstr ""
+
 #: internal/ui/chat/channelinfo.go
 msgid "Show less"
 msgstr ""
@@ -2023,7 +2028,7 @@ msgid "Images"
 msgstr ""
 
 #: internal/ui/gfileio/gfileio.go
-msgid "The file is too large."
+msgid "The file is too large"
 msgstr ""
 
 #: internal/ui/globalshortcuts.go
