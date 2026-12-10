@@ -40,6 +40,9 @@ func TestGTKListeningReachesTheBusAndStops(t *testing.T) {
 	c := s.connect(t, m)
 	c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ListeningChannelAdd: []uint32{0}})
 	waitUntil(t, "the bus to learn that one listens", func() bool { got, n := last(); return n == 1 && slices.Equal(got, []uint32{0}) })
+	// The bus learns it from the connection before the controller has
+	// taken the connection over; a request before that has no client.
+	s.waitConnected(t)
 
 	// A channel the client does not know (gone meanwhile) is left out.
 	s.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{99, 0}})
@@ -64,6 +67,7 @@ func TestGTKListeningStarts(t *testing.T) {
 	}))
 	c := s.connect(t, m)
 	waitUntil(t, "the server sync", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.synced })
+	s.waitConnected(t)
 	s.b.Emit(bus.ListeningStartRequested{ChannelID: 0})
 	waitUntil(t, "the server to be asked to listen", func() bool { return slices.Equal(c.startedListening(), []uint32{0}) })
 	waitUntil(t, "the bus to learn that one listens", func() bool {
