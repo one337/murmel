@@ -28,16 +28,17 @@ const (
 )
 
 // rowStyle is the widget payload of one scrollback entry. A message with
-// HTML is rendered by richtext (see the package comment); every other
-// text is set with SetText.
+// HTML is rendered from its parsed blocks (see the package comment); every
+// other text is set with SetText.
 type rowStyle struct {
 	kind    rowKind
 	sender  string
 	at      time.Time
 	content string
-	// html, when set, is the message as Mumble HTML: rendered with
-	// formatting and embedded images instead of content.
-	html string
+	// blocks, when set, are the message's Mumble HTML as richtext parsed
+	// it (once, when the message arrived): rendered with formatting and
+	// embedded images instead of content.
+	blocks []richtext.Block
 }
 
 // chatRow is one scrollback entry: the row and its time stamp, which is
@@ -92,8 +93,8 @@ func newRow(st rowStyle) *chatRow {
 
 	body := gtk.NewBox(gtk.OrientationVertical, 2)
 	body.Append(header)
-	if st.html != "" {
-		body.Append(richtext.Build(richtext.Parse(st.html), richtext.Options{
+	if len(st.blocks) > 0 {
+		body.Append(richtext.Build(st.blocks, richtext.Options{
 			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight, Selectable: true}))
 	} else {
 		content := gtk.NewLabel(st.content)

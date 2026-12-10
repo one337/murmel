@@ -230,9 +230,9 @@ func (v *View) subscribe(ctx context.Context) {
 		repeated := v.resuming && ev.Welcome == v.lastWelcome
 		v.resuming = false
 		v.lastWelcome = ev.Welcome
-		if !repeated && len(richtext.Parse(ev.Welcome)) > 0 {
+		if blocks := richtext.Parse(ev.Welcome); !repeated && len(blocks) > 0 {
 			v.channel.append(rowStyle{kind: rowServer, sender: i18n.Tr("Welcome message"),
-				at: time.Now(), content: richtext.PlainText(ev.Welcome), html: ev.Welcome})
+				at: time.Now(), content: richtext.PlainText(ev.Welcome), blocks: blocks})
 		}
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.Disconnected) {
@@ -254,7 +254,8 @@ func (v *View) subscribe(ctx context.Context) {
 // the sender, everything else (channel and server messages) to the
 // channel chat.
 func (v *View) onTextMessage(ev bus.TextMessage) {
-	if len(richtext.Parse(ev.Message)) == 0 {
+	blocks := richtext.Parse(ev.Message)
+	if len(blocks) == 0 {
 		return // nothing visible (empty or only unsupported content)
 	}
 	content := richtext.PlainText(ev.Message)
@@ -266,7 +267,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		}
 		key := keyForUser(u)
 		c := v.dm(key, u.Name)
-		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: time.Now(), content: content, html: ev.Message})
+		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: time.Now(), content: content, blocks: blocks})
 		if !v.isRead(c) {
 			v.unread[key]++
 			v.bus.Emit(bus.UnreadChanged{Session: ev.Sender, Count: v.unread[key]})
@@ -278,7 +279,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		kind = rowServer // session 0 is never a user: the server itself
 	}
 	v.channel.append(rowStyle{kind: kind, sender: v.userName(ev.Sender), at: time.Now(),
-		content: content, html: ev.Message})
+		content: content, blocks: blocks})
 	if !v.isRead(v.channel) {
 		v.channelUnread++
 		v.bus.Emit(bus.UnreadChanged{Session: 0, Count: v.channelUnread})
@@ -371,7 +372,7 @@ func (v *View) send(c *conversation, session uint32, html, plain string) {
 		return
 	}
 	c.appendOwn(rowStyle{kind: rowMessage, sender: selfName(st), at: time.Now(),
-		content: plain, html: html})
+		content: plain, blocks: richtext.Parse(html)})
 }
 
 // all lists every conversation.
