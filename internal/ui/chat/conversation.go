@@ -42,8 +42,14 @@ func newConversation(tag, title, emptyText string) *conversation {
 	empty.SetMarginTop(24)
 	c.list.SetPlaceholder(empty)
 
+	// Every row gets its natural height. With the viewport's default, the
+	// minimum, rows that can shrink (images) did so as soon as the list
+	// was taller than the view.
+	viewport := gtk.NewViewport(nil, nil)
+	viewport.SetVScrollPolicy(gtk.ScrollNatural)
+	viewport.SetChild(c.list)
 	c.scroll = gtk.NewScrolledWindow()
-	c.scroll.SetChild(c.list)
+	c.scroll.SetChild(viewport)
 	c.scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	c.scroll.SetVExpand(true)
 	c.scroll.AddCSSClass("chat-scroll")
