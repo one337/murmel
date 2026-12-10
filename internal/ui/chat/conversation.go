@@ -273,14 +273,19 @@ func (c *conversation) setLook(l look) {
 // every row is built anew, as for setLook, and the avatar in a private
 // conversation's header hides or shows.
 func (c *conversation) setNamesOnly(on bool) {
-	if c.person != nil {
-		c.person.SetVisible(!on)
-	}
+	c.showPerson(!on)
 	if on == c.namesOnly {
 		return
 	}
 	c.namesOnly = on
 	c.rebuild()
+}
+
+// showPerson shows or hides the avatar in a private conversation's header.
+func (c *conversation) showPerson(on bool) {
+	if c.person != nil {
+		c.person.SetVisible(on)
+	}
 }
 
 // rebuild builds every row anew from its content (nothing is parsed

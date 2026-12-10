@@ -91,7 +91,10 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 
 	v.nav = adw.NewNavigationView()
 	v.nav.Add(v.channel.page)
-	coreglib.BaseObject(v.nav).NotifyProperty("visible-page", v.markVisibleRead)
+	coreglib.BaseObject(v.nav).NotifyProperty("visible-page", func() {
+		v.showSettings()
+		v.markVisibleRead()
+	})
 	v.nav.ConnectMap(v.trackWindow)
 
 	v.subscribe(ctx)
@@ -133,21 +136,30 @@ func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 // channel tree, so each is decoded once) instead of its own cache.
 func (v *View) UseAvatars(c *avatars.Cache) { v.avatars = c }
 
-// setLook shows every conversation's messages in look l.
+// setLook shows the messages in look l: those of the conversation on
+// screen at once, the others' when they are shown (see showSettings).
 func (v *View) setLook(l look) {
 	v.look = l
-	for _, c := range v.all() {
-		c.setLook(l)
-	}
+	v.visible().setLook(l)
 }
 
-// setNamesOnly shows the senders in every conversation without (or with)
-// their avatars.
+// setNamesOnly shows the senders without (or with) their avatars, like
+// setLook at once only in the conversation on screen; the avatars in the
+// headers of private conversations, which cost nothing, follow everywhere.
 func (v *View) setNamesOnly(on bool) {
 	v.namesOnly = on
 	for _, c := range v.all() {
-		c.setNamesOnly(on)
+		c.showPerson(!on)
 	}
+	v.visible().setNamesOnly(on)
+}
+
+// showSettings gives the conversation on screen the look and the senders
+// set while it was hidden.
+func (v *View) showSettings() {
+	c := v.visible()
+	c.setLook(v.look)
+	c.setNamesOnly(v.namesOnly)
 }
 
 // showAvatar shows the avatar of st's sender in a, while the sender is
