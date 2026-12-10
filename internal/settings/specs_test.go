@@ -40,6 +40,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Base) any { return s.ChannelUsers() },
 		set: func(s Base, v any) { s.SetChannelUsers(v.(string)) },
 	},
+	"chat-messages": {
+		key: "chat-messages", gtype: "s", def: "bubbles", sample: "classic",
+		get: func(s Base) any { return s.ChatMessages() },
+		set: func(s Base, v any) { s.SetChatMessages(v.(string)) },
+	},
 	"password-storage": {
 		key: "password-storage", gtype: "s", def: "auto", sample: "file",
 		get: func(s Base) any { return s.PasswordStorage() },

@@ -714,6 +714,8 @@ func chatPage(st settings.Settings) *adw.PreferencesPage {
 	page.SetName("chat")
 	page.SetIconName("chat-message-new-symbolic")
 
+	page.Add(chatAppearanceGroup(st))
+
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Channel Log"))
 	group.SetDescription(i18n.Tr("Events shown as faded lines between the messages of the channel chat"))
@@ -734,6 +736,43 @@ func chatPage(st settings.Settings) *adw.PreferencesPage {
 	}
 	page.Add(group)
 	return page
+}
+
+// chatMessages are the chat-messages setting's values, in the combo's order.
+var chatMessages = []string{"bubbles", "classic"}
+
+// chatAppearanceGroup chooses how the chat shows messages.
+func chatAppearanceGroup(st settings.Settings) *adw.PreferencesGroup {
+	group := adw.NewPreferencesGroup()
+	group.SetTitle(i18n.Tr("Appearance"))
+	group.SetDescription(i18n.Tr("Bubbles show your own messages on the right."))
+	group.Add(chatMessagesRow(st))
+	return group
+}
+
+// chatMessagesRow chooses the chat-messages setting.
+func chatMessagesRow(st settings.Settings) *adw.ComboRow {
+	row := adw.NewComboRow()
+	// TRANSLATORS: Chat setting: how messages are shown (bubbles or classic lines).
+	row.SetTitle(i18n.Tr("Chat Messages"))
+	row.SetUseSubtitle(true)
+	row.SetModel(gtk.NewStringList([]string{
+		// TRANSLATORS: Choice of "Chat Messages": speech bubbles, one's own on the right.
+		i18n.Tr("Bubbles"),
+		// TRANSLATORS: Choice of "Chat Messages": lines with the sender above the text.
+		i18n.Tr("Classic"),
+	}))
+	for i, v := range chatMessages {
+		if v == st.ChatMessages() {
+			row.SetSelected(uint(i))
+		}
+	}
+	onNotify(row, "selected", func(row *adw.ComboRow) {
+		if i := int(row.Selected()); i < len(chatMessages) {
+			st.SetChatMessages(chatMessages[i])
+		}
+	})
+	return row
 }
 
 // --- Behavior page ---------------------------------------------------------

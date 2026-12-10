@@ -67,6 +67,7 @@
 //	notify-reconnect     NotifyReconnect / SetNotifyReconnect       reconnected switch
 //	notify-channel-presence NotifyChannelPresence / SetNotifyChannelPresence channel join/leave switch
 //	notify-server-presence  NotifyServerPresence / SetNotifyServerPresence   server join/leave switch
+//	chat-messages        ChatMessages / SetChatMessages             chat messages combo (bubbles or classic)
 //	chat-log             ChatLogEvents / SetChatLogEvents           chat log switches
 //	sounds-enabled       SoundsEnabled / SetSoundsEnabled           sounds expander switch
 //	sound-events         SoundEvents / SetSoundEvents               per-event sound combos

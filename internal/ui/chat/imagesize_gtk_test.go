@@ -78,64 +78,72 @@ func imageSize(c *conversation) (btnW, picW, picH int) {
 
 // An image keeps its size while more lines come in below it, when it
 // scrolls out of sight and when it is scrolled back into view: received
-// and sent, in a narrow and a wide window.
+// and sent, in a narrow and a wide window, in both looks (at most 360 px
+// wide in the classic look, 240 px in a bubble).
 func TestGTKChatImageKeepsItsSize(t *testing.T) {
 	needGTK(t)
-	for _, width := range []int{360, 600} {
-		for _, own := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%dpx/own=%v", width, own), func(t *testing.T) {
-				v, b := chatWindowSized(t, width)
-				html := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(pngData(t, 480, 320)) + `"/>`
-				if own {
-					onMain(func() {
-						v.channel.appendOwn(rowStyle{kind: rowMessage, sender: "me", at: time.Now(),
-							blocks: richtext.Parse(html)})
-					})
-				} else {
-					b.Emit(bus.TextMessage{Sender: 7, ChannelIDs: []uint32{4}, Message: html})
-				}
-				var listW int
-				waitUntil(t, "the image on screen", func() bool {
-					f := findWidget(v.channel.list, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image") })
-					listW = gtk.BaseWidget(v.channel.list).Width()
-					return f != nil && gtk.BaseWidget(f).Width() > 0
-				})
-				settleFrames()
-				// The image takes at most 360 px; where the list is narrower,
-				// the space left beside the row's margins (up to 24 px less
-				// than the list). Every later step must show the same size.
-				firstW, _, _ := imageSize(v.channel)
-				if wide := listW >= chatImageMaxWidth+24; wide && firstW != chatImageMaxWidth ||
-					!wide && (firstW > listW || firstW < listW-24) {
-					t.Fatalf("first shown: image %d px wide in a %d px list", firstW, listW)
-				}
-				check := func(when string) {
-					t.Helper()
-					// The picture in the button keeps the image's aspect
-					// ratio (3:2).
-					btnW, w, h := imageSize(v.channel)
-					if btnW != firstW || w == 0 || h < w*2/3-1 || h > w*2/3+1 {
-						t.Errorf("%s: image %d px wide, picture %d×%d; want %d px, picture 3:2", when, btnW, w, h, firstW)
+	for _, l := range []look{lookClassic, lookBubbles} {
+		maxW := chatImageMaxWidth
+		if l == lookBubbles {
+			maxW = bubbleImageMaxWidth
+		}
+		for _, width := range []int{360, 600} {
+			for _, own := range []bool{false, true} {
+				t.Run(fmt.Sprintf("look%d/%dpx/own=%v", l, width, own), func(t *testing.T) {
+					v, b := chatWindowSized(t, width)
+					onMain(func() { v.setLook(l) })
+					html := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(pngData(t, 480, 320)) + `"/>`
+					if own {
+						onMain(func() {
+							v.channel.appendOwn(rowStyle{kind: rowMessage, sender: "me", at: time.Now(),
+								blocks: richtext.Parse(html), session: 1, own: true})
+						})
+					} else {
+						b.Emit(bus.TextMessage{Sender: 7, ChannelIDs: []uint32{4}, Message: html})
 					}
-				}
-				check("first shown")
-				for i := range 3 {
-					onMain(func() { v.channel.append(logRow(i)) })
-				}
-				settleFrames()
-				check("after three more lines")
-				fill(v.channel)
-				adj := v.channel.scroll.VAdjustment()
-				waitUntil(t, "the image out of sight", func() bool {
-					f := findWidget(v.channel.list, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image") })
-					b, ok := gtk.BaseWidget(f).ComputeBounds(v.channel.scroll)
-					return ok && b.Y()+b.Height() < 0
+					var listW int
+					waitUntil(t, "the image on screen", func() bool {
+						f := findWidget(v.channel.list, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image") })
+						listW = gtk.BaseWidget(v.channel.list).Width()
+						return f != nil && gtk.BaseWidget(f).Width() > 0
+					})
+					settleFrames()
+					// The image takes at most 360 px; where the list is narrower,
+					// the space left beside the row's margins (up to 24 px less
+					// than the list). Every later step must show the same size.
+					firstW, _, _ := imageSize(v.channel)
+					if wide := listW >= maxW+24; wide && firstW != maxW ||
+						!wide && (firstW > listW || firstW < listW-24) {
+						t.Fatalf("first shown: image %d px wide in a %d px list", firstW, listW)
+					}
+					check := func(when string) {
+						t.Helper()
+						// The picture in the button keeps the image's aspect
+						// ratio (3:2).
+						btnW, w, h := imageSize(v.channel)
+						if btnW != firstW || w == 0 || h < w*2/3-1 || h > w*2/3+1 {
+							t.Errorf("%s: image %d px wide, picture %d×%d; want %d px, picture 3:2", when, btnW, w, h, firstW)
+						}
+					}
+					check("first shown")
+					for i := range 3 {
+						onMain(func() { v.channel.append(logRow(i)) })
+					}
+					settleFrames()
+					check("after three more lines")
+					fill(v.channel)
+					adj := v.channel.scroll.VAdjustment()
+					waitUntil(t, "the image out of sight", func() bool {
+						f := findWidget(v.channel.list, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image") })
+						b, ok := gtk.BaseWidget(f).ComputeBounds(v.channel.scroll)
+						return ok && b.Y()+b.Height() < 0
+					})
+					check("scrolled out of sight")
+					onMain(func() { v.channel.pin = false; adj.SetValue(0) })
+					settleFrames()
+					check("scrolled back")
 				})
-				check("scrolled out of sight")
-				onMain(func() { v.channel.pin = false; adj.SetValue(0) })
-				settleFrames()
-				check("scrolled back")
-			})
+			}
 		}
 	}
 }

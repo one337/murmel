@@ -24,6 +24,19 @@ type conversation struct {
 	composer *composer
 	// info is the channel description (channel chat only; nil otherwise).
 	info *channelInfo
+	// person, name and where make a private conversation's header: the
+	// person's avatar, name and channel (all nil in the channel chat, whose
+	// header is title).
+	person      *adw.Avatar
+	name, where *gtk.Label
+
+	// look is how the messages are shown; private and narrow tune the
+	// bubbles (no names; the space left to the other side). avatar shows
+	// a sender's avatar beside their bubbles (nil: the initials).
+	look    look
+	private bool
+	narrow  bool
+	avatar  func(a *adw.Avatar, st rowStyle)
 
 	hist *history[*chatRow]
 	// pin keeps the view scrolled to the bottom across allocation-driven
@@ -34,11 +47,12 @@ type conversation struct {
 }
 
 func newConversation(tag, title, emptyText string) *conversation {
-	c := &conversation{hist: newHistory[*chatRow](maxRows), pin: true}
+	c := &conversation{hist: newHistory[*chatRow](maxRows), pin: true, private: tag != channelTag}
 
 	c.list = gtk.NewListBox()
 	c.list.SetSelectionMode(gtk.SelectionNone)
 	c.list.AddCSSClass("chat-list")
+	c.list.AddCSSClass("bubbles")
 	// The hint names the person of a private conversation: a long name
 	// wraps instead of making the window wider.
 	empty := gtk.NewLabel(emptyText)
@@ -56,6 +70,12 @@ func newConversation(tag, title, emptyText string) *conversation {
 	c.scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	c.scroll.SetVExpand(true)
 	c.scroll.AddCSSClass("chat-scroll")
+	// The list's width decides the space bubbles leave to the other side.
+	c.scroll.HAdjustment().ConnectChanged(func() {
+		if w := c.scroll.HAdjustment().PageSize(); w > 0 {
+			c.setNarrow(w < narrowListPx)
+		}
+	})
 	adj := c.scroll.VAdjustment()
 	adj.ConnectValueChanged(func() {
 		c.pin = c.atBottom()
@@ -92,9 +112,29 @@ func newConversation(tag, title, emptyText string) *conversation {
 
 	c.composer = newComposer()
 
-	c.title = adw.NewWindowTitle(title, "")
 	c.header = adw.NewHeaderBar()
-	c.header.SetTitleWidget(c.title)
+	if c.private {
+		// The person, as in their bubbles: avatar, name and channel right
+		// after the back button, so the text gets the room up to the window
+		// buttons; both lines are shortened with "…" when it is not enough.
+		c.person = adw.NewAvatar(24, title, true)
+		c.person.SetVAlign(gtk.AlignCenter)
+		c.name = headLabel(title, "title")
+		c.where = headLabel("", "subtitle")
+		c.where.SetVisible(false)
+		lines := gtk.NewBox(gtk.OrientationVertical, 0)
+		lines.SetVAlign(gtk.AlignCenter)
+		lines.Append(c.name)
+		lines.Append(c.where)
+		head := gtk.NewBox(gtk.OrientationHorizontal, 8)
+		head.Append(c.person)
+		head.Append(lines)
+		c.header.PackStart(head)
+		c.header.SetShowTitle(false)
+	} else {
+		c.title = adw.NewWindowTitle(title, "")
+		c.header.SetTitleWidget(c.title)
+	}
 
 	c.banners = gtk.NewBox(gtk.OrientationVertical, 0)
 
@@ -137,9 +177,26 @@ func newConversation(tag, title, emptyText string) *conversation {
 
 // setTitle updates the header (and the page title used by back buttons).
 func (c *conversation) setTitle(title, subtitle string) {
-	c.title.SetTitle(title)
-	c.title.SetSubtitle(subtitle)
+	if c.private {
+		c.name.SetText(title)
+		c.where.SetText(subtitle)
+		c.where.SetVisible(subtitle != "")
+	} else {
+		c.title.SetTitle(title)
+		c.title.SetSubtitle(subtitle)
+	}
 	c.page.SetTitle(title)
+}
+
+// headLabel is one line of a private conversation's header in the style
+// class of a header title or subtitle.
+func headLabel(text, class string) *gtk.Label {
+	l := gtk.NewLabel(text)
+	l.AddCSSClass(class)
+	l.SetXAlign(0)
+	l.SetEllipsize(pango.EllipsizeEnd)
+	l.SetSingleLineMode(true)
+	return l
 }
 
 // append adds one row, enforces the scrollback cap and keeps the view
@@ -149,16 +206,93 @@ func (c *conversation) append(st rowStyle) {
 	// Pinned counts too: rows that came before the pending jump to the
 	// bottom have already made the list taller.
 	wasAnchored := c.pin || c.atBottom()
-	row := newRow(st)
+	row := c.build(st)
 	c.list.Append(row.row)
-	if dropped, ok := c.hist.push(row); ok {
+	dropped, ok := c.hist.push(row)
+	if ok {
 		c.list.Remove(dropped.row)
+		c.regroup(0)
 	}
+	if n := len(c.hist.items); n > 1 {
+		c.regroup(n - 2)
+	}
+	c.regroup(len(c.hist.items) - 1)
 	c.pin = wasAnchored
 	if wasAnchored {
 		c.scrollToBottomSoon()
 	} else {
 		c.jump.SetRevealChild(true)
+	}
+}
+
+// build makes the row for st in the conversation's look.
+func (c *conversation) build(st rowStyle) *chatRow {
+	if c.look == lookClassic {
+		return newRow(st)
+	}
+	return newBubbleRow(st, bubbleOpts{private: c.private, narrow: c.narrow, avatar: c.avatar})
+}
+
+// regroup shows row i of the scrollback as the first and/or last of a run
+// of messages from one sender, after its neighbours changed.
+func (c *conversation) regroup(i int) {
+	items := c.hist.items
+	if i < 0 || i >= len(items) || items[i].group == nil {
+		return
+	}
+	first := i == 0 || !sameRun(items[i-1].st, items[i].st)
+	last := i == len(items)-1 || !sameRun(items[i].st, items[i+1].st)
+	items[i].group(first, last)
+}
+
+// setLook shows the messages in look l: every row is built anew from its
+// content (nothing is parsed again), and a view at the bottom stays there.
+func (c *conversation) setLook(l look) {
+	if l == c.look {
+		return
+	}
+	wasAnchored := c.pin || c.atBottom()
+	c.look = l
+	setClass(c.list, "bubbles", l == lookBubbles)
+	c.list.RemoveAll()
+	for i, old := range c.hist.items {
+		row := c.build(old.st)
+		c.hist.items[i] = row
+		c.list.Append(row.row)
+	}
+	for i := range c.hist.items {
+		c.regroup(i)
+	}
+	if wasAnchored {
+		c.pin = true
+		c.scrollToBottomSoon()
+	}
+}
+
+// setNarrow sets the space bubbles leave to the other side for a narrow or
+// a wide list.
+func (c *conversation) setNarrow(narrow bool) {
+	if narrow == c.narrow {
+		return
+	}
+	c.narrow = narrow
+	for _, row := range c.hist.items {
+		if row.narrow != nil {
+			row.narrow(narrow)
+		}
+	}
+}
+
+// refreshAvatar shows u's avatar anew beside their bubbles (their image
+// changed).
+func (c *conversation) refreshAvatar(session uint32, name string) {
+	if c.avatar == nil {
+		return
+	}
+	for _, row := range c.hist.items {
+		if row.avatar != nil && row.st.session == session && row.st.sender == name {
+			c.avatar(row.avatar, row.st)
+		}
 	}
 }
 

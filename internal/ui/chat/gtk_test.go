@@ -71,6 +71,14 @@ func chatWindow(t *testing.T) (*View, *bus.Bus) {
 	return v, b
 }
 
+// chatWindowIn is chatWindow with the messages in look l (the classic
+// look's rows have their own tests).
+func chatWindowIn(t *testing.T, l look) (*View, *bus.Bus) {
+	v, b := chatWindow(t)
+	onMain(func() { v.setLook(l) })
+	return v, b
+}
+
 // chatWindowWith is chatWindow that also returns the window.
 func chatWindowWith(t *testing.T) (*View, *bus.Bus, *gtk.Window) {
 	t.Helper()
@@ -137,7 +145,7 @@ func errorRows(v *View) []string {
 // one each; one's own Enter (the password prompt answers it) shows none.
 func TestGTKRefusalsShowInTheChat(t *testing.T) {
 	needGTK(t)
-	v, b := chatWindow(t)
+	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4,
 		Permission: int(gumble.PermissionMuteDeafen)})
 	b.Emit(bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4,
@@ -170,7 +178,7 @@ func TestGTKRefusalsShowInTheChat(t *testing.T) {
 // error.
 func TestGTKWrongPasswordIsAQuietLine(t *testing.T) {
 	needGTK(t)
-	v, b := chatWindow(t)
+	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.ChannelPasswordWrong{ChannelID: 4, Listen: true})
 	waitUntil(t, "the row", func() bool { return len(v.channel.hist.items) >= 1 })
 	onMain(func() {
@@ -210,7 +218,7 @@ func rowShape(row *gtk.ListBoxRow) (vertical bool, classes, labels []string) {
 // color: a refusal, as well as a message that could not be sent.
 func TestGTKErrorRowsAreLogLines(t *testing.T) {
 	needGTK(t)
-	v, b := chatWindow(t)
+	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 7, Name: "anna", Channel: 0},
 		Changed: bus.UserChangeChannel})
 	b.Emit(bus.PermissionDenied{Reason: bus.DenyChannelFull})
@@ -256,7 +264,7 @@ func TestGTKErrorRowsAreLogLines(t *testing.T) {
 // says so in one log line.
 func TestGTKVoiceFallbackShowsInTheChat(t *testing.T) {
 	needGTK(t)
-	v, b := chatWindow(t)
+	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.VoiceFallback{})
 	waitUntil(t, "the log line", func() bool { return len(v.channel.hist.items) >= 1 })
 	time.Sleep(100 * time.Millisecond)

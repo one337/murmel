@@ -88,7 +88,7 @@ func TestGTKChatImageOpensWithSenderAndTime(t *testing.T) {
 	})
 	var at string
 	onMain(func() {
-		at = clock.Time(v.channel.hist.items[len(v.channel.hist.items)-1].at)
+		at = clock.Time(v.channel.hist.items[len(v.channel.hist.items)-1].st.at)
 		btn.Emit("clicked")
 	})
 	waitUntil(t, "the full-size image", func() bool {

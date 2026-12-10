@@ -22,6 +22,9 @@ type Options struct {
 	MaxImageWidth, MaxImageHeight int
 	// Selectable makes text selectable (chat messages).
 	Selectable bool
+	// MaxWidthChars bounds how wide text lines grow (in characters; 0 =
+	// as wide as the space).
+	MaxWidthChars int
 	// From and At name the message's sender and time for its images'
 	// full-size view; empty where unknown.
 	From string
@@ -75,6 +78,9 @@ func paragraph(markup string, opt Options, own, all []Link) *gtk.Label {
 	l.SetWrapMode(pango.WrapWordChar)
 	l.SetXAlign(0)
 	l.SetSelectable(opt.Selectable)
+	if opt.MaxWidthChars > 0 {
+		l.SetMaxWidthChars(opt.MaxWidthChars)
+	}
 	// Pango's parser does not know <a> (GtkLabel handles links itself),
 	// so links are taken out for the check only.
 	if _, _, _, err := pango.ParseMarkup(linkTags.ReplaceAllString(markup, ""), 0); err != nil {

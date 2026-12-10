@@ -136,6 +136,10 @@ type Base interface {
 	NotifyServerPresence() bool
 	SetNotifyServerPresence(v bool)
 
+	// ChatMessages is how the chat shows messages: "bubbles" or "classic".
+	ChatMessages() string
+	SetChatMessages(v string)
+
 	// ChatLogEvents returns the per-event overrides of the channel chat
 	// log (event → shown); the map is a copy.
 	ChatLogEvents() map[string]bool

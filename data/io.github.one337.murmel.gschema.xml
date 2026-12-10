@@ -126,6 +126,15 @@
       <summary>Sound per event</summary>
       <description>Overrides of the sound played per event (e.g. "user-joined-channel"). Values: "off", "builtin:&lt;id&gt;" or "file:&lt;path&gt;" (WAV or Ogg Vorbis). Events without an entry use their built-in default.</description>
     </key>
+    <key name="chat-messages" type="s">
+      <choices>
+        <choice value="bubbles"/>
+        <choice value="classic"/>
+      </choices>
+      <default>'bubbles'</default>
+      <summary>Chat messages</summary>
+      <description>How the chat shows messages: as bubbles with one's own messages on the right ("bubbles"), or as lines with the sender above the text ("classic").</description>
+    </key>
     <key name="chat-log" type="a{sb}">
       <default>{}</default>
       <summary>Events logged in the channel chat</summary>

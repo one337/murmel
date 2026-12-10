@@ -21,6 +21,7 @@ import (
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/admin"
+	"github.com/one337/murmel/internal/ui/avatars"
 	"github.com/one337/murmel/internal/ui/channeltree"
 	"github.com/one337/murmel/internal/ui/chat"
 	"github.com/one337/murmel/internal/ui/connection"
@@ -66,15 +67,19 @@ func main() {
 			ctrl.WatchNetwork(monitor)
 		}
 
+		// Tree and chat show the same avatars: decoded once.
+		avatarCache := avatars.New(ctx, b)
 		tree := channeltree.NewTree(ctx, b, win)
 		tree.UseSettings(ctx, st)
+		tree.UseAvatars(avatarCache)
 		win.Sidebar().Set(tree.Root())
 		win.Sidebar().SetFocus(tree.FocusEntry)
 
 		chatView := chat.NewView(ctx, b, ctrl)
 		chatView.AddChannelHeaderWidget(win.NarrowVoiceControls())
 		chatView.UseBanner(win.NewPasswordBanner)
-		chatView.UseSettings(st)
+		chatView.UseSettings(ctx, st)
+		chatView.UseAvatars(avatarCache)
 		win.Chat().Set(chatView.Root())
 		win.Chat().SetFocus(chatView.FocusComposer)
 		app.OnOpenChat(chatView.OpenConversation)

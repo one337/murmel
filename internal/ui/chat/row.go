@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
@@ -28,9 +29,10 @@ const (
 	rowLog
 )
 
-// rowStyle is the widget payload of one scrollback entry. A message with
-// HTML is rendered from its parsed blocks (see the package comment); every
-// other text is set with SetText.
+// rowStyle is the content of one scrollback entry, kept so the row can be
+// built anew in another look. A message with HTML is rendered from its
+// parsed blocks (see the package comment); every other text is set with
+// SetText.
 type rowStyle struct {
 	kind    rowKind
 	sender  string
@@ -40,22 +42,31 @@ type rowStyle struct {
 	// it (once, when the message arrived): rendered with formatting and
 	// embedded images instead of content.
 	blocks []richtext.Block
+	// session is the sender's session when the message came (0: none or
+	// unknown); own marks one's own messages.
+	session uint32
+	own     bool
 }
 
-// chatRow is one scrollback entry: the row and its time stamp, which is
-// written anew when the clock format changes (refreshTime), as is the
-// row's name for screen readers (messages only).
+// chatRow is one scrollback entry: its content and the row built from
+// it. The time is written anew when the clock format changes
+// (refreshTime), as is the row's name for screen readers (messages only).
 type chatRow struct {
-	row   *gtk.ListBoxRow
-	stamp *gtk.Label
-	at    time.Time
-	// sender names a message row for screen readers; "" for rows without
-	// a name (event lines read their text as it is).
-	sender string
+	row *gtk.ListBoxRow
+	st  rowStyle
+	// setTime shows the time, formatted.
+	setTime func(at string)
+	// group shows a bubble as the first and/or last of messages in a row
+	// from one sender; narrow sets the space a bubble leaves to the other
+	// side. Both nil in the classic look and for other rows.
+	group  func(first, last bool)
+	narrow func(narrow bool)
+	// avatar is the sender's avatar beside a bubble (nil: none).
+	avatar *adw.Avatar
 }
 
 func (r *chatRow) refreshTime() {
-	r.stamp.SetText(clock.Time(r.at))
+	r.setTime(clock.Time(r.st.at))
 	r.name()
 }
 
@@ -64,11 +75,11 @@ func (r *chatRow) refreshTime() {
 // sender and time (shownOnly), so that nothing is read twice and a
 // message reads the same in every layout.
 func (r *chatRow) name() {
-	if r.sender == "" {
+	if r.st.sender == "" || r.st.kind == rowLog || r.st.kind == rowError {
 		return
 	}
 	r.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
-		[]coreglib.Value{*coreglib.NewValue(rowName(r.sender, clock.Time(r.at)))})
+		[]coreglib.Value{*coreglib.NewValue(rowName(r.st.sender, clock.Time(r.st.at)))})
 }
 
 // rowName is "sender, time".
@@ -157,7 +168,7 @@ func newRow(st rowStyle) *chatRow {
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	r := &chatRow{row: row, stamp: stamp, at: st.at, sender: st.sender}
+	r := &chatRow{row: row, st: st, setTime: stamp.SetText}
 	r.name()
 	return r
 }
@@ -211,5 +222,5 @@ func newLogRow(st rowStyle) *chatRow {
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	return &chatRow{row: row, stamp: stamp, at: st.at}
+	return &chatRow{row: row, st: st, setTime: stamp.SetText}
 }

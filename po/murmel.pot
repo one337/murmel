@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 14:18+0100\n"
+"POT-Creation-Date: 2026-12-10 16:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1509,6 +1509,12 @@ msgstr ""
 msgid "You may not send messages in this channel."
 msgstr ""
 
+#. TRANSLATORS: Subtitle of a private conversation: the channel the person is in.
+#: internal/ui/chat/view.go
+#, go-format
+msgid "in %s"
+msgstr ""
+
 #: internal/ui/chat/view.go
 #, go-format
 msgid "%s is in a channel where you may not write."
@@ -3005,6 +3011,29 @@ msgstr ""
 msgid "Events shown as faded lines between the messages of the channel chat"
 msgstr ""
 
+#: internal/ui/prefs/window.go
+msgid "Appearance"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid "Bubbles show your own messages on the right."
+msgstr ""
+
+#. TRANSLATORS: Chat setting: how messages are shown (bubbles or classic lines).
+#: internal/ui/prefs/window.go
+msgid "Chat Messages"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Chat Messages": speech bubbles, one's own on the right.
+#: internal/ui/prefs/window.go
+msgid "Bubbles"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Chat Messages": lines with the sender above the text.
+#: internal/ui/prefs/window.go
+msgid "Classic"
+msgstr ""
+
 #. TRANSLATORS: Description of the Connection group in Preferences; it
 #. starts with the name of the row it is about ("Quick connections").
 #: internal/ui/prefs/window.go
@@ -3078,10 +3107,6 @@ msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid "Dark"
-msgstr ""
-
-#: internal/ui/prefs/window.go
-msgid "Appearance"
 msgstr ""
 
 #. TRANSLATORS: Description of the Appearance group in Preferences; it

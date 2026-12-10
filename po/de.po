@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 14:18+0100\n"
+"POT-Creation-Date: 2026-12-10 16:38+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1538,6 +1538,12 @@ msgstr "Nicht verbunden."
 #: internal/ui/chat/view.go
 msgid "You may not send messages in this channel."
 msgstr "In diesem Kanal darfst du nicht schreiben."
+
+#. TRANSLATORS: Subtitle of a private conversation: the channel the person is in.
+#: internal/ui/chat/view.go
+#, go-format
+msgid "in %s"
+msgstr "in %s"
 
 #: internal/ui/chat/view.go
 #, go-format
@@ -3157,6 +3163,29 @@ msgstr ""
 "Ereignisse, die als blasse Zeilen zwischen den Nachrichten im Kanal-Chat "
 "erscheinen"
 
+#: internal/ui/prefs/window.go
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+#: internal/ui/prefs/window.go
+msgid "Bubbles show your own messages on the right."
+msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
+
+#. TRANSLATORS: Chat setting: how messages are shown (bubbles or classic lines).
+#: internal/ui/prefs/window.go
+msgid "Chat Messages"
+msgstr "Chatnachrichten"
+
+#. TRANSLATORS: Choice of "Chat Messages": speech bubbles, one's own on the right.
+#: internal/ui/prefs/window.go
+msgid "Bubbles"
+msgstr "Sprechblasen"
+
+#. TRANSLATORS: Choice of "Chat Messages": lines with the sender above the text.
+#: internal/ui/prefs/window.go
+msgid "Classic"
+msgstr "Klassisch"
+
 #. TRANSLATORS: Description of the Connection group in Preferences; it
 #. starts with the name of the row it is about ("Quick connections").
 #: internal/ui/prefs/window.go
@@ -3231,10 +3260,6 @@ msgstr "Hell"
 #: internal/ui/prefs/window.go
 msgid "Dark"
 msgstr "Dunkel"
-
-#: internal/ui/prefs/window.go
-msgid "Appearance"
-msgstr "Erscheinungsbild"
 
 #. TRANSLATORS: Description of the Appearance group in Preferences; it
 #. starts with the name of the row it is about ("User Overview Beside

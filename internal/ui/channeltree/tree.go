@@ -54,7 +54,7 @@ type Tree struct {
 	unread        map[uint32]int
 	channelUnread int
 
-	// avatars decodes the users' avatars.
+	// avatars decodes the users' avatars (shared with the chat).
 	avatars *avatars.Cache
 
 	// drag is the user being dragged into another channel (nil otherwise);

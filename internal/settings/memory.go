@@ -30,6 +30,7 @@ func memoryDefaults() map[string]any {
 		"notify-server-presence":  false,
 		"sounds-enabled":          true,
 		"sound-events":            map[string]string{},
+		"chat-messages":           "bubbles",
 		"chat-log":                map[string]bool{},
 		"transmission-mode":       "voice-activation",
 		"global-shortcuts":        false,
@@ -227,6 +228,8 @@ func (m *Memory) GlobalShortcuts() bool        { return m.get("global-shortcuts"
 func (m *Memory) SetGlobalShortcuts(v bool)    { m.set("global-shortcuts", v) }
 func (m *Memory) ColorScheme() string          { return m.get("color-scheme").(string) }
 func (m *Memory) SetColorScheme(v string)      { m.set("color-scheme", v) }
+func (m *Memory) ChatMessages() string         { return m.get("chat-messages").(string) }
+func (m *Memory) SetChatMessages(v string)     { m.set("chat-messages", v) }
 func (m *Memory) ChannelUsers() string         { return m.get("channel-users").(string) }
 func (m *Memory) SetChannelUsers(v string)     { m.set("channel-users", v) }
 func (m *Memory) PasswordStorage() string      { return m.get("password-storage").(string) }

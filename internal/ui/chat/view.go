@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/avatars"
 	"github.com/one337/murmel/internal/ui/clock"
 	"github.com/one337/murmel/internal/ui/presence"
 	"github.com/one337/murmel/internal/ui/richtext"
@@ -62,6 +63,10 @@ type View struct {
 	// newBanner builds the banner under every conversation's header (nil:
 	// none).
 	newBanner func() gtk.Widgetter
+	// look is how messages are shown (the chat-messages setting);
+	// avatars decodes the senders' avatars.
+	look    look
+	avatars *avatars.Cache
 }
 
 // NewView assembles the view and subscribes to the bus. sender may be nil
@@ -76,8 +81,10 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 		imageLimit:   defaultImageMessageLength,
 		htmlAllowed:  true,
 		windowActive: func() bool { return true },
+		avatars:      avatars.New(ctx, b),
 	}
 	v.channel = newConversation(channelTag, i18n.Tr("Channel"), i18n.Tr("No messages yet"))
+	v.channel.avatar = v.showAvatar
 	v.channel.composer.SetSend(func(html, plain string) { v.send(v.channel, 0, html, plain) })
 
 	v.nav = adw.NewNavigationView()
@@ -97,8 +104,44 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 	return v
 }
 
-// UseSettings makes the channel chat log follow the chat-log setting.
-func (v *View) UseSettings(st settings.Settings) { v.settings = st }
+// UseSettings makes the channel chat log follow the chat-log setting and
+// every conversation the chat-messages setting, also when it changes,
+// until ctx ends.
+func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
+	v.settings = st
+	v.setLook(lookOf(st.ChatMessages()))
+	stop := st.ConnectChanged(func(key string) {
+		if key == "chat-messages" {
+			v.setLook(lookOf(st.ChatMessages()))
+		}
+	})
+	context.AfterFunc(ctx, func() {
+		glib.IdleAdd(func() bool {
+			stop()
+			return false
+		})
+	})
+}
+
+// UseAvatars makes the chat take decoded avatars from c (shared with the
+// channel tree, so each is decoded once) instead of its own cache.
+func (v *View) UseAvatars(c *avatars.Cache) { v.avatars = c }
+
+// setLook shows every conversation's messages in look l.
+func (v *View) setLook(l look) {
+	v.look = l
+	for _, c := range v.all() {
+		c.setLook(l)
+	}
+}
+
+// showAvatar shows the avatar of st's sender in a, while the sender is
+// still the user of that session (otherwise a keeps the initials).
+func (v *View) showAvatar(a *adw.Avatar, st rowStyle) {
+	if u, ok := v.bus.State().Users[st.session]; ok && st.session != 0 && u.Name == st.sender {
+		v.avatars.Apply(a, u)
+	}
+}
 
 // onPresence writes the enabled log lines for a presence event into the
 // channel chat.
@@ -246,7 +289,14 @@ func (v *View) subscribe(ctx context.Context) {
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.UserAdded) { v.refreshTitles() })
 	bus.SubscribeCtx(ctx, v.bus, func(bus.UserRemoved) { v.refreshTitles() })
-	bus.SubscribeCtx(ctx, v.bus, func(bus.UserUpdated) { v.refreshTitles() })
+	bus.SubscribeCtx(ctx, v.bus, func(ev bus.UserUpdated) {
+		v.refreshTitles()
+		if ev.Changed.Has(bus.UserChangeTexture) {
+			for _, c := range v.all() {
+				c.refreshAvatar(ev.User.Session, ev.User.Name)
+			}
+		}
+	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.ChannelUpdated) { v.refreshTitles() })
 }
 
@@ -267,7 +317,8 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		}
 		key := keyForUser(u)
 		c := v.dm(key, u.Name)
-		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: time.Now(), content: content, blocks: blocks})
+		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: time.Now(), content: content, blocks: blocks,
+			session: ev.Sender})
 		if !v.isRead(c) {
 			v.unread[key]++
 			v.bus.Emit(bus.UnreadChanged{Session: ev.Sender, Count: v.unread[key]})
@@ -279,7 +330,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		kind = rowServer // session 0 is never a user: the server itself
 	}
 	v.channel.append(rowStyle{kind: kind, sender: v.userName(ev.Sender), at: time.Now(),
-		content: content, blocks: blocks})
+		content: content, blocks: blocks, session: ev.Sender})
 	if !v.isRead(v.channel) {
 		v.channelUnread++
 		v.bus.Emit(bus.UnreadChanged{Session: 0, Count: v.channelUnread})
@@ -322,6 +373,8 @@ func (v *View) dm(key convKey, name string) *conversation {
 	}
 	c := newConversation("dm:"+string(key), name,
 		fmt.Sprintf(i18n.Tr("Private conversation with %s"), name))
+	c.avatar = v.showAvatar
+	c.setLook(v.look)
 	v.configure(c)
 	if v.newBanner != nil {
 		c.banners.Append(v.newBanner())
@@ -372,7 +425,7 @@ func (v *View) send(c *conversation, session uint32, html, plain string) {
 		return
 	}
 	c.appendOwn(rowStyle{kind: rowMessage, sender: selfName(st), at: time.Now(),
-		content: plain, blocks: richtext.Parse(html)})
+		content: plain, blocks: richtext.Parse(html), session: st.SelfSession, own: true})
 }
 
 // all lists every conversation.
@@ -490,7 +543,14 @@ func (v *View) refreshDM(key convKey, c *conversation) {
 	st := v.bus.State()
 	if session, ok := sessionFor(st, key); ok {
 		u := st.Users[session]
-		c.setTitle(u.Name, "")
+		where := ""
+		if ch, ok := st.Channels[u.Channel]; ok {
+			// TRANSLATORS: Subtitle of a private conversation: the channel the person is in.
+			where = fmt.Sprintf(i18n.Tr("in %s"), ch.Name)
+		}
+		c.setTitle(u.Name, where)
+		c.person.SetText(u.Name)
+		v.avatars.Apply(c.person, u)
 		reason := ""
 		if !v.mayWrite(st, u.Channel) {
 			reason = fmt.Sprintf(i18n.Tr("%s is in a channel where you may not write."), u.Name)
@@ -498,8 +558,9 @@ func (v *View) refreshDM(key convKey, c *conversation) {
 		v.lock(c, reason)
 		return
 	}
-	c.setTitle(c.title.Title(), i18n.Tr("offline"))
-	v.lock(c, fmt.Sprintf(i18n.Tr("%s is offline."), c.title.Title()))
+	name := c.page.Title()
+	c.setTitle(name, i18n.Tr("offline"))
+	v.lock(c, fmt.Sprintf(i18n.Tr("%s is offline."), name))
 }
 
 // mayWrite tells whether the server lets the local user send text to

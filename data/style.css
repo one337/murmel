@@ -171,6 +171,72 @@ scrolledwindow.saved-connections {
   opacity: 0.55;
 }
 
+/* Chat bubbles: other people's on the start side in a slight shade of the
+   text colour, one's own on the end side in the tint that marks oneself
+   (see :root), with normal text and links that keep their contrast. */
+.bubble {
+  padding: 6px 10px 4px 10px;
+  border-radius: 16px;
+  background-color: color-mix(in srgb, currentColor 7%, var(--view-bg-color));
+}
+.bubble.own {
+  background-color: var(--self-tint);
+}
+.bubble.own label > link {
+  color: var(--self-link);
+}
+.bubble label > link {
+  text-decoration: underline;
+}
+/* Messages in a row from one sender: the corners between them are tighter. */
+.bubble.other.cont-up { border-top-left-radius: 5px; }
+.bubble.other.cont-down { border-bottom-left-radius: 5px; }
+.bubble.own.cont-up { border-top-right-radius: 5px; }
+.bubble.own.cont-down { border-bottom-right-radius: 5px; }
+.bubble:dir(rtl).other.cont-up { border-top-left-radius: 16px; border-top-right-radius: 5px; }
+.bubble:dir(rtl).other.cont-down { border-bottom-left-radius: 16px; border-bottom-right-radius: 5px; }
+.bubble:dir(rtl).own.cont-up { border-top-right-radius: 16px; border-top-left-radius: 5px; }
+.bubble:dir(rtl).own.cont-down { border-bottom-right-radius: 16px; border-bottom-left-radius: 5px; }
+.bubble .bubble-stamp {
+  font-size: 0.75em;
+  opacity: 0.7;
+}
+.bubble.image-bubble {
+  padding: 4px;
+}
+.bubble.image-bubble label {
+  margin: 2px 6px 0 6px;
+}
+.bubble.image-bubble > .bubble-stamp {
+  margin: 0 6px 2px 0;
+}
+.bubble button.rich-image-button,
+.bubble picture.rich-image {
+  border-radius: 12px;
+}
+.bubble-sender {
+  font-size: 0.8em;
+  font-weight: bold;
+  color: var(--accent-color);
+}
+/* Event lines between bubbles: a small centred pill; errors in the error
+   colour. */
+.system-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8em;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+.system-pill.error {
+  color: var(--error-color);
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+}
+list.chat-list.bubbles .server-message {
+  margin: 8px 16px 4px 16px;
+  border-radius: 12px;
+}
+
 /* Errors in the chat: an event line in the error colour, not faded. */
 .log-line.error {
   opacity: 1;
