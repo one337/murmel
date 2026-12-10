@@ -4,6 +4,7 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/richtext"
@@ -38,9 +39,14 @@ func newConversation(tag, title, emptyText string) *conversation {
 	c.list = gtk.NewListBox()
 	c.list.SetSelectionMode(gtk.SelectionNone)
 	c.list.AddCSSClass("chat-list")
+	// The hint names the person of a private conversation: a long name
+	// wraps instead of making the window wider.
 	empty := gtk.NewLabel(emptyText)
 	empty.AddCSSClass("dimmed")
 	empty.SetMarginTop(24)
+	empty.SetWrap(true)
+	empty.SetWrapMode(pango.WrapWordChar)
+	empty.SetJustify(gtk.JustifyCenter)
 	c.list.SetPlaceholder(empty)
 
 	viewport := richtext.NewViewport()

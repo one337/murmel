@@ -281,6 +281,46 @@ func TestGTKLockLineWrapsInANarrowWindow(t *testing.T) {
 	}
 }
 
+// A private conversation with someone whose name is very long fits a
+// 360 px window: the hint "Private conversation with …" wraps instead of
+// making the window wider.
+func TestGTKLongNameKeepsTheWindowNarrow(t *testing.T) {
+	needGTK(t)
+	v, b, _, win := lockWindow(t, 360, perms(textAllowed), perms(textAllowed))
+	long := strings.Repeat("Annabelle", 6) + "Anna"
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 7, Name: long, Channel: 5}, Changed: bus.UserChangeName})
+	var dm *conversation
+	onMain(func() {
+		key := keyForUser(bus.UserInfo{Session: 7, Name: long})
+		v.openDM(key, long)
+		dm = v.dms[key]
+	})
+	want := "Private conversation with " + long
+	var hint *gtk.Label
+	waitUntil(t, "the hint laid out", func() bool {
+		f := findWidget(dm.list, func(w gtk.Widgetter) bool {
+			l, ok := w.(*gtk.Label)
+			return ok && l.Text() == want
+		})
+		if f == nil {
+			return false
+		}
+		hint = f.(*gtk.Label)
+		return hint.Width() > 0 && dm.scroll.Mapped()
+	})
+	var minW, winW, hintW, lines int
+	onMain(func() {
+		minW, _, _, _ = gtk.BaseWidget(win).Measure(gtk.OrientationHorizontal, -1)
+		winW, hintW, lines = win.Width(), hint.Width(), hint.Layout().LineCount()
+	})
+	if minW > 360 || winW > 360 {
+		t.Errorf("window needs %d px (now %d px), want at most 360", minW, winW)
+	}
+	if lines < 2 || hintW > winW {
+		t.Errorf("hint: %d lines, %d px in a %d px window; want wrapped and within", lines, hintW, winW)
+	}
+}
+
 // A recipient who goes offline locks the field with the same line; when
 // they come back it opens again.
 func TestGTKPrivateChatLockedWhileTheRecipientIsOffline(t *testing.T) {
