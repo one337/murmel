@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,4 +138,58 @@ func TestGTKChatImageKeepsItsSize(t *testing.T) {
 			})
 		}
 	}
+}
+
+// wholeImage reports how the first image under root is shown: the width
+// it takes (button with padding), whether its picture fills the button and
+// keeps the image's aspect ratio (3:2), and the picture's size.
+func wholeImage(root gtk.Widgetter) (width int, whole bool, picW, picH int) {
+	f := findWidget(root, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image-button") })
+	if f == nil {
+		return 0, false, 0, 0
+	}
+	if b, ok := gtk.BaseWidget(f).ComputeBounds(f); ok {
+		width = int(b.Width() + 0.5)
+	}
+	p := findWidget(f, func(w gtk.Widgetter) bool { return gtk.BaseWidget(w).HasCSSClass("rich-image") })
+	picW, picH = gtk.BaseWidget(p).Width(), gtk.BaseWidget(p).Height()
+	whole = picW > 0 && picW == gtk.BaseWidget(f).Width() && picH >= picW*2/3-1 && picH <= picW*2/3+1
+	return width, whole, picW, picH
+}
+
+// An image in a long channel description is shown whole, collapsed and
+// expanded (the description then scrolls), and after scrolling it.
+func TestGTKDescriptionImageKeepsItsSize(t *testing.T) {
+	needGTK(t)
+	v, b := chatWindowSized(t, 600)
+	long := strings.Repeat("<p>A line of the channel rules that is long enough to wrap in the window.</p>", 12)
+	html := long + `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(pngData(t, 600, 400)) + `"/>` + long
+	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: 4, Name: "Quiet", Description: html}, Changed: bus.ChannelChangeDescription})
+	info := v.channel.info
+	waitUntil(t, "the description", func() bool { return info.content != nil && info.toggle.Visible() })
+	settleFrames()
+	check := func(when string) {
+		t.Helper()
+		var width, avail, w, h int
+		var whole bool
+		onMain(func() {
+			width, whole, w, h = wholeImage(info.content)
+			avail = info.content.Width()
+		})
+		// At most infoImageMaxWidth, else the description's width.
+		if !whole || width != min(infoImageMaxWidth, avail) && (width > avail || width < avail-24) {
+			t.Errorf("%s: image %d px wide (description %d px), picture %d×%d; want the whole image at full width", when, width, avail, w, h)
+		}
+	}
+	check("collapsed")
+	onMain(func() { info.toggle.Emit("clicked") })
+	waitUntil(t, "the expanded description", func() bool { return info.expanded })
+	settleFrames()
+	check("expanded")
+	onMain(func() {
+		adj := info.scroll.VAdjustment()
+		adj.SetValue(adj.Upper())
+	})
+	settleFrames()
+	check("scrolled to the end")
 }

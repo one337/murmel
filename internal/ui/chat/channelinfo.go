@@ -41,6 +41,7 @@ const (
 type channelInfo struct {
 	root   *gtk.Box
 	scroll *gtk.ScrolledWindow
+	view   *gtk.Viewport // in scroll, holds content
 	fade   *gtk.Box
 	toggle *gtk.Button
 
@@ -77,7 +78,9 @@ type channelInfo struct {
 
 func newChannelInfo() *channelInfo {
 	i := &channelInfo{}
+	i.view = richtext.NewViewport()
 	i.scroll = gtk.NewScrolledWindow()
+	i.scroll.SetChild(i.view)
 	i.scroll.SetPropagateNaturalHeight(true)
 	i.scroll.AddCSSClass("channel-info-text")
 
@@ -239,7 +242,7 @@ func (i *channelInfo) set(html string) {
 	opts := richtext.Options{MaxImageWidth: infoImageMaxWidth, MaxImageHeight: infoImageMaxHeight, Selectable: true}
 	switch i.mode {
 	case infoNone:
-		i.scroll.SetChild(nil)
+		i.view.SetChild(nil)
 		i.content = nil
 		return
 	case infoHero:
@@ -253,7 +256,7 @@ func (i *channelInfo) set(html string) {
 		i.content = nil
 	default:
 		i.content = richtext.Build(blocks, opts)
-		i.scroll.SetChild(i.content)
+		i.view.SetChild(i.content)
 	}
 	i.lastWidth = 0
 	i.layout()

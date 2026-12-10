@@ -6,6 +6,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // conversation is one chat page: the channel chat or a private
@@ -42,11 +43,7 @@ func newConversation(tag, title, emptyText string) *conversation {
 	empty.SetMarginTop(24)
 	c.list.SetPlaceholder(empty)
 
-	// Every row gets its natural height. With the viewport's default, the
-	// minimum, rows that can shrink (images) did so as soon as the list
-	// was taller than the view.
-	viewport := gtk.NewViewport(nil, nil)
-	viewport.SetVScrollPolicy(gtk.ScrollNatural)
+	viewport := richtext.NewViewport()
 	viewport.SetChild(c.list)
 	c.scroll = gtk.NewScrolledWindow()
 	c.scroll.SetChild(viewport)

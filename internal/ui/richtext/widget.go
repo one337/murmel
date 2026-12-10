@@ -55,6 +55,16 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 	return box
 }
 
+// NewViewport returns a viewport for rich text in a scrolled window: it
+// gives its child the natural height. GTK's default, the minimum, would
+// shrink every image (they may shrink, to never be wider than the space)
+// once the content is taller than the view.
+func NewViewport() *gtk.Viewport {
+	v := gtk.NewViewport(nil, nil)
+	v.SetVScrollPolicy(gtk.ScrollNatural)
+	return v
+}
+
 // paragraph is a wrapping label. Markup the parser produced is valid by
 // construction; should Pango still reject it, the text is shown plain.
 // A click on one of its links goes through openLink, never through GTK's
