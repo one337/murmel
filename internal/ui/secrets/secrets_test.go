@@ -244,7 +244,17 @@ func privateBus(t *testing.T, serviceDir string) string {
 		}
 		t.Skip("no dbus-daemon")
 	}
-	dir := t.TempDir()
+	// A short folder of its own, not t.TempDir: the bus socket lies in it,
+	// and with a long TMPDIR its path would pass the limit of 108 bytes.
+	dir, err := os.MkdirTemp("/tmp", "murmel-bus-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
 	conf := filepath.Join(dir, "session.conf")
 	// No standard service directories: only serviceDir can be started.
 	services := ""

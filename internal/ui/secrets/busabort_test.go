@@ -62,7 +62,10 @@ func TestBusEndsOnAbort(t *testing.T) {
 	}
 	// unix:path=<dir>/dbus-…: the daemon's configuration lies in <dir>.
 	path, _, _ := strings.Cut(strings.TrimPrefix(a, "unix:path="), ",")
-	pid := busDaemon(t, filepath.Dir(path))
+	busDir := filepath.Dir(path)
+	// The killed child cannot remove its bus folder itself.
+	t.Cleanup(func() { _ = os.RemoveAll(busDir) })
+	pid := busDaemon(t, busDir)
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -102,4 +105,20 @@ func daemonRuns(pid int) bool {
 	// pid (comm) state …
 	_, rest, ok := strings.Cut(string(data), ") ")
 	return ok && !strings.HasPrefix(rest, "Z")
+}
+
+// A test's bus folder goes with the test.
+func TestBusFolderIsRemoved(t *testing.T) {
+	var dir string
+	t.Run("bus", func(t *testing.T) {
+		addr := privateBus(t, "")
+		path, _, _ := strings.Cut(strings.TrimPrefix(addr, "unix:path="), ",")
+		dir = filepath.Dir(path)
+		if _, err := os.Stat(filepath.Join(dir, "session.conf")); err != nil {
+			t.Fatalf("no bus folder: %v", err)
+		}
+	})
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("%s is left after the test (%v)", dir, err)
+	}
 }
