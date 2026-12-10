@@ -27,3 +27,9 @@ func TestErrorRowText(t *testing.T) {
 		t.Fatalf("reason = %q", got)
 	}
 }
+
+func TestRowName(t *testing.T) {
+	if got := rowName("Ben", "14:04"); got != "Ben, 14:04" {
+		t.Errorf("rowName = %q", got)
+	}
+}

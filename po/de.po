@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 12:50+0100\n"
+"POT-Creation-Date: 2026-12-10 14:09+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1484,6 +1484,12 @@ msgstr "Du hast dich taubgeschaltet"
 #: internal/ui/chat/logevents.go
 msgid "You undeafened yourself"
 msgstr "Du hast deine Taubschaltung aufgehoben"
+
+#. TRANSLATORS: What screen readers say for a chat message before its text: sender and time.
+#: internal/ui/chat/row.go
+#, go-format
+msgid "%s, %s"
+msgstr "%s, %s"
 
 #: internal/ui/chat/row.go
 msgid "private"

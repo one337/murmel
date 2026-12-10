@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
@@ -42,14 +43,50 @@ type rowStyle struct {
 }
 
 // chatRow is one scrollback entry: the row and its time stamp, which is
-// written anew when the clock format changes (refreshTime).
+// written anew when the clock format changes (refreshTime), as is the
+// row's name for screen readers (messages only).
 type chatRow struct {
 	row   *gtk.ListBoxRow
 	stamp *gtk.Label
 	at    time.Time
+	// sender names a message row for screen readers; "" for rows without
+	// a name (event lines read their text as it is).
+	sender string
 }
 
-func (r *chatRow) refreshTime() { r.stamp.SetText(clock.Time(r.at)) }
+func (r *chatRow) refreshTime() {
+	r.stamp.SetText(clock.Time(r.at))
+	r.name()
+}
+
+// name gives a message row its name for screen readers, sender and time;
+// the text follows as the row's content. Screen readers skip the visible
+// sender and time (shownOnly), so that nothing is read twice and a
+// message reads the same in every layout.
+func (r *chatRow) name() {
+	if r.sender == "" {
+		return
+	}
+	r.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(rowName(r.sender, clock.Time(r.at)))})
+}
+
+// rowName is "sender, time".
+func rowName(sender, at string) string {
+	// TRANSLATORS: What screen readers say for a chat message before its text: sender and time.
+	return fmt.Sprintf(i18n.Tr("%s, %s"), sender, at)
+}
+
+// shownOnly is a label screen readers skip (it is part of its row's
+// name). The role can only be given when the label is created, hence the
+// builder.
+func shownOnly(text string) *gtk.Label {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkLabel" id="label">
+<property name="accessible-role">presentation</property></object></interface>`)
+	l := b.GetObject("label").Cast().(*gtk.Label)
+	l.SetText(text)
+	return l
+}
 
 // Displayed image bounds inside chat rows.
 const (
@@ -65,11 +102,11 @@ func newRow(st rowStyle) *chatRow {
 	if st.kind == rowLog || st.kind == rowError {
 		return newLogRow(st)
 	}
-	sender := gtk.NewLabel(st.sender)
+	sender := shownOnly(st.sender)
 	sender.AddCSSClass("heading")
 	sender.AddCSSClass("accent")
 
-	stamp := gtk.NewLabel(clock.Time(st.at))
+	stamp := shownOnly(clock.Time(st.at))
 	stamp.AddCSSClass("caption")
 	stamp.AddCSSClass("dimmed")
 
@@ -120,7 +157,9 @@ func newRow(st rowStyle) *chatRow {
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	return &chatRow{row: row, stamp: stamp, at: st.at}
+	r := &chatRow{row: row, stamp: stamp, at: st.at, sender: st.sender}
+	r.name()
+	return r
 }
 
 // rowCSSClass maps row kinds to built-in style classes: errors carry the
