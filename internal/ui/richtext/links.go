@@ -11,6 +11,7 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 	"golang.org/x/net/idna"
 
 	"github.com/one337/murmel/internal/i18n"
@@ -173,6 +174,44 @@ func normHost(h string) string {
 		h = a
 	}
 	return strings.TrimPrefix(h, "www.")
+}
+
+// linkOpenTag matches the opening tag of a link in label markup.
+var linkOpenTag = regexp.MustCompile(`<a\b[^>]*>`)
+
+// linkRanges finds where the links of markup lie in the text the label
+// shows, as [start, end) byte ranges in order. Each link becomes a span
+// with a property the parser never writes (letter spacing), and Pango
+// reports where those spans are.
+func linkRanges(markup string) [][2]int {
+	m := strings.ReplaceAll(linkOpenTag.ReplaceAllString(markup, `<span letter_spacing="1">`), "</a>", "</span>")
+	attrs, _, _, err := pango.ParseMarkup(m, 0)
+	if err != nil || attrs == nil {
+		return nil
+	}
+	var out [][2]int
+	for _, a := range attrs.Attributes() {
+		if a.Klass().Type() == pango.AttrTypeLetterSpacing {
+			out = append(out, [2]int{int(a.StartIndex()), int(a.EndIndex())})
+		}
+	}
+	return out // Pango keeps attributes ordered by their start
+}
+
+// linkAt is the target of the link at x, y (widget coordinates) of l,
+// whose links lie at ranges (linkRanges) and lead to links; "" elsewhere.
+func linkAt(l *gtk.Label, ranges [][2]int, links []Link, x, y int) string {
+	ox, oy := l.LayoutOffsets()
+	index, _, inside := l.Layout().XYToIndex((x-ox)*pango.SCALE, (y-oy)*pango.SCALE)
+	if !inside {
+		return ""
+	}
+	for i, r := range ranges {
+		if index >= r[0] && index < r[1] && i < len(links) {
+			return links[i].Href
+		}
+	}
+	return ""
 }
 
 // launch opens uri with the desktop's handler (in a sandbox through the

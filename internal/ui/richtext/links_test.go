@@ -3,6 +3,8 @@ package richtext
 import (
 	"strings"
 	"testing"
+
+	"github.com/diamondburned/gotk4/pkg/pango"
 )
 
 func TestLinkSchemes(t *testing.T) {
@@ -38,13 +40,13 @@ func TestLinkSchemes(t *testing.T) {
 
 func TestBareAddressesBecomeLinks(t *testing.T) {
 	for _, tt := range []struct{ name, in, want string }{
-		{"plain text", "see https://example.org/a.", `see <a href="https://example.org/a" title="https://example.org/a">https://example.org/a</a>.`},
-		{"in html", "<b>go: mumble://example.net/Lobby</b>", `<b>go: <a href="mumble://example.net/Lobby" title="mumble://example.net/Lobby">mumble://example.net/Lobby</a></b>`},
-		{"brackets", "(https://example.org/x_(y))", `(<a href="https://example.org/x_(y)" title="https://example.org/x_(y)">https://example.org/x_(y)</a>)`},
-		{"mailto", "mail mailto:anna@example.org!", `mail <a href="mailto:anna@example.org" title="mailto:anna@example.org">mailto:anna@example.org</a>!`},
-		{"steam", "steam://run/1", `<a href="steam://run/1" title="steam://run/1">steam://run/1</a>`},
-		{"ampersand", "https://example.org/?a=1&b=2", `<a href="https://example.org/?a=1&amp;b=2" title="https://example.org/?a=1&amp;amp;b=2">https://example.org/?a=1&amp;b=2</a>`},
-		{"not inside a link", `<a href="https://example.org/">https://example.org/</a>`, `<a href="https://example.org/" title="https://example.org/">https://example.org/</a>`},
+		{"plain text", "see https://example.org/a.", `see <a href="https://example.org/a">https://example.org/a</a>.`},
+		{"in html", "<b>go: mumble://example.net/Lobby</b>", `<b>go: <a href="mumble://example.net/Lobby">mumble://example.net/Lobby</a></b>`},
+		{"brackets", "(https://example.org/x_(y))", `(<a href="https://example.org/x_(y)">https://example.org/x_(y)</a>)`},
+		{"mailto", "mail mailto:anna@example.org!", `mail <a href="mailto:anna@example.org">mailto:anna@example.org</a>!`},
+		{"steam", "steam://run/1", `<a href="steam://run/1">steam://run/1</a>`},
+		{"ampersand", "https://example.org/?a=1&b=2", `<a href="https://example.org/?a=1&amp;b=2">https://example.org/?a=1&amp;b=2</a>`},
+		{"not inside a link", `<a href="https://example.org/">https://example.org/</a>`, `<a href="https://example.org/">https://example.org/</a>`},
 		{"other schemes stay text", "ftp://example.org/ javascript:alert(1) file:///x", "ftp://example.org/ javascript:alert(1) file:///x"},
 		{"no scheme stays text", "example.org www.example.org", "example.org www.example.org"},
 	} {
@@ -142,6 +144,37 @@ func TestShownTargetUsesASCIIHostNames(t *testing.T) {
 	} {
 		if got := shownTarget(in); got != want {
 			t.Errorf("shownTarget(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestLinkRangesInTheShownText(t *testing.T) {
+	for _, tt := range []struct {
+		in   string
+		want []string
+	}{
+		{`Rules: <a href="https://example.org/">the <b>rules</b></a> and https://example.net/ &amp; more`, []string{"the rules", "https://example.net/"}},
+		{`<b>bold <a href="https://example.org/">link</a></b>`, []string{"link"}},
+		{"no links here", nil},
+	} {
+		blocks := Parse(tt.in)
+		if len(blocks) != 1 {
+			t.Fatalf("%q: %d blocks", tt.in, len(blocks))
+		}
+		plain := strings.ReplaceAll(linkOpenTag.ReplaceAllString(blocks[0].Markup, "<span>"), "</a>", "</span>")
+		_, text, _, err := pango.ParseMarkup(plain, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, r := range linkRanges(blocks[0].Markup) {
+			got = append(got, text[r[0]:r[1]])
+		}
+		if strings.Join(got, "|") != strings.Join(tt.want, "|") {
+			t.Errorf("%q: links at %q, want %q", tt.in, got, tt.want)
+		}
+		if len(blocks[0].Links) != len(tt.want) {
+			t.Errorf("%q: %d recorded links for %d ranges", tt.in, len(blocks[0].Links), len(tt.want))
 		}
 	}
 }

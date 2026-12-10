@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/ui/gsignaltest"
 )
@@ -156,4 +157,61 @@ func TestGTKLinkClicksGoThroughMurmel(t *testing.T) {
 	if got := rec.all(); len(got) != 2 {
 		t.Fatalf("steam link opened after Cancel: %q", got)
 	}
+}
+
+// TestGTKLinkUnderThePointer: the tooltip's lookup finds the link under a
+// point of the shown label, also in a wrapped second line, and none
+// beside the links.
+func TestGTKLinkUnderThePointer(t *testing.T) {
+	needGTK(t)
+	var win *gtk.Window
+	var label *gtk.Label
+	var blocks []Block
+	onMain(func() {
+		blocks = Parse(`Rules: <a href="https://example.org/rules">the rules</a> and then quite a lot more text so that the line wraps ` +
+			`before https://example.net/second`)
+		box := Build(blocks, Options{Selectable: true})
+		win = gtk.NewWindow()
+		win.SetDefaultSize(240, 300)
+		win.SetChild(box)
+		win.Present()
+		label = gtk.BaseWidget(box).FirstChild().(*gtk.Label)
+		// Taller than its text, centred: the layout does not start at the
+		// label's top left.
+		label.SetSizeRequest(-1, 200)
+		label.SetYAlign(0.5)
+	})
+	t.Cleanup(func() { onMain(win.Destroy) })
+	waitFor(t, "the label's layout", func() bool { return label.Width() > 0 })
+	onMain(func() {
+		if _, oy := label.LayoutOffsets(); oy <= 0 {
+			t.Errorf("layout offset %d: the test does not cover offsets", oy)
+		}
+	})
+	onMain(func() {
+		ranges := linkRanges(blocks[0].Markup)
+		if len(ranges) != 2 {
+			t.Errorf("ranges %v, want 2", ranges)
+			return
+		}
+		ox, oy := label.LayoutOffsets()
+		at := func(index int) (int, int) {
+			r := label.Layout().IndexToPos(index)
+			return ox + r.X()/pango.SCALE + 2, oy + r.Y()/pango.SCALE + r.Height()/pango.SCALE/2
+		}
+		for i, want := range []string{"https://example.org/rules", "https://example.net/second"} {
+			x, y := at(ranges[i][0] + 1)
+			if got := linkAt(label, ranges, blocks[0].Links, x, y); got != want {
+				t.Errorf("link %d at %d,%d: %q, want %q", i, x, y, got, want)
+			}
+		}
+		if second, first := label.Layout().IndexToPos(ranges[1][0]), label.Layout().IndexToPos(0); second.Y() == first.Y() {
+			t.Error("the second link is not on a wrapped line: the test does not cover wrapping")
+		}
+		for _, i := range []int{1, ranges[0][0] - 1, ranges[0][1]} {
+			if x, y := at(i); linkAt(label, ranges, blocks[0].Links, x, y) != "" {
+				t.Errorf("a link found on plain text (index %d)", i)
+			}
+		}
+	})
 }

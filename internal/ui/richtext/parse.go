@@ -133,17 +133,13 @@ func (p *parser) text(s string) {
 	p.plainText(s[at:])
 }
 
-// openLink starts a link to href; title is the target the tooltip shows.
+// openLink starts a link to href. It has no title: the label shows the
+// target as its tooltip itself (paragraph).
 func (p *parser) openLink(element, href string) {
 	p.link = href
 	p.linkText.Reset()
-	p.push(element, "a", `<a href="`+html.EscapeString(href)+`" title="`+tooltipMarkup(shownTarget(href))+`">`)
+	p.push(element, "a", `<a href="`+html.EscapeString(href)+`">`)
 }
-
-// tooltipMarkup escapes a link target for the title attribute: GtkLabel
-// shows a link's title as markup, so it is escaped once for that and once
-// for the attribute.
-func tooltipMarkup(s string) string { return html.EscapeString(html.EscapeString(s)) }
 
 func (p *parser) plainText(s string) {
 	if p.pre > 0 {

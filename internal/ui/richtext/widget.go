@@ -50,7 +50,7 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 			box.Append(pic)
 			continue
 		}
-		box.Append(paragraph(b.Markup, opt, links))
+		box.Append(paragraph(b.Markup, opt, b.Links, links))
 	}
 	return box
 }
@@ -58,8 +58,8 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 // paragraph is a wrapping label. Markup the parser produced is valid by
 // construction; should Pango still reject it, the text is shown plain.
 // A click on one of its links goes through openLink, never through GTK's
-// own handler.
-func paragraph(markup string, opt Options, links []Link) *gtk.Label {
+// own handler; own are its links in order, all those of the whole message.
+func paragraph(markup string, opt Options, own, all []Link) *gtk.Label {
 	l := gtk.NewLabel("")
 	l.SetWrap(true)
 	l.SetWrapMode(pango.WrapWordChar)
@@ -72,13 +72,36 @@ func paragraph(markup string, opt Options, links []Link) *gtk.Label {
 	} else {
 		l.SetMarkup(markup)
 	}
-	// The handler belongs to l: holding l strongly would keep it alive
+	// The handlers belong to l: holding l strongly would keep it alive
 	// (see internal/ui/weakref).
 	ref := weakref.New(l)
 	l.ConnectActivateLink(func(uri string) bool {
-		ref.Do(func(l *gtk.Label) { openLink(l, uri, links) })
+		ref.Do(func(l *gtk.Label) { openLink(l, uri, all) })
 		return true
 	})
+	if len(own) > 0 {
+		// The tooltip of the link under the pointer (or, from the keyboard,
+		// at the text cursor) is its target, as plain text. A link title
+		// would do the same, but GTK passes a title on to screen readers
+		// as markup.
+		ranges := linkRanges(markup)
+		l.SetHasTooltip(true)
+		l.ConnectQueryTooltip(func(x, y int, keyboard bool, tooltip *gtk.Tooltip) bool {
+			uri := ""
+			ref.Do(func(l *gtk.Label) {
+				if keyboard {
+					uri = l.CurrentURI()
+				} else {
+					uri = linkAt(l, ranges, own, x, y)
+				}
+			})
+			if uri == "" {
+				return false
+			}
+			tooltip.SetText(shownTarget(uri))
+			return true
+		})
+	}
 	return l
 }
 
