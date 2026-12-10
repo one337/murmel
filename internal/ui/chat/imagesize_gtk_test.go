@@ -110,11 +110,16 @@ func TestGTKChatImageKeepsItsSize(t *testing.T) {
 					settleFrames()
 					// The image takes at most 360 px; where the list is narrower,
 					// the space left beside the row's margins (up to 24 px less
-					// than the list). Every later step must show the same size.
+					// than the list) and, in the classic look, the sender's
+					// avatar. Every later step must show the same size.
 					firstW, _, _ := imageSize(v.channel)
-					if wide := listW >= maxW+24; wide && firstW != maxW ||
-						!wide && (firstW > listW || firstW < listW-24) {
-						t.Fatalf("first shown: image %d px wide in a %d px list", firstW, listW)
+					room := listW
+					if l == lookClassic {
+						room -= classicAvatarPx + 8
+					}
+					if wide := room >= maxW+24; wide && firstW != maxW ||
+						!wide && (firstW > room || firstW < room-24) {
+						t.Fatalf("first shown: image %d px wide in a %d px list (%d px beside the avatar)", firstW, listW, room)
 					}
 					check := func(when string) {
 						t.Helper()

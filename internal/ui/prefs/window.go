@@ -747,7 +747,36 @@ func chatAppearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	group.SetTitle(i18n.Tr("Appearance"))
 	group.SetDescription(i18n.Tr("Bubbles show your own messages on the right."))
 	group.Add(chatMessagesRow(st))
+	group.Add(chatSenderRow(st))
 	return group
+}
+
+// chatSenders are the chat-sender setting's values, in the combo's order.
+var chatSenders = []string{"avatar", "name"}
+
+// chatSenderRow chooses the chat-sender setting (both looks).
+func chatSenderRow(st settings.Settings) *adw.ComboRow {
+	row := adw.NewComboRow()
+	// TRANSLATORS: Chat setting: how the sender of a message is shown (in bubbles and classic lines).
+	row.SetTitle(i18n.Tr("Sender"))
+	row.SetUseSubtitle(true)
+	row.SetModel(gtk.NewStringList([]string{
+		// TRANSLATORS: Choice of "Sender": the sender's avatar beside their name.
+		i18n.Tr("Avatar and Name"),
+		// TRANSLATORS: Choice of "Sender": only the sender's name, no avatar.
+		i18n.Tr("Name Only"),
+	}))
+	for i, v := range chatSenders {
+		if v == st.ChatSender() {
+			row.SetSelected(uint(i))
+		}
+	}
+	onNotify(row, "selected", func(row *adw.ComboRow) {
+		if i := int(row.Selected()); i < len(chatSenders) {
+			st.SetChatSender(chatSenders[i])
+		}
+	})
+	return row
 }
 
 // chatMessagesRow chooses the chat-messages setting.

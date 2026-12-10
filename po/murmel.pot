@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 16:38+0100\n"
+"POT-Creation-Date: 2026-12-10 19:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3017,6 +3017,21 @@ msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid "Bubbles show your own messages on the right."
+msgstr ""
+
+#. TRANSLATORS: Chat setting: how the sender of a message is shown (in bubbles and classic lines).
+#: internal/ui/prefs/window.go
+msgid "Sender"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Sender": the sender's avatar beside their name.
+#: internal/ui/prefs/window.go
+msgid "Avatar and Name"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Sender": only the sender's name, no avatar.
+#: internal/ui/prefs/window.go
+msgid "Name Only"
 msgstr ""
 
 #. TRANSLATORS: Chat setting: how messages are shown (bubbles or classic lines).

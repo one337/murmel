@@ -30,13 +30,15 @@ type conversation struct {
 	person      *adw.Avatar
 	name, where *gtk.Label
 
-	// look is how the messages are shown; private and narrow tune the
-	// bubbles (no names; the space left to the other side). avatar shows
-	// a sender's avatar beside their bubbles (nil: the initials).
-	look    look
-	private bool
-	narrow  bool
-	avatar  func(a *adw.Avatar, st rowStyle)
+	// look is how the messages are shown; namesOnly leaves out the
+	// senders' avatars; private and narrow tune the bubbles (no names; the
+	// space left to the other side). avatar shows a sender's avatar beside
+	// their messages (nil: the initials).
+	look      look
+	namesOnly bool
+	private   bool
+	narrow    bool
+	avatar    func(a *adw.Avatar, st rowStyle)
 
 	hist *history[*chatRow]
 	// pin keeps the view scrolled to the bottom across allocation-driven
@@ -227,10 +229,11 @@ func (c *conversation) append(st rowStyle) {
 
 // build makes the row for st in the conversation's look.
 func (c *conversation) build(st rowStyle) *chatRow {
+	sender := senderOpts{namesOnly: c.namesOnly, avatar: c.avatar}
 	if c.look == lookClassic {
-		return newRow(st)
+		return newRow(st, sender)
 	}
-	return newBubbleRow(st, bubbleOpts{private: c.private, narrow: c.narrow, avatar: c.avatar})
+	return newBubbleRow(st, bubbleOpts{senderOpts: sender, private: c.private, narrow: c.narrow})
 }
 
 // regroup shows row i of the scrollback as the first and/or last of a run
@@ -245,15 +248,34 @@ func (c *conversation) regroup(i int) {
 	items[i].group(first, last)
 }
 
-// setLook shows the messages in look l: every row is built anew from its
-// content (nothing is parsed again), and a view at the bottom stays there.
+// setLook shows the messages in look l (see rebuild).
 func (c *conversation) setLook(l look) {
 	if l == c.look {
 		return
 	}
-	wasAnchored := c.pin || c.atBottom()
 	c.look = l
 	setClass(c.list, "bubbles", l == lookBubbles)
+	c.rebuild()
+}
+
+// setNamesOnly shows the senders without their avatars (or with them):
+// every row is built anew, as for setLook, and the avatar in a private
+// conversation's header hides or shows.
+func (c *conversation) setNamesOnly(on bool) {
+	if c.person != nil {
+		c.person.SetVisible(!on)
+	}
+	if on == c.namesOnly {
+		return
+	}
+	c.namesOnly = on
+	c.rebuild()
+}
+
+// rebuild builds every row anew from its content (nothing is parsed
+// again); a view at the bottom stays there.
+func (c *conversation) rebuild() {
+	wasAnchored := c.pin || c.atBottom()
 	c.list.RemoveAll()
 	for i, old := range c.hist.items {
 		row := c.build(old.st)

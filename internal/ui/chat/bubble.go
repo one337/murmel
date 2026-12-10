@@ -43,14 +43,31 @@ const (
 	bubbleRowMargin = 8
 )
 
+// senderOpts is how rows of both looks show who wrote a message.
+type senderOpts struct {
+	// namesOnly leaves out the avatars (the chat-sender setting).
+	namesOnly bool
+	// avatar shows the sender's avatar in a (nil: the initials).
+	avatar func(a *adw.Avatar, st rowStyle)
+}
+
+// newSenderAvatar is the avatar of st's sender, size px.
+func (o senderOpts) newSenderAvatar(st rowStyle, px int) *adw.Avatar {
+	a := adw.NewAvatar(px, st.sender, true)
+	a.SetVAlign(gtk.AlignStart)
+	if o.avatar != nil {
+		o.avatar(a, st)
+	}
+	return a
+}
+
 // bubbleOpts is what bubble rows take from their conversation.
 type bubbleOpts struct {
+	senderOpts
 	// private: a private conversation; its header names the person, the
 	// bubbles do not.
 	private bool
 	narrow  bool
-	// avatar shows the sender's avatar in a (nil: the initials).
-	avatar func(a *adw.Avatar, st rowStyle)
 }
 
 // isBubble reports whether rows of kind k are bubbles in the bubble look.
@@ -80,7 +97,7 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 	case st.kind == rowLog || st.kind == rowError:
 		return newPillRow(st)
 	case !isBubble(st.kind):
-		return newRow(st)
+		return newRow(st, o.senderOpts)
 	}
 
 	images := false
@@ -137,19 +154,17 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 		side.Append(bubble)
 	} else {
 		side.SetHAlign(gtk.AlignStart)
-		// The slot keeps its width where a run's later bubbles have no
-		// avatar, so the bubbles stay in line.
-		slot := gtk.NewBox(gtk.OrientationVertical, 0)
-		slot.SetSizeRequest(bubbleAvatarPx, -1)
-		avatar = adw.NewAvatar(bubbleAvatarPx, st.sender, true)
-		avatar.SetVAlign(gtk.AlignStart)
-		if o.avatar != nil {
-			o.avatar(avatar, st)
+		if !o.namesOnly {
+			// The slot keeps its width where a run's later bubbles have
+			// no avatar, so the bubbles stay in line.
+			slot := gtk.NewBox(gtk.OrientationVertical, 0)
+			slot.SetSizeRequest(bubbleAvatarPx, -1)
+			avatar = o.newSenderAvatar(st, bubbleAvatarPx)
+			slot.Append(avatar)
+			side.Append(slot)
+			nameIndent += bubbleAvatarPx + 8
 		}
-		slot.Append(avatar)
-		side.Append(slot)
 		side.Append(bubble)
-		nameIndent += bubbleAvatarPx + 8
 	}
 
 	outer := gtk.NewBox(gtk.OrientationVertical, 2)

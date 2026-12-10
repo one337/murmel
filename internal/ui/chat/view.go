@@ -63,10 +63,12 @@ type View struct {
 	// newBanner builds the banner under every conversation's header (nil:
 	// none).
 	newBanner func() gtk.Widgetter
-	// look is how messages are shown (the chat-messages setting);
+	// look is how messages are shown (the chat-messages setting),
+	// namesOnly whether without avatars (the chat-sender setting);
 	// avatars decodes the senders' avatars.
-	look    look
-	avatars *avatars.Cache
+	look      look
+	namesOnly bool
+	avatars   *avatars.Cache
 }
 
 // NewView assembles the view and subscribes to the bus. sender may be nil
@@ -105,14 +107,18 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 }
 
 // UseSettings makes the channel chat log follow the chat-log setting and
-// every conversation the chat-messages setting, also when it changes,
-// until ctx ends.
+// every conversation the chat-messages and chat-sender settings, also when
+// they change, until ctx ends.
 func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 	v.settings = st
 	v.setLook(lookOf(st.ChatMessages()))
+	v.setNamesOnly(st.ChatSender() == "name")
 	stop := st.ConnectChanged(func(key string) {
-		if key == "chat-messages" {
+		switch key {
+		case "chat-messages":
 			v.setLook(lookOf(st.ChatMessages()))
+		case "chat-sender":
+			v.setNamesOnly(st.ChatSender() == "name")
 		}
 	})
 	context.AfterFunc(ctx, func() {
@@ -132,6 +138,15 @@ func (v *View) setLook(l look) {
 	v.look = l
 	for _, c := range v.all() {
 		c.setLook(l)
+	}
+}
+
+// setNamesOnly shows the senders in every conversation without (or with)
+// their avatars.
+func (v *View) setNamesOnly(on bool) {
+	v.namesOnly = on
+	for _, c := range v.all() {
+		c.setNamesOnly(on)
 	}
 }
 
@@ -375,6 +390,7 @@ func (v *View) dm(key convKey, name string) *conversation {
 		fmt.Sprintf(i18n.Tr("Private conversation with %s"), name))
 	c.avatar = v.showAvatar
 	c.setLook(v.look)
+	c.setNamesOnly(v.namesOnly)
 	v.configure(c)
 	if v.newBanner != nil {
 		c.banners.Append(v.newBanner())

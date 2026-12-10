@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 16:38+0100\n"
+"POT-Creation-Date: 2026-12-10 19:42+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3170,6 +3170,21 @@ msgstr "Erscheinungsbild"
 #: internal/ui/prefs/window.go
 msgid "Bubbles show your own messages on the right."
 msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
+
+#. TRANSLATORS: Chat setting: how the sender of a message is shown (in bubbles and classic lines).
+#: internal/ui/prefs/window.go
+msgid "Sender"
+msgstr "Absender"
+
+#. TRANSLATORS: Choice of "Sender": the sender's avatar beside their name.
+#: internal/ui/prefs/window.go
+msgid "Avatar and Name"
+msgstr "Avatar und Name"
+
+#. TRANSLATORS: Choice of "Sender": only the sender's name, no avatar.
+#: internal/ui/prefs/window.go
+msgid "Name Only"
+msgstr "Nur Name"
 
 #. TRANSLATORS: Chat setting: how messages are shown (bubbles or classic lines).
 #: internal/ui/prefs/window.go

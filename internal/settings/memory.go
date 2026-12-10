@@ -31,6 +31,7 @@ func memoryDefaults() map[string]any {
 		"sounds-enabled":          true,
 		"sound-events":            map[string]string{},
 		"chat-messages":           "bubbles",
+		"chat-sender":             "avatar",
 		"chat-log":                map[string]bool{},
 		"transmission-mode":       "voice-activation",
 		"global-shortcuts":        false,
@@ -230,6 +231,8 @@ func (m *Memory) ColorScheme() string          { return m.get("color-scheme").(s
 func (m *Memory) SetColorScheme(v string)      { m.set("color-scheme", v) }
 func (m *Memory) ChatMessages() string         { return m.get("chat-messages").(string) }
 func (m *Memory) SetChatMessages(v string)     { m.set("chat-messages", v) }
+func (m *Memory) ChatSender() string           { return m.get("chat-sender").(string) }
+func (m *Memory) SetChatSender(v string)       { m.set("chat-sender", v) }
 func (m *Memory) ChannelUsers() string         { return m.get("channel-users").(string) }
 func (m *Memory) SetChannelUsers(v string)     { m.set("channel-users", v) }
 func (m *Memory) PasswordStorage() string      { return m.get("password-storage").(string) }

@@ -105,11 +105,16 @@ const (
 	chatImageMaxHeight = 280
 )
 
+// classicAvatarPx is the avatar beside a message in the classic look.
+const classicAvatarPx = 32
+
 // newRow builds one ListBoxRow. The sender label shows the theme's accent
 // color through the accent style class, so it follows a change of the
 // accent color or the light/dark style; its text is set as plain text
 // (never markup) so a name like "<b>evil</b>" can never be interpreted.
-func newRow(st rowStyle) *chatRow {
+// A message from a person has their avatar beside it unless o asks for
+// names only.
+func newRow(st rowStyle, o senderOpts) *chatRow {
 	if st.kind == rowLog || st.kind == rowError {
 		return newLogRow(st)
 	}
@@ -158,17 +163,25 @@ func newRow(st rowStyle) *chatRow {
 	if class := rowCSSClass(st.kind); class != "" {
 		box.AddCSSClass(class)
 	}
-	body.SetMarginStart(6)
-	body.SetMarginEnd(6)
-	body.SetMarginTop(4)
-	body.SetMarginBottom(4)
-	box.Append(body)
+	line := gtk.NewBox(gtk.OrientationHorizontal, 8)
+	line.SetMarginStart(6)
+	line.SetMarginEnd(6)
+	line.SetMarginTop(4)
+	line.SetMarginBottom(4)
+	var avatar *adw.Avatar
+	if !o.namesOnly && (st.kind == rowMessage || st.kind == rowPrivate) {
+		avatar = o.newSenderAvatar(st, classicAvatarPx)
+		line.Append(avatar)
+	}
+	body.SetHExpand(true)
+	line.Append(body)
+	box.Append(line)
 
 	row := gtk.NewListBoxRow()
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	r := &chatRow{row: row, st: st, setTime: stamp.SetText}
+	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar}
 	r.name()
 	return r
 }

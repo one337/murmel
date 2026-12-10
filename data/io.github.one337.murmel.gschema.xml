@@ -135,6 +135,15 @@
       <summary>Chat messages</summary>
       <description>How the chat shows messages: as bubbles with one's own messages on the right ("bubbles"), or as lines with the sender above the text ("classic").</description>
     </key>
+    <key name="chat-sender" type="s">
+      <choices>
+        <choice value="avatar"/>
+        <choice value="name"/>
+      </choices>
+      <default>'avatar'</default>
+      <summary>Chat sender</summary>
+      <description>How the chat shows who wrote a message, in both chat-messages looks: avatar and name ("avatar") or the name only ("name").</description>
+    </key>
     <key name="chat-log" type="a{sb}">
       <default>{}</default>
       <summary>Events logged in the channel chat</summary>

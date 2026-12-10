@@ -140,6 +140,11 @@ type Base interface {
 	ChatMessages() string
 	SetChatMessages(v string)
 
+	// ChatSender is how the chat shows who wrote a message, in both
+	// looks: "avatar" (avatar and name) or "name" (the name only).
+	ChatSender() string
+	SetChatSender(v string)
+
 	// ChatLogEvents returns the per-event overrides of the channel chat
 	// log (event → shown); the map is a copy.
 	ChatLogEvents() map[string]bool
