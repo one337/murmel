@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/admin"
+	"github.com/one337/murmel/internal/ui/avatars"
 	"github.com/one337/murmel/internal/ui/rowmenu"
 )
 
@@ -53,10 +54,8 @@ type Tree struct {
 	unread        map[uint32]int
 	channelUnread int
 
-	// Decoded avatars by session, and the avatars already requested from
-	// the server (both reset on disconnect).
-	avatars          map[uint32]avatarEntry
-	textureRequested map[uint32]bool
+	// avatars decodes the users' avatars.
+	avatars *avatars.Cache
 
 	// drag is the user being dragged into another channel (nil otherwise);
 	// permAsked lists the channels whose permissions were asked for since
@@ -165,6 +164,7 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 		b:            b,
 		parent:       parent,
 		overview:     overviewSubtree,
+		avatars:      avatars.New(ctx, b),
 	}
 
 	// Assistive technologies know the list as a tree (the rows tell their
@@ -249,11 +249,6 @@ func (t *Tree) subscribe(ctx context.Context) {
 		t.localAudio = nil
 		t.listenVolumes = nil
 		t.unread, t.channelUnread = nil, 0
-		t.avatars, t.textureRequested = nil, nil
-	})
-	bus.SubscribeCtx(ctx, t.b, func(ev bus.UserRemoved) {
-		delete(t.avatars, ev.Session)
-		delete(t.textureRequested, ev.Session)
 	})
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.UnreadChanged) {
 		if ev.Session == 0 {
