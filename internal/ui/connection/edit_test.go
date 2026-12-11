@@ -314,7 +314,7 @@ func TestGTKForgetTheEditedConnectionEndsEditing(t *testing.T) {
 	x.choose(t, editB)
 	onMain(func() {
 		if r := x.s.rowFor(accountOf(editB)); r != nil {
-			r.row.ActivateAction("saved.forget", nil)
+			rowMenu(r).ActivateAction("saved.forget", nil)
 		}
 	})
 	eventually(t, "B forgotten", func() bool { return len(x.servers()) == 2 })
@@ -549,7 +549,7 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	}
 	save(func() { f.password.SetText("new-secret") })
 	onMain(func() {
-		list.rowFor(accountOf(s.st.Servers()[1])).row.ActivateAction("saved.up", nil)
+		rowMenu(list.rowFor(accountOf(s.st.Servers()[1]))).ActivateAction("saved.up", nil)
 	})
 	eventually(t, "moved up", func() bool { return s.st.Servers()[0].Username == "Tester" })
 	if !marked() {

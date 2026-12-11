@@ -166,14 +166,23 @@ func TestGTKSavedConnectionFillsStoredPassword(t *testing.T) {
 	})
 }
 
-// Forgetting a saved connection removes its password from the store.
+// Forgetting a saved connection removes its password from the store once
+// the time for Undo is over.
 func TestGTKForgetRemovesStoredPassword(t *testing.T) {
 	needGTK(t)
 	c, m := newPasswordTestController(t)
+	var dialog *adw.Dialog
 	onMain(func() {
-		dialog, _, saved := c.newConnectDialog(ui.ConnectRequest{})
-		dialog.Present(c.win)
+		d, _, saved := c.newConnectDialog(ui.ConnectRequest{})
+		d.Present(c.win)
+		dialog = d
 		saved.forget(saved.rows[0])
+	})
+	// It goes when the toast offering Undo goes.
+	onMain(func() {
+		if !closeToast(dialog) {
+			t.Error("no toast offering Undo")
+		}
 	})
 	eventually(t, "password not removed", func() bool { _, ok := m.stored(testKey); return !ok })
 }
@@ -543,6 +552,12 @@ func TestGTKForgetProblemShowsInTheDialog(t *testing.T) {
 		d.Present(c.win)
 		dialog = d
 		saved.forget(saved.rows[0])
+	})
+	// The store is asked when the toast offering Undo goes.
+	onMain(func() {
+		if !closeToast(dialog) {
+			t.Error("no toast offering Undo")
+		}
 	})
 	want := passwordProblem(errRefused, true)
 	eventually(t, "no toast in the dialog", func() bool {

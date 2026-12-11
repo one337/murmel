@@ -69,6 +69,10 @@ type Controller struct {
 	// quick is the start page's list of saved connections (nil until
 	// AttachQuickConnections).
 	quick *quickList
+	// forgetting is the saved connections forgotten in the Server Manager
+	// whose password and avatar wait for the end of their Undo toast (see
+	// forgetLater); main loop only.
+	forgetting []*forgotten
 	// limit counts the connections to each server (see connLimit).
 	limit connLimit
 	// dialTimeout and reconnectDelays replace dialTimeout and the

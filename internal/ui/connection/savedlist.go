@@ -2,7 +2,7 @@ package connection
 
 import (
 	"context"
-	"log/slog"
+	"slices"
 	"strings"
 	"weak"
 
@@ -16,7 +16,6 @@ import (
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
-	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/dragicon"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
@@ -53,6 +52,10 @@ type savedList struct {
 
 	toasts    weakref.Ref[*adw.ToastOverlay] // the dialog's
 	hasToasts bool
+	dialog    weakref.Ref[*adw.Dialog]
+	// pending is the rows forgotten while the dialog is open whose Undo
+	// toast may still be up; closing the dialog finishes them.
+	pending []*forgotten
 
 	dragging *savedRow // the row being dragged, nil otherwise
 	scroll   *gtk.ScrolledWindow
@@ -75,6 +78,8 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 	servers := c.settings.Servers()
 	s := &savedList{c: c, fill: fill}
 	s.self = weakref.Owned(dialog, s)
+	s.dialog = weakref.New(dialog)
+	dialog.ConnectClosed(s.with((*savedList).finishPending))
 	s.group = adw.NewPreferencesGroup()
 	s.group.SetTitle(i18n.Tr("Saved Connections"))
 	s.list = gtk.NewListBox()
@@ -265,6 +270,16 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.active.SetVisible(false)
 	r.row.AddSuffix(r.active)
 
+	// Assistive technology runs a row's first action as its default action
+	// and gets only the actions of the row's own group: that group holds
+	// Connect alone, which also stays the menu's first entry.
+	rowActions := gio.NewSimpleActionGroup()
+	connect := gio.NewSimpleAction("connect", nil)
+	connectRow := s.withRow(r, (*savedList).connect)
+	connect.ConnectActivate(func(*glib.Variant) { connectRow() })
+	rowActions.AddAction(connect)
+	r.row.InsertActionGroup("row", rowActions)
+
 	actions := gio.NewSimpleActionGroup()
 	r.up = gio.NewSimpleAction("up", nil)
 	up := s.withRow(r, func(s *savedList, r *savedRow) { s.move(r, s.index(r)-1) })
@@ -278,9 +293,11 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	actions.AddAction(r.up)
 	actions.AddAction(r.down)
 	actions.AddAction(forget)
-	r.row.InsertActionGroup("saved", actions)
 
 	menu := gio.NewMenu()
+	first := gio.NewMenu()
+	first.Append(i18n.Tr("Connect"), "row.connect")
+	menu.AppendSection("", first)
 	order := gio.NewMenu()
 	order.Append(i18n.Tr("Move Up"), "saved.up")
 	order.Append(i18n.Tr("Move Down"), "saved.down")
@@ -293,7 +310,9 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	more.AddCSSClass("flat")
 	more.SetVAlign(gtk.AlignCenter)
 	more.SetTooltipText(i18n.Tr("More"))
-	more.SetMenuModel(menu)
+	popover := gtk.NewPopoverMenuFromModel(menu)
+	popover.InsertActionGroup("saved", actions)
+	more.SetPopover(&popover.Popover)
 	r.row.AddSuffix(more)
 	return r
 }
@@ -480,13 +499,36 @@ func moveRows(rows []*savedRow, from, to int) []*savedRow {
 	return out
 }
 
-// forget removes the connection with its keyring password and avatar.
+// forget takes the connection out of the list. Its toast offers Undo; the
+// password and avatar go when the toast goes, the dialog closes or Murmel
+// ends (Controller.forgetLater).
 func (s *savedList) forget(r *savedRow) {
-	e := r.entry
-	s.c.setServers(removeServer(s.c.settings.Servers(), e.Host, e.Port, e.Username))
-	if err := s.c.avatarStore().Save(avatarpick.AccountKey(e.Host, e.Port, e.Username), nil); err != nil {
-		slog.Info("avatar not removed", "err", err)
+	at := s.index(r)
+	f := s.c.forgetLater(r.entry)
+	s.drop(r)
+	report := s.reporter()
+	if !s.hasToasts {
+		s.c.finishForgetting(f, report)
+		return
 	}
+	s.pending = append(s.pending, f)
+	toast := adw.NewToast(i18n.Tr("Connection forgotten"))
+	toast.SetButtonLabel(i18n.Tr("Undo"))
+	c, ws := s.c, s.self
+	toast.ConnectButtonClicked(func() {
+		if c.undoForget(f) {
+			if s := ws.Value(); s != nil {
+				s.insert(f.entry, at)
+			}
+		}
+	})
+	toast.ConnectDismissed(func() { c.finishForgetting(f, report) })
+	s.toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(toast) })
+}
+
+// drop removes r from the list and ends editing it.
+func (s *savedList) drop(r *savedRow) {
+	e := r.entry
 	if i := s.index(r); i >= 0 {
 		s.rows = append(s.rows[:i:i], s.rows[i+1:]...)
 	}
@@ -501,22 +543,49 @@ func (s *savedList) forget(r *savedRow) {
 			s.forgotEditing()
 		}
 	}
-	key := secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
+}
+
+// insert shows the saved connection e at index at again (Undo).
+func (s *savedList) insert(e settings.ServerEntry, at int) {
+	r := s.newRow(e)
+	at = min(max(at, 0), len(s.rows))
+	s.rows = slices.Insert(s.rows, at, r)
+	s.list.Insert(r.row, at)
+	s.updateActions()
+	s.group.SetVisible(true)
+	if s.pingCtx != nil {
+		go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
+	}
+}
+
+// finishPending ends the Undo time of the rows forgotten in this dialog.
+func (s *savedList) finishPending() {
+	report := s.reporter()
+	for _, f := range s.pending {
+		s.c.finishForgetting(f, report)
+	}
+	s.pending = nil
+}
+
+// reporter shows a problem's text as a toast in the dialog while it is
+// open; it may run on any goroutine.
+func (s *savedList) reporter() func(string) {
 	toasts, haveToasts := s.toasts, s.hasToasts
-	go func() {
-		err := s.c.passwords.Delete(key)
-		text := passwordProblem(err, true)
-		if text == "" {
-			return
-		}
-		slog.Info("keyring delete failed", "err", err)
+	return func(text string) {
 		glib.IdleAdd(func() bool {
 			if haveToasts {
 				toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(adw.NewToast(text)) })
 			}
 			return false
 		})
-	}()
+	}
+}
+
+// connect closes the dialog and connects to r's saved connection.
+func (s *savedList) connect(r *savedRow) {
+	e, c := r.entry, s.c
+	s.dialog.Do(func(d *adw.Dialog) { d.Close() })
+	c.connectSaved(e)
 }
 
 // updateActions disables "Move Up" on the first row and "Move Down" on

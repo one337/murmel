@@ -60,6 +60,16 @@ func serverIndex(list []settings.ServerEntry, host string, port int, username st
 	return slices.IndexFunc(list, func(e settings.ServerEntry) bool { return sameAccount(e, host, port, username) })
 }
 
+// insertServer puts entry at index at of list (at the end when at is out
+// of range).
+func insertServer(list []settings.ServerEntry, at int, entry settings.ServerEntry) []settings.ServerEntry {
+	out := slices.Clone(list)
+	if at < 0 || at > len(out) {
+		at = len(out)
+	}
+	return slices.Insert(out, at, entry)
+}
+
 // removeServer drops the saved entry for the given account.
 func removeServer(list []settings.ServerEntry, host string, port int, username string) []settings.ServerEntry {
 	out := make([]settings.ServerEntry, 0, len(list))

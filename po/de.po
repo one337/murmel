@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 10:08+0100\n"
+"POT-Creation-Date: 2026-12-11 11:59+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1722,6 +1722,7 @@ msgid "Server Manager"
 msgstr "Serververwaltung"
 
 #: internal/ui/connection/controller.go internal/ui/connection/quick.go
+#: internal/ui/connection/savedlist.go
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -2087,6 +2088,14 @@ msgstr "Verbindung vergessen"
 #: internal/ui/connection/savedlist.go
 msgid "More"
 msgstr "Mehr"
+
+#: internal/ui/connection/savedlist.go
+msgid "Connection forgotten"
+msgstr "Verbindung vergessen"
+
+#: internal/ui/connection/savedlist.go
+msgid "Undo"
+msgstr "Rückgängig"
 
 #: internal/ui/connection/serverrow.go
 msgid "Checking the server…"

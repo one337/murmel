@@ -57,10 +57,11 @@ func main() {
 
 	// Wire up the subsystems once, when the main window is created: on a
 	// normal start (activate) as well as on a mumble:// link (open).
+	var ctrl *connection.Controller
 	app.OnWindowCreated(func(win *ui.Window) {
 		ctx := app.Context()
 
-		ctrl := connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
+		ctrl = connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
 		ctrl.AttachQuickConnections(win)
 		if monitor := gio.NetworkMonitorGetDefault(); monitor != nil {
@@ -93,6 +94,9 @@ func main() {
 	})
 
 	code := app.Run(os.Args)
+	if ctrl != nil {
+		ctrl.FinishForgetting()
+	}
 	st.Flush()
 	b.Close()
 	os.Exit(code)

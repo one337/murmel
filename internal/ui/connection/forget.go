@@ -1,0 +1,99 @@
+package connection
+
+import (
+	"log/slog"
+	"slices"
+
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/avatarpick"
+)
+
+// forgotten is a saved connection forgotten in the Server Manager while
+// its toast offers Undo: the entry is out of the setting at once, its
+// password and avatar stay until the toast goes or Murmel ends.
+type forgotten struct {
+	entry settings.ServerEntry
+	index int  // its place in the setting
+	done  bool // undone or finished
+}
+
+// forgetLater takes e out of the saved connections and keeps its password
+// and avatar until undoForget or finishForgetting.
+func (c *Controller) forgetLater(e settings.ServerEntry) *forgotten {
+	stored := c.settings.Servers()
+	f := &forgotten{entry: e, index: serverIndex(stored, e.Host, e.Port, e.Username)}
+	c.setServers(removeServer(stored, e.Host, e.Port, e.Username))
+	c.forgetting = append(c.forgetting, f)
+	return f
+}
+
+// undoForget puts f's entry back at its place; false when that is no
+// longer possible (finished, or the account was saved again meanwhile).
+func (c *Controller) undoForget(f *forgotten) bool {
+	if f.done {
+		return false
+	}
+	c.settle(f)
+	stored := c.settings.Servers()
+	if serverIndex(stored, f.entry.Host, f.entry.Port, f.entry.Username) >= 0 {
+		return false
+	}
+	c.setServers(insertServer(stored, f.index, f.entry))
+	return true
+}
+
+// finishForgetting removes f's password and avatar, unless the account
+// was saved again meanwhile; report gets the text of a problem with the
+// password store.
+func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
+	if f.done {
+		return
+	}
+	c.settle(f)
+	if !c.dropAvatar(f) {
+		return
+	}
+	key := accountOf(f.entry)
+	go func() {
+		err := c.passwords.Delete(key)
+		text := passwordProblem(err, true)
+		if text == "" {
+			return
+		}
+		slog.Info("keyring delete failed", "err", err)
+		report(text)
+	}()
+}
+
+// FinishForgetting removes the passwords and avatars still waiting for
+// the end of an Undo toast; for the end of Murmel, after the main loop.
+func (c *Controller) FinishForgetting() {
+	for _, f := range slices.Clone(c.forgetting) {
+		c.settle(f)
+		if !c.dropAvatar(f) {
+			continue
+		}
+		if err := c.passwords.Delete(accountOf(f.entry)); passwordProblem(err, true) != "" {
+			slog.Info("keyring delete failed", "err", err)
+		}
+	}
+}
+
+// settle marks f done and drops it from the waiting ones.
+func (c *Controller) settle(f *forgotten) {
+	f.done = true
+	c.forgetting = slices.DeleteFunc(c.forgetting, func(g *forgotten) bool { return g == f })
+}
+
+// dropAvatar removes f's avatar; false (and nothing removed) when the
+// account is saved again.
+func (c *Controller) dropAvatar(f *forgotten) bool {
+	e := f.entry
+	if serverIndex(c.settings.Servers(), e.Host, e.Port, e.Username) >= 0 {
+		return false
+	}
+	if err := c.avatarStore().Save(avatarpick.AccountKey(e.Host, e.Port, e.Username), nil); err != nil {
+		slog.Info("avatar not removed", "err", err)
+	}
+	return true
+}
