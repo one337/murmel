@@ -158,8 +158,14 @@ func newUserStack() *userStack {
 func (s *userStack) show(o channelOverview, direct, sub int, self uint32, user func(uint32) (bus.UserInfo, bool),
 	apply func(*adw.Avatar, bus.UserInfo)) {
 	s.direct.show(o.direct, direct, self, user, apply)
-	s.sep.SetVisible(o.hasSub && showGroupSeparator)
 	s.sub.show(o.sub, sub, self, user, apply)
+	// The line only stands between two groups that both show someone.
+	s.sep.SetVisible(o.hasSub && showGroupSeparator && s.direct.showsAnyone() && s.sub.showsAnyone())
+}
+
+// showsAnyone reports whether the group shows an avatar or a "+N".
+func (w *overviewGroupWidgets) showsAnyone() bool {
+	return w.fixed.Visible() || w.more.Visible()
 }
 
 // shows reports whether the stack shows session's avatar.

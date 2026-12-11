@@ -319,3 +319,40 @@ func TestGTKOverviewFollowsTheSetting(t *testing.T) {
 		return mode == overviewSubtree
 	})
 }
+
+// The line between a closed channel's own group and its sub-channels'
+// group only stands between two groups that show someone: not before the
+// sub-channels when the channel itself is empty, not after the channel's
+// own group when no one is below.
+func TestGTKOverviewLineOnlyBetweenTwoGroups(t *testing.T) {
+	needGTK(t)
+	tree, b := overviewTree(t, 360)
+	// Games (bob) gets an empty sub-channel; Root (no one of its own) is
+	// closed below.
+	b.Emit(bus.ChannelAdded{Channel: ch(3, 2, "Empty", 0)})
+	waitFor(t, "the sub-channel", func() bool { _, ok := tree.channelRows[3]; return ok && !tree.rebuildPending })
+	clickChevron(t, tree, 2, false)
+	onMain(func() {
+		r := tree.channelRows[2]
+		if !r.stack.direct.showsAnyone() || r.stack.sub.showsAnyone() {
+			t.Error("Games: want its own group and no one below")
+		}
+		if r.stack.sep.Visible() {
+			t.Error("Games: a line after its own group with no one below")
+		}
+	})
+	clickChevron(t, tree, 0, false)
+	onMain(func() {
+		r := tree.channelRows[0]
+		if r.stack.direct.showsAnyone() || !r.stack.sub.showsAnyone() {
+			t.Error("Root: want no group of its own and everyone below")
+		}
+		if r.stack.sep.Visible() {
+			t.Error("Root: a line before the sub-channels with no one in Root itself")
+		}
+	})
+	// Someone joins Root: now both groups show someone, with the line.
+	b.Emit(bus.UserAdded{User: bus.UserInfo{Session: 20, Name: "zoe", Channel: 0}})
+	waitFor(t, "the line in Root", func() bool { return tree.channelRows[0].stack.sep.Visible() })
+	checkRows(t, tree)
+}

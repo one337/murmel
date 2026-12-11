@@ -16,15 +16,15 @@ import (
 // group one's own avatar first where o has it, then the group's first
 // avatars up to the list's limit, each with its user's name and greyed out
 // for a listener, and the number of the others; the line between the
-// groups only with a group for the sub-channels.
+// groups only with a group for the sub-channels and someone on both sides.
 func checkStack(t *testing.T, tree *Tree, id uint32, r *channelRowWidgets, o channelOverview) {
 	t.Helper()
 	direct, sub := overviewLimits(tree.overviewWidth)
 	if !r.stack.box.Visible() {
 		t.Errorf("channel %d shows no avatars", id)
 	}
-	if r.stack.sep.Visible() != o.hasSub {
-		t.Errorf("channel %d shows the line before the sub-channels %v, want %v", id, r.stack.sep.Visible(), o.hasSub)
+	if want := o.hasSub && o.direct.size() > 0 && o.sub.size() > 0; r.stack.sep.Visible() != want {
+		t.Errorf("channel %d shows the line before the sub-channels %v, want %v", id, r.stack.sep.Visible(), want)
 	}
 	checkGroup(t, tree, id, "", r.stack.direct, o.direct, direct)
 	if !o.hasSub {
