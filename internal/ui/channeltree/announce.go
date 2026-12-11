@@ -248,12 +248,17 @@ func overviewParts(o channelOverview, kids bool) []part {
 		}
 	}
 	if o.sub.withSelf {
-		// TRANSLATORS: Part of a comma-separated list that screen readers
-		// read after the name of a closed channel: one is in one of the
-		// channels below it.
-		parts = append(parts, part{keyBelowHere, i18n.Tr("you are in a sub-channel")})
+		parts = append(parts, belowHerePart())
 	}
 	return parts
+}
+
+// belowHerePart says that one is in a channel below a closed one.
+func belowHerePart() part {
+	// TRANSLATORS: Part of a comma-separated list that screen readers
+	// read after the name of a closed channel: one is in one of the
+	// channels below it.
+	return part{keyBelowHere, i18n.Tr("you are in a sub-channel")}
 }
 
 // overviewTip is the tooltip of a channel row's avatars: the channel's

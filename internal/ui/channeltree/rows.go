@@ -1,6 +1,8 @@
 package channeltree
 
 import (
+	"slices"
+
 	"fmt"
 	"strconv"
 
@@ -66,7 +68,10 @@ type channelRowWidgets struct {
 
 	users   int  // users in the channel
 	current bool // one is in this channel oneself
-	text    rowText
+	// selfBelow: one's own channel is hidden in this closed channel (see
+	// treeModel.selfBelow).
+	selfBelow bool
+	text      rowText
 
 	// box holds the row's content and its indent; content wraps it (see
 	// rowContent) and carries the tooltip.
@@ -547,10 +552,26 @@ func (r *channelRowWidgets) announce() {
 
 // parts is the row's state for assistive technologies.
 func (r *channelRowWidgets) parts() []part {
+	var parts []part
 	if r.mode == overviewCount {
-		return channelParts(r.users, r.kids, r.current)
+		parts = channelParts(r.users, r.kids, r.current)
+	} else {
+		parts = overviewParts(r.ov, r.kids)
 	}
-	return overviewParts(r.ov, r.kids)
+	if r.selfBelow && !slices.ContainsFunc(parts, func(p part) bool { return p.key == keyBelowHere }) {
+		parts = append(parts, belowHerePart())
+	}
+	return parts
+}
+
+// setSelfBelow marks the closed channel one's own channel is hidden in.
+func (r *channelRowWidgets) setSelfBelow(on bool) {
+	if r.selfBelow == on {
+		return
+	}
+	r.selfBelow = on
+	setClass(r.root, "self-below", on)
+	r.announce()
 }
 
 // showOverview shows o in the way mode asks for: as avatars, at most

@@ -11,8 +11,8 @@ import (
 
 const (
 	// miniAvatarPx is the size of a small avatar; miniUnitPx its room with
-	// the 2 px ring around it, in the row's colour (one's own: in the
-	// accent colour), which keeps overlapping avatars apart.
+	// the 2 px ring around it, in the row's colour, which keeps
+	// overlapping avatars apart.
 	miniAvatarPx = 18
 	miniUnitPx   = miniAvatarPx + 4
 	// miniStepPx is how far the next avatar of a group starts: they
@@ -35,12 +35,9 @@ type miniAvatar struct {
 	session uint32
 }
 
-func newMiniAvatar(own bool) *miniAvatar {
+func newMiniAvatar() *miniAvatar {
 	box := gtk.NewBox(gtk.OrientationHorizontal, 0)
 	box.AddCSSClass("overview-avatar")
-	if own {
-		box.AddCSSClass("own")
-	}
 	avatar := adw.NewAvatar(miniAvatarPx, "", true)
 	box.Append(avatar)
 	box.SetSizeRequest(miniUnitPx, miniUnitPx)
@@ -57,7 +54,7 @@ type overviewGroupWidgets struct {
 }
 
 func newOverviewGroupWidgets(parent *gtk.Box) *overviewGroupWidgets {
-	g := &overviewGroupWidgets{own: newMiniAvatar(true), fixed: gtk.NewFixed(), more: gtk.NewLabel("")}
+	g := &overviewGroupWidgets{own: newMiniAvatar(), fixed: gtk.NewFixed(), more: gtk.NewLabel("")}
 	g.more.AddCSSClass("overview-more")
 	g.more.SetMarginStart(overviewMoreGapPx)
 	g.more.AddCSSClass("dimmed")
@@ -67,7 +64,7 @@ func newOverviewGroupWidgets(parent *gtk.Box) *overviewGroupWidgets {
 	// under earlier ones, so the first is put in last, one's own (always
 	// on the first place) after all.
 	for i := maxGroupAvatars - 1; i >= 0; i-- {
-		g.minis[i] = newMiniAvatar(false)
+		g.minis[i] = newMiniAvatar()
 		g.fixed.Put(g.minis[i].box, float64(miniStepPx*i), 0)
 	}
 	g.fixed.Put(g.own.box, 0, 0)

@@ -1,8 +1,8 @@
 /* Murmel application stylesheet — loaded automatically by AdwApplication
  * from the GResource base path (/io/github/one337/murmel/style.css). */
 
-/* What marks oneself (one's own channel, the ring around one's own
-   avatar, one's own messages) comes from here only, derived from the
+/* What marks oneself (one's own channel, or the closed channel it is
+   hidden in, one's own messages) comes from here only, derived from the
    system's accent colour. The tint amounts are shared so that a tint mixed
    into another colour matches the plain one. */
 :root {
@@ -32,6 +32,15 @@ row.current-channel label.channel-name {
 }
 row.current-channel image.here-icon {
   color: var(--self-color);
+}
+
+/* The closed channel one's own channel is hidden in: the same tint, the
+   name as usual. */
+row.self-below {
+  background-color: var(--self-tint);
+}
+row.self-below:selected {
+  background-color: var(--self-tint-strong);
 }
 
 /* The local user's own row. */
@@ -409,9 +418,9 @@ image.muted-speaking {
 
 /* Channel tree: who is in a channel, as small overlapping avatars beside
    its name. Each avatar has a 2 px ring in the row's own colour (worked
-   out like the state emblem's outline above; one's own channel adds its
-   accent tint), so overlapping avatars stay apart; one's own avatar's
-   ring is in the accent colour. Listeners are greyed out like their rows;
+   out like the state emblem's outline above; a row tinted as one's own
+   adds the tint), so overlapping avatars stay apart. Listeners are greyed
+   out like their rows;
    their ring mixes the text colour in, enough for a contrast of at least
    3:1 to the row, also on a selected row. */
 .overview-avatar {
@@ -442,14 +451,13 @@ image.muted-speaking {
 .navigation-sidebar row.activatable:selected:active .overview-avatar {
   --overview-row: color-mix(in srgb, currentColor 19%, var(--overview-base));
 }
-row.current-channel .overview-avatar {
+row.current-channel .overview-avatar,
+row.self-below .overview-avatar {
   --overview-row: color-mix(in srgb, var(--self-accent) var(--self-tint-amount), var(--overview-base));
 }
-row.current-channel:selected .overview-avatar {
+row.current-channel:selected .overview-avatar,
+row.self-below:selected .overview-avatar {
   --overview-row: color-mix(in srgb, var(--self-accent) var(--self-tint-strong-amount), var(--overview-base));
-}
-.overview-avatar.own {
-  background-color: var(--self-accent);
 }
 .overview-avatar.listener {
   background-color: color-mix(in srgb, currentColor 65%, var(--overview-row));

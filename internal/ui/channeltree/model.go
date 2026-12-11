@@ -358,6 +358,33 @@ func (m *treeModel) selfChannel() uint32 {
 	return 0
 }
 
+// selfBelow returns the row that stands for one's own channel while that
+// channel is hidden in a closed channel: the first closed channel on the
+// way down from Root to it (ok false if one's own channel shows itself or
+// is unknown).
+func (m *treeModel) selfBelow() (uint32, bool) {
+	if !m.hasSelf() {
+		return 0, false
+	}
+	// The channels above one's own, nearest first; the bound guards
+	// against a parent cycle.
+	var up []uint32
+	for id := m.selfChannel(); !isRoot(id) && len(up) < 64; {
+		n, ok := m.channels[id]
+		if !ok {
+			return 0, false
+		}
+		id = n.info.ParentID
+		up = append(up, id)
+	}
+	for i := len(up) - 1; i >= 0; i-- {
+		if n, ok := m.channels[up[i]]; ok && !n.expanded {
+			return up[i], true
+		}
+	}
+	return 0, false
+}
+
 // walk flattens the visible (expanded) tree depth-first: each channel, then
 // (if expanded) its listeners, its users and its sub-channels.
 func (m *treeModel) walk() []entry {

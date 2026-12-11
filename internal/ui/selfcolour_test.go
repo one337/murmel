@@ -10,17 +10,16 @@ import (
 	"github.com/one337/murmel/internal/ui/rendertest"
 )
 
-// TestGTKSelfHighlightsComeFromTheAccent: one's own channel and the ring
-// around one's own avatar are coloured from the system's accent colour
-// (style.css --self-*): with a test accent, the channel row has the
-// accent's tint and the ring the accent itself.
+// TestGTKSelfHighlightsComeFromTheAccent: one's own channel and the closed
+// channel it is hidden in are tinted from the system's accent colour
+// (style.css --self-*): with a test accent, both rows have the accent's
+// tint.
 func TestGTKSelfHighlightsComeFromTheAccent(t *testing.T) {
 	needGTK(t)
 	display := gdk.DisplayGetDefault()
 	sheet, vars := gtk.NewCSSProvider(), gtk.NewCSSProvider()
 	var win *gtk.Window
-	var row *gtk.ListBoxRow
-	var ring *gtk.Box
+	rows := map[string]*gtk.ListBoxRow{}
 	onMain(func() {
 		sheet.LoadFromPath("../../data/style.css")
 		vars.LoadFromString(":root { --accent-bg-color: rgb(0,200,0); }")
@@ -28,21 +27,15 @@ func TestGTKSelfHighlightsComeFromTheAccent(t *testing.T) {
 		gtk.StyleContextAddProviderForDisplay(display, vars, gtk.STYLE_PROVIDER_PRIORITY_USER)
 		list := gtk.NewListBox()
 		list.SetSelectionMode(gtk.SelectionNone)
-		row = gtk.NewListBoxRow()
-		row.AddCSSClass("current-channel")
-		body := gtk.NewBox(gtk.OrientationHorizontal, 0)
-		body.SetSizeRequest(200, 30)
-		ring = gtk.NewBox(gtk.OrientationHorizontal, 0)
-		ring.AddCSSClass("overview-avatar")
-		ring.AddCSSClass("own")
-		ring.SetSizeRequest(20, 20)
-		ring.SetHAlign(gtk.AlignEnd)
-		ring.SetVAlign(gtk.AlignCenter)
-		body.Append(gtk.NewBox(gtk.OrientationHorizontal, 0))
-		gtk.BaseWidget(body.FirstChild()).SetHExpand(true)
-		body.Append(ring)
-		row.SetChild(body)
-		list.Append(row)
+		for _, class := range []string{"current-channel", "self-below"} {
+			row := gtk.NewListBoxRow()
+			row.AddCSSClass(class)
+			body := gtk.NewBox(gtk.OrientationHorizontal, 0)
+			body.SetSizeRequest(200, 30)
+			row.SetChild(body)
+			list.Append(row)
+			rows[class] = row
+		}
 		win = gtk.NewWindow()
 		win.SetChild(list)
 		win.Present()
@@ -56,22 +49,16 @@ func TestGTKSelfHighlightsComeFromTheAccent(t *testing.T) {
 	})
 	time.Sleep(300 * time.Millisecond)
 	onMain(func() {
-		pix, ok := rendertest.Draw(row)
-		if !ok {
-			t.Error("the row draws nothing")
-			return
-		}
-		// The row alone, without the list behind it: the accent at 16 %.
-		if c, _ := pix.At(5, pix.H/2); !close3(c, 0, 200, 0, 8) || c[3] < 38 || c[3] > 44 { // unpremultiplied: rounding
-			t.Errorf("own channel row %v, want the accent at 16 %% (alpha 41)", c)
-		}
-		rp, ok := rendertest.Draw(ring)
-		if !ok {
-			t.Error("the ring draws nothing")
-			return
-		}
-		if c, _ := rp.At(rp.W/2, rp.H/2); !close3(c, 0, 200, 0, 3) {
-			t.Errorf("own avatar ring %v, want the accent colour", c)
+		for class, row := range rows {
+			pix, ok := rendertest.Draw(row)
+			if !ok {
+				t.Errorf("the %s row draws nothing", class)
+				continue
+			}
+			// The row alone, without the list behind it: the accent at 16 %.
+			if c, _ := pix.At(5, pix.H/2); !close3(c, 0, 200, 0, 8) || c[3] < 38 || c[3] > 44 { // unpremultiplied: rounding
+				t.Errorf("%s row %v, want the accent at 16 %% (alpha 41)", class, c)
+			}
 		}
 	})
 }

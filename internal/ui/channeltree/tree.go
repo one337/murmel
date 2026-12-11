@@ -430,6 +430,7 @@ func (t *Tree) rebuild() {
 	}
 	t.refreshDragHandles()
 	t.refreshLines()
+	t.refreshSelfBelow()
 	t.applyUnread()
 	t.restoreListState(state)
 }
@@ -744,7 +745,17 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 	}
 	t.refreshDragHandles()
 	t.refreshLines()
+	t.refreshSelfBelow()
 	t.applyUnread()
+}
+
+// refreshSelfBelow marks the closed channel one's own channel is hidden
+// in, and no other row.
+func (t *Tree) refreshSelfBelow() {
+	below, ok := t.model.selfBelow()
+	for id, r := range t.channelRows {
+		r.setSelfBelow(ok && id == below)
+	}
 }
 
 // removeRowsBelow removes the rows shown inside channel id (its users and
