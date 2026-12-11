@@ -2,35 +2,38 @@ package bus
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"reflect"
 	"sync"
-	"sync/atomic"
 
 	"github.com/one337/murmel/internal/protocol/gumble"
 )
 
-// bufferSize is the event channel capacity mandated by the plan. It is large
-// enough to absorb bursts (server sync delivers the whole channel/user tree
-// as a burst of Added events); overflow drops instead of blocking.
-const bufferSize = 256
+// peakLogged is the queue length from which the pump logs a burst's peak
+// once the queue is empty again.
+const peakLogged = 256
 
 // Bus ferries events from gumble's blocking listener callbacks to handlers
 // running on the main loop (see SetMainLoop). Create one per connection with New; events
-// flow: gumble listener → copy → non-blocking send → pump goroutine → state
-// store + main-loop dispatch → subscribed handlers.
+// flow: gumble listener → copy → queue → pump goroutine → state store +
+// main-loop dispatch → subscribed handlers.
 //
-// Handlers must not be registered or invoked on the network loop; Emit is the
-// only method safe to call from any goroutine at any rate.
+// The queue has no limit: Emit only appends, so it never waits and never
+// drops an event, from any goroutine (the network loop, the main loop) and at
+// any rate. A burst (thousands of users leaving, a flood of messages) is
+// held until the pump has passed it on. Handlers must not be registered or
+// invoked on the network loop.
 type Bus struct {
-	events chan Event
-	done   chan struct{}
-	wg     sync.WaitGroup
+	mu     sync.Mutex
+	queue  []Event
+	closed bool
+	// peak is the longest the queue has been since it was last empty.
+	peak int
+	// wake tells the pump that the queue has events or the bus closed.
+	wake chan struct{}
+	wg   sync.WaitGroup
 
 	closeOnce sync.Once
-
-	dropped atomic.Uint64
 
 	// idleAdd schedules a callback on the main loop: dispatchMainLoop in
 	// production; injectable in tests.
@@ -71,8 +74,7 @@ func NewForConfig(cfg *gumble.Config) *Bus {
 
 func newBus(idleAdd func(f func() bool), logger *slog.Logger) *Bus {
 	b := &Bus{
-		events:  make(chan Event, bufferSize),
-		done:    make(chan struct{}),
+		wake:    make(chan struct{}, 1),
 		idleAdd: idleAdd,
 		logger:  logger,
 		store:   newStore(),
@@ -83,34 +85,37 @@ func newBus(idleAdd func(f func() bool), logger *slog.Logger) *Bus {
 	return b
 }
 
-// pump is the single consumer of the event channel and the single writer of
-// the state store. For each event it first folds the event into the store,
-// then schedules dispatch on the main loop. Idle sources of equal priority
-// run FIFO, so handler dispatch order matches send order.
+// pump is the single consumer of the queue and the single writer of the
+// state store. It takes the queued events in the order they were emitted;
+// for each it first folds the event into the store, then schedules dispatch
+// on the main loop. Idle sources of equal priority run FIFO, so handler
+// dispatch order matches emit order.
 //
-// When Close is called, pump drains every event already buffered before
-// exiting, so events emitted before Close returns are always applied to the
-// store and handed to idleAdd — never silently lost.
+// After Close, pump hands on every event emitted before it and then ends:
+// none is lost, and the queue is left empty.
 func (b *Bus) pump() {
 	defer b.wg.Done()
 	for {
-		select {
-		case <-b.done:
-			b.drain()
-			return
-		case ev := <-b.events:
-			b.handle(ev)
+		b.mu.Lock()
+		batch, closed, peak := b.queue, b.closed, b.peak
+		b.queue = nil
+		if len(batch) == 0 {
+			b.peak = 0
 		}
-	}
-}
-
-func (b *Bus) drain() {
-	for {
-		select {
-		case ev := <-b.events:
+		b.mu.Unlock()
+		if len(batch) == 0 {
+			if peak >= peakLogged {
+				b.logger.Debug("bus: queue empty again", "peak", peak)
+			}
+			if closed {
+				return
+			}
+			<-b.wake
+			continue
+		}
+		for i, ev := range batch {
 			b.handle(ev)
-		default:
-			return
+			batch[i] = nil // the batch must not keep handled events alive
 		}
 	}
 }
@@ -134,43 +139,45 @@ func (b *Bus) dispatch(ev Event) {
 	}
 }
 
-// Emit enqueues an event. It never blocks: if the buffer is full the event is
-// dropped, the dropped counter incremented, and a debug log record emitted.
-// It is the entry point used by the gumble bridge and by future emitters
-// (ConnectError, VoiceActivity, LatencyStats). Emit transfers ownership: the
-// bus may retain the event, so callers must not mutate slice or pointer
-// fields of the event after Emit returns (the gumble bridge always copies
-// fork data into fresh values before emitting).
+// Emit queues an event. It never waits and never drops one: it appends to
+// the queue under a lock held only for the append. It is the entry point
+// used by the gumble bridge and by the UI's own events. Emit transfers
+// ownership: the bus may retain the event, so callers must not mutate slice
+// or pointer fields of the event after Emit returns (the gumble bridge always
+// copies fork data into fresh values before emitting). Emit after Close is a
+// no-op.
 func (b *Bus) Emit(ev Event) {
-	select {
-	case <-b.done:
+	b.mu.Lock()
+	if b.closed {
+		b.mu.Unlock()
 		return
-	default:
 	}
+	b.queue = append(b.queue, ev)
+	b.peak = max(b.peak, len(b.queue))
+	b.mu.Unlock()
 	select {
-	case b.events <- ev:
-	default:
-		n := b.dropped.Add(1)
-		b.logger.Debug("bus: event dropped, buffer full",
-			"event", fmt.Sprintf("%T", ev), "dropped_total", n)
+	case b.wake <- struct{}{}:
+	default: // the pump is already told
 	}
 }
-
-// Dropped reports how many events have been dropped due to a full buffer.
-func (b *Bus) Dropped() uint64 { return b.dropped.Load() }
 
 // State returns a deep-copy snapshot of the bus-maintained world state.
 // Intended to be read from main-loop handlers.
 func (b *Bus) State() State { return b.store.snapshot() }
 
-// Close stops the pump goroutine and detaches the gumble bridge. It drains
-// every event buffered at that point (they are applied to the store and
-// dispatched via idleAdd like any other event); only events emitted
-// concurrently with Close may race and be dropped. Emit after Close is a
-// no-op. Close is idempotent.
+// Close stops the pump goroutine and detaches the gumble bridge. Every event
+// emitted before Close is applied to the store and dispatched via idleAdd
+// like any other; when Close returns, the queue is empty and the pump has
+// ended. Emit after Close is a no-op. Close is idempotent.
 func (b *Bus) Close() {
 	b.closeOnce.Do(func() {
-		close(b.done)
+		b.mu.Lock()
+		b.closed = true
+		b.mu.Unlock()
+		select {
+		case b.wake <- struct{}{}:
+		default:
+		}
 		if b.detachGumble != nil {
 			b.detachGumble()
 		}

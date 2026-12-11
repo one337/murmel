@@ -9,6 +9,9 @@ import "sync"
 // it before the first event). Without it — headless tools and tests — a
 // single dispatcher goroutine stands in for the main loop.
 
+// headlessQueueSize buffers the stand-in main loop's callbacks.
+const headlessQueueSize = 256
+
 var (
 	mainLoopMu sync.RWMutex
 	mainLoop   func(f func() bool)
@@ -36,7 +39,7 @@ func dispatchMainLoop(f func() bool) {
 		return
 	}
 	headlessOnce.Do(func() {
-		headlessQueue = make(chan func() bool, bufferSize)
+		headlessQueue = make(chan func() bool, headlessQueueSize)
 		go func() {
 			for f := range headlessQueue {
 				for f() {

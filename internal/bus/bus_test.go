@@ -2,7 +2,10 @@ package bus
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,7 +25,7 @@ func testBus(idleAdd func(f func() bool)) *Bus {
 // when event N is observed, all earlier events are already folded).
 func signal[T Event](t *testing.T, b *Bus) (received chan T, unsubscribe func()) {
 	t.Helper()
-	ch := make(chan T, bufferSize)
+	ch := make(chan T, 1024)
 	unsub := Subscribe(b, func(ev T) { ch <- ev })
 	return ch, unsub
 }
@@ -158,48 +161,130 @@ func TestEventCopyNoAliasWithStore(t *testing.T) {
 	}
 }
 
-func TestBackpressureDropsAndCounts(t *testing.T) {
+// While the pump is held up (the main loop is busy), Emit still returns at
+// once and keeps every event: a burst of 10000 is dispatched in full and in
+// emit order once the pump goes on.
+func TestEmitNeverWaitsNorDrops(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
-	var dispatched atomic.Int64
+	var mu sync.Mutex
+	var order []uint32
 	idleAdd := func(f func() bool) {
 		select {
 		case entered <- struct{}{}:
 		default:
 		}
 		<-release
-		dispatched.Add(1)
 		f()
 	}
 	b := testBus(idleAdd)
 	defer b.Close()
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	defer free() // before Close, also when the test fails early
+	unsub := Subscribe(b, func(ev UserUpdated) {
+		mu.Lock()
+		order = append(order, ev.User.Session)
+		mu.Unlock()
+	})
+	defer unsub()
 
-	b.Emit(Connected{})
-	sent := 1
+	b.Emit(UserUpdated{User: UserInfo{Session: 0}})
 	select {
 	case <-entered:
 	case <-time.After(5 * time.Second):
 		t.Fatal("pump never reached idleAdd")
 	}
-	for i := range bufferSize {
+	const n = 10000
+	start := time.Now()
+	for i := 1; i <= n; i++ {
 		b.Emit(UserUpdated{User: UserInfo{Session: uint32(i)}})
-		sent++
 	}
-	if n := b.Dropped(); n != 0 {
-		t.Fatalf("buffer of %d must absorb %d events, dropped = %d", bufferSize, bufferSize, n)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("%d Emit calls took %v with the pump held up: Emit waited", n, d)
 	}
-	for range 7 {
-		b.Emit(UserUpdated{})
-		sent++
+	b.mu.Lock()
+	queued := len(b.queue)
+	b.mu.Unlock()
+	if queued != n {
+		t.Fatalf("%d events queued while the pump is held up, want %d", queued, n)
 	}
-	if n := b.Dropped(); n != 7 {
-		t.Fatalf("Dropped() = %d, want 7", n)
-	}
-
-	close(release)
+	free()
 	b.Close()
-	if n := dispatched.Load(); n != int64(sent-7) {
-		t.Fatalf("delivered %d, want %d (delivered+dropped must equal sent)", n, sent-7)
+	if len(order) != n+1 {
+		t.Fatalf("dispatched %d events, want %d", len(order), n+1)
+	}
+	for i, s := range order {
+		if s != uint32(i) {
+			t.Fatalf("event %d dispatched as number %d: order lost", s, i)
+		}
+	}
+}
+
+// Events of several goroutines arrive complete and, per goroutine, in the
+// order each emitted them, also while a handler takes a State() snapshot
+// for every event as the UI does.
+func TestEmitKeepsOrderPerGoroutine(t *testing.T) {
+	b := testBus(func(f func() bool) { f() })
+	const producers, each = 8, 2000
+	var mu sync.Mutex
+	next := make([]uint32, producers)
+	var bad []string
+	got := 0
+	unsub := Subscribe(b, func(ev TextMessage) {
+		_ = b.State()
+		p, seq := ev.Sender, ev.UserSessions[0]
+		mu.Lock()
+		defer mu.Unlock()
+		got++
+		if seq != next[p] {
+			bad = append(bad, fmt.Sprintf("producer %d: %d after %d", p, seq, next[p]))
+		}
+		next[p] = seq + 1
+	})
+	defer unsub()
+	var wg sync.WaitGroup
+	for p := range producers {
+		wg.Go(func() {
+			for i := range each {
+				b.Emit(TextMessage{Sender: uint32(p), UserSessions: []uint32{uint32(i)}})
+			}
+		})
+	}
+	wg.Wait()
+	b.Close()
+	if got != producers*each || len(bad) > 0 {
+		t.Fatalf("dispatched %d of %d; out of order: %v", got, producers*each, bad[:min(len(bad), 5)])
+	}
+}
+
+// After a disconnect and Close the queue is empty and the pump goroutine
+// has ended, even when Close comes while thousands of events wait.
+func TestCloseLeavesNoQueueNorPump(t *testing.T) {
+	pumps := func() int {
+		buf := make([]byte, 1<<22)
+		return strings.Count(string(buf[:runtime.Stack(buf, true)]), "bus.(*Bus).pump(")
+	}
+	for _, n := range []int{0, 5000} {
+		before := pumps()
+		b := testBus(func(f func() bool) { time.Sleep(time.Microsecond); f() })
+		for i := range n {
+			b.Emit(UserRemoved{Session: uint32(i)})
+		}
+		b.Emit(Disconnected{Reason: DisconnectUser})
+		b.Close()
+		b.mu.Lock()
+		queued := len(b.queue)
+		b.mu.Unlock()
+		if queued != 0 {
+			t.Errorf("%d events: %d left in the queue after Close", n, queued)
+		}
+		if st := b.State(); st.Connection != StateDisconnected {
+			t.Errorf("%d events: state %v after the queued Disconnected", n, st.Connection)
+		}
+		if after := pumps(); after != before {
+			t.Errorf("%d events: %d pump goroutines after Close, %d before the bus", n, after, before)
+		}
 	}
 }
 
@@ -238,8 +323,11 @@ func TestCloseDrainsPendingEvents(t *testing.T) {
 	}
 
 	b.Emit(UserAdded{})
-	if d := b.Dropped(); d != 0 {
-		t.Fatalf("Emit after Close must be a no-op, dropped = %d", d)
+	b.mu.Lock()
+	queued := len(b.queue)
+	b.mu.Unlock()
+	if queued != 0 {
+		t.Fatalf("Emit after Close must be a no-op, %d queued", queued)
 	}
 }
 

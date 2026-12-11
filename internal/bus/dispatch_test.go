@@ -100,14 +100,11 @@ func TestDispatchFlood(t *testing.T) {
 		default:
 			return false
 		}
-		return delivered.Load()+int64(b.Dropped()) == floodTotal
+		return delivered.Load() == floodTotal
 	})
 
-	if got := delivered.Load() + int64(b.Dropped()); got != floodTotal {
-		t.Fatalf("delivered+dropped = %d, want %d (events vanished)", got, floodTotal)
-	}
-	if dropped := b.Dropped(); dropped > 0 {
-		t.Logf("backpressure engaged: %d dropped, %d delivered (accounting holds)", dropped, delivered.Load())
+	if got := delivered.Load(); got != floodTotal {
+		t.Fatalf("delivered %d, want %d (events vanished)", got, floodTotal)
 	}
 
 	if len(emitDurations) != floodTotal {
@@ -119,7 +116,7 @@ func TestDispatchFlood(t *testing.T) {
 	if p99 >= p99Limit {
 		t.Fatalf("p99 Emit send-block = %v, want < %v (bus must never stall the network loop)", p99, p99Limit)
 	}
-	t.Logf("p99 send-block = %v, max = %v, delivered = %d, dropped = %d", p99, sorted[len(sorted)-1], delivered.Load(), b.Dropped())
+	t.Logf("p99 send-block = %v, max = %v, delivered = %d", p99, sorted[len(sorted)-1], delivered.Load())
 
 	if !onMainLoop.Load() {
 		t.Fatal("handler did not run while the iterating thread owned the default main context — dispatch is not main-loop bound")

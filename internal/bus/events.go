@@ -6,15 +6,17 @@
 // network reads from happening until all handlers for an event are called").
 // The bus therefore never does real work inside those callbacks: its listener
 // implementations copy immutable event data (IDs, names, snapshots) into
-// value-typed event structs and perform a single non-blocking send into a
-// buffered channel. One pump goroutine drains that channel, applies the event
-// to the state store, and re-dispatches it to subscriber handlers on the
-// main loop the UI installs with SetMainLoop (glib.IdleAdd), so handlers
-// always run on the GLib main loop.
+// value-typed event structs and append them to the bus's queue. One pump
+// goroutine takes the queued events in order, applies each to the state
+// store, and re-dispatches it to subscriber handlers on the main loop the UI
+// installs with SetMainLoop (glib.IdleAdd), so handlers always run on the
+// GLib main loop.
 //
-// Backpressure policy: if the channel is full the event is dropped and a
-// dropped-event counter is incremented — the network loop is never blocked.
-// The counter is surfaced in the debug log and via Bus.Dropped.
+// The queue has no limit: Emit neither waits nor drops an event, so neither
+// the network loop nor the main loop (which emits the UI's own events and
+// passes connection events on to the application bus) is ever blocked, and a
+// burst is held until the pump has passed it on. The longest queue of a
+// burst is surfaced in the debug log.
 //
 // The package imports nothing from gotk4, so the audio and protocol layers
 // can use it and stay GTK-free; TestNoGotk4Imports and the repository's
