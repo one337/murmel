@@ -32,6 +32,14 @@ func Own(t *testing.T, name string) bool {
 	if os.Getenv(ownBusEnv) != "" {
 		return true
 	}
+	// Like bustest: without the registry (package at-spi2-core) the test
+	// is skipped, except in CI, where it fails.
+	if _, err := os.Stat(registryd); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatalf("the accessibility registry %s is needed (package at-spi2-core)", registryd)
+		}
+		t.Skipf("no accessibility registry (%s)", registryd)
+	}
 	addr := bustest.Start(t, "")
 	// The registry, as in every desktop session: GTK announces its
 	// windows to it.
