@@ -2,12 +2,14 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/ui/atspitest"
 )
 
 // The banners follow whether passwords are left unencrypted: the start
@@ -88,4 +90,40 @@ func findButton(w gtk.Widgetter, label string) *gtk.Button {
 		}
 	}
 	return nil
+}
+
+// Screen readers find a banner only while it shows: a banner that is not
+// shown is not on screen for them either. Asked over AT-SPI itself.
+func TestGTKPasswordBannerOverATSPI(t *testing.T) {
+	needGTK(t)
+	if !atspitest.Own(t, "TestGTKPasswordBannerOverATSPI") {
+		return
+	}
+	_, b := testApp(t)
+	root := atspitest.Root(t)
+	const text = "Some saved passwords are not encrypted"
+	showing := func() (n int) {
+		for _, o := range root.Find("", text) {
+			if o.Showing() {
+				n++
+			}
+		}
+		return n
+	}
+	settle := func(what string, ok func(n int) bool) {
+		t.Helper()
+		n := -1
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			if n = showing(); ok(n) {
+				return
+			}
+		}
+		t.Fatalf("%s: %d objects named like the banner show", what, n)
+	}
+	time.Sleep(time.Second) // the window is up and announced
+	settle("before anything was reported", func(n int) bool { return n == 0 })
+	b.Emit(bus.UnencryptedPasswordsLeft{Left: true})
+	settle("passwords left unencrypted", func(n int) bool { return n > 0 })
+	b.Emit(bus.UnencryptedPasswordsLeft{Left: false})
+	settle("the passwords moved", func(n int) bool { return n == 0 })
 }

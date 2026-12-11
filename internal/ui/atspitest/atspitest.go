@@ -185,11 +185,12 @@ func (n Node) DoAction(i int32) error {
 	return err
 }
 
-// Find returns every object below n with this role and name.
+// Find returns every object below n with this name and role (any role
+// when role is "").
 func (n Node) Find(role, name string) []Node {
 	var out []Node
 	for _, c := range n.Children() {
-		if c.Name() == name && c.Role() == role {
+		if c.Name() == name && (role == "" || c.Role() == role) {
 			out = append(out, c)
 		}
 		out = append(out, c.Find(role, name)...)

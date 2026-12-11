@@ -35,13 +35,22 @@ func newPasswordBanner() *adw.Banner {
 	b.SetButtonLabel(i18n.Tr("Preferences"))
 	b.SetActionName("app.preferences-page")
 	b.SetActionTargetValue(glib.NewVariantString(PrefsMovePasswords))
+	reveal(b, false)
 	return b
+}
+
+// reveal shows or hides b. A banner that is not revealed is hidden as
+// well: libadwaita only folds it away and still reports it to screen
+// readers as visible.
+func reveal(b *adw.Banner, on bool) {
+	b.SetRevealed(on)
+	b.SetVisible(on)
 }
 
 // add hands out a banner that follows the state.
 func (p *passwordBanners) add() *adw.Banner {
 	b := newPasswordBanner()
-	b.SetRevealed(p.left)
+	reveal(b, p.left)
 	p.others = append(p.others, weakref.New(b))
 	return b
 }
@@ -49,12 +58,12 @@ func (p *passwordBanners) add() *adw.Banner {
 // show applies left, and whether the sidebar is a page of its own.
 func (p *passwordBanners) show(left, narrow bool) {
 	p.left = left
-	p.sidebar.SetRevealed(left && narrow)
-	p.start.SetRevealed(left)
+	reveal(p.sidebar, left && narrow)
+	reveal(p.start, left)
 	kept := p.others[:0]
 	for _, r := range p.others {
 		if b, ok := r.Get(); ok {
-			b.SetRevealed(left)
+			reveal(b, left)
 			kept = append(kept, r)
 		}
 	}
