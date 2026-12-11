@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:47+0100\n"
+"POT-Creation-Date: 2026-12-11 00:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3238,6 +3238,12 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#. TRANSLATORS: Button over a chat image shown over the whole window:
+#. asks which app to open the image in.
+#: internal/ui/richtext/lightbox.go
+msgid "Open With…"
+msgstr ""
+
 #: internal/ui/richtext/lightbox.go
 msgid "Save Image"
 msgstr ""
@@ -3274,6 +3280,11 @@ msgstr ""
 
 #: internal/ui/richtext/links.go
 msgid "Open Link"
+msgstr ""
+
+#. TRANSLATORS: Toast when a chat image could not be handed to another app.
+#: internal/ui/richtext/openwith.go
+msgid "Image not opened"
 msgstr ""
 
 #: internal/ui/richtext/widget.go

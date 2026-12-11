@@ -78,9 +78,10 @@ func hostOf(w gtk.Widgetter) *gtk.Overlay {
 
 // openLightbox shows img over the whole window: opaque, with Back at the
 // top left (a cross there would look like closing the window), the sender
-// and time beside it and Save Image at the end; Escape goes back, Ctrl+S
-// saves. Everything
-// under it is out of reach meanwhile. Closing returns the focus to from.
+// and time beside it and Open With… and Save Image at the end; Escape or a
+// click on the black area around the image goes back, Ctrl+S saves.
+// Everything under it is out of reach meanwhile. Closing returns the focus
+// to from.
 // Without a host (outside the main window) the image opens in a dialog.
 func openLightbox(from gtk.Widgetter, img shownImage) {
 	host := hostOf(from)
@@ -97,6 +98,9 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 	// TRANSLATORS: Button at the top left of a chat image shown over the
 	// whole window: back to the chat.
 	back := iconButton("go-previous-symbolic", i18n.Tr("Back"))
+	// TRANSLATORS: Button over a chat image shown over the whole window:
+	// asks which app to open the image in.
+	openWith := iconButton("send-to-symbolic", i18n.Tr("Open With…"))
 	save := iconButton("document-save-symbolic", i18n.Tr("Save Image"))
 	who := gtk.NewBox(gtk.OrientationVertical, 0)
 	who.SetHExpand(true)
@@ -119,6 +123,7 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 	bar.AddCSSClass("lightbox-bar")
 	bar.Append(back)
 	bar.Append(who)
+	bar.Append(openWith)
 	bar.Append(save)
 	handle := gtk.NewWindowHandle()
 	handle.SetChild(bar)
@@ -147,6 +152,7 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 		fromRef.Do(func(w *gtk.Widget) { w.GrabFocus() })
 	}
 	back.SetActionName("lightbox.close")
+	openWith.SetActionName("lightbox.open-with")
 	save.SetActionName("lightbox.save")
 
 	// Escape and Ctrl+S run the same actions as the buttons.
@@ -155,18 +161,82 @@ func openLightbox(from gtk.Widgetter, img shownImage) {
 	closeAction.ConnectActivate(func(*glib.Variant) { closeBox() })
 	saveAction := gio.NewSimpleAction("save", nil)
 	saveAction.ConnectActivate(func(*glib.Variant) { saveImage(host, img) })
+	openAction := gio.NewSimpleAction("open-with", nil)
+	openAction.ConnectActivate(func(*glib.Variant) { openImageWith(host, img) })
 	actions.AddAction(closeAction)
 	actions.AddAction(saveAction)
+	actions.AddAction(openAction)
 	root.InsertActionGroup("lightbox", actions)
 	keys := gtk.NewShortcutController()
 	keys.SetScope(gtk.ShortcutScopeManaged)
 	keys.AddShortcut(gtk.NewShortcut(gtk.NewKeyvalTrigger(gdk.KEY_Escape, 0), gtk.NewNamedAction("lightbox.close")))
 	keys.AddShortcut(gtk.NewShortcut(gtk.NewKeyvalTrigger(gdk.KEY_s, gdk.ControlMask), gtk.NewNamedAction("lightbox.save")))
 	root.AddController(keys)
+	root.AddController(closeOnClickAround())
 
 	under.SetSensitive(false)
 	host.AddOverlay(root)
 	back.GrabFocus()
+}
+
+// closeOnClickAround closes the lightbox it is added to (runs
+// lightbox.close) on a click or tap on the black area around the image:
+// pressed and released there. The image, the buttons and the bar at the
+// top (which moves the window) do not close it.
+func closeOnClickAround() *gtk.GestureClick {
+	click := gtk.NewGestureClick()
+	click.SetButton(gdk.BUTTON_PRIMARY)
+	// The lightbox and its parts are taken from the gesture on each click:
+	// holding them here would keep the closed lightbox alive.
+	pressedAround := false
+	click.ConnectPressed(func(n int, x, y float64) {
+		pressedAround = n == 1 && aroundImage(click.Widget(), x, y)
+	})
+	click.ConnectReleased(func(n int, x, y float64) {
+		around := pressedAround && n == 1 && aroundImage(click.Widget(), x, y)
+		pressedAround = false
+		if around {
+			gtk.BaseWidget(click.Widget()).ActivateAction("lightbox.close", nil)
+		}
+	})
+	return click
+}
+
+// aroundImage reports whether (x, y) in root (the lightbox: its bar first,
+// its picture last) lies outside the bar and outside the image as drawn.
+func aroundImage(root gtk.Widgetter, x, y float64) bool {
+	r := gtk.BaseWidget(root)
+	bar := gtk.BaseWidget(r.FirstChild())
+	pic, ok := r.LastChild().(*gtk.Picture)
+	if bar == nil || !ok {
+		return false
+	}
+	if b, ok := bar.ComputeBounds(r); ok && inRect(x, y, float64(b.X()), float64(b.Y()), float64(b.Width()), float64(b.Height())) {
+		return false
+	}
+	pb, ok := pic.ComputeBounds(r)
+	p := pic.Paintable()
+	if !ok || p == nil {
+		return true
+	}
+	ix, iy, iw, ih := fitRect(float64(pb.X()), float64(pb.Y()), float64(pb.Width()), float64(pb.Height()),
+		float64(p.IntrinsicWidth()), float64(p.IntrinsicHeight()))
+	return !inRect(x, y, ix, iy, iw, ih)
+}
+
+// fitRect is where an image of w×h lands in the box (bx, by, bw, bh) when
+// scaled to fit it with its aspect ratio, centred (GtkPicture's contain).
+func fitRect(bx, by, bw, bh, w, h float64) (x, y, fw, fh float64) {
+	if w <= 0 || h <= 0 || bw <= 0 || bh <= 0 {
+		return bx, by, 0, 0
+	}
+	s := min(bw/w, bh/h)
+	fw, fh = w*s, h*s
+	return bx + (bw-fw)/2, by + (bh-fh)/2, fw, fh
+}
+
+func inRect(x, y, rx, ry, rw, rh float64) bool {
+	return x >= rx && x < rx+rw && y >= ry && y < ry+rh
 }
 
 func iconButton(icon, name string) *gtk.Button {

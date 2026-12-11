@@ -19,6 +19,7 @@ import (
 	"github.com/one337/murmel/internal/ui/clock"
 	"github.com/one337/murmel/internal/ui/presence"
 	"github.com/one337/murmel/internal/ui/resources"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // App owns the adw.Application lifecycle: the unique instance, the app-level
@@ -92,6 +93,8 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 		gtk.WindowSetDefaultIconName(settings.SchemaID)
 		applyColorScheme(st)
 		clock.Watch()
+		// Images a crash left in the cache for other apps.
+		richtext.RemoveOpenedImages()
 	})
 
 	app.AddMainOption("fullscreen", 0, glib.OptionFlagNone, glib.OptionArgNone,
@@ -117,7 +120,10 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	})
 	// Shutdown covers session-ending paths where no CloseRequest fires;
 	// normal window close cancels the window context first.
-	app.ConnectShutdown(func() { app.cancel() })
+	app.ConnectShutdown(func() {
+		app.cancel()
+		richtext.RemoveOpenedImages()
+	})
 
 	app.registerActions()
 	app.presence = presence.NewTracker()

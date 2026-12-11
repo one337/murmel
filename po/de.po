@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:47+0100\n"
+"POT-Creation-Date: 2026-12-11 00:35+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3395,6 +3395,12 @@ msgstr "Bild von %s"
 msgid "Back"
 msgstr "Zurück"
 
+#. TRANSLATORS: Button over a chat image shown over the whole window:
+#. asks which app to open the image in.
+#: internal/ui/richtext/lightbox.go
+msgid "Open With…"
+msgstr "Öffnen mit …"
+
 #: internal/ui/richtext/lightbox.go
 msgid "Save Image"
 msgstr "Bild speichern"
@@ -3436,6 +3442,11 @@ msgstr ""
 #: internal/ui/richtext/links.go
 msgid "Open Link"
 msgstr "Link öffnen"
+
+#. TRANSLATORS: Toast when a chat image could not be handed to another app.
+#: internal/ui/richtext/openwith.go
+msgid "Image not opened"
+msgstr "Bild nicht geöffnet"
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
