@@ -965,7 +965,21 @@ func appearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	group.SetDescription(i18n.Tr("User overview: Count shows how many are in a channel, Avatars show who; with sub-channels, a closed channel also shows who is below it."))
 	group.Add(row)
 	group.Add(channelUsersRow(st))
+	group.Add(treeLinesRow(st))
 	return group
+}
+
+// treeLinesRow switches the lines that show the channel list's structure.
+func treeLinesRow(st settings.Settings) *adw.SwitchRow {
+	row := adw.NewSwitchRow()
+	// TRANSLATORS: Appearance setting: lines in the channel list from each
+	// channel to its sub-channels and users.
+	row.SetTitle(i18n.Tr("Tree Lines"))
+	row.SetActive(st.TreeLines())
+	onNotify(row, "active", func(row *adw.SwitchRow) {
+		st.SetTreeLines(row.Active())
+	})
+	return row
 }
 
 // channelUsersRow chooses how the channel list shows who is in a channel.

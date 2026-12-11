@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:35+0100\n"
+"POT-Creation-Date: 2026-12-11 10:08+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3317,6 +3317,12 @@ msgstr ""
 "Benutzerübersicht: „Anzahl“ zeigt, wie viele in einem Kanal sind, „Avatare“ "
 "zeigt, wer; „Mit Unterkanälen“ zeigt bei einem geschlossenen Kanal auch, wer "
 "darunter ist."
+
+#. TRANSLATORS: Appearance setting: lines in the channel list from each
+#. channel to its sub-channels and users.
+#: internal/ui/prefs/window.go
+msgid "Tree Lines"
+msgstr "Baumlinien"
 
 #. TRANSLATORS: Appearance setting: what the channel list shows beside a
 #. channel's name about the users in it.

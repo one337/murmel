@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:35+0100\n"
+"POT-Creation-Date: 2026-12-11 10:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3161,6 +3161,12 @@ msgstr ""
 msgid ""
 "User overview: Count shows how many are in a channel, Avatars show who; with "
 "sub-channels, a closed channel also shows who is below it."
+msgstr ""
+
+#. TRANSLATORS: Appearance setting: lines in the channel list from each
+#. channel to its sub-channels and users.
+#: internal/ui/prefs/window.go
+msgid "Tree Lines"
 msgstr ""
 
 #. TRANSLATORS: Appearance setting: what the channel list shows beside a

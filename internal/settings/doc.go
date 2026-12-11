@@ -61,6 +61,7 @@
 //	global-shortcuts     GlobalShortcuts / SetGlobalShortcuts       (none: set when shortcuts are set up)
 //	color-scheme         ColorScheme / SetColorScheme               system, light or dark style
 //	channel-users        ChannelUsers / SetChannelUsers             users beside channel names combo
+//	tree-lines           TreeLines / SetTreeLines                   tree lines switch
 //	language             Language / SetLanguage                     interface language ("" = system)
 //	password-storage     PasswordStorage / SetPasswordStorage       (none: read at startup; auto or file)
 //	notify-private-messages NotifyPrivateMessages / SetNotifyPrivateMessages private messages switch

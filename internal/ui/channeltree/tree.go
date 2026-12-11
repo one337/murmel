@@ -43,6 +43,9 @@ type Tree struct {
 	// the width of the list the avatar limits were chosen for.
 	overview      overviewMode
 	overviewWidth int
+	// lines is whether the rows show tree lines; linesMade, whether any
+	// row has made its lines' area (which then has to be hidden).
+	lines, linesMade bool
 
 	// menuRefresh re-evaluates the open context menu's entries (nil when
 	// no menu is shown); menu is that menu and whose it is.
@@ -426,6 +429,7 @@ func (t *Tree) rebuild() {
 		t.refreshRow(e)
 	}
 	t.refreshDragHandles()
+	t.refreshLines()
 	t.applyUnread()
 	t.restoreListState(state)
 }
@@ -502,13 +506,18 @@ func (t *Tree) refreshRow(e entry) {
 	t.showOverview(e.id, r)
 }
 
-// UseSettings shows who is in a channel as the channel-users setting asks,
+// UseSettings shows who is in a channel as the channel-users setting asks
+// and the tree lines as tree-lines does,
 // also when it changes, until ctx ends.
 func (t *Tree) UseSettings(ctx context.Context, st settings.Settings) {
 	t.setOverview(overviewModeOf(st.ChannelUsers()))
+	t.setLines(st.TreeLines())
 	stop := st.ConnectChanged(func(key string) {
-		if key == "channel-users" {
+		switch key {
+		case "channel-users":
 			t.setOverview(overviewModeOf(st.ChannelUsers()))
+		case "tree-lines":
+			t.setLines(st.TreeLines())
 		}
 	})
 	context.AfterFunc(ctx, func() {
@@ -734,6 +743,7 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 		}
 	}
 	t.refreshDragHandles()
+	t.refreshLines()
 	t.applyUnread()
 }
 

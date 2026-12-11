@@ -73,6 +73,8 @@ type channelRowWidgets struct {
 	box     *gtk.Box
 	content *gtk.Box
 	depth   int
+	// lines are the row's tree lines.
+	lines rowLines
 	// kids and expanded are the channel's; focused whether the row has
 	// the keyboard focus (see publishExpanded).
 	kids, expanded, focused bool
@@ -108,6 +110,8 @@ type userRowWidgets struct {
 
 	box   *gtk.Box // the row's content, with its indent
 	depth int
+	// lines are the row's tree lines.
+	lines rowLines
 	// movable is whether the handle offers dragging (see
 	// refreshDragHandles); movableSet once it was set.
 	movable, movableSet bool
@@ -171,14 +175,18 @@ func announce(row *gtk.ListBoxRow, msg string) {
 // everything in it from assistive technologies, as the row itself names
 // what they show; the role can only be given when the wrapper is created
 // (GTK sets the "hidden" state of each widget itself whenever it is
-// shown). A row's tooltip belongs on the wrapper, as a hoverTip.
-func rowContent(content *gtk.Box) *gtk.Box {
+// shown). A row's tooltip belongs on the wrapper, as a hoverTip. The
+// content lies in an overlay that carries the row's tree lines when they
+// are shown (see rowLines), which is returned as well.
+func rowContent(content *gtk.Box) (*gtk.Box, *gtk.Overlay) {
 	b := gtk.NewBuilderFromString(`<interface><object class="GtkBox" id="box">
 <property name="accessible-role">none</property></object></interface>`)
 	wrap := b.GetObject("box").Cast().(*gtk.Box)
 	content.SetHExpand(true)
-	wrap.Append(content)
-	return wrap
+	host := newLinesHost(content)
+	host.SetHExpand(true)
+	wrap.Append(host)
+	return wrap, host
 }
 
 // newTreeRow builds a row that assistive technologies know as an item of
@@ -308,7 +316,7 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	r.stack.box.SetVisible(false)
 	box.Append(r.stack.box)
 	r.box = box
-	r.content = rowContent(box)
+	r.content, r.lines.host = rowContent(box)
 	r.tip = newHoverTip(r.content)
 	r.root = newTreeRow()
 	r.depth = -1
@@ -380,7 +388,9 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	r.root = newTreeRow()
 	r.depth = -1
 	r.setDepth(depthOf(m, u.Channel))
-	r.root.SetChild(rowContent(box))
+	content, host := rowContent(box)
+	r.lines.host = host
+	r.root.SetChild(content)
 	r.root.SetActivatable(true)
 	r.root.SetSelectable(true)
 	r.root.AddCSSClass("user-row")

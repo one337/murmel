@@ -22,6 +22,7 @@ func memoryDefaults() map[string]any {
 		"echo-cancellation":       false,
 		"color-scheme":            "system",
 		"channel-users":           "subtree",
+		"tree-lines":              false,
 		"password-storage":        "auto",
 		"language":                "",
 		"notify-private-messages": true,
@@ -235,6 +236,8 @@ func (m *Memory) ChatSender() string           { return m.get("chat-sender").(st
 func (m *Memory) SetChatSender(v string)       { m.set("chat-sender", v) }
 func (m *Memory) ChannelUsers() string         { return m.get("channel-users").(string) }
 func (m *Memory) SetChannelUsers(v string)     { m.set("channel-users", v) }
+func (m *Memory) TreeLines() bool              { return m.get("tree-lines").(bool) }
+func (m *Memory) SetTreeLines(v bool)          { m.set("tree-lines", v) }
 func (m *Memory) PasswordStorage() string      { return m.get("password-storage").(string) }
 func (m *Memory) SetPasswordStorage(v string)  { m.set("password-storage", v) }
 

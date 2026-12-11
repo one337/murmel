@@ -1,0 +1,331 @@
+package channeltree
+
+import (
+	"github.com/diamondburned/gotk4/pkg/cairo"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+)
+
+// line is one piece of the tree lines left of a row, for one level above
+// it.
+type line uint8
+
+const (
+	// lineNone: the channel of this level has no more children below.
+	lineNone line = iota
+	// linePass: the line of a channel further up runs past the row.
+	linePass
+	// lineTee: the row's own channel's line, which goes on below it, with
+	// a branch to the row.
+	lineTee
+	// lineEnd: the row is its channel's last child: the line ends in a
+	// branch to the row.
+	lineEnd
+)
+
+// rowGapPx is the room between two rows of the list (libadwaita's
+// navigation-sidebar), which the lines bridge.
+const rowGapPx = 2
+
+// linesOf lists for every entry of walk (the rows in order) the lines left
+// of it, one per level above it: the last is the line of the channel the
+// row is in, the ones before it those of the channels further up.
+func linesOf(walk []entry) [][]line {
+	// last[i]: no later sibling (same depth before anything shallower).
+	last := make([]bool, len(walk))
+	var seen []bool
+	for i := len(walk) - 1; i >= 0; i-- {
+		d := walk[i].depth
+		for len(seen) <= d {
+			seen = append(seen, false)
+		}
+		last[i] = !seen[d]
+		seen[d] = true
+		for k := d + 1; k < len(seen); k++ {
+			seen[k] = false
+		}
+	}
+	out := make([][]line, len(walk))
+	// ancestorLast[k]: whether the row at depth k the current row lies in
+	// is its channel's last child.
+	var ancestorLast []bool
+	for i, e := range walk {
+		d := e.depth
+		if d > 0 {
+			ls := make([]line, d)
+			for c := 0; c < d-1; c++ {
+				if c+1 < len(ancestorLast) && !ancestorLast[c+1] {
+					ls[c] = linePass
+				}
+			}
+			ls[d-1] = lineTee
+			if last[i] {
+				ls[d-1] = lineEnd
+			}
+			out[i] = ls
+		}
+		for len(ancestorLast) <= d {
+			ancestorLast = append(ancestorLast, false)
+		}
+		ancestorLast[d] = last[i]
+	}
+	return out
+}
+
+// lineEndKind is where the branch to a row ends.
+type lineEndKind uint8
+
+const (
+	// endChevron: before the row's chevron (a channel with something in
+	// it).
+	endChevron lineEndKind = iota
+	// endName: before the channel's name (the chevron's place is empty).
+	endName
+	// endAvatar: before the avatar of a user or listener row.
+	endAvatar
+)
+
+// rowLines draws the tree lines of one row. Its drawing area lies over
+// the row's content (see rowContent), takes no input and no focus and is
+// hidden from assistive technologies; it reaches rowGapPx below the row
+// so that the lines run on to the next one.
+type rowLines struct {
+	host *gtk.Overlay
+	area *gtk.DrawingArea
+	// shown is what the area draws; the draw function holds it, not the
+	// area or the row.
+	shown *linesShown
+}
+
+// linesShown is what a row's lines show.
+type linesShown struct {
+	lines  []line
+	end    lineEndKind
+	person bool // a user or listener row: indented one level less
+}
+
+func (s *linesShown) equal(lines []line, end lineEndKind, person bool) bool {
+	if s.end != end || s.person != person || len(s.lines) != len(lines) {
+		return false
+	}
+	for i := range lines {
+		if s.lines[i] != lines[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// show shows lines (on) or hides them; the area is made when first shown.
+func (r *rowLines) show(on bool, lines []line, end lineEndKind, person bool) {
+	if !on {
+		if r.area != nil {
+			r.area.SetVisible(false)
+		}
+		return
+	}
+	if r.area == nil {
+		r.shown = &linesShown{}
+		r.area = newLinesArea(r.shown)
+		r.host.AddOverlay(r.area)
+	}
+	if !r.area.Visible() {
+		r.area.SetVisible(true)
+	}
+	if r.shown.equal(lines, end, person) {
+		return
+	}
+	r.shown.lines = append(r.shown.lines[:0], lines...)
+	r.shown.end, r.shown.person = end, person
+	r.area.QueueDraw()
+}
+
+func newLinesArea(shown *linesShown) *gtk.DrawingArea {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkDrawingArea" id="area">
+<property name="accessible-role">presentation</property></object></interface>`)
+	area := b.GetObject("area").Cast().(*gtk.DrawingArea)
+	area.AddCSSClass("tree-lines")
+	area.SetCanTarget(false)
+	area.SetCanFocus(false)
+	area.SetFocusable(false)
+	area.SetDrawFunc(func(area *gtk.DrawingArea, cr *cairo.Context, _, height int) {
+		drawLines(area, cr, height, shown)
+	})
+	return area
+}
+
+// newLinesHost puts content into an overlay that can carry the row's lines
+// (whose area is taller than the row, see placeLines).
+func newLinesHost(content gtk.Widgetter) *gtk.Overlay {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkOverlay" id="host">
+<property name="accessible-role">none</property></object></interface>`)
+	host := b.GetObject("host").Cast().(*gtk.Overlay)
+	host.SetChild(content)
+	host.ConnectGetChildPosition(placeLines)
+	return host
+}
+
+// placeLines gives the lines' area the row's width and its height plus
+// the gap to the next row.
+func placeLines(w gtk.Widgetter) (*gdk.Rectangle, bool) {
+	host := gtk.BaseWidget(w).Parent()
+	if host == nil {
+		r := gdk.NewRectangle(0, 0, 0, 0)
+		return &r, false
+	}
+	p := gtk.BaseWidget(host)
+	r := gdk.NewRectangle(0, 0, p.Width(), p.Height()+rowGapPx)
+	return &r, true
+}
+
+// drawLines draws shown in area, whose overlay holds the row's content box
+// (its indent as margin, then the chevron or its empty place, then the
+// name or the avatar). The positions come from that box when drawing: the
+// line of the channel a row is in runs under that channel's chevron, which
+// lies one indent before the row's own chevron place.
+func drawLines(area *gtk.DrawingArea, cr *cairo.Context, height int, shown *linesShown) {
+	if len(shown.lines) == 0 {
+		return
+	}
+	parent := gtk.BaseWidget(area).Parent()
+	if parent == nil {
+		return
+	}
+	host, ok := coreglib.BaseObject(parent).Cast().(*gtk.Overlay)
+	if !ok || host.Child() == nil {
+		return
+	}
+	box := gtk.BaseWidget(host.Child())
+	slot := box.FirstChild()
+	if slot == nil {
+		return
+	}
+	next := gtk.BaseWidget(slot).NextSibling()
+	sb, ok := gtk.BaseWidget(slot).ComputeBounds(area)
+	if !ok {
+		return
+	}
+	dir := 1.0
+	if area.Direction() == gtk.TextDirRTL {
+		dir = -1
+	}
+	cx := float64(sb.X() + sb.Width()/2)
+	// The row's own chevron place is at its depth; a user's or listener's
+	// row is indented like its channel.
+	own := len(shown.lines)
+	if shown.person {
+		own--
+	}
+	rowH := float64(height - rowGapPx)
+	mid := float64(int(rowH/2)) + 0.5
+	var end float64
+	switch shown.end {
+	case endChevron: // before the chevron's 16 px icon in the middle of its place
+		end = cx - dir*(8+2)
+	default: // before the name or the avatar
+		gap := 4.0
+		if shown.end == endAvatar {
+			gap = 3
+		}
+		if next == nil {
+			return
+		}
+		nb, ok := gtk.BaseWidget(next).ComputeBounds(area)
+		if !ok {
+			return
+		}
+		lead := float64(nb.X())
+		if dir < 0 {
+			lead = float64(nb.X() + nb.Width())
+		}
+		end = lead - dir*gap
+	}
+
+	c := area.Color()
+	cr.SetSourceRGBA(float64(c.Red()), float64(c.Green()), float64(c.Blue()), float64(c.Alpha()))
+	cr.SetLineWidth(1)
+	for i, l := range shown.lines {
+		x := float64(int(cx-dir*float64(indentPerDepthPx*(own-i)))) + 0.5
+		switch l {
+		case linePass:
+			cr.MoveTo(x, 0)
+			cr.LineTo(x, float64(height))
+		case lineTee:
+			cr.MoveTo(x, 0)
+			cr.LineTo(x, float64(height))
+			cr.MoveTo(x, mid)
+			cr.LineTo(end, mid)
+		case lineEnd:
+			cr.MoveTo(x, 0)
+			cr.LineTo(x, mid)
+			cr.LineTo(end, mid)
+		}
+	}
+	cr.Stroke()
+}
+
+// setLines shows the tree lines or hides them.
+func (t *Tree) setLines(on bool) {
+	if t.lines == on {
+		return
+	}
+	t.lines = on
+	t.refreshLines()
+}
+
+// refreshLines brings every row's lines in line with the rows the list
+// shows, in their order and with their indent (which may lag behind the
+// model while a rebuild waits for a drag or a menu).
+func (t *Tree) refreshLines() {
+	if !t.lines && !t.linesMade {
+		return
+	}
+	type shownRow struct {
+		lines  *rowLines
+		end    lineEndKind
+		person bool
+	}
+	ids := t.rowIdentities()
+	var rows []shownRow
+	var walk []entry
+	for c := t.list.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		id, ok := ids[coreglib.BaseObject(c).Native()]
+		if !ok {
+			continue
+		}
+		switch {
+		case id.listener:
+			if r, ok := t.listenerRows[listenerKey{id.id, id.channel}]; ok {
+				rows = append(rows, shownRow{&r.lines, endAvatar, true})
+				walk = append(walk, entry{kind: entryListener, depth: r.depth + 1})
+			}
+		case id.user:
+			if r, ok := t.userRows[id.id]; ok {
+				rows = append(rows, shownRow{&r.lines, endAvatar, true})
+				walk = append(walk, entry{kind: entryUser, depth: r.depth + 1})
+			}
+		default:
+			if r, ok := t.channelRows[id.id]; ok {
+				end := endName
+				if r.kids {
+					end = endChevron
+				}
+				rows = append(rows, shownRow{&r.lines, end, false})
+				walk = append(walk, entry{kind: entryChannel, depth: r.depth})
+			}
+		}
+	}
+	var lines [][]line
+	if t.lines {
+		lines = linesOf(walk)
+		t.linesMade = true
+	}
+	for i, r := range rows {
+		var ls []line
+		if t.lines {
+			ls = lines[i]
+		}
+		r.lines.show(t.lines, ls, r.end, r.person)
+	}
+}

@@ -112,6 +112,11 @@ type Base interface {
 	ChannelUsers() string
 	SetChannelUsers(v string)
 
+	// TreeLines is whether the channel list draws lines from each
+	// channel to its sub-channels and users.
+	TreeLines() bool
+	SetTreeLines(v bool)
+
 	// PasswordStorage is "auto" (the keyring) or "file" (always the
 	// unencrypted file). Murmel reads it at startup; the switch in the
 	// preferences sets it while Murmel runs.

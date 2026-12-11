@@ -135,6 +135,11 @@
       <summary>Chat messages</summary>
       <description>How the chat shows messages: as bubbles with one's own messages on the right ("bubbles"), or as lines with the sender above the text ("classic").</description>
     </key>
+    <key name="tree-lines" type="b">
+      <default>false</default>
+      <summary>Tree lines</summary>
+      <description>Whether the channel list draws lines from each channel to its sub-channels and users.</description>
+    </key>
     <key name="chat-sender" type="s">
       <choices>
         <choice value="avatar"/>

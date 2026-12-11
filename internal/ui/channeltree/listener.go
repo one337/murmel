@@ -43,6 +43,8 @@ type listenerRowWidgets struct {
 	// channel's volume is not 100 %.
 	ear *emblemUnit
 	tip *hoverTip
+	// lines are the row's tree lines.
+	lines rowLines
 
 	self bool
 	user bus.UserInfo
@@ -84,7 +86,8 @@ func newListenerRow(m *treeModel, key listenerKey, menu func(x, y float64), open
 	box.Append(r.recording)
 	box.Append(r.ear.root)
 	r.box = box
-	content := rowContent(box)
+	content, host := rowContent(box)
+	r.lines.host = host
 	r.tip = newHoverTip(content)
 	r.root = newTreeRow()
 	r.depth = -1

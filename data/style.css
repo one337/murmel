@@ -466,6 +466,14 @@ separator.overview-separator {
   margin: 3px 4px;
 }
 
+/* Channel tree: the lines from each channel to its sub-channels and
+   users (setting tree-lines), in the text colour, faint: 25 %, and 50 %
+   with high contrast, worked out from libadwaita's border opacity (15 %,
+   with high contrast 50 %), which follows the contrast setting. */
+.tree-lines {
+  color: color-mix(in srgb, currentColor calc(var(--border-opacity) * 5 / 7 + 100% / 7), transparent);
+}
+
 /* Server Manager: the saved connections fade out at the bottom edge while
    the list continues below. */
 .saved-connections-fade {
@@ -510,6 +518,14 @@ row.user-row .user-drag-handle.movable:hover {
   opacity: 1;
 }
 row.dragged {
+  opacity: 0.4;
+}
+/* A user being dragged in the channel tree: only the row's content fades,
+   its tree lines stay as they are, so the channels' lines keep going. */
+row.user-row.dragged {
+  opacity: 1;
+}
+row.user-row.dragged > box > overlay > box {
   opacity: 0.4;
 }
 row.drop-target {
