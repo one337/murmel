@@ -48,7 +48,9 @@ func TestMixerTwoSpeakersAndStop(t *testing.T) {
 	if m.queues[3].frames[0].pcm[0] != 5 {
 		t.Fatal("push must copy the frame")
 	}
-	_, _, stopped := m.pull(now.Add(speakingHold + time.Millisecond))
+	// push stamps a speaker with the real clock, so the hold time counts
+	// from after the pushes, not from now (a busy machine may pause between).
+	_, _, stopped := m.pull(time.Now().Add(speakingHold + time.Millisecond))
 	got := map[uint32]bool{}
 	for _, s := range stopped {
 		got[s.session] = true
