@@ -77,6 +77,7 @@ func (t *Tree) refreshDragHandles() {
 			r.handle.SetCursor(nil)
 		}
 		r.handle.SetCanTarget(movable)
+		r.lines.redraw() // the handle's plate (see handlePlate)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/cairo"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 )
 
@@ -242,6 +243,18 @@ func drawLines(area *gtk.DrawingArea, cr *cairo.Context, height int, shown *line
 		end = lead - dir*gap
 	}
 
+	// Where the drag handle shows, it stands on a plate one pixel wider
+	// than itself all round, and the lines end at the plate's edge: what
+	// shows there is the row's own background, whatever its state.
+	if shown.person {
+		if p, ok := handlePlate(area, slot); ok {
+			cr.Rectangle(0, 0, float64(area.Width()), float64(height))
+			cr.Rectangle(float64(p.X()-1), float64(p.Y()-1), float64(p.Width()+2), float64(p.Height()+2))
+			cr.SetFillRule(cairo.FillRuleEvenOdd)
+			cr.Clip()
+		}
+	}
+
 	c := area.Color()
 	cr.SetSourceRGBA(float64(c.Red()), float64(c.Green()), float64(c.Blue()), float64(c.Alpha()))
 	cr.SetLineWidth(1)
@@ -263,6 +276,59 @@ func drawLines(area *gtk.DrawingArea, cr *cairo.Context, height int, shown *line
 		}
 	}
 	cr.Stroke()
+}
+
+// handlePlate returns the bounds, in area's coordinates, of the drag
+// handle's icon in slot (a user row's chevron place) while the handle shows: the
+// user can be moved and the row is hovered or selected, as data/style.css
+// shows it.
+func handlePlate(area *gtk.DrawingArea, slot gtk.Widgetter) (*graphene.Rect, bool) {
+	row := area.Ancestor(gtk.GTypeListBoxRow)
+	if row == nil || gtk.BaseWidget(row).StateFlags()&(gtk.StateFlagPrelight|gtk.StateFlagSelected) == 0 {
+		return nil, false
+	}
+	for c := gtk.BaseWidget(slot).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		w := gtk.BaseWidget(c)
+		if !w.HasCSSClass("user-drag-handle") || !w.HasCSSClass("movable") {
+			continue
+		}
+		// The handle fills the chevron's place; its icon, at its
+		// natural size, lies in the middle.
+		b, ok := w.ComputeBounds(area)
+		if !ok {
+			return nil, false
+		}
+		_, iw, _, _ := w.Measure(gtk.OrientationHorizontal, -1)
+		_, ih, _, _ := w.Measure(gtk.OrientationVertical, -1)
+		x := b.X() + float32(int(b.Width()-float32(iw))/2)
+		y := b.Y() + float32(int(b.Height()-float32(ih))/2)
+		return graphene.RectAlloc().Init(x, y, float32(iw), float32(ih)), true
+	}
+	return nil, false
+}
+
+// redrawOnHover draws the lines of session's row again when the row's
+// hover or selection changes, which shows or hides the handle's plate.
+// The closure finds the row by its session when it runs: holding r would
+// keep the row alive after it is removed (see internal/ui/weakref).
+func (t *Tree) redrawOnHover(r *userRowWidgets, session uint32) {
+	r.root.ConnectStateFlagsChanged(func(prev gtk.StateFlags) {
+		row, ok := t.userRows[session]
+		if !ok {
+			return
+		}
+		const shows = gtk.StateFlagPrelight | gtk.StateFlagSelected
+		if (row.root.StateFlags()^prev)&shows != 0 {
+			row.lines.redraw()
+		}
+	})
+}
+
+// redraw draws the lines again where they are shown.
+func (r *rowLines) redraw() {
+	if r.area != nil && r.area.Visible() {
+		r.area.QueueDraw()
+	}
 }
 
 // setLines shows the tree lines or hides them.

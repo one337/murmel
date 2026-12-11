@@ -14,6 +14,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/rendertest"
 	"github.com/one337/murmel/internal/ui/resources"
@@ -429,4 +430,135 @@ func TestGTKTreeLinesFollowTheStyle(t *testing.T) {
 	waitFor(t, "a dark line in the light style", func() bool { c := line(); return c[3] > 0 && c[0] < 100 })
 	onMain(func() { adw.StyleManagerGetDefault().SetColorScheme(adw.ColorSchemeForceDark) })
 	waitFor(t, "a light line in the dark style", func() bool { c := line(); return c[3] > 0 && c[0] > 150 })
+}
+
+// TestGTKTreeLinesEndAtTheHandlesPlate: where a user row shows its drag
+// handle (the user can be moved, the row is hovered or selected, also while
+// dragged), the lines end at a plate one pixel around the handle, which
+// shows exactly the row's own colour; elsewhere they run through the
+// handle's place. me (the local user) can be moved, al only once the
+// permissions in Lobby allow it.
+func TestGTKTreeLinesEndAtTheHandlesPlate(t *testing.T) {
+	needGTK(t)
+	appStyle(t, "")
+	st := settings.NewMemory()
+	st.SetTreeLines(true)
+	tree, b, _ := linesTree(t, st)
+	waitFor(t, "the lines laid out", func() bool {
+		a := tree.userRows[1].lines.area
+		return a != nil && a.Width() > 0
+	})
+	// look draws the list and returns, for session's row, the pixels where
+	// the plate's edge crosses the row's line (top) and branch (right),
+	// the pixels of line and branch just outside the plate, and the row's
+	// colour beside the plate (main loop only).
+	type seen struct {
+		ok                      bool
+		top, right, above, side [4]byte
+		row                     [4]byte
+	}
+	look := func(session uint32) seen {
+		var s seen
+		r := tree.userRows[session]
+		hb, ok1 := r.handle.ComputeBounds(tree.list)
+		rb, ok2 := r.root.ComputeBounds(tree.list)
+		px, ok3 := rendertest.Draw(tree.list)
+		if !ok1 || !ok2 || !ok3 || hb.Width() == 0 {
+			return s
+		}
+		// The handle fills the chevron's place; its 16 px icon lies in
+		// the middle.
+		x := int(hb.X() + hb.Width()/2)
+		top, bottom := int(hb.Y()+hb.Height()/2)-8, int(hb.Y()+hb.Height()/2)+8
+		right := x + 8
+		mid := int(rb.Y()) + int(rb.Height()/2)
+		// The line may lie on the pixel beside the one asked for: the
+		// pixel least like the row's colour counts.
+		s.row, _ = px.AtWidget(right+2, top-1)
+		near := func(x, y, dx, dy int) [4]byte {
+			best, diff := s.row, -1
+			for k := -1; k <= 1; k++ {
+				c, _ := px.AtWidget(x+k*dx, y+k*dy)
+				d := 0
+				for i := range c {
+					d += abs(int(c[i]) - int(s.row[i]))
+				}
+				if d > diff {
+					best, diff = c, d
+				}
+			}
+			return best
+		}
+		s.top = near(x, top-1, 1, 0)
+		s.right = near(right, mid, 0, 1)
+		s.above = near(x, top-3, 1, 0)
+		s.side = near(right+2, mid, 0, 1)
+		s.ok = bottom > top
+		return s
+	}
+	// settled waits until session's row draws the same twice in a row
+	// (libadwaita fades the row's colour) and returns what it shows.
+	settled := func(what string, session uint32) seen {
+		t.Helper()
+		var s, prev seen
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			onMain(func() { s = look(session) })
+			if s.ok && s == prev {
+				return s
+			}
+			prev = s
+		}
+		t.Fatalf("%s: the row not drawn steadily", what)
+		return s
+	}
+	plate := func(what string, session uint32, want bool) {
+		t.Helper()
+		s := settled(what, session)
+		if s.above == s.row || s.side == s.row {
+			t.Errorf("%s: no line above the handle (%v) or no branch beside it (%v) on the row's colour %v",
+				what, s.above, s.side, s.row)
+		}
+		if want && (s.top != s.row || s.right != s.row) {
+			t.Errorf("%s: the plate's edge shows %v (top) and %v (right), want the row's colour %v",
+				what, s.top, s.right, s.row)
+		}
+		if !want && (s.top == s.row || s.right == s.row) {
+			t.Errorf("%s: the line does not run through the handle's place (top %v, right %v, row %v)",
+				what, s.top, s.right, s.row)
+		}
+	}
+	state := func(session uint32, flags gtk.StateFlags) {
+		onMain(func() {
+			w := gtk.BaseWidget(tree.userRows[session].root)
+			w.UnsetStateFlags(gtk.StateFlagPrelight | gtk.StateFlagSelected)
+			w.SetStateFlags(flags, false)
+		})
+	}
+
+	plate("me, neither hovered nor selected", 1, false)
+	state(1, gtk.StateFlagSelected)
+	plate("me selected", 1, true)
+	state(1, gtk.StateFlagPrelight)
+	plate("me hovered", 1, true)
+	state(1, gtk.StateFlagPrelight|gtk.StateFlagSelected)
+	plate("me hovered and selected", 1, true)
+	onMain(func() { tree.userRows[1].root.AddCSSClass("dragged") })
+	plate("me dragged", 1, true)
+	onMain(func() { tree.userRows[1].root.RemoveCSSClass("dragged") })
+	state(1, 0)
+	plate("me no longer hovered", 1, false)
+
+	state(3, gtk.StateFlagSelected)
+	plate("al selected, not movable", 3, false)
+	lobby := ch(1, 0, "Lobby", 0)
+	lobby.Permissions = p(gumble.PermissionMove)
+	b.Emit(bus.ChannelUpdated{Channel: lobby})
+	plate("al selected, movable", 3, true)
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
