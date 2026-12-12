@@ -88,10 +88,6 @@ type Options struct {
 	Devices func() (*device.List, error)
 	// DevicesEvery is how often Devices is asked (0: every 2 s).
 	DevicesEvery time.Duration
-	// CaptureAllowed says whether the microphone may be used (nil: it
-	// may). When it may not, only the output is opened, until
-	// AllowCapture. Called once, off the main loop.
-	CaptureAllowed func() bool
 }
 
 // defaultDevicesEvery is how often the device list is looked at.
@@ -133,8 +129,6 @@ type Engine struct {
 	inState, outState bus.AudioDeviceState
 	reported          bool
 	outOK             atomic.Bool // the output is open: the mixer writes to it
-	captureAllowed    bool        // devMu
-	captureCheck      func() bool
 	devices           func() (*device.List, error)
 	devicesEvery      time.Duration
 	seen              string // devMu: the usable devices at the last opening
@@ -203,8 +197,6 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	if e.open == nil {
 		e.open = func(r device.Request) (IO, error) { return device.System{}.Open(r) }
 	}
-	e.captureAllowed = true
-	e.captureCheck = opts.CaptureAllowed
 	e.devices = opts.Devices
 	e.devicesEvery = opts.DevicesEvery
 	if e.devicesEvery <= 0 {
@@ -263,14 +255,12 @@ func (e *Engine) Start(ctx context.Context) {
 		if f := openBegins.Load(); f != nil {
 			(*f)()
 		}
-		allowed := e.captureCheck == nil || e.captureCheck()
 		seen := e.usableDevices()
 		e.devMu.Lock()
 		defer e.devMu.Unlock()
 		if e.ctx == nil || e.ctx.Err() != nil {
 			return // stopped before it began
 		}
-		e.captureAllowed = allowed
 		e.seen = seen
 		e.openLocked()
 		if e.devices != nil {
@@ -299,8 +289,9 @@ func (e *Engine) Start(ctx context.Context) {
 // to that device. When the pair cannot be opened because one side fails,
 // the other side is opened alone: without a microphone one can still
 // listen, without an output still speak. A microphone that is not allowed
-// is not tried. The outcome is reported as bus.AudioDevices. e.devMu must
-// be held for writing.
+// (device.ErrCaptureNotAllowed: the opener did not try it) is reported so.
+// The outcome is reported as bus.AudioDevices. e.devMu must be held for
+// writing.
 func (e *Engine) openLocked() {
 	period := playbackPeriods[e.playStep]
 	// Played audio reaches the microphone after about two playback
@@ -312,17 +303,12 @@ func (e *Engine) openLocked() {
 		dev IO
 		err error
 	)
-	if !e.captureAllowed {
-		in = bus.AudioDeviceNotAllowed
-		req.PlaybackOnly = true
-		if dev, err = e.open(req); err != nil {
-			slog.Warn("voice engine: audio device unavailable", "err", err)
-			out = bus.AudioDeviceMissing
-		}
-	} else if dev, err = e.open(req); err != nil {
+	if dev, err = e.open(req); err != nil {
 		slog.Warn("voice engine: audio device unavailable", "err", err)
 		alone := req
 		switch {
+		case errors.Is(err, device.ErrCaptureNotAllowed):
+			in, alone.PlaybackOnly = bus.AudioDeviceNotAllowed, true
 		case errors.Is(err, device.ErrCapture):
 			in, alone.PlaybackOnly = bus.AudioDeviceMissing, true
 		case errors.Is(err, device.ErrPlayback):
@@ -333,7 +319,10 @@ func (e *Engine) openLocked() {
 		if in == bus.AudioDeviceOK || out == bus.AudioDeviceOK {
 			if dev, err = e.open(alone); err != nil {
 				slog.Warn("voice engine: the other side alone is unavailable too", "err", err)
-				in, out = bus.AudioDeviceMissing, bus.AudioDeviceMissing
+				out = bus.AudioDeviceMissing
+				if in == bus.AudioDeviceOK {
+					in = bus.AudioDeviceMissing
+				}
 			}
 		}
 	}
@@ -361,16 +350,15 @@ func (e *Engine) report(in, out bus.AudioDeviceState) {
 	e.b.Emit(bus.AudioDevices{Input: in, Output: out})
 }
 
-// AllowCapture lets the engine use the microphone after all, and opens it
-// (in the background). Safe from any goroutine.
+// AllowCapture opens the devices again (in the background) after the
+// microphone was not allowed, now that it may be. Safe from any goroutine.
 func (e *Engine) AllowCapture() {
 	go func() {
 		e.devMu.Lock()
 		defer e.devMu.Unlock()
-		if e.captureAllowed {
+		if e.inState != bus.AudioDeviceNotAllowed {
 			return
 		}
-		e.captureAllowed = true
 		e.reopenLocked()
 	}()
 }

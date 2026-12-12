@@ -171,7 +171,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 		devices:   devices,
 		appCtx:    ctx,
 
-		recordAllowed: snapRecordAllowed,
+		recordAllowed: device.CaptureAllowed,
 	}
 	// The mute and deafen choice from the last run applies from the first
 	// connection on, also one started right away (mumble:// link).
@@ -826,7 +826,6 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		SelfMuted:        c.selfMuted || c.selfDeafened,
 		Open:             func(r device.Request) (engine.IO, error) { return c.devices.Open(r) },
 		Devices:          c.devices.Devices,
-		CaptureAllowed:   c.captureAllowed,
 	}
 	c.micAccessShown = false
 	go c.reportConnectionInfo(voiceCtx, client, addr)

@@ -20,6 +20,10 @@ type soundSystem struct {
 	asked    []device.Request
 	open     []*countIO
 	frozen   *device.List // when set, Devices lists this whatever there is
+	// notAllowed: the microphone may not be used; asked for it, the
+	// system refuses without trying it (as device.System does).
+	notAllowed bool
+	captured   int // streams opened with the microphone
 }
 
 func (s *soundSystem) set(mic, out bool) {
@@ -32,6 +36,9 @@ func (s *soundSystem) Open(r device.Request) (IO, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked = append(s.asked, r)
+	if !r.PlaybackOnly && s.notAllowed {
+		return nil, fmt.Errorf("%w (%w)", device.ErrCaptureNotAllowed, device.ErrCapture)
+	}
 	if !r.PlaybackOnly && !s.mic {
 		return nil, fmt.Errorf("%w: open: no such source", device.ErrCapture)
 	}
@@ -40,6 +47,9 @@ func (s *soundSystem) Open(r device.Request) (IO, error) {
 	}
 	io := &countIO{loudIO: newLoudIO()}
 	s.open = append(s.open, io)
+	if !r.PlaybackOnly {
+		s.captured++
+	}
 	return io, nil
 }
 
@@ -91,9 +101,9 @@ func (s *soundSystem) latest() *countIO {
 }
 
 // started starts an engine on sys and returns the AudioDevices reports.
-func started(t *testing.T, sys *soundSystem, allowed func() bool) (*Engine, *voiceServer, <-chan bus.AudioDevices) {
+func started(t *testing.T, sys *soundSystem) (*Engine, *voiceServer, <-chan bus.AudioDevices) {
 	t.Helper()
-	eng, srv, b := newEngineWith(t, Options{Open: sys.Open, Devices: sys.Devices, DevicesEvery: 20 * time.Millisecond, CaptureAllowed: allowed})
+	eng, srv, b := newEngineWith(t, Options{Open: sys.Open, Devices: sys.Devices, DevicesEvery: 20 * time.Millisecond})
 	reports := make(chan bus.AudioDevices, 16)
 	t.Cleanup(bus.Subscribe(b, func(ev bus.AudioDevices) { reports <- ev }))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -117,7 +127,7 @@ func wantReport(t *testing.T, reports <-chan bus.AudioDevices, what string, in, 
 
 func TestBothDevicesAreReported(t *testing.T) {
 	sys := &soundSystem{mic: true, out: true}
-	_, _, reports := started(t, sys, nil)
+	_, _, reports := started(t, sys)
 	wantReport(t, reports, "microphone and output", bus.AudioDeviceOK, bus.AudioDeviceOK)
 	if r := sys.requests(); len(r) != 1 || r[0].PlaybackOnly || r[0].CaptureOnly {
 		t.Errorf("asked %+v, want the pair once", r)
@@ -127,7 +137,7 @@ func TestBothDevicesAreReported(t *testing.T) {
 // Without a microphone the output opens alone: one can listen.
 func TestWithoutAMicrophoneTheOutputOpensAlone(t *testing.T) {
 	sys := &soundSystem{out: true}
-	_, _, reports := started(t, sys, nil)
+	_, _, reports := started(t, sys)
 	wantReport(t, reports, "no microphone", bus.AudioDeviceMissing, bus.AudioDeviceOK)
 	r := sys.requests()
 	if len(r) != 2 || !r[1].PlaybackOnly || sys.latest() == nil {
@@ -138,7 +148,7 @@ func TestWithoutAMicrophoneTheOutputOpensAlone(t *testing.T) {
 // Without an output the microphone opens alone: one can speak.
 func TestWithoutAnOutputTheMicrophoneOpensAlone(t *testing.T) {
 	sys := &soundSystem{mic: true}
-	_, srv, reports := started(t, sys, nil)
+	_, srv, reports := started(t, sys)
 	wantReport(t, reports, "no output", bus.AudioDeviceOK, bus.AudioDeviceMissing)
 	if r := sys.requests(); len(r) != 2 || !r[1].CaptureOnly {
 		t.Errorf("asked %+v, want the pair, then the microphone alone", r)
@@ -148,22 +158,33 @@ func TestWithoutAnOutputTheMicrophoneOpensAlone(t *testing.T) {
 
 func TestWithoutAnyDeviceBothAreMissing(t *testing.T) {
 	sys := &soundSystem{}
-	_, _, reports := started(t, sys, nil)
+	_, _, reports := started(t, sys)
 	wantReport(t, reports, "nothing", bus.AudioDeviceMissing, bus.AudioDeviceMissing)
 }
 
-// A microphone that may not be used is not even tried; allowed later, it
-// opens with the output.
+// A microphone that may not be used is reported so and the output opens
+// alone; allowed later, the microphone opens with the output.
 func TestAMicrophoneNotAllowedIsNotTried(t *testing.T) {
-	sys := &soundSystem{mic: true, out: true}
-	eng, _, reports := started(t, sys, func() bool { return false })
+	sys := &soundSystem{mic: true, out: true, notAllowed: true}
+	eng, _, reports := started(t, sys)
 	wantReport(t, reports, "not allowed", bus.AudioDeviceNotAllowed, bus.AudioDeviceOK)
-	for _, r := range sys.requests() {
-		if !r.PlaybackOnly {
-			t.Fatalf("asked %+v: the microphone was tried", r)
-		}
+	sys.mu.Lock()
+	captured := sys.captured
+	sys.mu.Unlock()
+	if captured != 0 {
+		t.Fatalf("%d streams with the microphone while it is not allowed", captured)
+	}
+	if r := sys.requests(); !r[len(r)-1].PlaybackOnly {
+		t.Errorf("asked %+v last, want the output alone", r[len(r)-1])
 	}
 	first := sys.latest()
+	// AllowCapture opens again only after "not allowed": the same report
+	// stays while it still is not.
+	eng.AllowCapture()
+	time.Sleep(100 * time.Millisecond)
+	sys.mu.Lock()
+	sys.notAllowed = false
+	sys.mu.Unlock()
 	eng.AllowCapture()
 	wantReport(t, reports, "allowed", bus.AudioDeviceOK, bus.AudioDeviceOK)
 	r := sys.requests()
@@ -181,7 +202,7 @@ func TestAMicrophoneNotAllowedIsNotTried(t *testing.T) {
 // reported; the same for the output.
 func TestDevicesThatComeAndGo(t *testing.T) {
 	sys := &soundSystem{out: true}
-	_, _, reports := started(t, sys, nil)
+	_, _, reports := started(t, sys)
 	wantReport(t, reports, "no microphone", bus.AudioDeviceMissing, bus.AudioDeviceOK)
 	sys.set(true, true)
 	wantReport(t, reports, "microphone plugged in", bus.AudioDeviceOK, bus.AudioDeviceOK)
@@ -195,7 +216,7 @@ func TestDevicesThatComeAndGo(t *testing.T) {
 // opened again, which reports what is left.
 func TestADeviceThatStopsIsOpenedAgain(t *testing.T) {
 	sys := &soundSystem{mic: true, out: true}
-	_, _, reports := started(t, sys, nil)
+	_, _, reports := started(t, sys)
 	wantReport(t, reports, "both", bus.AudioDeviceOK, bus.AudioDeviceOK)
 	first := sys.latest()
 	// The list stays the same: only the stop tells.
@@ -212,7 +233,7 @@ func TestADeviceThatStopsIsOpenedAgain(t *testing.T) {
 // (it would fill up, and the stall watch would reopen it over and over).
 func TestWithoutAnOutputNothingIsPlayed(t *testing.T) {
 	sys := &soundSystem{mic: true}
-	eng, _, reports := started(t, sys, nil)
+	eng, _, reports := started(t, sys)
 	wantReport(t, reports, "no output", bus.AudioDeviceOK, bus.AudioDeviceMissing)
 	io := sys.latest()
 	frame := make([]int16, 480)

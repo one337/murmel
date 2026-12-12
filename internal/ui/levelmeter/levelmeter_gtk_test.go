@@ -1,6 +1,7 @@
 package levelmeter
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/rendertest"
@@ -147,4 +149,53 @@ func TestGTKMeterPaintsWithStyleColours(t *testing.T) {
 			t.Errorf("clip zone %v, want the error colour", c)
 		}
 	})
+}
+
+// refusing is a sound system without a usable microphone: refused as not
+// allowed (a Snap without audio-record) or simply missing.
+type refusing struct {
+	audiotest.Opener
+	notAllowed bool
+}
+
+func (r refusing) Open(device.Request) (device.Stream, error) {
+	if r.notAllowed {
+		return nil, fmt.Errorf("%w (%w)", device.ErrCaptureNotAllowed, device.ErrCapture)
+	}
+	return nil, fmt.Errorf("%w: open: no such source", device.ErrCapture)
+}
+
+// Without a microphone the test shows why instead of a level: a
+// microphone Murmel may not use says so, like the hint at the microphone
+// button.
+func TestGTKMeterSaysWhyThereIsNoLevel(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		name       string
+		notAllowed bool
+		want       string
+	}{
+		{"missing", false, "No microphone"},
+		{"not allowed", true, "Microphone Not Allowed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var m *Meter
+			var win *gtk.Window
+			onMain(func() {
+				m = New(settings.NewMemory(), bus.New(nil), refusing{notAllowed: tt.notAllowed})
+				win = gtk.NewWindow()
+				win.SetChild(m.Root())
+				win.Present()
+			})
+			t.Cleanup(func() { onMain(func() { win.Destroy() }) })
+			var got string
+			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+				onMain(func() { got = m.state.Text() })
+				if got == tt.want {
+					return
+				}
+			}
+			t.Fatalf("the meter says %q, want %q", got, tt.want)
+		})
+	}
 }

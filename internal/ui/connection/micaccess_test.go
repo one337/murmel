@@ -2,8 +2,6 @@ package connection
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -18,38 +16,40 @@ import (
 	"github.com/one337/murmel/internal/bus"
 )
 
-// askedDevices is the synthetic sound system that records what was asked
-// to open.
+// askedDevices is the synthetic sound system that refuses the microphone
+// without trying it while allowed says no (as device.System does) and
+// counts the streams opened with it.
 type askedDevices struct {
 	audiotest.Opener
-	mu    sync.Mutex
-	asked []device.Request
+	allowed  *atomic.Bool
+	mu       sync.Mutex
+	captures int
 }
 
 func (d *askedDevices) Open(r device.Request) (device.Stream, error) {
-	d.mu.Lock()
-	d.asked = append(d.asked, r)
-	d.mu.Unlock()
+	if !r.PlaybackOnly && !d.allowed.Load() {
+		return nil, fmt.Errorf("%w (%w)", device.ErrCaptureNotAllowed, device.ErrCapture)
+	}
+	if !r.PlaybackOnly {
+		d.mu.Lock()
+		d.captures++
+		d.mu.Unlock()
+	}
 	return d.Opener.Open(r)
 }
 
-// captured reports whether the microphone was asked for.
+// captured reports whether a stream with the microphone was opened.
 func (d *askedDevices) captured() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for _, r := range d.asked {
-		if !r.PlaybackOnly {
-			return true
-		}
-	}
-	return false
+	return d.captures > 0
 }
 
 // micSession is a session whose microphone access is allowed when allowed
 // says so (as snapctl would).
 func micSession(t *testing.T, allowed *atomic.Bool) (*session, *askedDevices, <-chan bus.AudioDevices) {
 	t.Helper()
-	devs := &askedDevices{}
+	devs := &askedDevices{allowed: allowed}
 	s := newSessionWith(t, "", devs)
 	onMain(func() { s.ctrl.recordAllowed = allowed.Load })
 	reports := make(chan bus.AudioDevices, 16)
@@ -228,36 +228,4 @@ func TestGTKMicInstructionsOnceAndOnRequest(t *testing.T) {
 	}
 	s.b.Emit(bus.AudioPermissionHelpRequested{})
 	waitUntil(t, "the instructions on request", func() bool { return micAlert(s) != nil })
-}
-
-// In a Snap, snapctl decides: 0 allowed, 1 not; no answer tries the
-// microphone. Outside a Snap it is allowed whatever snapctl would say.
-// snapctl is a stand-in script on PATH.
-func TestRecordAllowedAsSnapctlSays(t *testing.T) {
-	dir := t.TempDir()
-	stub := func(code int) {
-		t.Helper()
-		script := fmt.Sprintf("#!/bin/sh\n[ \"$1 $2\" = \"is-connected audio-record\" ] || exit 9\nexit %d\n", code)
-		if err := os.WriteFile(filepath.Join(dir, "snapctl"), []byte(script), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", dir)
-	t.Setenv("SNAP_NAME", "murmel")
-	for _, tt := range []struct {
-		code int
-		want bool
-	}{{0, true}, {1, false}, {2, true}} {
-		stub(tt.code)
-		if got := snapRecordAllowed(); got != tt.want {
-			t.Errorf("snapctl exit %d: allowed %v, want %v", tt.code, got, tt.want)
-		}
-	}
-	stub(1)
-	if err := os.Unsetenv("SNAP_NAME"); err != nil {
-		t.Fatal(err)
-	}
-	if !snapRecordAllowed() {
-		t.Error("outside a Snap: not allowed")
-	}
 }

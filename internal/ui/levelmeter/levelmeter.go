@@ -7,6 +7,7 @@ package levelmeter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -315,7 +316,12 @@ func (m *Meter) startMonitor() {
 			}
 			if err != nil {
 				if gen == m.monGen {
-					m.state.SetText(i18n.Tr("No microphone"))
+					if errors.Is(err, device.ErrCaptureNotAllowed) {
+						// As the hint at the microphone button says.
+						m.state.SetText(i18n.Tr("Microphone Not Allowed"))
+					} else {
+						m.state.SetText(i18n.Tr("No microphone"))
+					}
 				}
 				return
 			}

@@ -1,11 +1,6 @@
 package connection
 
 import (
-	"errors"
-	"log/slog"
-	"os"
-	"os/exec"
-
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
@@ -18,30 +13,6 @@ import (
 
 // snapConnectCommand gives a Snap the microphone.
 const snapConnectCommand = "snap connect murmel:audio-record"
-
-// snapRecordAllowed reports whether Murmel may use the microphone: outside
-// a Snap always; in a Snap when its audio-record plug is connected, as
-// snapctl tells. When snapctl gives no answer, the microphone is tried.
-func snapRecordAllowed() bool {
-	if _, ok := os.LookupEnv("SNAP_NAME"); !ok {
-		return true
-	}
-	err := exec.Command("snapctl", "is-connected", "audio-record").Run()
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return true
-	case errors.As(err, &exit) && exit.ExitCode() == 1:
-		return false
-	default:
-		slog.Info("snapctl gave no answer about the microphone", "err", err)
-		return true
-	}
-}
-
-// captureAllowed is the voice engine's question whether the microphone may
-// be used. It runs off the main loop.
-func (c *Controller) captureAllowed() bool { return c.recordAllowed() }
 
 // subscribeMicAccess shows the instructions when a connection may not use
 // the microphone (once per connection) and when the user asks for them

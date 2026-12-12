@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 20:44+0100\n"
+"POT-Creation-Date: 2026-12-12 13:35+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2023,6 +2023,7 @@ msgid "Save adds it to your saved connections"
 msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
 
 #: internal/ui/connection/micaccess.go internal/ui/devicehint.go
+#: internal/ui/levelmeter/levelmeter.go
 msgid "Microphone Not Allowed"
 msgstr "Mikrofon nicht erlaubt"
 
@@ -2161,7 +2162,8 @@ msgstr "Keine Tonausgabe gefunden"
 
 #: internal/ui/devicehint.go
 msgid "You hear the others once speakers or headphones are connected."
-msgstr "Du hörst die anderen, sobald Lautsprecher oder Kopfhörer angeschlossen sind."
+msgstr ""
+"Du hörst die anderen, sobald Lautsprecher oder Kopfhörer angeschlossen sind."
 
 #: internal/ui/devicehint.go
 msgid "Instructions"
