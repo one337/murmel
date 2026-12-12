@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -108,4 +109,41 @@ func TestRefusedDeviceHoldsUpNeitherStartNorStop(t *testing.T) {
 	}
 	noMorePackets(t, srv, "without a device")
 	timed(t, "Stop", func() { cancel(); eng.Stop() })
+}
+
+func TestStoppedBeforeOpeningBeginsOpensNothing(t *testing.T) {
+	hold := make(chan struct{})
+	wait := func() { <-hold }
+	openBegins.Store(&wait)
+	t.Cleanup(func() { openBegins.Store(nil) })
+	var opened atomic.Bool
+	eng, _ := newEngine(t, func(string, string, time.Duration) (IO, error) {
+		opened.Store(true)
+		// Refused, so that a wrong opening is reported here rather than
+		// in a capture loop without a context.
+		return nil, errors.New("device: opened after Stop")
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	timed(t, "Start", func() { eng.Start(ctx) })
+	timed(t, "Stop", func() { cancel(); eng.Stop() })
+	// Stop's release has run once the engine has no context left.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		eng.devMu.RLock()
+		gone := eng.ctx == nil
+		eng.devMu.RUnlock()
+		if gone {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("Stop never released the engine")
+		}
+	}
+	close(hold)
+	// The opening that begins now finds the engine stopped and opens
+	// nothing; give it time to go wrong.
+	for end := time.Now().Add(500 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if opened.Load() {
+			t.Fatal("the engine opened its device after it was stopped")
+		}
+	}
 }

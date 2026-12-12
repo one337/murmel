@@ -219,6 +219,11 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	return e, nil
 }
 
+// openBegins, when set, runs as the background opening of Start begins,
+// before it checks whether the engine was stopped meanwhile. Tests hold it
+// there to stop the engine first.
+var openBegins atomic.Pointer[func()]
+
 // Start begins streaming and opens the audio device in the background:
 // opening can take long or hang in the sound server, and Start is called
 // on the GTK main loop. ctx cancellation stops the engine. If the device
@@ -229,6 +234,9 @@ func (e *Engine) Start(ctx context.Context) {
 	e.ctx = ctx
 	e.devMu.Unlock()
 	go func() {
+		if f := openBegins.Load(); f != nil {
+			(*f)()
+		}
 		e.devMu.Lock()
 		defer e.devMu.Unlock()
 		if e.ctx == nil || e.ctx.Err() != nil {
