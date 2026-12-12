@@ -213,8 +213,10 @@ func (n *notifier) channelLabel(format string, id uint32) string {
 }
 
 // sendViaGio is the production sendNotification: a gio.Notification
-// (Flatpak-portal compatible — no libnotify) with the app icon and, for
-// PMs, a default action that focuses the window and opens the chat.
+// (Flatpak-portal compatible — no libnotify) with, for PMs, a default
+// action that focuses the window and opens the chat. It carries no icon:
+// the desktop shows the app's own, and an icon by name would be missing
+// where the desktop does not have it (a Snap).
 func (n *notifier) sendViaGio(id, title, body, target string) {
 	// Notifications go out over the session bus: without a connection to
 	// it there is nobody to show them.
@@ -225,7 +227,6 @@ func (n *notifier) sendViaGio(id, title, body, target string) {
 	slog.Debug("notification", "id", id, "title", title, "body", body)
 	notification := gio.NewNotification(title)
 	notification.SetBody(body)
-	notification.SetIcon(gio.NewThemedIcon(settings.SchemaID))
 	if target != "" {
 		notification.SetPriority(gio.NotificationPriorityHigh)
 		notification.SetDefaultActionAndTarget(

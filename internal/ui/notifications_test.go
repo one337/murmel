@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -388,7 +389,8 @@ func TestGTKNoNotificationWithoutSessionBus(t *testing.T) {
 
 // With a session bus, a notification goes out to the desktop's
 // notification service: here a stand-in for org.freedesktop.Notifications,
-// the service GIO sends to when no other one is on the bus. The test runs
+// the service GIO sends to when no other one is on the bus. It carries no
+// icon of its own: the desktop shows the app's. The test runs
 // again in a process of its own with a session bus of its own (a process
 // sets up its session bus once and keeps it).
 func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
@@ -404,8 +406,9 @@ func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 		return
 	}
 
-	type sent struct{ summary, body string }
+	type sent struct{ summary, body, icon string }
 	var got []sent
+	var hints []string
 	onMain(func() {
 		conn, err := gio.NewDBusConnectionForAddressSync(context.Background(), os.Getenv("DBUS_SESSION_BUS_ADDRESS"),
 			gio.DBusConnectionFlagsAuthenticationClient|gio.DBusConnectionFlagsMessageBusConnection, nil)
@@ -423,7 +426,10 @@ func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 		_, err = conn.RegisterObjectWithClosures2("/org/freedesktop/Notifications", node.LookupInterface("org.freedesktop.Notifications"),
 			func(_ *gio.DBusConnection, _, _, _, method string, params *glib.Variant, inv *gio.DBusMethodInvocation) {
 				if method == "Notify" {
-					got = append(got, sent{params.ChildValue(3).String(), params.ChildValue(4).String()})
+					got = append(got, sent{params.ChildValue(3).String(), params.ChildValue(4).String(), params.ChildValue(2).String()})
+					for i, h := uint(0), params.ChildValue(6); i < h.NChildren(); i++ {
+						hints = append(hints, h.ChildValue(i).ChildValue(0).String())
+					}
 				}
 				inv.ReturnValue(glib.NewVariantTuple([]*glib.Variant{glib.NewVariantUint32(1)}))
 			}, func() {}, func() {}) // the interface has no properties
@@ -443,11 +449,20 @@ func TestGTKNotificationIsSentWithSessionBus(t *testing.T) {
 			t.Fatal("no session bus")
 		}
 		app.notifier.sendViaGio("test", "Title", "Body", "")
+		app.notifier.sendViaGio("test-pm", "Message", "Body", "1")
 	})
-	waitMain(t, "the notification at the service", func() bool { return len(got) > 0 })
+	waitMain(t, "the notifications at the service", func() bool { return len(got) > 1 })
 	onMain(func() {
-		if got[0] != (sent{"Title", "Body"}) {
-			t.Errorf("the service got %+v, want Title and Body", got[0])
+		if want := []sent{{"Title", "Body", ""}, {"Message", "Body", ""}}; !slices.Equal(got, want) {
+			t.Errorf("the service got %+v, want %+v", got, want)
+		}
+		if !slices.Contains(hints, "desktop-entry") {
+			t.Errorf("hints %q: no desktop-entry", hints)
+		}
+		for _, h := range hints {
+			if strings.HasPrefix(h, "image") || strings.HasPrefix(h, "icon") {
+				t.Errorf("the notification carries an icon (hint %q)", h)
+			}
 		}
 	})
 }
