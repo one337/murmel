@@ -292,8 +292,31 @@ fi
 # at once (GTK_TEST_JOBS overrides), the largest parts first. Afterwards every
 # test the package lists must have reported exactly one result. -v keeps the
 # tests' log lines (repeated passes, windows shown again) in the output.
-GTK_TEST_PKGS=(./internal/ui ./internal/ui/channeltree ./internal/ui/chat ./internal/ui/admin ./internal/ui/connection ./internal/ui/dragicon ./internal/ui/identities ./internal/ui/prefs ./internal/ui/richtext)
+GTK_TEST_PKGS=(./internal/ui ./internal/ui/channeltree ./internal/ui/chat ./internal/ui/admin ./internal/ui/connection ./internal/ui/dragicon ./internal/ui/identities ./internal/ui/levelmeter ./internal/ui/prefs ./internal/ui/richtext)
 declare -A GTK_TEST_SPLIT=([./internal/ui/channeltree]=4 [./internal/ui/connection]=2 [./internal/ui]=2)
+
+# A package with TestGTK tests that is missing from the list would never
+# run them: without MURMEL_GTK_TESTS=1 they are skipped.
+step "GTK test packages: every package with GTK tests is listed"
+gtk_problems=()
+mapfile -t gtk_with_tests < <(git grep --untracked -lE '^func TestGTK' -- '*_test.go' ':!:vendor/**' |
+  while read -r f; do printf './%s\n' "$(dirname "$f")"; done | sort -u)
+[ ${#gtk_with_tests[@]} -gt 0 ] || gtk_problems+=("no package with TestGTK tests found")
+for pkg in "${gtk_with_tests[@]}"; do
+  [[ " ${GTK_TEST_PKGS[*]} " == *" $pkg "* ]] ||
+    gtk_problems+=("$pkg has TestGTK tests, but is missing from GTK_TEST_PKGS in tools/verify.sh")
+done
+for pkg in "${GTK_TEST_PKGS[@]}"; do
+  [[ " ${gtk_with_tests[*]} " == *" $pkg "* ]] ||
+    gtk_problems+=("$pkg is in GTK_TEST_PKGS in tools/verify.sh, but has no TestGTK tests")
+done
+if [ ${#gtk_problems[@]} -eq 0 ]; then
+  pass "GTK test packages (${#GTK_TEST_PKGS[@]})"
+else
+  printf '  %s\n' "${gtk_problems[@]}"
+  fail "GTK test packages"
+fi
+
 step "GTK leak tests (xvfb-run)"
 if command -v xvfb-run >/dev/null 2>&1; then
   GTKHOME=$(mktemp -d /tmp/murmel-gtk-XXXXXX)
