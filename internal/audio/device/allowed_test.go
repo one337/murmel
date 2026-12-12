@@ -6,13 +6,17 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // snapctl answers as code; a stand-in script on PATH.
-func snapctl(t *testing.T, code int) {
+func snapctl(t *testing.T, code int) { snapctlScript(t, fmt.Sprintf("exit %d", code)) }
+
+// snapctlScript puts a stand-in snapctl on PATH that runs body.
+func snapctlScript(t *testing.T, body string) {
 	t.Helper()
 	dir := t.TempDir()
-	script := fmt.Sprintf("#!/bin/sh\n[ \"$1 $2\" = \"is-connected audio-record\" ] || exit 9\nexit %d\n", code)
+	script := "#!/bin/sh\n[ \"$1 $2\" = \"is-connected audio-record\" ] || exit 9\n" + body + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "snapctl"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -62,5 +66,28 @@ func TestSystemDoesNotTryAMicrophoneNotAllowed(t *testing.T) {
 		if !errors.Is(err, ErrCaptureNotAllowed) || !errors.Is(err, ErrCapture) {
 			t.Errorf("%+v: %v, want not allowed", r, err)
 		}
+	}
+}
+
+// When snapctl gives no answer – missing, another failure, or no answer
+// in time – the microphone is tried rather than called not allowed.
+func TestCaptureAllowedWithoutAnAnswer(t *testing.T) {
+	t.Setenv("SNAP_NAME", "murmel")
+	t.Setenv("PATH", t.TempDir()) // no snapctl at all
+	if !CaptureAllowed() {
+		t.Error("snapctl missing: not allowed")
+	}
+	snapctl(t, 3)
+	if !CaptureAllowed() {
+		t.Error("snapctl failing: not allowed")
+	}
+	// It hangs, then would say "not connected": too late to count.
+	snapctlScript(t, "/usr/bin/sleep 10\nexit 1")
+	start := time.Now()
+	if !CaptureAllowed() {
+		t.Error("snapctl hanging: not allowed")
+	}
+	if d := time.Since(start); d > snapctlTimeout+2*time.Second {
+		t.Errorf("waited %v for a hanging snapctl, want about %v", d, snapctlTimeout)
 	}
 }

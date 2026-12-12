@@ -1,6 +1,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,20 +14,30 @@ import (
 // Murmel may not use; it wraps ErrCapture as well.
 var ErrCaptureNotAllowed = errors.New("device: the microphone is not allowed")
 
+// snapctlTimeout bounds the question to snapctl.
+const snapctlTimeout = 2 * time.Second
+
 // CaptureAllowed reports whether Murmel may use the microphone: outside a
 // Snap always; in a Snap when its audio-record plug is connected, as
-// snapctl tells. When snapctl gives no answer, the microphone is tried.
-// It asks each time (the user may allow it meanwhile).
+// snapctl tells. It asks each time (the user may allow it meanwhile).
+//
+// Only snapctl's clear "not connected" (exit code 1) keeps the microphone
+// closed. When snapctl gives no answer – it is missing, fails otherwise or
+// takes longer than snapctlTimeout – the microphone is tried: opening is
+// how a real lack of access shows, and a broken snapctl must not silence
+// a microphone that works.
 func CaptureAllowed() bool {
 	if _, ok := os.LookupEnv("SNAP_NAME"); !ok {
 		return true
 	}
-	err := exec.Command("snapctl", "is-connected", "audio-record").Run()
+	ctx, cancel := context.WithTimeout(context.Background(), snapctlTimeout)
+	defer cancel()
+	err := exec.CommandContext(ctx, "snapctl", "is-connected", "audio-record").Run()
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
 		return true
-	case errors.As(err, &exit) && exit.ExitCode() == 1:
+	case errors.As(err, &exit) && exit.ExitCode() == 1: // killed after the timeout: no code 1
 		return false
 	default:
 		slog.Info("snapctl gave no answer about the microphone", "err", err)

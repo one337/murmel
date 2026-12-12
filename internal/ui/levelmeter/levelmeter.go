@@ -73,7 +73,10 @@ type Meter struct {
 	lastBus  time.Time
 	mon      *levelmon.Monitor
 	starting bool // a microphone test is being opened
-	monGen   int  // invalidates monitor starts that finish too late
+	// notAllowed: the microphone may not be used; the test is not tried
+	// again until the meter shows anew (asking would only ask again).
+	notAllowed bool
+	monGen     int // invalidates monitor starts that finish too late
 }
 
 // New builds a meter bound to the vad-threshold setting. Without a
@@ -247,6 +250,7 @@ func (m *Meter) start() {
 	var ctx context.Context
 	ctx, m.cancel = context.WithCancel(context.Background())
 	m.lastBus = time.Time{}
+	m.notAllowed = false
 	bus.SubscribeCtx(ctx, m.b, func(ev bus.InputLevel) {
 		m.lastBus = time.Now()
 		m.stopMonitor()
@@ -262,7 +266,7 @@ func (m *Meter) start() {
 		}
 	})
 	m.poll = glib.TimeoutAdd(uint(busQuiet/time.Millisecond), func() bool {
-		if m.mon == nil && !m.starting && time.Since(m.lastBus) > busQuiet {
+		if m.mon == nil && !m.starting && !m.notAllowed && time.Since(m.lastBus) > busQuiet {
 			m.startMonitor()
 		}
 		return true
@@ -319,6 +323,7 @@ func (m *Meter) startMonitor() {
 					if errors.Is(err, device.ErrCaptureNotAllowed) {
 						// As the hint at the microphone button says.
 						m.state.SetText(i18n.Tr("Microphone Not Allowed"))
+						m.notAllowed = true
 					} else {
 						m.state.SetText(i18n.Tr("No microphone"))
 					}

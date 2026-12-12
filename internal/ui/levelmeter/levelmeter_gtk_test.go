@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,9 +157,13 @@ func TestGTKMeterPaintsWithStyleColours(t *testing.T) {
 type refusing struct {
 	audiotest.Opener
 	notAllowed bool
+	asked      *atomic.Int32 // counts the attempts
 }
 
 func (r refusing) Open(device.Request) (device.Stream, error) {
+	if r.asked != nil {
+		r.asked.Add(1)
+	}
 	if r.notAllowed {
 		return nil, fmt.Errorf("%w (%w)", device.ErrCaptureNotAllowed, device.ErrCapture)
 	}
@@ -197,5 +202,37 @@ func TestGTKMeterSaysWhyThereIsNoLevel(t *testing.T) {
 			}
 			t.Fatalf("the meter says %q, want %q", got, tt.want)
 		})
+	}
+}
+
+// A microphone that is not allowed is asked for once while the meter
+// shows, not again and again (in a Snap every attempt asks snapctl).
+func TestGTKMeterDoesNotAskAgainWhenNotAllowed(t *testing.T) {
+	needGTK(t)
+	var asked atomic.Int32
+	var m *Meter
+	var win *gtk.Window
+	onMain(func() {
+		m = New(settings.NewMemory(), bus.New(nil), refusing{notAllowed: true, asked: &asked})
+		win = gtk.NewWindow()
+		win.SetChild(m.Root())
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(func() { win.Destroy() }) })
+	for deadline := time.Now().Add(5 * time.Second); asked.Load() == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the microphone was never asked for")
+		}
+	}
+	time.Sleep(4 * busQuiet)
+	if n := asked.Load(); n != 1 {
+		t.Errorf("asked %d times while the meter showed, want once", n)
+	}
+	// Shown anew, it asks once more (the user may have allowed it).
+	onMain(func() { m.Root().SetVisible(false); m.Root().SetVisible(true) })
+	for deadline := time.Now().Add(5 * time.Second); asked.Load() < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("not asked again when shown anew")
+		}
 	}
 }
