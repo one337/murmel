@@ -440,3 +440,32 @@ func TestGTKNarrowMuteShowsTheHint(t *testing.T) {
 		})
 	}
 }
+
+// Opening the hint closes the notice about the missing device: not two
+// Preferences buttons side by side.
+func TestGTKOpeningTheHintClosesTheToast(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		name    string
+		in, out bus.AudioDeviceState
+		text    string
+		output  bool
+	}{
+		{"no microphone", bus.AudioDeviceMissing, bus.AudioDeviceOK, "No microphone", false},
+		{"no output", bus.AudioDeviceOK, bus.AudioDeviceMissing, "No sound output", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app, b := testApp(t)
+			connectedWith(t, b, app, tt.in, tt.out)
+			waitMain(t, "the toast", func() bool { return hasLabel(app.window.toasts, tt.text) })
+			h := app.window.status.micHint
+			if tt.output {
+				h = app.window.status.outHint
+			}
+			onMain(func() { h.button.Activate() })
+			waitMain(t, "the note open and the toast gone", func() bool {
+				return h.button.Popover().Visible() && toastButton(app.window.toasts, "Preferences") == nil
+			})
+		})
+	}
+}

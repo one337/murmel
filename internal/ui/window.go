@@ -125,8 +125,10 @@ type Window struct {
 	empty *startPage
 
 	connected bool
-	// devicesToasted: this connection told that a sound device is missing.
+	// devicesToasted: this connection told that a sound device is missing;
+	// deviceToast is that notice while it shows.
 	devicesToasted bool
+	deviceToast    *deviceToast
 	shortcuts      *globalShortcuts
 	// quitConfirmed skips the quit confirmation once the user agreed.
 	quitConfirmed bool
@@ -207,6 +209,11 @@ func newWindow(app *App) *Window {
 	w.narrowVoice = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	w.narrowVoice.Append(w.narrowMute)
 	w.narrowHint = newDeviceHint(w.app.bus, true, gtk.ArrowDown)
+	// Opening a device hint closes the notice about the missing device.
+	w.deviceToast = &deviceToast{}
+	for _, h := range []*deviceHint{w.status.micHint, w.status.outHint, w.narrowHint} {
+		h.shown.toast = w.deviceToast
+	}
 	w.narrowVoice.Append(w.narrowHint.button)
 	w.narrowVoice.Append(w.narrowHold.image)
 	w.narrowListen = newListenHint(gtk.ArrowDown, w.status.stopListening)
@@ -593,6 +600,13 @@ func (w *Window) subscribe() {
 		w.narrowHint.show(ev.Input, w.narrowMute)
 		if toast := missingDeviceToast(ev); toast != nil && !w.devicesToasted {
 			w.devicesToasted = true
+			shown := w.deviceToast
+			shown.t = toast
+			toast.ConnectDismissed(func() {
+				if shown.t == toast {
+					shown.t = nil
+				}
+			})
 			w.toasts.AddToast(toast)
 		}
 	})

@@ -28,10 +28,24 @@ type deviceHint struct {
 }
 
 // hintShown is what a device hint shows: its state and the preferences
-// page its button opens.
+// page its button opens; toast is the window's notice about the missing
+// device, closed when the hint opens (its own button says the same).
 type hintShown struct {
 	state bus.AudioDeviceState
 	page  string
+	toast *deviceToast
+}
+
+// deviceToast holds the window's notice about a missing device while it
+// shows.
+type deviceToast struct{ t *adw.Toast }
+
+// dismiss closes the notice if it shows.
+func (d *deviceToast) dismiss() {
+	if d != nil && d.t != nil {
+		d.t.Dismiss()
+		d.t = nil
+	}
 }
 
 // newDeviceHint makes the hint for the microphone (input) or the output;
@@ -75,6 +89,7 @@ func newDeviceHint(b *bus.Bus, input bool, direction gtk.ArrowType) *deviceHint 
 	// The preferences open by the app's action; the instructions come
 	// from the connection.
 	shown, popRef := h.shown, weakref.New(pop)
+	pop.ConnectShow(func() { shown.toast.dismiss() })
 	h.action.ConnectClicked(func() {
 		popRef.Do(func(p *gtk.Popover) {
 			p.Popdown()
