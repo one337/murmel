@@ -1,11 +1,15 @@
 package channeltree
 
 import (
+	"math"
+
 	"github.com/diamondburned/gotk4/pkg/cairo"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // line is one piece of the tree lines left of a row, for one level above
@@ -243,39 +247,135 @@ func drawLines(area *gtk.DrawingArea, cr *cairo.Context, height int, shown *line
 		end = lead - dir*gap
 	}
 
+	strokeLines := func(alpha float64) {
+		c := area.Color()
+		cr.SetSourceRGBA(float64(c.Red()), float64(c.Green()), float64(c.Blue()), float64(c.Alpha())*alpha)
+		cr.SetLineWidth(1)
+		for i, l := range shown.lines {
+			x := float64(int(cx-dir*float64(indentPerDepthPx*(own-i)))) + 0.5
+			switch l {
+			case linePass:
+				cr.MoveTo(x, 0)
+				cr.LineTo(x, float64(height))
+			case lineTee:
+				cr.MoveTo(x, 0)
+				cr.LineTo(x, float64(height))
+				cr.MoveTo(x, mid)
+				cr.LineTo(end, mid)
+			case lineEnd:
+				cr.MoveTo(x, 0)
+				cr.LineTo(x, mid)
+				cr.LineTo(end, mid)
+			}
+		}
+		cr.Stroke()
+	}
+	w, h := float64(area.Width()), float64(height)
 	// Where the drag handle shows, it stands on a plate one pixel wider
 	// than itself all round, and the lines end at the plate's edge: what
 	// shows there is the row's own background, whatever its state.
+	plate, hasPlate := (*graphene.Rect)(nil), false
 	if shown.person {
-		if p, ok := handlePlate(area, slot); ok {
-			cr.Rectangle(0, 0, float64(area.Width()), float64(height))
-			cr.Rectangle(float64(p.X()-1), float64(p.Y()-1), float64(p.Width()+2), float64(p.Height()+2))
-			cr.SetFillRule(cairo.FillRuleEvenOdd)
-			cr.Clip()
-		}
+		plate, hasPlate = handlePlate(area, slot)
 	}
+	clipPlate := func() {
+		if !hasPlate {
+			return
+		}
+		cr.NewPath()
+		cr.Rectangle(0, 0, w, h)
+		cr.Rectangle(float64(plate.X()-1), float64(plate.Y()-1), float64(plate.Width()+2), float64(plate.Height()+2))
+		cr.SetFillRule(cairo.FillRuleEvenOdd)
+		cr.Clip()
+	}
+	// Inside the visible area of a highlighted row (this one or a
+	// neighbour the area reaches into) the lines are faint, so the row
+	// stands out; outside it they are drawn as they are.
+	lit := litRowsAround(area)
+	cr.Save()
+	if len(lit) > 0 {
+		cr.NewPath()
+		cr.Rectangle(0, 0, w, h)
+		for _, r := range lit {
+			roundedRect(cr, r)
+		}
+		cr.SetFillRule(cairo.FillRuleEvenOdd)
+		cr.Clip()
+	}
+	clipPlate()
+	strokeLines(1)
+	cr.Restore()
+	for _, r := range lit {
+		cr.Save()
+		cr.NewPath()
+		roundedRect(cr, r)
+		cr.SetFillRule(cairo.FillRuleWinding)
+		cr.Clip()
+		clipPlate()
+		strokeLines(litLineAlpha)
+		cr.Restore()
+	}
+}
 
-	c := area.Color()
-	cr.SetSourceRGBA(float64(c.Red()), float64(c.Green()), float64(c.Blue()), float64(c.Alpha()))
-	cr.SetLineWidth(1)
-	for i, l := range shown.lines {
-		x := float64(int(cx-dir*float64(indentPerDepthPx*(own-i)))) + 0.5
-		switch l {
-		case linePass:
-			cr.MoveTo(x, 0)
-			cr.LineTo(x, float64(height))
-		case lineTee:
-			cr.MoveTo(x, 0)
-			cr.LineTo(x, float64(height))
-			cr.MoveTo(x, mid)
-			cr.LineTo(end, mid)
-		case lineEnd:
-			cr.MoveTo(x, 0)
-			cr.LineTo(x, mid)
-			cr.LineTo(end, mid)
+// litLineAlpha is how strong the lines are inside a highlighted row,
+// relative to elsewhere.
+const litLineAlpha = 0.25
+
+// rowRadiusPx is the corner radius of a row of libadwaita's
+// navigation-sidebar list, inside which a highlighted row's colour shows.
+const rowRadiusPx = 9
+
+// rowLit reports whether row shows its highlight, as libadwaita's
+// navigation-sidebar style and data/style.css colour it: selected,
+// hovered, pressed or with its menu open where it can be activated, or a
+// drop target while a user is dragged.
+func rowLit(row *gtk.Widget) bool {
+	f := row.StateFlags()
+	switch {
+	case f&gtk.StateFlagSelected != 0:
+		return true
+	case row.HasCSSClass("activatable") &&
+		(f&(gtk.StateFlagPrelight|gtk.StateFlagActive) != 0 || row.HasCSSClass("has-open-popup")):
+		return true
+	}
+	return row.HasCSSClass("drop-target") || row.HasCSSClass("drop-target-maybe")
+}
+
+// litRowsAround returns, in area's coordinates, the bounds of the
+// highlighted rows among area's own row and the rows before and after it
+// (area reaches into the gap between rows).
+func litRowsAround(area *gtk.DrawingArea) []*graphene.Rect {
+	row := area.Ancestor(gtk.GTypeListBoxRow)
+	if row == nil {
+		return nil
+	}
+	own := gtk.BaseWidget(row)
+	var out []*graphene.Rect
+	for _, r := range []gtk.Widgetter{own.PrevSibling(), row, own.NextSibling()} {
+		if r == nil {
+			continue
+		}
+		w := gtk.BaseWidget(r)
+		if !w.Visible() || !rowLit(w) {
+			continue
+		}
+		if b, ok := w.ComputeBounds(area); ok {
+			out = append(out, b)
 		}
 	}
-	cr.Stroke()
+	return out
+}
+
+// roundedRect adds r with the rows' rounded corners to cr's path.
+func roundedRect(cr *cairo.Context, r *graphene.Rect) {
+	x, y, w, h := float64(r.X()), float64(r.Y()), float64(r.Width()), float64(r.Height())
+	rad := min(rowRadiusPx, w/2, h/2)
+	cr.NewSubPath()
+	cr.Arc(x+w-rad, y+rad, rad, -math.Pi/2, 0)
+	cr.Arc(x+w-rad, y+h-rad, rad, 0, math.Pi/2)
+	cr.Arc(x+rad, y+h-rad, rad, math.Pi/2, math.Pi)
+	cr.Arc(x+rad, y+rad, rad, math.Pi, 3*math.Pi/2)
+	cr.ClosePath()
 }
 
 // handlePlate returns the bounds, in area's coordinates, of the drag
@@ -307,21 +407,57 @@ func handlePlate(area *gtk.DrawingArea, slot gtk.Widgetter) (*graphene.Rect, boo
 	return nil, false
 }
 
-// redrawOnHover draws the lines of session's row again when the row's
-// hover or selection changes, which shows or hides the handle's plate.
-// The closure finds the row by its session when it runs: holding r would
-// keep the row alive after it is removed (see internal/ui/weakref).
-func (t *Tree) redrawOnHover(r *userRowWidgets, session uint32) {
-	r.root.ConnectStateFlagsChanged(func(prev gtk.StateFlags) {
-		row, ok := t.userRows[session]
-		if !ok {
-			return
-		}
-		const shows = gtk.StateFlagPrelight | gtk.StateFlagSelected
-		if (row.root.StateFlags()^prev)&shows != 0 {
-			row.lines.redraw()
-		}
+// redrawWhenLit draws the lines of row and of the rows before and after
+// it again when row's highlight may have changed (see rowLit): the lines
+// inside the highlight are faint, and the handle's plate shows with it.
+// The closures hold row only weakly (see internal/ui/weakref).
+func redrawWhenLit(row *gtk.ListBoxRow) {
+	self := weakref.New(row)
+	const shows = gtk.StateFlagPrelight | gtk.StateFlagSelected | gtk.StateFlagActive
+	row.ConnectStateFlagsChanged(func(prev gtk.StateFlags) {
+		self.Do(func(row *gtk.ListBoxRow) {
+			if (row.StateFlags()^prev)&shows != 0 {
+				redrawLinesAround(row)
+			}
+		})
 	})
+	coreglib.BaseObject(row).NotifyProperty("css-classes", func() {
+		self.Do(redrawLinesAround)
+	})
+}
+
+// redrawLinesAround draws the lines of row and its neighbours again.
+func redrawLinesAround(row *gtk.ListBoxRow) {
+	w := gtk.BaseWidget(row)
+	for _, r := range []gtk.Widgetter{w.PrevSibling(), row, w.NextSibling()} {
+		if a := linesAreaOf(r); a != nil && a.Visible() {
+			a.QueueDraw()
+		}
+	}
+}
+
+// linesAreaOf returns the drawing area of row's lines, if it has one: row
+// holds the wrapper of rowContent, whose overlay carries the area.
+func linesAreaOf(row gtk.Widgetter) *gtk.DrawingArea {
+	if row == nil {
+		return nil
+	}
+	lr, ok := coreglib.BaseObject(row).Cast().(*gtk.ListBoxRow)
+	if !ok || lr.Child() == nil {
+		return nil
+	}
+	for c := gtk.BaseWidget(lr.Child()).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		host, ok := coreglib.BaseObject(c).Cast().(*gtk.Overlay)
+		if !ok {
+			continue
+		}
+		for o := gtk.BaseWidget(host).FirstChild(); o != nil; o = gtk.BaseWidget(o).NextSibling() {
+			if a, ok := coreglib.BaseObject(o).Cast().(*gtk.DrawingArea); ok && gtk.BaseWidget(a).HasCSSClass("tree-lines") {
+				return a
+			}
+		}
+	}
+	return nil
 }
 
 // redraw draws the lines again where they are shown.

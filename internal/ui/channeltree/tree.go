@@ -662,7 +662,6 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 		t.applyAvatar(r.avatar, t.model.users[session])
 		r.setLocalAudio(t.localAudioOf(session))
 		t.dragUser(r, session)
-		t.redrawOnHover(r, session)
 		t.acceptDrops(r.root, func() (uint32, bool) {
 			u, ok := t.model.users[session]
 			return u.Channel, ok

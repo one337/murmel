@@ -200,7 +200,9 @@ func rowContent(content *gtk.Box) (*gtk.Box, *gtk.Overlay) {
 func newTreeRow() *gtk.ListBoxRow {
 	b := gtk.NewBuilderFromString(`<interface><object class="GtkListBoxRow" id="row">
 <property name="accessible-role">tree-item</property></object></interface>`)
-	return b.GetObject("row").Cast().(*gtk.ListBoxRow)
+	row := b.GetObject("row").Cast().(*gtk.ListBoxRow)
+	redrawWhenLit(row)
+	return row
 }
 
 // setLevel tells assistive technologies how deep row lies in the tree,
