@@ -188,7 +188,13 @@ func TestGTKStorageSwitchDeclinedOrFailed(t *testing.T) {
 	c.kr.mu.Lock()
 	c.kr.failLookup = true
 	c.kr.mu.Unlock()
+	onMain(func() { c.dialog.Present(nil) }) // its toasts show only while it is shown
 	c.flip(true)
+	// The state is the one from before: wait for the copy to end, as the
+	// user sees it, before looking for a file.
+	until(t, "the toast that the copy failed", func() bool {
+		return hasText(c.dialog, "Passwords not copied to the file")
+	})
 	c.settle(t, "failed", secrets.InKeyring, "auto")
 	if c.f.Exists() {
 		t.Error("failed: a file was left")
@@ -207,4 +213,17 @@ func TestGTKStorageFileChosenNextToKeyring(t *testing.T) {
 			t.Errorf("status %q / %q", c.rows.status.Title(), c.rows.status.Subtitle())
 		}
 	})
+}
+
+// hasText reports whether a label below w shows text (main loop only).
+func hasText(w gtk.Widgetter, text string) bool {
+	if l, ok := w.(*gtk.Label); ok && l.Label() == text {
+		return true
+	}
+	for child := gtk.BaseWidget(w).FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
+		if hasText(child, text) {
+			return true
+		}
+	}
+	return false
 }

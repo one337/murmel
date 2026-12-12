@@ -17,6 +17,7 @@ type memKeyring struct {
 	failSave   func(Key) error
 	failLookup error
 	mangle     bool
+	onLookup   func() // called as each Lookup begins
 }
 
 func newMemKeyring() *memKeyring { return &memKeyring{pw: map[Key]string{}} }
@@ -34,6 +35,9 @@ func (m *memKeyring) Save(k Key, password string) error {
 }
 
 func (m *memKeyring) Lookup(k Key) (string, error) {
+	if m.onLookup != nil {
+		m.onLookup()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failLookup != nil {

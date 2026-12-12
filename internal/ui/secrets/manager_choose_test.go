@@ -71,6 +71,39 @@ func TestManagerChooseFileFailureChangesNothing(t *testing.T) {
 	}
 }
 
+// The file is made only once the keyring has given the passwords: while
+// it is asked (and may ask the user), no file exists, so none is left
+// when the keyring fails or Murmel ends meanwhile.
+func TestManagerChooseFileReadsTheKeyringFirst(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		kr, f := newMemKeyring(), newTestFile(t)
+		if err := kr.Save(k, "one"); err != nil {
+			t.Fatal(err)
+		}
+		if fail {
+			kr.failLookup = refused()
+		}
+		var asked, fileThen atomic.Int32
+		kr.onLookup = func() {
+			asked.Add(1)
+			if f.Exists() {
+				fileThen.Add(1)
+			}
+		}
+		m := settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+		err := m.ChooseFile([]Key{k, k2})
+		if (err != nil) != fail {
+			t.Errorf("keyring fails %v: ChooseFile %v", fail, err)
+		}
+		if asked.Load() == 0 || fileThen.Load() != 0 {
+			t.Errorf("keyring fails %v: asked %d times, %d of them with the file there", fail, asked.Load(), fileThen.Load())
+		}
+		if f.Exists() == fail {
+			t.Errorf("keyring fails %v: file there %v", fail, f.Exists())
+		}
+	}
+}
+
 // Giving the file up for the keyring moves its passwords into the
 // keyring, deletes it, and the keyring is used again.
 func TestManagerChooseKeyring(t *testing.T) {

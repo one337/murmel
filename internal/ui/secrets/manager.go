@@ -355,22 +355,23 @@ func (m *Manager) ChooseFile(keys []Key) error {
 	if !ok || m.file == nil {
 		return errNotHere
 	}
+	// The passwords are read from the keyring before the file is made:
+	// while the keyring asks (it may be locked) or when it fails, no file
+	// lies about, not even when Murmel ends meanwhile.
 	existed := m.file.Exists()
-	if err := m.file.Create(); err != nil {
-		return err
+	type copied struct {
+		k  Key
+		pw string
 	}
-	undo := func(err error) error {
-		if !existed {
-			_ = m.file.Remove()
-		}
-		return err
-	}
+	var copies []copied
 	for _, k := range keys {
 		// What the file has stays: only missing passwords are copied.
-		if have, err := m.file.Lookup(k); err != nil {
-			return undo(err)
-		} else if have != "" {
-			continue
+		if existed {
+			if have, err := m.file.Lookup(k); err != nil {
+				return err
+			} else if have != "" {
+				continue
+			}
 		}
 		var pw string
 		if err := m.keyringCall(func() error {
@@ -378,13 +379,21 @@ func (m *Manager) ChooseFile(keys []Key) error {
 			pw, err = m.keyring.Lookup(k)
 			return err
 		}); err != nil {
-			return undo(err)
+			return err
 		}
-		if pw == "" {
-			continue
+		if pw != "" {
+			copies = append(copies, copied{k, pw})
 		}
-		if err := m.file.Save(k, pw); err != nil {
-			return undo(err)
+	}
+	if err := m.file.Create(); err != nil {
+		return err
+	}
+	for _, c := range copies {
+		if err := m.file.Save(c.k, c.pw); err != nil {
+			if !existed {
+				_ = m.file.Remove()
+			}
+			return err
 		}
 	}
 	m.mu.Lock()
