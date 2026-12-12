@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/protocol/gumble"
@@ -444,6 +445,13 @@ func newSession(t *testing.T) *session {
 // an earlier run ("" = none).
 func newSessionStored(t *testing.T, stored string) *session {
 	t.Helper()
+	return newSessionWith(t, stored, audiotest.Opener{})
+}
+
+// newSessionWith is newSessionStored whose connections open their sound
+// devices through devices.
+func newSessionWith(t *testing.T, stored string, devices device.Opener) *session {
+	t.Helper()
 	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +466,7 @@ func newSessionStored(t *testing.T, stored string) *session {
 	onMain(func() {
 		s.app = ui.NewApp(s.st, s.b, audiotest.Opener{})
 		s.app.OnWindowCreated(func(win *ui.Window) {
-			s.ctrl = NewController(ctx, win, s.b, s.st, mgr, &memStore{}, audiotest.Opener{})
+			s.ctrl = NewController(ctx, win, s.b, s.st, mgr, &memStore{}, devices)
 		})
 		if err := s.app.Register(context.Background()); err != nil {
 			t.Errorf("register: %v", err)

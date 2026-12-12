@@ -219,14 +219,23 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	return e, nil
 }
 
-// Start opens the audio device and begins streaming. ctx cancellation stops
-// the engine. If the audio device cannot be opened (headless environment),
-// Start logs the error and returns nil — voice is then silently unavailable.
+// Start begins streaming and opens the audio device in the background:
+// opening can take long or hang in the sound server, and Start is called
+// on the GTK main loop. ctx cancellation stops the engine. If the device
+// cannot be opened (headless environment), the error is logged and voice
+// is silently unavailable.
 func (e *Engine) Start(ctx context.Context) {
-	e.ctx = ctx
 	e.devMu.Lock()
-	e.openLocked()
+	e.ctx = ctx
 	e.devMu.Unlock()
+	go func() {
+		e.devMu.Lock()
+		defer e.devMu.Unlock()
+		if e.ctx == nil || e.ctx.Err() != nil {
+			return // stopped before it began
+		}
+		e.openLocked()
+	}()
 	go e.mixLoop(ctx)
 	bus.SubscribeCtx(ctx, e.b, func(ev bus.PushToTalk) { e.ptt.Store(ev.Pressed) })
 	bus.SubscribeCtx(ctx, e.b, func(ev bus.UserVolumeChanged) {
@@ -384,7 +393,9 @@ func (e *Engine) applyBitrate(applied, packetFrames int) int {
 	return b
 }
 
-// Stop closes the audio device and frees the input processing.
+// Stop closes the audio device and frees the input processing. It does not
+// wait for a device that is still opening: that one is closed as soon as
+// it is open.
 func (e *Engine) Stop() {
 	e.serverPasses.Store(false)
 	e.client.Do(func() {
@@ -393,6 +404,12 @@ func (e *Engine) Stop() {
 			e.detach = nil
 		}
 	})
+	go e.release()
+}
+
+// release closes the device once no opening is under way, and frees the
+// input processing.
+func (e *Engine) release() {
 	e.devMu.Lock()
 	defer e.devMu.Unlock()
 	if e.dev != nil {

@@ -196,7 +196,9 @@ func connectEngine(t *testing.T, initial *MumbleProto.UserState, opts Options) (
 	srv := <-ready
 
 	opts.Mode = TransmitContinuous
-	opts.Open = func(string, string, time.Duration) (IO, error) { return newLoudIO(), nil }
+	if opts.Open == nil {
+		opts.Open = func(string, string, time.Duration) (IO, error) { return newLoudIO(), nil }
+	}
 	eng, err := New(client, bus.New(nil), selfSession, opts)
 	if err != nil {
 		t.Fatalf("engine: %v", err)
