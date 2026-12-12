@@ -48,6 +48,30 @@ else
   fail "gofmt (files above need formatting)"
 fi
 
+# Only the commits that are not pushed yet: a pushed one keeps its subject.
+# Without origin/main (the CI checks out a single commit of a pull request)
+# there is nothing to compare with.
+SUBJECT_MAX=72
+step "commits: subjects since origin/main have at most $SUBJECT_MAX characters"
+if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+  skip "commit subjects (no origin/main)"
+elif ! subjects=$(git log --no-merges --format='%h %s' refs/remotes/origin/main..HEAD); then
+  fail "commit subjects (git log failed)"
+else
+  long_subjects=()
+  while read -r hash subject; do
+    # Characters, not bytes, whatever the locale.
+    n=$(LC_ALL=C.UTF-8 bash -c 'printf %s "${#1}"' _ "$subject")
+    [ "$n" -le "$SUBJECT_MAX" ] || long_subjects+=("$hash has $n characters: $subject")
+  done <<<"$subjects"
+  if [ ${#long_subjects[@]} -eq 0 ]; then
+    pass "commit subjects"
+  else
+    printf '  %s\n' "${long_subjects[@]}"
+    fail "commit subjects (shorten them before the push)"
+  fi
+fi
+
 step "go vet"
 if go vet "${PKGS[@]}" 2>&1; then
   pass "go vet"
