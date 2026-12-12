@@ -386,3 +386,57 @@ func TestGTKDeviceHintOverATSPI(t *testing.T) {
 		}
 	}
 }
+
+// The mute button of the chat header (narrow layout) shows the same hint
+// as the one below the channel tree and does not mute either. (The test
+// window has no chat view to carry the header, so the note itself is
+// tested on the status bar's hint, the same building block.)
+func TestGTKNarrowMuteShowsTheHint(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		name  string
+		in    bus.AudioDeviceState
+		title string
+	}{
+		{"no microphone", bus.AudioDeviceMissing, "No microphone found"},
+		{"not allowed", bus.AudioDeviceNotAllowed, "Microphone Not Allowed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app, b := testApp(t)
+			var toggles atomic.Int32
+			t.Cleanup(bus.Subscribe(b, func(bus.SelfMuteToggle) { toggles.Add(1) }))
+			connectedWith(t, b, app, tt.in, bus.AudioDeviceOK)
+			w := app.window
+			waitMain(t, "the hint in the chat header", func() bool { return w.narrowHint.button.Visible() && !w.narrowMute.Visible() })
+			var muted bool
+			onMain(func() {
+				if got := w.narrowHint.button.TooltipText(); got != tt.title {
+					t.Errorf("tooltip %q, want %q", got, tt.title)
+				}
+				if w.narrowHint.button.Direction() != gtk.ArrowDown {
+					t.Error("the note does not open downwards from the header")
+				}
+				if w.narrowHint.button.Parent() == nil || coreglib.BaseObject(w.narrowHint.button.Parent()).Native() != coreglib.BaseObject(w.narrowVoice).Native() {
+					t.Error("the hint is not among the narrow voice controls")
+				}
+				muted = w.status.SelfMuted()
+				w.narrowHint.button.Activate()
+			})
+			time.Sleep(200 * time.Millisecond)
+			onMain(func() {
+				if w.status.SelfMuted() != muted || w.narrowMute.Active() != muted {
+					t.Error("activating the hint changed mute")
+				}
+			})
+			if n := toggles.Load(); n != 0 {
+				t.Errorf("%d mute requests", n)
+			}
+			b.Emit(bus.AudioDevices{Input: bus.AudioDeviceOK, Output: bus.AudioDeviceOK})
+			waitMain(t, "the mute button back", func() bool { return !w.narrowHint.button.Visible() && w.narrowMute.Visible() })
+			b.Emit(bus.AudioDevices{Input: tt.in, Output: bus.AudioDeviceOK})
+			waitMain(t, "the hint again", func() bool { return w.narrowHint.button.Visible() })
+			b.Emit(bus.Disconnected{})
+			waitMain(t, "the mute button after leaving", func() bool { return !w.narrowHint.button.Visible() && w.narrowMute.Visible() })
+		})
+	}
+}

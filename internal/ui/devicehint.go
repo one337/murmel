@@ -34,7 +34,10 @@ type hintShown struct {
 	page  string
 }
 
-func newDeviceHint(b *bus.Bus, input bool) *deviceHint {
+// newDeviceHint makes the hint for the microphone (input) or the output;
+// its note opens in direction (up below the channel tree, down in the
+// chat header).
+func newDeviceHint(b *bus.Bus, input bool, direction gtk.ArrowType) *deviceHint {
 	h := &deviceHint{input: input, button: gtk.NewMenuButton(), shown: &hintShown{}}
 	icon := iconDeafened
 	if input {
@@ -43,7 +46,7 @@ func newDeviceHint(b *bus.Bus, input bool) *deviceHint {
 	img := gtk.NewImageFromIconName(icon)
 	img.AddCSSClass("dimmed")
 	h.button.SetChild(img)
-	h.button.SetDirection(gtk.ArrowUp)
+	h.button.SetDirection(direction)
 	h.button.AddCSSClass("device-hint")
 	h.button.SetVisible(false)
 

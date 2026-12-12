@@ -115,7 +115,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.root.SetMarginStart(composerInsetPx)
 	s.root.SetMarginEnd(composerInsetPx)
 	// Without a microphone or an output, a hint stands in for the toggle.
-	s.micHint, s.outHint = newDeviceHint(b, true), newDeviceHint(b, false)
+	s.micHint, s.outHint = newDeviceHint(b, true, gtk.ArrowUp), newDeviceHint(b, false, gtk.ArrowUp)
 	s.root.Append(linkedHint(s.selfMute, s.micHint, s.micMenu))
 	s.root.Append(linkedHint(s.selfDeafen, s.outHint, s.outMenu))
 	meterBtn.SetHExpand(true)

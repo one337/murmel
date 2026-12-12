@@ -228,9 +228,12 @@ func TestGTKListenHintIsAButtonTheLockIsNot(t *testing.T) {
 	if n < 3 || order[n-3] != native(w.status.meterBtn) || order[n-2] != native(w.status.hold.image) || order[n-1] != native(w.status.listen.button) {
 		t.Error("status bar: the ear is not right of the meter and the lock")
 	}
+	// The device hint, shown in the mute button's place when there is no
+	// microphone, stands right after it.
 	m := len(narrowOrder)
-	if m < 3 || narrowOrder[m-3] != native(w.narrowMute) || narrowOrder[m-2] != native(w.narrowHold.image) || narrowOrder[m-1] != native(w.narrowListen.button) {
-		t.Error("narrow header: the ear does not follow the mute button and the lock")
+	if m < 4 || narrowOrder[m-4] != native(w.narrowMute) || narrowOrder[m-3] != native(w.narrowHint.button) ||
+		narrowOrder[m-2] != native(w.narrowHold.image) || narrowOrder[m-1] != native(w.narrowListen.button) {
+		t.Error("narrow header: the ear does not follow the mute button (or its hint) and the lock")
 	}
 	if lockFocus || narrowLockFocus {
 		t.Error("the lock takes the focus")

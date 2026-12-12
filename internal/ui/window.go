@@ -104,6 +104,9 @@ type Window struct {
 	// narrowMute is a mute toggle for the chat header in the narrow
 	// layout, where the sidebar's voice controls are out of sight.
 	narrowMute *gtk.ToggleButton
+	// narrowHint stands in for narrowMute while the connection has no
+	// microphone (as the status bar's hint does).
+	narrowHint *deviceHint
 	// narrowVoice holds narrowMute and, next to it, why the server keeps
 	// the voice from being sent (the meter is out of sight there too).
 	narrowVoice *gtk.Box
@@ -203,6 +206,8 @@ func newWindow(app *App) *Window {
 	w.narrowHold = newHoldHint()
 	w.narrowVoice = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	w.narrowVoice.Append(w.narrowMute)
+	w.narrowHint = newDeviceHint(w.app.bus, true, gtk.ArrowDown)
+	w.narrowVoice.Append(w.narrowHint.button)
 	w.narrowVoice.Append(w.narrowHold.image)
 	w.narrowListen = newListenHint(gtk.ArrowDown, w.status.stopListening)
 	w.narrowVoice.Append(w.narrowListen.button)
@@ -546,6 +551,7 @@ func (w *Window) subscribe() {
 		removed = removal{}
 		w.stack.SetVisibleChildName("empty")
 		w.status.setDisconnected()
+		w.narrowHint.show(bus.AudioDeviceOK, w.narrowMute)
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
@@ -556,6 +562,7 @@ func (w *Window) subscribe() {
 		earlyInfo = nil
 		w.stack.SetVisibleChildName("empty")
 		w.status.setError(ev.Text)
+		w.narrowHint.show(bus.AudioDeviceOK, w.narrowMute)
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
@@ -583,6 +590,7 @@ func (w *Window) subscribe() {
 			return
 		}
 		w.status.setDevices(ev.Input, ev.Output)
+		w.narrowHint.show(ev.Input, w.narrowMute)
 		if toast := missingDeviceToast(ev); toast != nil && !w.devicesToasted {
 			w.devicesToasted = true
 			w.toasts.AddToast(toast)
