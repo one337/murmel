@@ -14,8 +14,10 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -78,10 +80,22 @@ type Options struct {
 	// deafened themselves (see SetSelfMuted).
 	SelfMuted bool
 	// Open overrides how the audio endpoint is opened (tests and test tools);
-	// nil opens the named system devices. playbackPeriod is the requested
-	// playback buffer granularity (see device.Config.PlaybackPeriod).
-	Open func(capture, playback string, playbackPeriod time.Duration) (IO, error)
+	// nil opens the named system devices.
+	Open func(device.Request) (IO, error)
+	// Devices lists the sound devices (nil: none are watched). While the
+	// microphone or the output is missing, the engine opens them again
+	// when the list changes; when a device in use goes away, it tells.
+	Devices func() (*device.List, error)
+	// DevicesEvery is how often Devices is asked (0: every 2 s).
+	DevicesEvery time.Duration
+	// CaptureAllowed says whether the microphone may be used (nil: it
+	// may). When it may not, only the output is opened, until
+	// AllowCapture. Called once, off the main loop.
+	CaptureAllowed func() bool
 }
+
+// defaultDevicesEvery is how often the device list is looked at.
+const defaultDevicesEvery = 2 * time.Second
 
 // playbackPeriods is the escalation ladder for the playback buffer: start
 // at the smallest safe size; when the output device stalls anyway, reopen
@@ -114,7 +128,16 @@ type Engine struct {
 
 	devMu sync.RWMutex
 	dev   IO
-	open  func(capture, playback string, playbackPeriod time.Duration) (IO, error)
+	open  func(device.Request) (IO, error)
+	// What the last opening gave (devMu): reported as bus.AudioDevices.
+	inState, outState bus.AudioDeviceState
+	reported          bool
+	outOK             atomic.Bool // the output is open: the mixer writes to it
+	captureAllowed    bool        // devMu
+	captureCheck      func() bool
+	devices           func() (*device.List, error)
+	devicesEvery      time.Duration
+	seen              string // devMu: the usable devices at the last opening
 	// playStep indexes playbackPeriods for the current output device.
 	playStep int
 	capName  string
@@ -178,11 +201,14 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 		open:    opts.Open,
 	}
 	if e.open == nil {
-		e.open = func(capture, playback string, period time.Duration) (IO, error) {
-			cfg := device.Resolve(capture, playback)
-			cfg.PlaybackPeriod = period
-			return device.Open(cfg)
-		}
+		e.open = func(r device.Request) (IO, error) { return device.System{}.Open(r) }
+	}
+	e.captureAllowed = true
+	e.captureCheck = opts.CaptureAllowed
+	e.devices = opts.Devices
+	e.devicesEvery = opts.DevicesEvery
+	if e.devicesEvery <= 0 {
+		e.devicesEvery = defaultDevicesEvery
 	}
 	e.SetThreshold(opts.Threshold)
 	e.SetPacketFrames(opts.PacketFrames)
@@ -237,12 +263,19 @@ func (e *Engine) Start(ctx context.Context) {
 		if f := openBegins.Load(); f != nil {
 			(*f)()
 		}
+		allowed := e.captureCheck == nil || e.captureCheck()
+		seen := e.usableDevices()
 		e.devMu.Lock()
 		defer e.devMu.Unlock()
 		if e.ctx == nil || e.ctx.Err() != nil {
 			return // stopped before it began
 		}
+		e.captureAllowed = allowed
+		e.seen = seen
 		e.openLocked()
+		if e.devices != nil {
+			go e.watchDevices(ctx)
+		}
 	}()
 	go e.mixLoop(ctx)
 	bus.SubscribeCtx(ctx, e.b, func(ev bus.PushToTalk) { e.ptt.Store(ev.Pressed) })
@@ -263,20 +296,126 @@ func (e *Engine) Start(ctx context.Context) {
 }
 
 // openLocked opens the configured devices and starts a capture loop bound
-// to that device. e.devMu must be held for writing.
+// to that device. When the pair cannot be opened because one side fails,
+// the other side is opened alone: without a microphone one can still
+// listen, without an output still speak. A microphone that is not allowed
+// is not tried. The outcome is reported as bus.AudioDevices. e.devMu must
+// be held for writing.
 func (e *Engine) openLocked() {
 	period := playbackPeriods[e.playStep]
 	// Played audio reaches the microphone after about two playback
 	// periods plus one capture period; the canceller refines the rest.
 	e.echoDelayMs.Store(int32(2*period/time.Millisecond + 10)) //nolint:gosec // periods are at most a few hundred ms
-	dev, err := e.open(e.capName, e.outName, period)
-	if err != nil {
+	req := device.Request{Capture: e.capName, Playback: e.outName, PlaybackPeriod: period}
+	in, out := bus.AudioDeviceOK, bus.AudioDeviceOK
+	var (
+		dev IO
+		err error
+	)
+	if !e.captureAllowed {
+		in = bus.AudioDeviceNotAllowed
+		req.PlaybackOnly = true
+		if dev, err = e.open(req); err != nil {
+			slog.Warn("voice engine: audio device unavailable", "err", err)
+			out = bus.AudioDeviceMissing
+		}
+	} else if dev, err = e.open(req); err != nil {
 		slog.Warn("voice engine: audio device unavailable", "err", err)
+		alone := req
+		switch {
+		case errors.Is(err, device.ErrCapture):
+			in, alone.PlaybackOnly = bus.AudioDeviceMissing, true
+		case errors.Is(err, device.ErrPlayback):
+			out, alone.CaptureOnly = bus.AudioDeviceMissing, true
+		default:
+			in, out = bus.AudioDeviceMissing, bus.AudioDeviceMissing
+		}
+		if in == bus.AudioDeviceOK || out == bus.AudioDeviceOK {
+			if dev, err = e.open(alone); err != nil {
+				slog.Warn("voice engine: the other side alone is unavailable too", "err", err)
+				in, out = bus.AudioDeviceMissing, bus.AudioDeviceMissing
+			}
+		}
+	}
+	if err != nil {
+		dev = nil
+	}
+	e.report(in, out)
+	if dev == nil {
 		return
 	}
 	e.dev = dev
 	go e.captureLoop(e.ctx, dev)
 	go e.errLoop(e.ctx, dev)
+}
+
+// report sends bus.AudioDevices when the outcome changed (or was never
+// sent). e.devMu must be held for writing.
+func (e *Engine) report(in, out bus.AudioDeviceState) {
+	e.outOK.Store(out == bus.AudioDeviceOK)
+	if e.reported && in == e.inState && out == e.outState {
+		return
+	}
+	e.reported, e.inState, e.outState = true, in, out
+	slog.Info("voice engine: devices", "input", in, "output", out)
+	e.b.Emit(bus.AudioDevices{Input: in, Output: out})
+}
+
+// AllowCapture lets the engine use the microphone after all, and opens it
+// (in the background). Safe from any goroutine.
+func (e *Engine) AllowCapture() {
+	go func() {
+		e.devMu.Lock()
+		defer e.devMu.Unlock()
+		if e.captureAllowed {
+			return
+		}
+		e.captureAllowed = true
+		e.reopenLocked()
+	}()
+}
+
+// usableDevices describes the devices that could serve as microphone or
+// output ("" without a device list).
+func (e *Engine) usableDevices() string {
+	if e.devices == nil {
+		return ""
+	}
+	list, err := e.devices()
+	if err != nil || list == nil {
+		return "error"
+	}
+	var b strings.Builder
+	for _, d := range list.Capture {
+		b.WriteString("in:" + d.Name + "\n")
+	}
+	for _, d := range list.Playback {
+		b.WriteString("out:" + d.Name + "\n")
+	}
+	return b.String()
+}
+
+// watchDevices opens the devices again when the list of usable devices
+// changes: a microphone or an output that was missing may have come, one
+// in use may have gone.
+func (e *Engine) watchDevices(ctx context.Context) {
+	tick := time.NewTicker(e.devicesEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		seen := e.usableDevices()
+		e.devMu.Lock()
+		if seen != e.seen && e.ctx != nil && e.ctx.Err() == nil {
+			e.seen = seen
+			slog.Info("voice engine: sound devices changed, opening again")
+			e.reopenLocked()
+		}
+		e.devMu.Unlock()
+	}
 }
 
 // SetDevices switches capture and playback to the named devices ("" =
@@ -613,6 +752,12 @@ func (e *Engine) errLoop(ctx context.Context, dev IO) {
 		if err != nil {
 			slog.Warn("voice engine: device error", "err", err)
 		}
+		// The device went away: open again, which reports what is left.
+		e.devMu.Lock()
+		if e.dev == dev {
+			e.reopenLocked()
+		}
+		e.devMu.Unlock()
 	}
 }
 
@@ -696,7 +841,7 @@ func (e *Engine) mixLoop(ctx context.Context) {
 				slog.Info("voice: received", attrs...)
 				e.b.Emit(bus.VoiceActivity{Session: s.session, Active: false})
 			}
-			if dev == nil {
+			if dev == nil || !e.outOK.Load() {
 				continue
 			}
 			if dev != lastDev {

@@ -133,6 +133,17 @@ func (n Node) Name() string {
 	return v.ChildValue(0).Variant().String()
 }
 
+// Description is the accessible description ("" when the bus does not
+// answer).
+func (n Node) Description() string {
+	v, err := n.call("org.freedesktop.DBus.Properties", "Get",
+		glib.NewVariantTuple([]*glib.Variant{glib.NewVariantString(accessibleIface), glib.NewVariantString("Description")}))
+	if err != nil {
+		return ""
+	}
+	return v.ChildValue(0).Variant().String()
+}
+
 // Role is the role's name, as screen readers read it ("list item").
 func (n Node) Role() string {
 	v, err := n.call(accessibleIface, "GetRoleName", nil)

@@ -25,6 +25,14 @@ var (
 // killed sound server). Non-fatal: drain remaining audio, re-open.
 var ErrDeviceGone = errors.New("device: audio device stopped unexpectedly")
 
+// ErrCapture and ErrPlayback are wrapped by Open's error when the capture
+// or the playback stream cannot be opened or started; an error with
+// neither (no sound server at all, for example) concerns both.
+var (
+	ErrCapture  = errors.New("device: capture stream")
+	ErrPlayback = errors.New("device: playback stream")
+)
+
 // ErrClosed is returned by Write after Close.
 var ErrClosed = errors.New("device: closed")
 
@@ -113,7 +121,7 @@ func Open(cfg Config) (*Device, error) {
 		})
 		if err != nil {
 			_ = d.release()
-			return nil, fmt.Errorf("device: open capture stream (48 kHz mono S16): %w", err)
+			return nil, fmt.Errorf("%w: open (48 kHz mono S16): %w", ErrCapture, err)
 		}
 		d.capDev = capDev
 	}
@@ -124,7 +132,7 @@ func Open(cfg Config) (*Device, error) {
 		})
 		if err != nil {
 			_ = d.release()
-			return nil, fmt.Errorf("device: open playback stream (48 kHz mono S16): %w", err)
+			return nil, fmt.Errorf("%w: open (48 kHz mono S16): %w", ErrPlayback, err)
 		}
 		d.playDev = playDev
 	}
@@ -133,13 +141,13 @@ func Open(cfg Config) (*Device, error) {
 	if d.capDev != nil {
 		if err := d.capDev.Start(); err != nil {
 			_ = d.release()
-			return nil, fmt.Errorf("device: start capture stream: %w", err)
+			return nil, fmt.Errorf("%w: start: %w", ErrCapture, err)
 		}
 	}
 	if d.playDev != nil {
 		if err := d.playDev.Start(); err != nil {
 			_ = d.release()
-			return nil, fmt.Errorf("device: start playback stream: %w", err)
+			return nil, fmt.Errorf("%w: start: %w", ErrPlayback, err)
 		}
 	}
 	return d, nil

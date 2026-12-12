@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 11:59+0100\n"
+"POT-Creation-Date: 2026-12-11 20:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1953,6 +1953,33 @@ msgstr ""
 msgid "Save adds it to your saved connections"
 msgstr ""
 
+#: internal/ui/connection/micaccess.go internal/ui/devicehint.go
+msgid "Microphone Not Allowed"
+msgstr ""
+
+#: internal/ui/connection/micaccess.go
+msgid ""
+"The others can’t hear you: as a Snap, Murmel needs your permission to use "
+"the microphone. Allow “Record audio” in your system settings’ app "
+"permissions, or run this command in a terminal:"
+msgstr ""
+
+#: internal/ui/connection/micaccess.go
+msgid "Copy Command"
+msgstr ""
+
+#: internal/ui/connection/micaccess.go
+msgid "Then choose Check Again."
+msgstr ""
+
+#: internal/ui/connection/micaccess.go
+msgid "_Close"
+msgstr ""
+
+#: internal/ui/connection/micaccess.go
+msgid "Check _Again"
+msgstr ""
+
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
@@ -2040,6 +2067,51 @@ msgstr ""
 #: internal/ui/connection/serverrow.go
 #, go-format
 msgid "Mumble %d.%d · %d of %d users · %d ms"
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "As a Snap, Murmel needs your permission to use the microphone."
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "No microphone found"
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "The others hear you once a microphone is connected."
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "No sound output found"
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "You hear the others once speakers or headphones are connected."
+msgstr ""
+
+#: internal/ui/devicehint.go
+msgid "Instructions"
+msgstr ""
+
+#: internal/ui/devicehint.go internal/ui/passwordbanner.go
+#: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
+#: internal/ui/window.go
+msgid "Preferences"
+msgstr ""
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go
+msgid "No audio device"
+msgstr ""
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go internal/ui/levelmeter/levelmeter.go
+msgid "No microphone"
+msgstr ""
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go
+msgid "No sound output"
 msgstr ""
 
 #: internal/ui/gfileio/dialog.go
@@ -2296,10 +2368,6 @@ msgid ""
 msgstr ""
 
 #: internal/ui/levelmeter/levelmeter.go
-msgid "No microphone"
-msgstr ""
-
-#: internal/ui/levelmeter/levelmeter.go
 #, go-format
 msgid "Threshold: %d dB"
 msgstr ""
@@ -2384,11 +2452,6 @@ msgstr ""
 
 #: internal/ui/passwordbanner.go
 msgid "Some saved passwords are not encrypted"
-msgstr ""
-
-#: internal/ui/passwordbanner.go internal/ui/prefs/window.go
-#: internal/ui/shortcutsdialog.go internal/ui/window.go
-msgid "Preferences"
 msgstr ""
 
 #. TRANSLATORS: Permission: edit the channel's groups and permissions.

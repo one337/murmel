@@ -40,8 +40,13 @@ type statusBar struct {
 	root       *gtk.Box
 	selfMute   *gtk.ToggleButton
 	selfDeafen *gtk.ToggleButton
-	meter      *voiceMeter
-	meterBtn   *gtk.MenuButton
+	// micHint and outHint stand in for the toggles while the connection
+	// has no microphone or no output.
+	micHint, outHint *deviceHint
+	// micMenu and outMenu pick the input and output device.
+	micMenu, outMenu *gtk.MenuButton
+	meter            *voiceMeter
+	meterBtn         *gtk.MenuButton
 	// hold shows next to the meter why the server keeps the voice from
 	// being sent; the buttons only show the own choice.
 	hold      *holdHint
@@ -77,8 +82,8 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.selfMute.SetActive(last.Muted)
 	s.selfDeafen.SetActive(last.Deafened)
 
-	micMenu := s.newDropdown(i18n.Tr("Input device"), s.fillInputPopover)
-	outMenu := s.newDropdown(i18n.Tr("Output device"), s.fillOutputPopover)
+	s.micMenu = s.newDropdown(i18n.Tr("Input device"), s.fillInputPopover)
+	s.outMenu = s.newDropdown(i18n.Tr("Output device"), s.fillOutputPopover)
 
 	s.meter = newVoiceMeter()
 	meterBtn := gtk.NewMenuButton()
@@ -109,8 +114,10 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.root.SetMarginBottom(composerInsetPx)
 	s.root.SetMarginStart(composerInsetPx)
 	s.root.SetMarginEnd(composerInsetPx)
-	s.root.Append(linked(s.selfMute, micMenu))
-	s.root.Append(linked(s.selfDeafen, outMenu))
+	// Without a microphone or an output, a hint stands in for the toggle.
+	s.micHint, s.outHint = newDeviceHint(b, true), newDeviceHint(b, false)
+	s.root.Append(linkedHint(s.selfMute, s.micHint, s.micMenu))
+	s.root.Append(linkedHint(s.selfDeafen, s.outHint, s.outMenu))
 	meterBtn.SetHExpand(true)
 	s.root.Append(meterBtn)
 	s.hold = newHoldHint()
@@ -125,6 +132,21 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 // stopListening asks to stop listening in on channels.
 func (s *statusBar) stopListening(channels []uint32) {
 	s.bus.Emit(bus.ListeningStopRequested{ChannelIDs: channels})
+}
+
+// linkedHint is linked with the device hint between the toggle and the
+// arrow; only one of toggle and hint shows.
+func linkedHint(toggle *gtk.ToggleButton, hint *deviceHint, menu *gtk.MenuButton) *gtk.Box {
+	box := linked(toggle, menu)
+	box.InsertChildAfter(hint.button, toggle)
+	return box
+}
+
+// setDevices shows whether the connection has a microphone and an output
+// (bus.AudioDeviceOK for both while not connected).
+func (s *statusBar) setDevices(in, out bus.AudioDeviceState) {
+	s.micHint.show(in, s.selfMute)
+	s.outHint.show(out, s.selfDeafen)
 }
 
 // linked groups a toggle and its dropdown arrow into one split button.
@@ -389,12 +411,14 @@ func (s *statusBar) showHold(hold serverHold) {
 }
 
 func (s *statusBar) setDisconnected() {
+	s.setDevices(bus.AudioDeviceOK, bus.AudioDeviceOK)
 	s.setDot(false, i18n.Tr("Not connected"))
 	s.meter.reset()
 	s.idle.start()
 }
 
 func (s *statusBar) setError(text string) {
+	s.setDevices(bus.AudioDeviceOK, bus.AudioDeviceOK)
 	s.meter.reset()
 	s.idle.start()
 	if text == "" {

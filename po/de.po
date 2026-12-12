@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 11:59+0100\n"
+"POT-Creation-Date: 2026-12-11 20:44+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2022,6 +2022,36 @@ msgstr "Neue Verbindung"
 msgid "Save adds it to your saved connections"
 msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
 
+#: internal/ui/connection/micaccess.go internal/ui/devicehint.go
+msgid "Microphone Not Allowed"
+msgstr "Mikrofon nicht erlaubt"
+
+#: internal/ui/connection/micaccess.go
+msgid ""
+"The others can’t hear you: as a Snap, Murmel needs your permission to use "
+"the microphone. Allow “Record audio” in your system settings’ app "
+"permissions, or run this command in a terminal:"
+msgstr ""
+"Die anderen hören dich nicht: Als Snap braucht Murmel deine Erlaubnis, das "
+"Mikrofon zu verwenden. Erlaube „Audio aufnehmen“ in den App-Berechtigungen "
+"deiner Systemeinstellungen oder führe diesen Befehl im Terminal aus:"
+
+#: internal/ui/connection/micaccess.go
+msgid "Copy Command"
+msgstr "Befehl kopieren"
+
+#: internal/ui/connection/micaccess.go
+msgid "Then choose Check Again."
+msgstr "Wähle danach „Erneut prüfen“."
+
+#: internal/ui/connection/micaccess.go
+msgid "_Close"
+msgstr "_Schließen"
+
+#: internal/ui/connection/micaccess.go
+msgid "Check _Again"
+msgstr "_Erneut prüfen"
+
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: file error"
@@ -2112,6 +2142,51 @@ msgstr ""
 #, go-format
 msgid "Mumble %d.%d · %d of %d users · %d ms"
 msgstr "Mumble %d.%d · %d von %d Benutzern · %d ms"
+
+#: internal/ui/devicehint.go
+msgid "As a Snap, Murmel needs your permission to use the microphone."
+msgstr "Als Snap braucht Murmel deine Erlaubnis, das Mikrofon zu verwenden."
+
+#: internal/ui/devicehint.go
+msgid "No microphone found"
+msgstr "Kein Mikrofon gefunden"
+
+#: internal/ui/devicehint.go
+msgid "The others hear you once a microphone is connected."
+msgstr "Die anderen hören dich, sobald ein Mikrofon angeschlossen ist."
+
+#: internal/ui/devicehint.go
+msgid "No sound output found"
+msgstr "Keine Tonausgabe gefunden"
+
+#: internal/ui/devicehint.go
+msgid "You hear the others once speakers or headphones are connected."
+msgstr "Du hörst die anderen, sobald Lautsprecher oder Kopfhörer angeschlossen sind."
+
+#: internal/ui/devicehint.go
+msgid "Instructions"
+msgstr "Anleitung"
+
+#: internal/ui/devicehint.go internal/ui/passwordbanner.go
+#: internal/ui/prefs/window.go internal/ui/shortcutsdialog.go
+#: internal/ui/window.go
+msgid "Preferences"
+msgstr "Einstellungen"
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go
+msgid "No audio device"
+msgstr "Kein Audiogerät"
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go internal/ui/levelmeter/levelmeter.go
+msgid "No microphone"
+msgstr "Kein Mikrofon"
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+#: internal/ui/devicehint.go
+msgid "No sound output"
+msgstr "Keine Tonausgabe"
 
 #: internal/ui/gfileio/dialog.go
 msgid "Images"
@@ -2404,10 +2479,6 @@ msgstr ""
 "um 1 dB."
 
 #: internal/ui/levelmeter/levelmeter.go
-msgid "No microphone"
-msgstr "Kein Mikrofon"
-
-#: internal/ui/levelmeter/levelmeter.go
 #, go-format
 msgid "Threshold: %d dB"
 msgstr "Schwelle: %d dB"
@@ -2493,11 +2564,6 @@ msgstr "Gewechselt nach %s"
 #: internal/ui/passwordbanner.go
 msgid "Some saved passwords are not encrypted"
 msgstr "Einige gespeicherte Passwörter sind nicht verschlüsselt"
-
-#: internal/ui/passwordbanner.go internal/ui/prefs/window.go
-#: internal/ui/shortcutsdialog.go internal/ui/window.go
-msgid "Preferences"
-msgstr "Einstellungen"
 
 #. TRANSLATORS: Permission: edit the channel's groups and permissions.
 #: internal/ui/permname/permname.go

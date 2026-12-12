@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
@@ -26,7 +27,15 @@ const quick = time.Second
 
 // newEngine dials the test server and makes an engine on the connection
 // that opens its device through open; it is not started.
-func newEngine(t *testing.T, open func(string, string, time.Duration) (IO, error)) (*Engine, *voiceServer) {
+func newEngine(t *testing.T, open func(device.Request) (IO, error)) (*Engine, *voiceServer) {
+	t.Helper()
+	eng, srv, _ := newEngineWith(t, Options{Open: open})
+	return eng, srv
+}
+
+// newEngineWith is newEngine with opts (sending continuously) and the
+// engine's bus.
+func newEngineWith(t *testing.T, opts Options) (*Engine, *voiceServer, *bus.Bus) {
 	t.Helper()
 	gumble.RegisterMurmelOpusCodec()
 	addr, ready := startVoiceServer(t, &MumbleProto.UserState{})
@@ -39,11 +48,14 @@ func newEngine(t *testing.T, open func(string, string, time.Duration) (IO, error
 	}
 	t.Cleanup(func() { _ = client.Disconnect() })
 	srv := <-ready
-	eng, err := New(client, bus.New(nil), selfSession, Options{Mode: TransmitContinuous, Open: open})
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	opts.Mode = TransmitContinuous
+	eng, err := New(client, b, selfSession, opts)
 	if err != nil {
 		t.Fatalf("engine: %v", err)
 	}
-	return eng, srv
+	return eng, srv, b
 }
 
 // timed runs f and fails if it does not return within quick.
@@ -65,7 +77,7 @@ func TestHangingDeviceHoldsUpNeitherStartNorStop(t *testing.T) {
 	let := func() { once.Do(func() { close(release) }) }
 	t.Cleanup(let)
 	late := newLoudIO()
-	eng, srv := newEngine(t, func(string, string, time.Duration) (IO, error) {
+	eng, srv := newEngine(t, func(device.Request) (IO, error) {
 		close(opening)
 		<-release
 		return late, nil
@@ -95,7 +107,7 @@ func TestHangingDeviceHoldsUpNeitherStartNorStop(t *testing.T) {
 
 func TestRefusedDeviceHoldsUpNeitherStartNorStop(t *testing.T) {
 	opened := make(chan struct{})
-	eng, srv := newEngine(t, func(string, string, time.Duration) (IO, error) {
+	eng, srv := newEngine(t, func(device.Request) (IO, error) {
 		close(opened)
 		return nil, errors.New("device: open capture stream (48 kHz mono S16): access denied")
 	})
@@ -117,7 +129,7 @@ func TestStoppedBeforeOpeningBeginsOpensNothing(t *testing.T) {
 	openBegins.Store(&wait)
 	t.Cleanup(func() { openBegins.Store(nil) })
 	var opened atomic.Bool
-	eng, _ := newEngine(t, func(string, string, time.Duration) (IO, error) {
+	eng, _ := newEngine(t, func(device.Request) (IO, error) {
 		opened.Store(true)
 		// Refused, so that a wrong opening is reported here rather than
 		// in a capture loop without a context.

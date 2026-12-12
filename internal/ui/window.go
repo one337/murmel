@@ -122,7 +122,9 @@ type Window struct {
 	empty *startPage
 
 	connected bool
-	shortcuts *globalShortcuts
+	// devicesToasted: this connection told that a sound device is missing.
+	devicesToasted bool
+	shortcuts      *globalShortcuts
 	// quitConfirmed skips the quit confirmation once the user agreed.
 	quitConfirmed bool
 	// quitAsking is set while the quit confirmation is shown.
@@ -243,6 +245,7 @@ func newWindow(app *App) *Window {
 	host.AddCSSClass(richtext.LightboxHost)
 	host.SetChild(edge)
 	w.toasts = adw.NewToastOverlay()
+	w.toasts.AddCSSClass("main-toasts")
 	w.toasts.SetChild(host)
 	w.SetContent(w.toasts)
 
@@ -477,6 +480,7 @@ func (w *Window) subscribe() {
 		w.stack.SetVisibleChildName("session")
 		w.status.setConnected()
 		w.connected = true
+		w.devicesToasted = false
 		for _, u := range ev.Users {
 			if u.Session == ev.SelfSession {
 				w.showHold(serverHoldOf(u))
@@ -573,6 +577,16 @@ func (w *Window) subscribe() {
 		toast.SetActionName("app.preferences-page")
 		toast.SetActionTargetValue(glib.NewVariantString(PrefsOutputPage))
 		w.toasts.AddToast(toast)
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.AudioDevices) {
+		if !w.connected {
+			return
+		}
+		w.status.setDevices(ev.Input, ev.Output)
+		if toast := missingDeviceToast(ev); toast != nil && !w.devicesToasted {
+			w.devicesToasted = true
+			w.toasts.AddToast(toast)
+		}
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.UnencryptedPasswordsLeft) {
 		w.passwordBanners.show(ev.Left, w.split.Collapsed())

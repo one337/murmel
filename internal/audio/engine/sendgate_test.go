@@ -16,6 +16,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
@@ -197,7 +198,7 @@ func connectEngine(t *testing.T, initial *MumbleProto.UserState, opts Options) (
 
 	opts.Mode = TransmitContinuous
 	if opts.Open == nil {
-		opts.Open = func(string, string, time.Duration) (IO, error) { return newLoudIO(), nil }
+		opts.Open = func(device.Request) (IO, error) { return newLoudIO(), nil }
 	}
 	eng, err := New(client, bus.New(nil), selfSession, opts)
 	if err != nil {
@@ -443,7 +444,7 @@ func voiceActivationPackets(t *testing.T, mutedBefore bool) int {
 		Mode:         TransmitVoiceActivation,
 		PacketFrames: 1,
 		SelfMuted:    mutedBefore,
-		Open:         func(string, string, time.Duration) (IO, error) { return mic, nil },
+		Open:         func(device.Request) (IO, error) { return mic, nil },
 	})
 	if err != nil {
 		t.Fatalf("engine: %v", err)

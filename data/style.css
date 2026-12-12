@@ -474,6 +474,13 @@ separator.overview-separator {
   margin: 3px 4px;
 }
 
+/* The window's notifications stand above the status bar (6 px gap above
+   its buttons, statusbar.go: 6 px + 34 px button + 8 px inset), not on
+   it; in the chat they stand above the message field the same way. */
+.main-toasts > toast {
+  margin-bottom: 54px;
+}
+
 /* Channel tree: the lines from each channel to its sub-channels and
    users (setting tree-lines), in the text colour, faint: 25 %, and 50 %
    with high contrast, worked out from libadwaita's border opacity (15 %,

@@ -419,6 +419,31 @@ type ConnectionInfo struct {
 // tells the user to pick another device.
 type AudioDeviceProblem struct{}
 
+// AudioDeviceState says whether one side of the connection's sound
+// device (microphone or output) works.
+type AudioDeviceState int
+
+const (
+	// AudioDeviceOK: the device is open.
+	AudioDeviceOK AudioDeviceState = iota
+	// AudioDeviceMissing: there is none, or it cannot be opened.
+	AudioDeviceMissing
+	// AudioDeviceNotAllowed: Murmel may not use it (a Snap without
+	// microphone access); it is not tried.
+	AudioDeviceNotAllowed
+)
+
+// AudioDevices reports, while connected, whether the microphone and the
+// output work; the voice engine sends it after every attempt to open them
+// that changes either.
+type AudioDevices struct {
+	Input, Output AudioDeviceState
+}
+
+// AudioPermissionHelpRequested asks for the instructions how to allow
+// Murmel the microphone (the hint at a not-allowed microphone).
+type AudioPermissionHelpRequested struct{}
+
 // PasswordStorageChanged announces that where passwords are saved changed:
 // the keyring was looked for at start, or it went away.
 type PasswordStorageChanged struct{}
@@ -544,34 +569,36 @@ type UserListFetched struct {
 	Users []RegisteredUserInfo
 }
 
-func (Connected) isBusEvent()              {}
-func (ConnectionStarting) isBusEvent()     {}
-func (Reconnecting) isBusEvent()           {}
-func (ReconnectEnded) isBusEvent()         {}
-func (Disconnected) isBusEvent()           {}
-func (ConnectError) isBusEvent()           {}
-func (ChannelAdded) isBusEvent()           {}
-func (ChannelRemoved) isBusEvent()         {}
-func (ChannelUpdated) isBusEvent()         {}
-func (UserAdded) isBusEvent()              {}
-func (UserRemoved) isBusEvent()            {}
-func (UserUpdated) isBusEvent()            {}
-func (TextMessage) isBusEvent()            {}
-func (PermissionDenied) isBusEvent()       {}
-func (ServerConfigUpdated) isBusEvent()    {}
-func (VoiceActivity) isBusEvent()          {}
-func (InputLevel) isBusEvent()             {}
-func (PushToTalk) isBusEvent()             {}
-func (AudioDeviceProblem) isBusEvent()     {}
-func (PasswordStorageChanged) isBusEvent() {}
-func (PasswordProblem) isBusEvent()        {}
-func (ChannelPasswordWrong) isBusEvent()   {}
-func (ConnectionInfo) isBusEvent()         {}
-func (LatencyStats) isBusEvent()           {}
-func (ChatTargetChanged) isBusEvent()      {}
-func (BanListFetched) isBusEvent()         {}
-func (UserListFetched) isBusEvent()        {}
-func (ACLFetched) isBusEvent()             {}
+func (Connected) isBusEvent()                    {}
+func (ConnectionStarting) isBusEvent()           {}
+func (Reconnecting) isBusEvent()                 {}
+func (ReconnectEnded) isBusEvent()               {}
+func (Disconnected) isBusEvent()                 {}
+func (ConnectError) isBusEvent()                 {}
+func (ChannelAdded) isBusEvent()                 {}
+func (ChannelRemoved) isBusEvent()               {}
+func (ChannelUpdated) isBusEvent()               {}
+func (UserAdded) isBusEvent()                    {}
+func (UserRemoved) isBusEvent()                  {}
+func (UserUpdated) isBusEvent()                  {}
+func (TextMessage) isBusEvent()                  {}
+func (PermissionDenied) isBusEvent()             {}
+func (ServerConfigUpdated) isBusEvent()          {}
+func (VoiceActivity) isBusEvent()                {}
+func (InputLevel) isBusEvent()                   {}
+func (PushToTalk) isBusEvent()                   {}
+func (AudioDeviceProblem) isBusEvent()           {}
+func (AudioDevices) isBusEvent()                 {}
+func (AudioPermissionHelpRequested) isBusEvent() {}
+func (PasswordStorageChanged) isBusEvent()       {}
+func (PasswordProblem) isBusEvent()              {}
+func (ChannelPasswordWrong) isBusEvent()         {}
+func (ConnectionInfo) isBusEvent()               {}
+func (LatencyStats) isBusEvent()                 {}
+func (ChatTargetChanged) isBusEvent()            {}
+func (BanListFetched) isBusEvent()               {}
+func (UserListFetched) isBusEvent()              {}
+func (ACLFetched) isBusEvent()                   {}
 
 // UserStatsFetched carries a user's connection statistics, the server's
 // reply to UserStatsRequested. Fields the server did not send (it limits

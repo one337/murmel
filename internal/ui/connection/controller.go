@@ -95,7 +95,12 @@ type Controller struct {
 	certPromptOpen bool // the missing-certificate prompt is showing
 
 	voiceEngine *engine.Engine
-	voiceCancel context.CancelFunc
+	// recordAllowed says whether the microphone may be used (a Snap needs
+	// its audio-record plug); off the main loop. Tests replace it.
+	recordAllowed func() bool
+	// micAccessShown: this connection showed how to allow the microphone.
+	micAccessShown bool
+	voiceCancel    context.CancelFunc
 	// selfMuted and selfDeafened are the status bar toggles, also while
 	// not connected: they apply from the first moment of a connection.
 	selfMuted, selfDeafened bool
@@ -165,6 +170,8 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 		passwords: pw,
 		devices:   devices,
 		appCtx:    ctx,
+
+		recordAllowed: snapRecordAllowed,
 	}
 	// The mute and deafen choice from the last run applies from the first
 	// connection on, also one started right away (mumble:// link).
@@ -172,6 +179,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	c.selfMuted, c.selfDeafened = last.Muted, last.Deafened
 	// Channel-join and user actions flow through the app bus.
 	bus.SubscribeCtx(ctx, appBus, c.onJoinRequested)
+	c.subscribeMicAccess()
 	c.subscribeLocalAudio()
 	c.subscribeListenVolume()
 	bus.SubscribeCtx(ctx, appBus, c.onSelfMuteToggle)
@@ -816,10 +824,11 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		EchoCancellation: c.settings.EchoCancellation(),
 		Mode:             transmitMode(c.settings.TransmissionMode()),
 		SelfMuted:        c.selfMuted || c.selfDeafened,
-		Open: func(capture, playback string, period time.Duration) (engine.IO, error) {
-			return c.devices.Open(device.Request{Capture: capture, Playback: playback, PlaybackPeriod: period})
-		},
+		Open:             func(r device.Request) (engine.IO, error) { return c.devices.Open(r) },
+		Devices:          c.devices.Devices,
+		CaptureAllowed:   c.captureAllowed,
 	}
+	c.micAccessShown = false
 	go c.reportConnectionInfo(voiceCtx, client, addr)
 	if eng, err := engine.New(client, c.appBus, selfSession, opts); err != nil {
 		slog.Info("voice engine init error", "err", err)
