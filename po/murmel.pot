@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 13:35+0100\n"
+"POT-Creation-Date: 2026-12-12 15:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1954,7 +1954,7 @@ msgid "Save adds it to your saved connections"
 msgstr ""
 
 #: internal/ui/connection/micaccess.go internal/ui/devicehint.go
-#: internal/ui/levelmeter/levelmeter.go
+#: internal/ui/levelmeter/levelmeter.go internal/ui/prefs/window.go
 msgid "Microphone Not Allowed"
 msgstr ""
 
@@ -2070,7 +2070,7 @@ msgstr ""
 msgid "Mumble %d.%d · %d of %d users · %d ms"
 msgstr ""
 
-#: internal/ui/devicehint.go
+#: internal/ui/devicehint.go internal/ui/prefs/window.go
 msgid "As a Snap, Murmel needs your permission to use the microphone."
 msgstr ""
 
@@ -2090,7 +2090,7 @@ msgstr ""
 msgid "You hear the others once speakers or headphones are connected."
 msgstr ""
 
-#: internal/ui/devicehint.go
+#: internal/ui/devicehint.go internal/ui/prefs/window.go
 msgid "Instructions"
 msgstr ""
 

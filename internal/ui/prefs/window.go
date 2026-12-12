@@ -538,11 +538,13 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	title := gtk.NewLabel(i18n.Tr("Activation Threshold"))
 	title.SetXAlign(0)
 	meterBox.Append(title)
-	meterBox.Append(levelmeter.New(st, b, audio).Root())
+	meter := levelmeter.New(st, b, audio)
+	meterBox.Append(meter.Root())
 	meterRow := gtk.NewListBoxRow()
 	meterRow.SetActivatable(false)
 	meterRow.SetChild(meterBox)
 	vadGroup.Add(meterRow)
+	vadGroup.Add(micNotAllowedRow(b, meter))
 
 	// Audio per packet: the official client's "Audio per packet" setting.
 	packetSizes := []int{1, 2, 4, 6} // 10 ms frames
@@ -598,6 +600,25 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	page.Add(vadGroup)
 	page.Add(txGroup)
 	return page
+}
+
+// micNotAllowedRow stands below the level meter while that has no level
+// because Murmel may not use the microphone; its button opens the
+// instructions how to allow it.
+func micNotAllowedRow(b *bus.Bus, meter *levelmeter.Meter) *adw.ActionRow {
+	row := adw.NewActionRow()
+	row.SetTitle(i18n.Tr("Microphone Not Allowed"))
+	row.SetSubtitle(i18n.Tr("As a Snap, Murmel needs your permission to use the microphone."))
+	button := gtk.NewButtonWithLabel(i18n.Tr("Instructions"))
+	button.SetVAlign(gtk.AlignCenter)
+	button.ConnectClicked(func() { b.Emit(bus.AudioPermissionHelpRequested{}) })
+	row.AddSuffix(button)
+	row.SetVisible(false)
+	ref := weakref.New(row)
+	meter.OnNotAllowed(func(notAllowed bool) {
+		ref.Do(func(row *adw.ActionRow) { row.SetVisible(notAllowed) })
+	})
+	return row
 }
 
 // pushToTalkHint names the push-to-talk key, or where to set one.

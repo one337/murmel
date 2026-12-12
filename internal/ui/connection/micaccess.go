@@ -29,8 +29,8 @@ func (c *Controller) subscribeMicAccess() {
 }
 
 // showMicAccess says how to allow the microphone. Check Again asks once
-// more; allowed by then, the connection's voice engine opens the
-// microphone, otherwise the instructions show again.
+// more; allowed by then, the connection's voice engine and a level meter
+// that shows open the microphone, otherwise the instructions show again.
 func (c *Controller) showMicAccess() {
 	alert := adw.NewAlertDialog(i18n.Tr("Microphone Not Allowed"),
 		i18n.Tr("The others can’t hear you: as a Snap, Murmel needs your permission to use the microphone. Allow “Record audio” in your system settings’ app permissions, or run this command in a terminal:"))
@@ -91,6 +91,7 @@ func (c *Controller) showMicAccess() {
 				if eng != nil {
 					eng.AllowCapture()
 				}
+				c.appBus.Emit(bus.AudioPermissionGranted{})
 				return false
 			})
 		}()

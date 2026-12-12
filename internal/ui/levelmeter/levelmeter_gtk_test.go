@@ -158,11 +158,15 @@ type refusing struct {
 	audiotest.Opener
 	notAllowed bool
 	asked      *atomic.Int32 // counts the attempts
+	allowed    *atomic.Bool  // once set, the microphone works
 }
 
-func (r refusing) Open(device.Request) (device.Stream, error) {
+func (r refusing) Open(q device.Request) (device.Stream, error) {
 	if r.asked != nil {
 		r.asked.Add(1)
+	}
+	if r.allowed != nil && r.allowed.Load() {
+		return r.Opener.Open(q)
 	}
 	if r.notAllowed {
 		return nil, fmt.Errorf("%w (%w)", device.ErrCaptureNotAllowed, device.ErrCapture)
@@ -235,4 +239,79 @@ func TestGTKMeterDoesNotAskAgainWhenNotAllowed(t *testing.T) {
 			t.Fatal("not asked again when shown anew")
 		}
 	}
+}
+
+// The meter tells whoever shows the way to allow the microphone when it is
+// not allowed; that is over as soon as the microphone was allowed (it asks
+// again without being shown anew), or the voice engine's levels arrive. A
+// missing microphone is no such case.
+func TestGTKMeterTellsWhenNotAllowed(t *testing.T) {
+	needGTK(t)
+	meter := func(t *testing.T, audio device.Opener) (*bus.Bus, *atomic.Int32, *[]bool) {
+		t.Helper()
+		b := bus.New(nil)
+		t.Cleanup(b.Close)
+		var asked atomic.Int32
+		told := &[]bool{}
+		if r, ok := audio.(refusing); ok {
+			r.asked = &asked
+			audio = r
+		}
+		var win *gtk.Window
+		onMain(func() {
+			m := New(settings.NewMemory(), b, audio)
+			m.OnNotAllowed(func(notAllowed bool) { *told = append(*told, notAllowed) })
+			win = gtk.NewWindow()
+			win.SetChild(m.Root())
+			win.Present()
+		})
+		t.Cleanup(func() { onMain(func() { win.Destroy() }) })
+		return b, &asked, told
+	}
+	wait := func(t *testing.T, told *[]bool, want bool) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			var got []bool
+			onMain(func() { got = append(got, *told...) })
+			if len(got) > 0 && got[len(got)-1] == want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("told %v, want %v last", got, want)
+			}
+		}
+	}
+	t.Run("allowed later", func(t *testing.T) {
+		var allowed atomic.Bool
+		b, asked, told := meter(t, refusing{notAllowed: true, allowed: &allowed})
+		wait(t, told, true)
+		allowed.Store(true)
+		b.Emit(bus.AudioPermissionGranted{})
+		wait(t, told, false)
+		if n := asked.Load(); n != 2 {
+			t.Errorf("asked %d times, want 2", n)
+		}
+	})
+	t.Run("engine levels", func(t *testing.T) {
+		b, _, told := meter(t, refusing{notAllowed: true})
+		wait(t, told, true)
+		b.Emit(bus.InputLevel{LevelDB: -30})
+		wait(t, told, false)
+	})
+	t.Run("missing", func(t *testing.T) {
+		_, asked, told := meter(t, refusing{})
+		wait(t, told, false)
+		for deadline := time.Now().Add(5 * time.Second); asked.Load() < 2; time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("not tried again")
+			}
+		}
+		onMain(func() {
+			for _, notAllowed := range *told {
+				if notAllowed {
+					t.Errorf("told %v for a missing microphone", *told)
+				}
+			}
+		})
+	})
 }

@@ -444,6 +444,10 @@ type AudioDevices struct {
 // Murmel the microphone (the hint at a not-allowed microphone).
 type AudioPermissionHelpRequested struct{}
 
+// AudioPermissionGranted reports that Murmel may use the microphone now,
+// asked again from the instructions.
+type AudioPermissionGranted struct{}
+
 // PasswordStorageChanged announces that where passwords are saved changed:
 // the keyring was looked for at start, or it went away.
 type PasswordStorageChanged struct{}
@@ -590,6 +594,7 @@ func (PushToTalk) isBusEvent()                   {}
 func (AudioDeviceProblem) isBusEvent()           {}
 func (AudioDevices) isBusEvent()                 {}
 func (AudioPermissionHelpRequested) isBusEvent() {}
+func (AudioPermissionGranted) isBusEvent()       {}
 func (PasswordStorageChanged) isBusEvent()       {}
 func (PasswordProblem) isBusEvent()              {}
 func (ChannelPasswordWrong) isBusEvent()         {}

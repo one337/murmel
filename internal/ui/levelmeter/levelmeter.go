@@ -74,9 +74,13 @@ type Meter struct {
 	mon      *levelmon.Monitor
 	starting bool // a microphone test is being opened
 	// notAllowed: the microphone may not be used; the test is not tried
-	// again until the meter shows anew (asking would only ask again).
+	// again until the meter shows anew or the microphone was allowed
+	// (asking would only ask again).
 	notAllowed bool
 	monGen     int // invalidates monitor starts that finish too late
+	// onNotAllowed is told whether the meter lacks a level because the
+	// microphone is not allowed.
+	onNotAllowed func(bool)
 }
 
 // New builds a meter bound to the vad-threshold setting. Without a
@@ -236,6 +240,17 @@ func (m *Meter) Root() *gtk.Box {
 	return root
 }
 
+// OnNotAllowed calls f with true when the meter has no level because the
+// microphone is not allowed, and with false once that is over. f must not
+// hold the meter's widgets or their ancestors.
+func (m *Meter) OnNotAllowed(f func(notAllowed bool)) { m.onNotAllowed = f }
+
+func (m *Meter) reportNotAllowed(notAllowed bool) {
+	if m.onNotAllowed != nil {
+		m.onNotAllowed(notAllowed)
+	}
+}
+
 func scaleLabel(text string) *gtk.Label {
 	l := gtk.NewLabel(text)
 	l.AddCSSClass("caption")
@@ -254,8 +269,10 @@ func (m *Meter) start() {
 	bus.SubscribeCtx(ctx, m.b, func(ev bus.InputLevel) {
 		m.lastBus = time.Now()
 		m.stopMonitor()
+		m.reportNotAllowed(false)
 		m.feed(ev.LevelDB, ev.Clipping)
 	})
+	bus.SubscribeCtx(ctx, m.b, func(bus.AudioPermissionGranted) { m.notAllowed = false })
 	m.unwatch = m.st.ConnectChanged(func(key string) {
 		if key == "vad-threshold" {
 			if t := m.st.VADThreshold(); t != m.threshold {
@@ -327,6 +344,7 @@ func (m *Meter) startMonitor() {
 					} else {
 						m.state.SetText(i18n.Tr("No microphone"))
 					}
+					m.reportNotAllowed(m.notAllowed)
 				}
 				return
 			}
@@ -335,6 +353,7 @@ func (m *Meter) startMonitor() {
 				return
 			}
 			m.mon = mon
+			m.reportNotAllowed(false)
 		})
 	}()
 }

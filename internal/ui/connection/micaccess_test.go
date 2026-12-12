@@ -130,6 +130,8 @@ func TestGTKMicNotAllowedShowsTheInstructions(t *testing.T) {
 	needGTK(t)
 	var allowed atomic.Bool
 	s, devs, reports := micSession(t, &allowed)
+	var granted atomic.Int32
+	t.Cleanup(bus.Subscribe(s.b, func(bus.AudioPermissionGranted) { granted.Add(1) }))
 	m := startMurmur(t)
 	s.connect(t, m)
 	nextReport(t, reports, "connected", bus.AudioDeviceNotAllowed)
@@ -195,6 +197,9 @@ func TestGTKMicNotAllowedShowsTheInstructions(t *testing.T) {
 	if devs.captured() {
 		t.Fatal("the microphone was tried while not allowed")
 	}
+	if granted.Load() != 0 {
+		t.Error("announced as allowed while it is not")
+	}
 	// Allowed now: the microphone opens in this connection.
 	allowed.Store(true)
 	pressResponse(t, a, "Check _Again")
@@ -202,6 +207,7 @@ func TestGTKMicNotAllowedShowsTheInstructions(t *testing.T) {
 	if !devs.captured() {
 		t.Error("the microphone was not opened")
 	}
+	waitUntil(t, "the announcement that it is allowed", func() bool { return granted.Load() == 1 })
 	time.Sleep(300 * time.Millisecond)
 	if micAlert(s) != nil {
 		t.Error("the instructions show although the microphone is allowed")
@@ -228,4 +234,25 @@ func TestGTKMicInstructionsOnceAndOnRequest(t *testing.T) {
 	}
 	s.b.Emit(bus.AudioPermissionHelpRequested{})
 	waitUntil(t, "the instructions on request", func() bool { return micAlert(s) != nil })
+}
+
+// Asked for without a connection (the preferences), the instructions show
+// as well, and Check Again announces that the microphone is allowed.
+func TestGTKMicInstructionsWithoutAConnection(t *testing.T) {
+	needGTK(t)
+	var allowed atomic.Bool
+	s, _, _ := micSession(t, &allowed)
+	granted := make(chan struct{}, 1)
+	t.Cleanup(bus.Subscribe(s.b, func(bus.AudioPermissionGranted) { granted <- struct{}{} }))
+	s.b.Emit(bus.AudioPermissionHelpRequested{})
+	var a *adw.AlertDialog
+	waitUntil(t, "the instructions", func() bool { a = micAlert(s); return a != nil })
+	allowed.Store(true)
+	pressResponse(t, a, "Check _Again")
+	select {
+	case <-granted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("not announced as allowed")
+	}
+	waitUntil(t, "the instructions closed", func() bool { return micAlert(s) == nil })
 }
