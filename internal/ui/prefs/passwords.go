@@ -250,7 +250,7 @@ func (w weakPasswordRows) sync(passwords secrets.Passwords) {
 	damaged.SetVisible(len(info.Damaged) > 0)
 	damaged.SetSubtitle(strings.Join(info.Damaged, "\n"))
 
-	left := state == secrets.InKeyring && info.Exists
+	left := info.LeftNextTo(state)
 	move.SetVisible(left)
 	move.SetTitle(fmt.Sprintf(i18n.TrN("%d password is in an unencrypted file",
 		"%d passwords are in an unencrypted file", info.Count), info.Count))

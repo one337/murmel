@@ -97,7 +97,7 @@ type announcer interface {
 // although there is a keyring to move them to.
 func (c *Controller) reportLeftPasswords() {
 	report := func() {
-		left := c.passwords.State() == secrets.InKeyring && c.passwords.File().Exists
+		left := c.passwords.File().LeftNextTo(c.passwords.State())
 		c.appBus.Emit(bus.UnencryptedPasswordsLeft{Left: left})
 	}
 	bus.SubscribeCtx(c.appCtx, c.appBus, func(bus.PasswordStorageChanged) { report() })

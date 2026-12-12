@@ -344,8 +344,8 @@ func TestSaveSubtitle(t *testing.T) {
 
 // Whether passwords are left in the unencrypted file next to a keyring is
 // reported at start and again after every change of the storage: only a
-// keyring with the file still there counts, never the chosen file and
-// never a missing keyring.
+// keyring with the file still there and holding passwords counts, never
+// an empty file, the chosen file or a missing keyring.
 func TestGTKLeftPasswordsReported(t *testing.T) {
 	needGTK(t) // the bus delivers on the GLib main loop
 	b := bus.New(nil)
@@ -376,15 +376,18 @@ func TestGTKLeftPasswordsReported(t *testing.T) {
 		name   string
 		state  secrets.State
 		exists bool
+		count  int
 		want   bool
 	}{
-		{"file chosen", secrets.InFile, true, false},
-		{"no keyring", secrets.NoKeyring, true, false},
-		{"keyring again", secrets.InKeyring, true, true},
-		{"moved", secrets.InKeyring, false, false},
+		{"file chosen", secrets.InFile, true, 2, false},
+		{"no keyring", secrets.NoKeyring, true, 2, false},
+		{"keyring again", secrets.InKeyring, true, 2, true},
+		{"an empty file left behind", secrets.InKeyring, true, 0, false},
+		{"one password again", secrets.InKeyring, true, 1, true},
+		{"moved", secrets.InKeyring, false, 0, false},
 	} {
 		m.mu.Lock()
-		m.state, m.file.Exists = step.state, step.exists
+		m.state, m.file.Exists, m.file.Count = step.state, step.exists, step.count
 		m.mu.Unlock()
 		b.Emit(bus.PasswordStorageChanged{})
 		if left := next(step.name); left != step.want {

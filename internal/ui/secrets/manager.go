@@ -48,6 +48,13 @@ type FileInfo struct {
 	Keyring bool
 }
 
+// LeftNextTo reports whether passwords lie in the file although they
+// could be in the keyring (state InKeyring): only a file that holds some
+// counts; an empty one left behind does not.
+func (i FileInfo) LeftNextTo(state State) bool {
+	return state == InKeyring && i.Exists && i.Count > 0
+}
+
 // ErrNoKeyring is returned by a Manager without a keyring: nothing was
 // saved, read or removed. The user interface already says so.
 var ErrNoKeyring = &Error{Kind: Gone, msg: "no keyring"}

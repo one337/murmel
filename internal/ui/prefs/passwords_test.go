@@ -457,6 +457,33 @@ func TestGTKPasswordFileSwitchCancelled(t *testing.T) {
 	onMain(func() { dialog.ForceClose() })
 }
 
+// An empty file left next to a keyring (from an earlier version) offers
+// nothing to move; with a password in it, the Move row shows.
+func TestGTKPasswordMoveRowOnlyForPasswords(t *testing.T) {
+	needGTK(t)
+	m, f, b := passwordsWithFile(t, secrets.InKeyring)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	var rows *passwordRows
+	var dialog *adw.PreferencesDialog
+	onMain(func() {
+		dialog = adw.NewPreferencesDialog()
+		_, rows = passwordsGroup(m, settings.NewMemory(), b, dialog)
+	})
+	t.Cleanup(func() { onMain(func() { dialog.ForceClose() }) })
+	onMain(func() {
+		if rows.move.Visible() || rows.moveButton.Visible() {
+			t.Error("an empty file offers moving")
+		}
+	})
+	if err := f.Save(secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	b.Emit(bus.PasswordStorageChanged{})
+	until(t, "the Move row for the password in the file", func() bool { return rows.move.Visible() && rows.moveButton.Visible() })
+}
+
 // With a keyring and passwords left in the file, the Move row moves them
 // and disappears; the switch to the file is offered, off.
 func TestGTKPasswordMoveRow(t *testing.T) {

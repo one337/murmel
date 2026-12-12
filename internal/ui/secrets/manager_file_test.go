@@ -270,3 +270,24 @@ func TestManagerMoveNeedsKeyringAndFile(t *testing.T) {
 		t.Error("moved without a file")
 	}
 }
+
+// Passwords are left in the file only when there is a keyring and the file
+// holds some; an empty file does not count.
+func TestFileInfoLeftNextTo(t *testing.T) {
+	for _, tt := range []struct {
+		state  State
+		exists bool
+		count  int
+		want   bool
+	}{
+		{InKeyring, true, 2, true},
+		{InKeyring, true, 0, false},
+		{InKeyring, false, 0, false},
+		{InFile, true, 2, false},
+		{NoKeyring, true, 2, false},
+	} {
+		if got := (FileInfo{Exists: tt.exists, Count: tt.count}).LeftNextTo(tt.state); got != tt.want {
+			t.Errorf("%v, file %v with %d: %v, want %v", tt.state, tt.exists, tt.count, got, tt.want)
+		}
+	}
+}
