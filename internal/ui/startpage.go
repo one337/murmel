@@ -139,7 +139,7 @@ func (s *startPage) serverDataError() {
 	s.setReconnecting(false)
 }
 
-// waiting shows a reconnect to server whose next attempt starts at next,
+// waiting shows a reconnect to server (its label or address) whose next attempt starts at next,
 // counting down the seconds until then. The countdown changes only the
 // visible text: it is not announced, so a screen reader is not interrupted
 // every second, and the focus stays where it is.
@@ -184,7 +184,7 @@ func (s *startPage) close() {
 func (s *startPage) attempting() {
 	s.stopCountdown()
 	s.page.SetTitle(i18n.Tr("Connection Lost"))
-	// TRANSLATORS: %s is the server's address.
+	// TRANSLATORS: %s is the server's address or the user's own name for it.
 	s.page.SetDescription(glib.MarkupEscapeText(fmt.Sprintf(i18n.Tr("Reconnecting to %s…"), s.server)))
 	s.setReconnecting(true)
 }

@@ -44,9 +44,11 @@ type ConnectionStarting struct {
 
 // Reconnecting is emitted on the application bus when an automatic
 // reconnect plans its next attempt: the connection to Server (host:port)
-// dropped, and the attempt starts at Next.
+// dropped, and the attempt starts at Next. Label is the saved connection's
+// own name ("" for none).
 type Reconnecting struct {
 	Server string
+	Label  string
 	Next   time.Time
 }
 
@@ -402,10 +404,11 @@ type PushToTalk struct {
 }
 
 // ConnectionInfo describes the live connection for the status indicator.
-// The connection controller emits it on connect and every few seconds while
-// connected.
+// The connection controller emits it on connect, every few seconds while
+// connected and when the saved connection's label changes.
 type ConnectionInfo struct {
 	Address       string // host:port as dialed
+	Label         string // the saved connection's own name ("" for none)
 	Username      string
 	Channel       string // the local user's channel
 	ServerVersion string

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -101,7 +102,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.dot.AddCSSClass("status-dot")
 	s.dot.SetVAlign(gtk.AlignCenter)
 	s.dot.SetHAlign(gtk.AlignCenter)
-	s.dotHolder = gtk.NewBox(gtk.OrientationHorizontal, 0)
+	s.dotHolder = newDotHolder()
 	s.dotHolder.AddCSSClass("status-dot-holder")
 	s.dotHolder.Append(s.dot)
 
@@ -361,7 +362,28 @@ func (s *statusBar) pushLevel(ev bus.InputLevel) {
 // stopIdleMic releases the microphone (window closed).
 func (s *statusBar) stopIdleMic() { s.idle.stop() }
 
-func (s *statusBar) setDot(connected bool, tooltip string) {
+// newDotHolder is the connection dot's box: an image for screen readers,
+// which skip a plain box. The role can only be given when the box is
+// created, hence the builder.
+func newDotHolder() *gtk.Box {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkBox" id="dot">
+<property name="accessible-role">img</property></object></interface>`)
+	return b.GetObject("dot").Cast().(*gtk.Box)
+}
+
+// describe gives w the description text for screen readers, or none.
+func describe(w *gtk.Widget, text string) {
+	if text == "" {
+		w.ResetProperty(gtk.AccessiblePropertyDescription)
+		return
+	}
+	w.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(text)})
+}
+
+// setDot shows the state of the connection. For screen readers the
+// tooltip's first line is the dot's name and desc its description (without
+// one GTK takes the whole tooltip, unless that is only the name).
+func (s *statusBar) setDot(connected bool, tooltip, desc string) {
 	if connected {
 		s.dot.RemoveCSSClass("disconnected")
 		s.dot.AddCSSClass("connected")
@@ -370,16 +392,24 @@ func (s *statusBar) setDot(connected bool, tooltip string) {
 		s.dot.AddCSSClass("disconnected")
 	}
 	s.dotHolder.SetTooltipText(tooltip)
+	name, _, _ := strings.Cut(tooltip, "\n")
+	s.dotHolder.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(name)})
+	describe(&s.dotHolder.Widget, desc)
 }
 
 func (s *statusBar) setConnected() {
 	s.idle.stop() // the voice engine captures now
-	s.setDot(true, i18n.Tr("Connected"))
+	s.setDot(true, i18n.Tr("Connected"), "")
 }
 
 // setInfo refreshes the connection details shown in the dot's tooltip.
 func (s *statusBar) setInfo(ev bus.ConnectionInfo) {
-	lines := []string{fmt.Sprintf(i18n.Tr("Connected to %s"), ev.Address)}
+	// TRANSLATORS: %s is the server's address or the user's own name for it.
+	lines := []string{fmt.Sprintf(i18n.Tr("Connected to %s"), cmp.Or(ev.Label, ev.Address))}
+	address := addressText(ev.Address)
+	if ev.Label != "" {
+		lines = append(lines, address)
+	}
 	if ev.Username != "" {
 		lines = append(lines, fmt.Sprintf(i18n.Tr("User: %s"), ev.Username))
 	}
@@ -400,7 +430,13 @@ func (s *statusBar) setInfo(ev bus.ConnectionInfo) {
 	if ev.MaxBandwidth > 0 {
 		lines = append(lines, fmt.Sprintf(i18n.Tr("Bandwidth limit: %d kbit/s"), ev.MaxBandwidth/1000))
 	}
-	s.setDot(true, strings.Join(lines, "\n"))
+	s.setDot(true, strings.Join(lines, "\n"), address)
+}
+
+// addressText is a server's address as a line of a tooltip or description.
+func addressText(address string) string {
+	// TRANSLATORS: %s is the server's address.
+	return fmt.Sprintf(i18n.Tr("Address: %s"), address)
 }
 
 // showHold shows why the server keeps the voice from being sent, next to
@@ -412,7 +448,7 @@ func (s *statusBar) showHold(hold serverHold) {
 
 func (s *statusBar) setDisconnected() {
 	s.setDevices(bus.AudioDeviceOK, bus.AudioDeviceOK)
-	s.setDot(false, i18n.Tr("Not connected"))
+	s.setDot(false, i18n.Tr("Not connected"), "")
 	s.meter.reset()
 	s.idle.start()
 }
@@ -422,8 +458,8 @@ func (s *statusBar) setError(text string) {
 	s.meter.reset()
 	s.idle.start()
 	if text == "" {
-		s.setDot(false, i18n.Tr("Connection failed"))
+		s.setDot(false, i18n.Tr("Connection failed"), "")
 		return
 	}
-	s.setDot(false, fmt.Sprintf(i18n.Tr("Connection failed: %s"), text))
+	s.setDot(false, fmt.Sprintf(i18n.Tr("Connection failed: %s"), text), "")
 }

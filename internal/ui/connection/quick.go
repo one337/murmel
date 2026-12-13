@@ -97,12 +97,13 @@ func (c *Controller) AttachQuickConnections(host quickHost) {
 }
 
 // setServers stores the saved connections and shows them on the start
-// page.
+// page; the running connection follows a changed label.
 func (c *Controller) setServers(list []settings.ServerEntry) {
 	c.settings.SetServers(list)
 	if c.quick != nil {
 		c.quick.rebuild()
 	}
+	c.updateConnLabel()
 }
 
 // shown is the saved connections the setting puts on the start page.

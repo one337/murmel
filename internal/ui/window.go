@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"net"
 
@@ -99,7 +100,7 @@ type Window struct {
 	chatBtn     *gtk.Button
 	// passwordBanners say that saved passwords are still unencrypted.
 	passwordBanners *passwordBanners
-	// serverTitle shows the connected server's name in the sidebar header.
+	// serverTitle names the connected server in the sidebar header.
 	serverTitle *adw.WindowTitle
 	// narrowMute is a mute toggle for the chat header in the narrow
 	// layout, where the sidebar's voice controls are out of sight.
@@ -444,9 +445,11 @@ func (w *Window) showListening(channels []listenedChannel) {
 	w.narrowListen.show(channels)
 }
 
-// setServerTitle shows the server in the sidebar header ("Murmel" while
-// disconnected).
-func (w *Window) setServerTitle(address string) {
+// setServerTitle names the server in the sidebar header: the saved
+// connection's label, or without one its host ("Murmel" while
+// disconnected). The tooltip has the whole address, which screen readers
+// get as the description of the sidebar.
+func (w *Window) setServerTitle(label, address string) {
 	title := i18n.Tr("Murmel")
 	if address != "" {
 		title = address
@@ -454,8 +457,14 @@ func (w *Window) setServerTitle(address string) {
 			title = host
 		}
 	}
+	title = cmp.Or(label, title)
 	w.serverTitle.SetTitle(title)
+	w.serverTitle.SetTooltipText(address)
 	w.sidebarPage.SetTitle(title)
+	if address != "" {
+		address = addressText(address)
+	}
+	describe(&w.sidebarPage.Widget, address)
 }
 
 // showPrimary picks the page a collapsed split view shows: the channel list
@@ -485,7 +494,7 @@ func (w *Window) subscribe() {
 	var earlyInfo *bus.ConnectionInfo
 	showInfo := func(ev bus.ConnectionInfo) {
 		w.status.setInfo(ev)
-		w.setServerTitle(ev.Address)
+		w.setServerTitle(ev.Label, ev.Address)
 	}
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Connected) {
 		w.empty.notConnected() // for the next time it shows
@@ -538,12 +547,12 @@ func (w *Window) subscribe() {
 		}
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Reconnecting) {
-		w.empty.waiting(ev.Server, ev.Next)
-		w.status.setDot(false, i18n.Tr("Reconnecting…"))
+		w.empty.waiting(cmp.Or(ev.Label, ev.Server), ev.Next)
+		w.status.setDot(false, i18n.Tr("Reconnecting…"), "")
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ReconnectEnded) {
 		w.empty.notConnected()
-		w.status.setDot(false, i18n.Tr("Not connected"))
+		w.status.setDot(false, i18n.Tr("Not connected"), "")
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.Disconnected) {
 		earlyInfo = nil
@@ -562,7 +571,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
-		w.setServerTitle("")
+		w.setServerTitle("", "")
 		w.showPrimary()
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.ConnectError) {
@@ -573,7 +582,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
-		w.setServerTitle("")
+		w.setServerTitle("", "")
 		w.showPrimary()
 	})
 	// Picking a chat target in the channel tree reveals the conversation

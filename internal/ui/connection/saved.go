@@ -2,7 +2,9 @@ package connection
 
 import (
 	"fmt"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/one337/murmel/internal/settings"
@@ -27,6 +29,20 @@ func savedName(username, host string, port int) string {
 // sameAccount reports whether e describes the same server account.
 func sameAccount(e settings.ServerEntry, host string, port int, username string) bool {
 	return strings.EqualFold(e.Host, host) && e.Port == port && e.Username == username
+}
+
+// serverLabel returns the label of the saved connection to addr
+// (host:port) as username, "" when there is none.
+func serverLabel(list []settings.ServerEntry, addr, username string) string {
+	host, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return ""
+	}
+	port, _ := strconv.Atoi(portStr)
+	if i := serverIndex(list, host, port, username); i >= 0 {
+		return list[i].Label
+	}
+	return ""
 }
 
 // upsertServer stores entry: a saved entry for the same account is

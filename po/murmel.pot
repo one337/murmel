@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 15:40+0100\n"
+"POT-Creation-Date: 2026-12-12 19:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3478,7 +3478,7 @@ msgid_plural "Trying again in %d seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#. TRANSLATORS: %s is the server's address.
+#. TRANSLATORS: %s is the server's address or the user's own name for it.
 #: internal/ui/startpage.go
 #, go-format
 msgid "Reconnecting to %s…"
@@ -3542,6 +3542,7 @@ msgstr ""
 msgid "%s (not available)"
 msgstr ""
 
+#. TRANSLATORS: %s is the server's address or the user's own name for it.
 #: internal/ui/statusbar.go
 #, go-format
 msgid "Connected to %s"
@@ -3583,6 +3584,12 @@ msgstr ""
 #: internal/ui/statusbar.go
 #, go-format
 msgid "Bandwidth limit: %d kbit/s"
+msgstr ""
+
+#. TRANSLATORS: %s is the server's address.
+#: internal/ui/statusbar.go
+#, go-format
+msgid "Address: %s"
 msgstr ""
 
 #: internal/ui/statusbar.go

@@ -101,6 +101,10 @@ type Controller struct {
 	// micAccessShown: this connection showed how to allow the microphone.
 	micAccessShown bool
 	voiceCancel    context.CancelFunc
+	// info is what reportConnectionInfo told last (nil while there is no
+	// connection); connLabel is the label it tells.
+	info      *bus.ConnectionInfo
+	connLabel string
 	// selfMuted and selfDeafened are the status bar toggles, also while
 	// not connected: they apply from the first moment of a connection.
 	selfMuted, selfDeafened bool
@@ -347,14 +351,17 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	// connection, and the saved list marks its account. Both follow the
 	// connection while the dialog is open.
 	banner := adw.NewBanner("")
-	banner.SetUseMarkup(false) // the host is the user's text
+	banner.SetUseMarkup(false) // label and host are the user's text
 	showConnection := func() {
 		host, port, user, ok := c.shownConnection()
 		banner.SetRevealed(ok)
 		if ok {
-			shown := host
-			if port != ui.DefaultPort {
-				shown = net.JoinHostPort(host, strconv.Itoa(port))
+			shown := serverLabel(c.settings.Servers(), net.JoinHostPort(host, strconv.Itoa(port)), user)
+			if shown == "" {
+				shown = host
+				if port != ui.DefaultPort {
+					shown = net.JoinHostPort(host, strconv.Itoa(port))
+				}
 			}
 			banner.SetTitle(fmt.Sprintf(i18n.Tr("Connected to %s. Connecting to another server ends this connection."), shown))
 		}
@@ -364,6 +371,7 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.Connected) { showConnection() })
 	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.Disconnected) { showConnection() })
 	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.ConnectError) { showConnection() })
+	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.ConnectionInfo) { showConnection() }) // the label
 
 	toolbar := adw.NewToolbarView()
 	toolbar.AddTopBar(hdr)
@@ -828,6 +836,9 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		Devices:          c.devices.Devices,
 	}
 	c.micAccessShown = false
+	if p := c.lastDial; p != nil {
+		c.connLabel = serverLabel(c.settings.Servers(), p.addr, p.username)
+	}
 	go c.reportConnectionInfo(voiceCtx, client, addr)
 	if eng, err := engine.New(client, c.appBus, selfSession, opts); err != nil {
 		slog.Info("voice engine init error", "err", err)
@@ -1150,12 +1161,43 @@ func (c *Controller) reportConnectionInfo(ctx context.Context, client *gumble.Cl
 				info.Channel = channelName(self.Channel)
 			}
 		})
-		c.appBus.Emit(info)
+		c.mu.Lock()
+		if ctx.Err() != nil {
+			c.mu.Unlock()
+			return
+		}
+		info.Label = c.connLabel
+		c.info = &info
+		c.appBus.Emit(info) // under c.mu: never after a newer label
+		c.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 		}
+	}
+}
+
+// updateConnLabel tells a changed label of the running connection's saved
+// entry at once. Main loop only.
+func (c *Controller) updateConnLabel() {
+	servers := c.settings.Servers()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.lastDial
+	if c.client == nil || p == nil {
+		return
+	}
+	label := serverLabel(servers, p.addr, p.username)
+	if label == c.connLabel {
+		return
+	}
+	c.connLabel = label
+	if c.info != nil {
+		info := *c.info
+		info.Label = label
+		c.info = &info
+		c.appBus.Emit(info)
 	}
 }
 
@@ -1264,7 +1306,7 @@ func (c *Controller) scheduleReconnect(p *dialParams, when time.Time) {
 
 	delay := time.Until(when)
 	slog.Info("reconnect scheduled", "delay", delay.Round(time.Millisecond))
-	c.appBus.Emit(bus.Reconnecting{Server: p.addr, Next: when})
+	c.appBus.Emit(bus.Reconnecting{Server: p.addr, Label: serverLabel(c.settings.Servers(), p.addr, p.username), Next: when})
 
 	go func() {
 		select {
@@ -1401,6 +1443,7 @@ func (c *Controller) disconnectLocked() {
 		_ = c.client.Disconnect()
 		c.client = nil
 	}
+	c.info, c.connLabel = nil, ""
 }
 
 // withClient runs f with the live client while gumble holds its state

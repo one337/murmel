@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 15:40+0100\n"
+"POT-Creation-Date: 2026-12-12 19:07+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3643,7 +3643,7 @@ msgid_plural "Trying again in %d seconds."
 msgstr[0] "Neuer Versuch in %d Sekunde."
 msgstr[1] "Neuer Versuch in %d Sekunden."
 
-#. TRANSLATORS: %s is the server's address.
+#. TRANSLATORS: %s is the server's address or the user's own name for it.
 #: internal/ui/startpage.go
 #, go-format
 msgid "Reconnecting to %s…"
@@ -3714,6 +3714,7 @@ msgstr "Ausgabegerät"
 msgid "%s (not available)"
 msgstr "%s (nicht verfügbar)"
 
+#. TRANSLATORS: %s is the server's address or the user's own name for it.
 #: internal/ui/statusbar.go
 #, go-format
 msgid "Connected to %s"
@@ -3756,6 +3757,12 @@ msgstr "Ping: %d ms"
 #, go-format
 msgid "Bandwidth limit: %d kbit/s"
 msgstr "Bandbreitengrenze: %d kbit/s"
+
+#. TRANSLATORS: %s is the server's address.
+#: internal/ui/statusbar.go
+#, go-format
+msgid "Address: %s"
+msgstr "Adresse: %s"
 
 #: internal/ui/statusbar.go
 msgid "Connection failed"
