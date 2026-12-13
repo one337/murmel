@@ -49,9 +49,10 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 
 | Feature | Murmel | Mumble client |
 |---|---|---|
-| Audio features<br><sub>Push-to-talk, voice activation, noise suppression, echo cancellation, channel listeners</sub> | ✓ | ✓ |
+| Audio features<br><sub>Push-to-talk, voice activation, noise suppression, echo cancellation</sub> | ✓ | ✓ |
 | Server Manager<br><sub>Saved servers, `mumble://` links, certificate management</sub> | ✓ | ✓ |
 | Text chat<br><sub>Channel and private messages with formatting and images</sub> | ✓ | ✓ |
+| Listening in<br><sub>Hear other channels without joining them, with a volume for each</sub> | ✓ | ✓ |
 | User management<br><sub>Moving, muting, kicking, banning and registering users; ACL and group editor</sub> | ✓ | ✓ |
 | Keyboard/handheld navigation and screen reader support | ✓¹ | ✓ |
 | Native GNOME app (GTK 4, Libadwaita), adaptive layout | ✓ | ✗ |
