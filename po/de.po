@@ -125,7 +125,7 @@ msgstr "Mitglied in diesem Kanal"
 
 #: internal/ui/admin/aclpages.go
 msgid "Add member…"
-msgstr "Mitglied hinzufügen …"
+msgstr "Mitglied hinzufügen …"
 
 #: internal/ui/admin/aclpages.go
 msgid "Add member"
@@ -431,7 +431,7 @@ msgstr "Zugang"
 
 #: internal/ui/admin/channeledit.go
 msgid "Loading the channel's permissions…"
-msgstr "Rechte des Kanals werden geladen …"
+msgstr "Rechte des Kanals werden geladen …"
 
 #: internal/ui/admin/channeledit.go
 msgid "Listening in"
@@ -2130,7 +2130,7 @@ msgstr "Rückgängig"
 
 #: internal/ui/connection/serverrow.go
 msgid "Checking the server…"
-msgstr "Server wird geprüft …"
+msgstr "Server wird geprüft …"
 
 #: internal/ui/connection/serverrow.go
 msgid ""
@@ -2252,7 +2252,7 @@ msgstr ""
 
 #: internal/ui/identities/create.go
 msgid "Creating the certificate…"
-msgstr "Zertifikat wird erstellt …"
+msgstr "Zertifikat wird erstellt …"
 
 #: internal/ui/identities/create.go
 #, go-format
@@ -2328,7 +2328,7 @@ msgstr "Die Passwörter stimmen nicht überein."
 
 #: internal/ui/identities/exportdlg.go
 msgid "Encrypting the backup…"
-msgstr "Sicherung wird verschlüsselt …"
+msgstr "Sicherung wird verschlüsselt …"
 
 #: internal/ui/identities/exportdlg.go
 msgid ""
@@ -2414,7 +2414,7 @@ msgstr "Importieren"
 
 #: internal/ui/identities/importdlg.go
 msgid "Opening the file…"
-msgstr "Datei wird geöffnet …"
+msgstr "Datei wird geöffnet …"
 
 #: internal/ui/identities/importdlg.go
 msgid "Wrong password. If it is correct, the file may be damaged."
@@ -2423,7 +2423,7 @@ msgstr ""
 
 #: internal/ui/identities/importdlg.go
 msgid "Importing the certificate…"
-msgstr "Zertifikat wird importiert …"
+msgstr "Zertifikat wird importiert …"
 
 #: internal/ui/identities/importdlg.go
 msgid ""
@@ -2723,7 +2723,7 @@ msgstr ""
 
 #: internal/ui/prefs/passwords.go
 msgid "Looking for a keyring…"
-msgstr "Schlüsselbund wird gesucht …"
+msgstr "Schlüsselbund wird gesucht …"
 
 #: internal/ui/prefs/passwords.go
 msgid "Open Folder"
@@ -3647,7 +3647,7 @@ msgstr[1] "Neuer Versuch in %d Sekunden."
 #: internal/ui/startpage.go
 #, go-format
 msgid "Reconnecting to %s…"
-msgstr "Verbindung zu %s wird wiederhergestellt …"
+msgstr "Verbindung zu %s wird wiederhergestellt …"
 
 #: internal/ui/startpage.go
 msgid "Try Now"
@@ -3813,7 +3813,7 @@ msgstr "Verbinde dich mit einem Server, um seine Kanäle zu sehen."
 
 #: internal/ui/window.go
 msgid "Reconnecting…"
-msgstr "Verbindung wird wiederhergestellt …"
+msgstr "Verbindung wird wiederhergestellt …"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/window.go
