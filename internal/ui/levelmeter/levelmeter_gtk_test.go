@@ -35,6 +35,8 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 	adw.Init()
+	// Events run on the main loop, as in the app (package ui sees to it).
+	bus.SetMainLoop(func(f func() bool) { glib.IdleAdd(f) })
 	gtkReady = true
 	loop := glib.NewMainLoop(nil, false)
 	code := 0
@@ -314,4 +316,23 @@ func TestGTKMeterTellsWhenNotAllowed(t *testing.T) {
 			}
 		})
 	})
+}
+
+// The tests' events run on the GTK main loop: the meter's handlers touch
+// widgets.
+func TestGTKEventsRunOnTheMainLoop(t *testing.T) {
+	needGTK(t)
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	owner := make(chan bool, 1)
+	t.Cleanup(bus.Subscribe(b, func(bus.InputLevel) { owner <- glib.MainContextDefault().IsOwner() }))
+	b.Emit(bus.InputLevel{LevelDB: -30})
+	select {
+	case ok := <-owner:
+		if !ok {
+			t.Error("the event ran on another thread")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the event did not arrive")
+	}
 }
