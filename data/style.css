@@ -313,6 +313,14 @@ scrolledwindow.chat-scroll > viewport,
 list.chat-list {
   background-color: var(--view-bg-color);
 }
+/* Below the newest message as much space as between two groups: what the
+   next row would put above its content (its margin and the row's padding). */
+list.chat-list {
+  padding-bottom: 6px;
+}
+list.chat-list.bubbles {
+  padding-bottom: 8px;
+}
 .channel-info-bottom {
   min-height: 14px;
   background-image: linear-gradient(to bottom, var(--window-bg-color), var(--view-bg-color));
