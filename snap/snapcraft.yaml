@@ -1,0 +1,72 @@
+name: murmel
+title: Murmel
+base: core26
+grade: stable
+confinement: strict
+# The summary and the description come from the metainfo, see parse-info.
+adopt-info: murmel
+license: GPL-3.0-or-later AND MPL-2.0 AND BSD-3-Clause AND MIT AND Unlicense AND CC0-1.0
+contact: https://github.com/one337/murmel/issues
+
+platforms:
+  amd64:
+
+apps:
+  murmel:
+    command: usr/bin/murmel
+    extensions: [gnome]
+    common-id: io.github.one337.murmel
+    desktop: usr/share/applications/io.github.one337.murmel.desktop
+    plugs:
+      - network
+      - audio-playback
+      - audio-record
+      - network-status
+    slots:
+      - dbus-murmel
+
+slots:
+  # GApplication owns the app ID on the session bus (single instance,
+  # mumble:// links to the running window).
+  dbus-murmel:
+    interface: dbus
+    bus: session
+    name: io.github.one337.murmel
+
+parts:
+  # The GNOME content snap has only version 1.x; Murmel needs 2.x. The
+  # 2.1 release does not build with Ubuntu 26.04's abseil and GCC 15; the
+  # upstream fixes for both are in git after 2.1 (Fedora applies them as
+  # patches).
+  webrtc-audio-processing:
+    plugin: meson
+    source: https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing.git
+    source-type: git
+    source-commit: d0569cfa50c1858ee279d77b3fc8870be6902441
+    meson-parameters:
+      - --prefix=/usr
+      - --buildtype=release
+    build-packages:
+      - libabsl-dev
+    stage-packages:
+      - libabsl-dev
+    prime:
+      - usr/lib/*/libwebrtc-audio-processing-2.so.*
+      - usr/lib/*/libabsl_*.so.*
+
+  murmel:
+    after: [webrtc-audio-processing]
+    plugin: nil
+    source: .
+    build-snaps:
+      - go/1.27/stable
+    build-packages:
+      - libopus-dev
+      - libabsl-dev
+      - gettext
+    override-build: |
+      export CGO_ENABLED=1 GOFLAGS=-mod=vendor
+      tools/install.sh --prefix /usr --destdir "$CRAFT_PART_INSTALL"
+      glib-compile-schemas "$CRAFT_PART_INSTALL/usr/share/glib-2.0/schemas"
+      craftctl set version="$(tools/version.sh)"
+    parse-info: [usr/share/metainfo/io.github.one337.murmel.metainfo.xml]
