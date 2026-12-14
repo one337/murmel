@@ -1000,7 +1000,7 @@ func withSilentNote(group *adw.PreferencesGroup, fill func(*device.List)) func(*
 		// groups in Preferences while the computer's sound system is stuck.
 		note := i18n.Tr("The sound system is not responding. The list of devices appears once it is back.")
 		if usual != "" {
-			note += "\n" + usual
+			note += "\n\n" + usual // a paragraph of its own
 		}
 		self.Do(func(g *adw.PreferencesGroup) { g.SetDescription(note) })
 	}

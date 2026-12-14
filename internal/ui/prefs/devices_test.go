@@ -135,7 +135,7 @@ func TestGTKPreferencesWithASilentSoundSystem(t *testing.T) {
 		}
 	})
 	until(t, "the note", func() bool {
-		return in.group.Description() == silentNote+"\n"+usual && out.group.Description() == silentNote
+		return in.group.Description() == silentNote+"\n\n"+usual && out.group.Description() == silentNote
 	})
 	if d := time.Since(start); d < 1900*time.Millisecond {
 		t.Errorf("the note came after %v, want 2 s", d)
