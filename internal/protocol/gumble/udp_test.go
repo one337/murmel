@@ -197,6 +197,44 @@ func udpVoiceClientAt(t *testing.T, replyPings bool, version ServerVersion) (*Cl
 	return client, packets, fake
 }
 
+// udpVoiceClientFast is udpVoiceClientAt with a ping every 40 ms, a
+// handshake window of 400 ms and a good window of 200 ms, for tests that
+// fall back.
+func udpVoiceClientFast(t *testing.T, replyPings bool, version ServerVersion) (*Client, <-chan rawPacket, *fakeMurmurUDP) {
+	t.Helper()
+	client, packets := framingConn(t)
+	client.serverVersion.Store(version)
+	key, clientNonce, serverNonce, _ := cryptSetupMaterial(t)
+	fake := newFakeMurmurUDP(t, key, clientNonce, serverNonce)
+	fake.replyPings.Store(replyPings)
+	tr := newUDPTransport(client, fake.dialUDP(t))
+	tr.pingEvery, tr.readDeadline = 40*time.Millisecond, 20*time.Millisecond
+	tr.handshakeWindow, tr.goodWindow = 400*time.Millisecond, 200*time.Millisecond
+	client.udpVoice = tr
+	t.Cleanup(tr.close)
+	if err := deliverCryptSetup(t, client, &MumbleProto.CryptSetup{
+		Key:         key,
+		ClientNonce: clientNonce,
+		ServerNonce: serverNonce,
+	}); err != nil {
+		t.Fatalf("initial CryptSetup: %v", err)
+	}
+	return client, packets, fake
+}
+
+// readTunnelPing reads the packet by which the client has the server send
+// voice through the TCP connection: a UDPTunnel with a ping, which no one
+// else on the server notices.
+func readTunnelPing(t *testing.T, client *Client, wire <-chan rawPacket) {
+	t.Helper()
+	typ, body := readPacket(t, wire)
+	voice, ping := datagramKind(body, client.protobufUDP())
+	// The server ignores a UDPTunnel of less than two bytes (Server.cpp).
+	if typ != 1 || voice || !ping || len(body) < 2 {
+		t.Fatalf("after the fallback packet %d % x, want a UDPTunnel with a ping", typ, body)
+	}
+}
+
 func waitTransport(t *testing.T, client *Client, want string, within time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(within)
@@ -382,6 +420,7 @@ func TestUDPFallback(t *testing.T) {
 	if s.FallbackAt.IsZero() || client.VoiceTransport() != "tcp" {
 		t.Fatalf("fallback state inconsistent: stats=%+v transport=%q", s, client.VoiceTransport())
 	}
+	readTunnelPing(t, client, wire)
 
 	// Voice continues over the TCP tunnel with the golden framing bytes for
 	// (Opus, target 0, seq 7, final, 3-byte payload): header 0x80,
@@ -578,6 +617,7 @@ func TestUDPProtobufVoiceAndPing(t *testing.T) {
 	}
 
 	client.udpVoice.fallback()
+	readTunnelPing(t, client, wire)
 	if err := client.writeAudioPacket(4, 0, 7, true, frame, nil, nil, nil); err != nil {
 		t.Fatalf("writeAudioPacket over TCP: %v", err)
 	}
@@ -595,5 +635,38 @@ func TestUDPLegacyPingStays(t *testing.T) {
 		if fake.legacyPings.Load() == 0 || fake.protobufPings.Load() != 0 {
 			t.Fatalf("%+v: %d legacy, %d MumbleUDP pings", v, fake.legacyPings.Load(), fake.protobufPings.Load())
 		}
+	}
+}
+
+// When UDP stops working, or only never reaches the client, the server has
+// to be told: it goes on sending voice over UDP, and somebody who does not
+// speak would hear nothing anymore.
+func TestUDPFallbackTellsServer(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		version ServerVersion
+		worked  bool // UDP worked before
+	}{
+		{"1.4, failed later", server14, true},
+		{"1.6, failed later", server16, true},
+		{"1.4, never worked", server14, false},
+		{"1.6, never worked", server16, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, wire, fake := udpVoiceClientFast(t, tc.worked, tc.version)
+			if tc.worked {
+				waitTransport(t, client, "udp", 2*time.Second)
+				select {
+				case p := <-wire:
+					t.Fatalf("packet %d % x over TCP while UDP works", p.pType, p.body)
+				case <-time.After(300 * time.Millisecond):
+				}
+				fake.replyPings.Store(false)
+			}
+			readTunnelPing(t, client, wire)
+			if got := client.VoiceTransport(); got != "tcp" {
+				t.Errorf("transport %q, want tcp", got)
+			}
+		})
 	}
 }

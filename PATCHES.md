@@ -884,3 +884,17 @@ order nor replace lost ones. The application's receive buffer
 (`internal/audio/jitter`) does both before it decodes.
 
 **Upstream**: layeh/gumble `gumble/audio.go`, `gumble/handlers.go`.
+
+## P54 — The server is told when voice leaves UDP
+
+**What**: When the UDP transport falls back, the client sends a ping
+through the TCP UDPTunnel.
+
+**Why**: The server chooses the way to each client on its own: UDP, until
+a packet from that client comes through the tunnel (`Server.cpp`,
+`aiUdpFlag`). Somebody who listened without speaking heard nothing more
+after UDP had failed, or never heard anything where UDP reached the server
+but not the client. A ping switches the server over without anybody else
+noticing.
+
+**Upstream**: layeh/gumble has no UDP transport (see P8); not affected.

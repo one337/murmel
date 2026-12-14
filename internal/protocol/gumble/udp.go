@@ -14,7 +14,8 @@
 // here instead of the TCP tunnel. If no decryptable packet arrives within
 // udpHandshakeWindow of start — or within udpGoodWindow while active (the
 // official client disconnects there; we degrade instead) — voice falls back
-// to the TCP UDPTunnel permanently. Persistent decrypt failures trigger the
+// to the TCP UDPTunnel permanently, in both directions: the server is told
+// (requestTunnel). Persistent decrypt failures trigger the
 // CryptSetup resync exchange implemented in cryptsetup.go.
 package gumble
 
@@ -254,6 +255,19 @@ func (t *udpTransport) fallbackLocked(now time.Time) {
 	t.stats.Fallbacks++
 	t.stats.FallbackAt = now
 	t.shutdown()
+	// Not here: t.mu is held, and a write waits while the TCP connection
+	// is held up, too.
+	go t.client.requestTunnel()
+}
+
+// requestTunnel makes the server send voice through the TCP connection. It
+// chooses the way for each client on its own: UDP, until a packet comes
+// from that client through the UDPTunnel (Server.cpp, aiUdpFlag; the same
+// in 1.4 to 1.6). Without one, somebody who only listens would hear
+// nothing after UDP failed. A ping is enough, and unlike voice nobody else
+// on the server gets to see or hear it.
+func (c *Client) requestTunnel() {
+	_ = c.Conn.WritePacket(1, c.pingPacket(uint64(time.Now().UnixNano()))) // fails only on a closed connection
 }
 
 func (t *udpTransport) fallback() {
