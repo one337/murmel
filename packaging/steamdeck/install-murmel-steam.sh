@@ -3,8 +3,10 @@
 # Murmel in fullscreen, its artwork and a controller layout. Run it in
 # Desktop Mode as the desktop user; Steam is closed while it works.
 #
-#   bash install-murmel-steam.sh [--account ID] [--no-fullscreen]
-#   bash install-murmel-steam.sh --uninstall [--account ID]
+#   bash install-murmel-steam.sh [--account ID | --all-accounts] [--no-fullscreen]
+#   bash install-murmel-steam.sh --uninstall [--account ID | --all-accounts]
+#
+# With more than one Steam account on the Steam Deck it asks for which one.
 #
 # The artwork and the controller layout published with this script are part
 # of Murmel and licensed like it (GPL-3.0-or-later).
@@ -25,6 +27,7 @@ declare -A sha256=(
 files=("${!sha256[@]}")
 
 account=''
+all_accounts=0
 fullscreen=1
 uninstall=0
 
@@ -38,6 +41,10 @@ while (($#)); do
 		account=$2
 		shift 2
 		;;
+	--all-accounts)
+		all_accounts=1
+		shift
+		;;
 	--no-fullscreen)
 		fullscreen=0
 		shift
@@ -47,14 +54,15 @@ while (($#)); do
 		shift
 		;;
 	-h | --help)
-		printf 'Usage: bash %s [--account ID] [--no-fullscreen]\n' "$0"
-		printf '       bash %s --uninstall [--account ID]\n' "$0"
+		printf 'Usage: bash %s [--account ID | --all-accounts] [--no-fullscreen]\n' "$0"
+		printf '       bash %s --uninstall [--account ID | --all-accounts]\n' "$0"
 		exit 0
 		;;
 	*) die "unknown option: $1" ;;
 	esac
 done
 
+[[ -z $account ]] || ((!all_accounts)) || die 'choose either --account or --all-accounts.'
 ((EUID != 0)) || die 'run this as the desktop user, not with sudo.'
 needed=(python3 flatpak pgrep pkill sha256sum)
 ((uninstall)) || needed+=(curl)
@@ -83,15 +91,138 @@ for dir in "$userdata"/*/config; do
 		profiles+=("$id")
 	fi
 done
-if [[ -z $account && ${#profiles[@]} -eq 1 ]]; then
-	account=${profiles[0]}
+((${#profiles[@]})) || die 'no Steam account found. Sign in to Steam once first.'
+if [[ -n $account && ! -d $userdata/$account/config ]]; then
+	printf 'Steam account IDs found: %s\n' "${profiles[*]}" >&2
+	die "there is no Steam account $account on this computer."
 fi
-if [[ -z $account || $account == 0 || ! -d "$userdata/$account/config" ]]; then
-	printf 'Steam account IDs found: %s\n' "${profiles[*]:-(none)}" >&2
-	die 'choose the Steam account with --account ID.'
+
+# The accounts' names and the one signed in last, as Steam notes them in
+# config/loginusers.vdf. They only help to choose: without the file, or in
+# another format, the accounts go by their numbers.
+declare -A account_name=()
+last_account=''
+read_names() {
+	local id last name
+	while IFS=$'\t' read -r id last name; do
+		account_name[$id]=$name
+		((!last)) || last_account=$id
+	done < <(
+		python3 - "$steam_root/config/loginusers.vdf" <<'PY' 2>/dev/null
+import re
+import sys
+
+# "users" { "<SteamID64>" { "PersonaName" "…" "MostRecent" "1" … } … }
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for steam_id, block in re.findall(r'"(\d{17})"\s*\{((?:[^"{}]|"(?:[^"\\]|\\.)*")*)\}', text):
+    pairs = re.findall(r'"((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"', block)
+    user = {key.lower(): value for key, value in pairs}
+    name = re.sub(r"\\(.)", r"\1", user.get("personaname", ""))
+    name = "".join(c for c in name if c.isprintable()).strip()[:32]
+    # The folders under userdata carry the lower half of the SteamID64.
+    print(int(steam_id) & 0xFFFFFFFF, int(user.get("mostrecent") == "1"), name, sep="\t")
+PY
+	)
+}
+
+# label says which account is meant: "Alex (11111111)", or only the number.
+label() {
+	if [[ -n ${account_name[$1]:-} ]]; then
+		printf '%s (%s)' "${account_name[$1]}" "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
+# choices are the accounts to choose from, the one signed in last first;
+# when Murmel is removed only those that have it, if any has.
+find_choices() {
+	local id found=()
+	choices=()
+	for id in "${profiles[@]}"; do
+		if ((!uninstall)) || grep -qF -- "$app" "$userdata/$id/config/shortcuts.vdf" 2>/dev/null; then
+			found+=("$id")
+		fi
+	done
+	((${#found[@]})) || found=("${profiles[@]}")
+	for id in "${found[@]}"; do
+		[[ $id != "$last_account" ]] || choices=("$id")
+	done
+	for id in "${found[@]}"; do
+		[[ $id == "$last_account" ]] || choices+=("$id")
+	done
+}
+
+# ask_account asks on the terminal and sets accounts.
+ask_account() {
+	local i id name reply default='' range="1-${#choices[@]}, a = all"
+	say 'This Steam Deck has more than one Steam account:'
+	for i in "${!choices[@]}"; do
+		id=${choices[i]}
+		name=${account_name[$id]:-}
+		if [[ $id == "$last_account" ]]; then
+			default=1
+			say "  $((i + 1))) ${name:+$name  }(${id}, signed in last)"
+		else
+			say "  $((i + 1))) ${name:+$name  }($id)"
+		fi
+	done
+	[[ -z $default ]] || range+=", Enter = $default"
+	for _ in 1 2 3; do
+		if ((uninstall)); then
+			printf 'Remove Murmel from which account? [%s] ' "$range"
+		else
+			printf 'Set up Murmel for which account? [%s] ' "$range"
+		fi
+		read -r reply || break
+		reply=${reply:-$default}
+		if [[ ${reply,,} == a || ${reply,,} == all ]]; then
+			accounts=("${choices[@]}")
+			return
+		fi
+		if [[ $reply =~ ^[1-9][0-9]?$ ]] && ((reply <= ${#choices[@]})); then
+			accounts=("${choices[reply - 1]}")
+			return
+		fi
+	done
+	say ''
+	die 'no account was chosen. Nothing was changed.'
+}
+
+# list_commands ends the script where it cannot ask, with the commands that
+# need no question.
+list_commands() {
+	local id note command="bash ${0##*/}"
+	((!uninstall)) || command+=' --uninstall'
+	((fullscreen)) || command+=' --no-fullscreen'
+	{
+		say 'Stopped: this Steam Deck has more than one Steam account. Run the script again with one of these:'
+		for id in "${choices[@]}"; do
+			note=${account_name[$id]:-}
+			[[ $id != "$last_account" ]] || note+="${note:+, }signed in last"
+			say "  $command --account $id${note:+    ($note)}"
+		done
+		say "  $command --all-accounts"
+	} >&2
+	exit 1
+}
+
+accounts=()
+read_names
+if [[ -n $account ]]; then
+	accounts=("$account")
+elif ((all_accounts)); then
+	accounts=("${profiles[@]}")
+else
+	find_choices
+	if ((${#choices[@]} == 1)); then
+		accounts=("${choices[0]}")
+	elif [[ -t 0 ]]; then
+		ask_account
+	else
+		list_commands
+	fi
 fi
-config="$userdata/$account/config"
-controller="$steam_root/steamapps/common/Steam Controller Configs/$account/config"
 
 workdir=$(mktemp -d)
 trap 'rm -rf -- "$workdir"' EXIT
@@ -194,9 +325,13 @@ mode=install
 ((uninstall)) && mode=uninstall
 ask=0
 [[ -t 0 ]] && ask=1
-# The terminal stays reachable on descriptor 3 for a question; the program
-# itself comes on standard input.
-python3 - "$mode" "$config" "$controller" "$workdir" "$app" "$fullscreen" "$(command -v flatpak)" "$ask" "${sums[@]}" 3<&0 <<'PY'
+# change_account sets up or removes Murmel for one account. The terminal
+# stays reachable on descriptor 3 for a question; the program itself comes
+# on standard input.
+change_account() {
+	local config="$userdata/$1/config"
+	local controller="$steam_root/steamapps/common/Steam Controller Configs/$1/config"
+	python3 - "$mode" "$config" "$controller" "$workdir" "$app" "$fullscreen" "$(command -v flatpak)" "$ask" "$(label "$1")" "${sums[@]}" 3<&0 <<'PY'
 import hashlib
 import io
 import os
@@ -210,9 +345,9 @@ import tempfile
 import time
 import zlib
 
-mode, config, controller, assets, app, fullscreen, flatpak, ask = sys.argv[1:9]
+mode, config, controller, assets, app, fullscreen, flatpak, ask, account = sys.argv[1:10]
 config, controller, assets = Path(config), Path(controller), Path(assets)
-sums = dict(arg.split("=", 1) for arg in sys.argv[9:])
+sums = dict(arg.split("=", 1) for arg in sys.argv[10:])
 name = "Murmel"
 # Steam finds the controller settings of a non-Steam shortcut under its
 # name in lower case.
@@ -498,6 +633,13 @@ def replace_changed(paths):
     return False
 
 
+def icon_still_used():
+    """Tells whether another account's Murmel shortcut shows the icon, which
+    all accounts share."""
+    return any(path.parent != config and str(icon).encode() in path.read_bytes()
+               for path in config.parent.parent.glob("*/config/shortcuts.vdf"))
+
+
 def changes_check(originals):
     require_steam_closed()
     for path, original in originals.items():
@@ -607,7 +749,7 @@ def install():
         backup(vdf)
         atomic_write(vdf, new_vdf)
 
-    print(f"Murmel is set up in Steam: account {config.parent.name}, shortcut {appid}.")
+    print(f"Murmel is set up in Steam: account {account}, shortcut {appid}.")
     print("Controller layout set in: " + ", ".join(touched) + ".")
     if len(touched) == 1:
         print("Steam has no settings for a Steam Deck controller yet, so the layout is only set")
@@ -644,7 +786,10 @@ def uninstall():
         else:
             kept.append(f"{path} (changed since it was installed)")
 
-    ours(icon, sums["murmel-icon.png"])
+    if icon_still_used():
+        kept.append(f"{icon} (another Steam account uses it)")
+    else:
+        ours(icon, sums["murmel-icon.png"])
     if isinstance(appid, int):
         for kind, suffix in grid.items():
             ours(config / "grid" / f"{appid}{suffix}", sums[f"murmel-{kind}.png"])
@@ -715,6 +860,34 @@ try:
 except (OSError, UnicodeDecodeError, struct.error, Stop) as exc:
     sys.exit(f"Stopped: {exc}")
 PY
+}
+
+# One account that fails does not keep the others from being changed; what
+# was done is said at the end.
+finished=()
+failed=()
+for id in "${accounts[@]}"; do
+	if ((${#accounts[@]} > 1)); then
+		say ''
+		say "Steam account $(label "$id"):"
+	fi
+	if change_account "$id"; then
+		finished+=("$(label "$id")")
+	else
+		failed+=("$(label "$id")")
+	fi
+done
+if ((${#failed[@]})); then
+	if ((${#accounts[@]} > 1)); then
+		list() { local IFS=$'\x1f' text; text="$*"; say "${text//$'\x1f'/, }"; }
+		{
+			say ''
+			((${#finished[@]} == 0)) || say "Finished: $(list "${finished[@]}")"
+			say "Not finished: $(list "${failed[@]}")"
+		} >&2
+	fi
+	exit 1
+fi
 
 if ((uninstall)); then
 	say "Murmel itself stays installed; to remove it too: flatpak uninstall $app"
