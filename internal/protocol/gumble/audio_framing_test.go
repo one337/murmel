@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleUDP"
 	"github.com/one337/murmel/internal/protocol/gumble/varint"
+	"google.golang.org/protobuf/proto"
 )
 
 // Framing contract locked by this file (Mumble UDP/TCP voice packets, cross-
@@ -508,6 +510,62 @@ func TestWriteAudioStreamSequencing(t *testing.T) {
 		}
 		if p.hasPos {
 			t.Fatalf("frame %d: unexpected positional bytes", i)
+		}
+	}
+}
+
+// TestWriteAudioCountsFrames checks the packet numbers of streams with the
+// packet lengths Murmel offers, in both voice formats: each is the position
+// in frames of 10 ms, so a packet of 20 ms moves the next one on by two.
+func TestWriteAudioCountsFrames(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		frames []int // 10 ms frames of each packet
+		want   []int64
+	}{
+		{"10 ms", []int{1, 1, 1, 1}, []int64{0, 1, 2, 3}},
+		{"20 ms", []int{2, 2, 2, 2}, []int64{0, 2, 4, 6}},
+		{"40 ms", []int{4, 4, 4}, []int64{0, 4, 8}},
+		{"60 ms", []int{6, 6, 6}, []int64{0, 6, 12}},
+		{"mixed", []int{1, 2, 6, 4}, []int64{0, 1, 3, 9}},
+	} {
+		for _, protobuf := range []bool{false, true} {
+			name := tt.name + " legacy"
+			if protobuf {
+				name = tt.name + " protobuf"
+			}
+			t.Run(name, func(t *testing.T) {
+				client, packets := framingEncoderConn(t)
+				if protobuf {
+					client.serverVersion.Store(ServerVersion{V2: protobufUDPVersion})
+				}
+				out := client.AudioOutgoing()
+				for _, n := range tt.frames {
+					out <- make(AudioBuffer, n*AudioDefaultFrameSize)
+				}
+				close(out)
+
+				for i, want := range tt.want {
+					_, body := readPacket(t, packets)
+					var got int64
+					if protobuf {
+						var msg MumbleUDP.Audio
+						if err := proto.Unmarshal(body[1:], &msg); err != nil {
+							t.Fatalf("packet %d: %v", i, err)
+						}
+						got = int64(msg.GetFrameNumber())
+					} else {
+						p, err := parseUDPVoicePacket(body)
+						if err != nil {
+							t.Fatalf("packet %d: %v", i, err)
+						}
+						got = p.seq
+					}
+					if got != want {
+						t.Errorf("packet %d has number %d, want %d", i, got, want)
+					}
+				}
+			})
 		}
 	}
 }

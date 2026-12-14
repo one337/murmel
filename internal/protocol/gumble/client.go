@@ -336,6 +336,11 @@ func (c *Client) UDPVoiceStats() UDPVoiceStats {
 // X, Y and Z floats (little-endian, meters) are appended to every outgoing
 // voice packet when X is non-nil. Coordinates are captured once per stream;
 // nil X disables positional audio.
+//
+// A packet's number is the position of its audio in the stream, counted in
+// frames of 10 ms whatever the packet holds, as the official client counts
+// (AudioInput.cpp, iFrameCounter): its receivers place a packet by that
+// number (AudioOutputSpeech.cpp, addFrameToBuffer).
 func (c *Client) AudioOutgoingPositional(X, Y, Z *float32) chan<- AudioBuffer {
 	ch := make(chan AudioBuffer)
 	go func() {
@@ -343,14 +348,19 @@ func (c *Client) AudioOutgoingPositional(X, Y, Z *float32) chan<- AudioBuffer {
 		previous := <-ch
 		for p := range ch {
 			previous.writeAudio(c, seq, false, X, Y, Z)
+			seq = (seq + frameCount(previous)) % math.MaxInt32
 			previous = p
-			seq = (seq + 1) % math.MaxInt32
 		}
 		if previous != nil {
 			previous.writeAudio(c, seq, true, X, Y, Z)
 		}
 	}()
 	return ch
+}
+
+// frameCount is the length of a in frames of 10 ms, rounded up.
+func frameCount(a AudioBuffer) int64 {
+	return int64((len(a) + AudioDefaultFrameSize - 1) / AudioDefaultFrameSize)
 }
 
 // pingRoutine sends ping packets to the server at regular intervals.

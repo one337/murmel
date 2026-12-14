@@ -858,3 +858,15 @@ that has already ended is always reported as closed, so the application
 connects again instead of taking over a client that is gone.
 
 **Upstream**: layeh/gumble has no end case (see P10); not affected.
+
+## P52 — Number voice packets in frames of 10 ms
+
+**What**: The number of an outgoing voice packet advances by the 10 ms
+frames the packet before it holds, not by one.
+
+**Why**: The official client places received audio by that number times
+10 ms. Packets of 20 ms or more, numbered one by one, overlapped there:
+voices sounded chopped.
+
+**Upstream**: layeh/gumble `gumble/client.go` sends packets of 10 ms by
+default, for which both counts agree.
