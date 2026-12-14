@@ -70,13 +70,14 @@ func (c *Client) runAudioJob(job *audioJob) (ok bool) {
 }
 
 // receiveDatagram handles one datagram from the server. A panic in it
-// moves voice to the TCP connection: it is logged, and ok is false.
+// moves voice to the TCP connection for good: it is logged, and ok is
+// false.
 func (t *udpTransport) receiveDatagram(datagram []byte) (ok bool) {
 	defer func() {
 		if p := recover(); p != nil {
 			slog.Error("protocol: a UDP datagram from the server could not be handled; voice continues over TCP",
 				"message", "UDP datagram", "panic", panicText(p), "stack", string(debug.Stack()))
-			t.fallback()
+			t.giveUp()
 			ok = false
 		}
 	}()

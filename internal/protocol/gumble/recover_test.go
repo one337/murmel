@@ -284,4 +284,10 @@ func TestUDPPanicFallsBackToTCP(t *testing.T) {
 	if s := client.UDPVoiceStats(); s.Fallbacks != 1 {
 		t.Errorf("Fallbacks = %d, want 1", s.Fallbacks)
 	}
+	// Not for a moment, but for good: the same datagram would come again.
+	select {
+	case <-client.udpVoice.closed:
+	case <-time.After(2 * time.Second):
+		t.Error("the UDP transport goes on after the fault")
+	}
 }

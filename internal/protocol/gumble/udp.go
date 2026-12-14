@@ -14,8 +14,10 @@
 // here instead of the TCP tunnel. If no decryptable packet arrives within
 // udpHandshakeWindow of start — or within udpGoodWindow while active (the
 // official client disconnects there; we degrade instead) — voice falls back
-// to the TCP UDPTunnel permanently, in both directions: the server is told
-// (requestTunnel). Persistent decrypt failures trigger the
+// to the TCP UDPTunnel, in both directions: the server is told
+// (requestTunnel). The pings go on, and once udpReturnPings of them in a row
+// came back, outgoing voice takes UDP again; the server follows with the
+// first voice packet it gets there. Persistent decrypt failures trigger the
 // CryptSetup resync exchange implemented in cryptsetup.go.
 package gumble
 
@@ -45,6 +47,10 @@ const (
 	udpGoodWindow      = 5 * time.Second
 	udpResyncInterval  = 5 * time.Second
 )
+
+// udpReturnPings is how many pings in a row must come back, about one a
+// second, before voice returns from the TCP tunnel to UDP.
+const udpReturnPings = 3
 
 // udpReadBufferSize exceeds Murmur's maximum UDP packet (1024 bytes) plus
 // the 4-byte OCB2 header with headroom.
@@ -81,9 +87,14 @@ type udpTransport struct {
 
 	readDeadline time.Duration
 
-	mu         sync.Mutex
-	active     bool
+	mu     sync.Mutex
+	active bool
+	// fellBack: voice goes over TCP while the pings go on. returned counts
+	// the pings in a row that came back since, answered is whether the
+	// last one sent did.
 	fellBack   bool
+	returned   int
+	answered   bool
 	lastGood   time.Time
 	lastResync time.Time
 	startedAt  time.Time
@@ -145,7 +156,7 @@ func (t *udpTransport) statsSnapshot() UDPVoiceStats {
 
 // sendVoicePacket encrypts and sends one framed voice packet over UDP. It
 // reports false when the transport did not take the packet — inactive,
-// already fallen back, or the socket just died — in which case the caller
+// fallen back, or the write just failed — in which case the caller
 // must send the packet through the TCP tunnel instead; voice is never
 // dropped by transport switching.
 func (t *udpTransport) sendVoicePacket(packet []byte) bool {
@@ -169,6 +180,12 @@ func (t *udpTransport) sendVoicePacket(packet []byte) bool {
 }
 
 func (t *udpTransport) sendPing() {
+	t.locked(func() {
+		if !t.answered {
+			t.returned = 0
+		}
+		t.answered = false
+	})
 	datagram, err := t.client.cryptEncrypt(t.client.pingPacket(uint64(time.Now().UnixNano())))
 	if err != nil {
 		return
@@ -189,11 +206,6 @@ func (t *udpTransport) pingLoop() {
 		case <-t.closed:
 			return
 		case <-ticker.C:
-			var done bool
-			t.locked(func() { done = t.fellBack })
-			if done {
-				return
-			}
 			t.sendPing()
 		}
 	}
@@ -216,10 +228,20 @@ func (t *udpTransport) readLoop() {
 				t.checkWindows()
 				continue
 			}
-			// Hard socket error: the socket is gone; voice must continue
-			// over TCP.
+			if errors.Is(err, net.ErrClosed) {
+				t.giveUp()
+				return
+			}
+			// The network reported an error, a closed port for example:
+			// voice must continue over TCP. The socket stays usable; the
+			// pause keeps a lasting error from spinning here.
 			t.fallback()
-			return
+			select {
+			case <-t.closed:
+				return
+			case <-time.After(t.pingEvery):
+			}
+			continue
 		}
 		if n > 0 && !t.receiveDatagram(buffer[:n]) {
 			t.client.Config.Listeners.onVoiceFallback(&VoiceFallbackEvent{Client: t.client})
@@ -250,11 +272,10 @@ func (t *udpTransport) checkWindows() {
 }
 
 func (t *udpTransport) fallbackLocked(now time.Time) {
-	t.fellBack = true
-	t.active = false
+	t.fellBack, t.active = true, false
+	t.returned, t.answered = 0, false
 	t.stats.Fallbacks++
 	t.stats.FallbackAt = now
-	t.shutdown()
 	// Not here: t.mu is held, and a write waits while the TCP connection
 	// is held up, too.
 	go t.client.requestTunnel()
@@ -277,6 +298,17 @@ func (t *udpTransport) fallback() {
 		return
 	}
 	t.fallbackLocked(time.Now())
+}
+
+// giveUp falls back for good: no more pings.
+func (t *udpTransport) giveUp() {
+	select {
+	case <-t.closed: // the connection ended
+		return
+	default:
+	}
+	t.fallback()
+	t.locked(t.shutdown)
 }
 
 // close releases the socket and returns once the read loop has ended, so
@@ -312,10 +344,15 @@ func (t *udpTransport) handleDatagram(datagram []byte) {
 	voice, ping := datagramKind(plain, t.client.protobufUDP())
 	t.locked(func() {
 		t.lastGood = time.Now()
-		t.active = true
 		if ping {
 			t.stats.PingsReceived++
+			t.answered = true
+			if t.fellBack {
+				t.returned++
+				t.fellBack = t.returned < udpReturnPings
+			}
 		}
+		t.active = !t.fellBack
 		if voice {
 			t.stats.VoiceReceived++
 		}

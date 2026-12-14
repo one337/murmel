@@ -220,7 +220,7 @@ log, are the record.
   activates it, after which outgoing voice routes over UDP; no decryptable
   packet within 3 s of start (handshake window) or 5 s while active
   (good window — official client disconnects there, we degrade) →
-  permanent fallback to the TCP tunnel; socket write errors fall back
+  fallback to the TCP tunnel (and back, see P55); socket write errors fall back
   immediately. Voice is never dropped by the switch: `sendVoicePacket`
   reports false and the caller re-sends the same standalone packet bytes
   through `Conn.WriteAudio`. Persistent decrypt failures (≥
@@ -896,5 +896,19 @@ a packet from that client comes through the tunnel (`Server.cpp`,
 after UDP had failed, or never heard anything where UDP reached the server
 but not the client. A ping switches the server over without anybody else
 noticing.
+
+**Upstream**: layeh/gumble has no UDP transport (see P8); not affected.
+
+## P55 — Voice returns to UDP
+
+**What**: After a fallback the UDP transport keeps its socket and goes on
+pinging, once a second. When three pings in a row came back, outgoing voice
+takes UDP again. An error the network reports on the socket falls back too,
+but no longer ends the transport. Only a datagram that could not be handled
+(P35) still ends it for good.
+
+**Why**: One outage of five seconds kept voice on TCP, with its longer
+delays, until the connection ended. The official client returns as well
+(`ServerHandler.cpp`).
 
 **Upstream**: layeh/gumble has no UDP transport (see P8); not affected.

@@ -31,7 +31,10 @@ type fakeMurmurUDP struct {
 	cs   *crypt.CryptState
 
 	replyPings atomic.Bool
-	voice      chan []byte
+	// skipEvery, when set, leaves every ping whose number it divides
+	// unanswered.
+	skipEvery atomic.Int32
+	voice     chan []byte
 
 	// pings counts the client's pings by format.
 	legacyPings, protobufPings atomic.Int32
@@ -81,8 +84,8 @@ func (f *fakeMurmurUDP) loop() {
 		}
 		switch plain[0] {
 		case udpProtobufPing:
-			f.protobufPings.Add(1)
-			if f.replyPings.Load() {
+			n := f.protobufPings.Add(1)
+			if every := f.skipEvery.Load(); f.replyPings.Load() && (every == 0 || n%every != 0) {
 				reply, err := f.cs.Encrypt(plain)
 				if err == nil {
 					_, _ = f.conn.WriteTo(reply, from)
@@ -363,7 +366,7 @@ func TestUDPCryptResync(t *testing.T) {
 // TestUDPFallback blackholes the UDP socket — a bound sink that reads and
 // discards, the loopback equivalent of a firewall drop without ICMP — and
 // asserts the production-timing contract: no decryptable datagram within
-// the 3 s handshake window → permanent fallback (well inside the plan's
+// the 3 s handshake window → fallback (well inside the plan's
 // 5 s bound), after which voice packets take the TCP UDPTunnel with the
 // exact golden framing bytes.
 func TestUDPFallback(t *testing.T) {
@@ -668,5 +671,108 @@ func TestUDPFallbackTellsServer(t *testing.T) {
 				t.Errorf("transport %q, want tcp", got)
 			}
 		})
+	}
+}
+
+// Once the server answers pings again, voice returns to UDP, as often as
+// UDP comes and goes, and each time it goes the server is told.
+func TestUDPReturnsFromTCP(t *testing.T) {
+	for _, version := range []ServerVersion{server14, server16} {
+		client, wire, fake := udpVoiceClientFast(t, true, version)
+		waitTransport(t, client, "udp", 2*time.Second)
+		for round := uint32(1); round <= 2; round++ {
+			fake.replyPings.Store(false)
+			waitTransport(t, client, "tcp", 2*time.Second)
+			readTunnelPing(t, client, wire)
+			frame := []byte{0xAA, byte(round)}
+			if err := client.writeAudioPacket(4, 0, 7, true, frame, nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			if typ, body := readPacket(t, wire); typ != 1 || !bytes.Contains(body, frame) {
+				t.Fatalf("round %d: packet %d % x over TCP, want the voice", round, typ, body)
+			}
+
+			fake.replyPings.Store(true)
+			waitTransport(t, client, "udp", 2*time.Second)
+			if err := client.writeAudioPacket(4, 0, 9, true, frame, nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case body := <-fake.voice:
+				if !bytes.Contains(body, frame) {
+					t.Fatalf("round %d: % x over UDP, want the voice", round, body)
+				}
+			case p := <-wire:
+				t.Fatalf("round %d: packet %d % x over TCP after the return", round, p.pType, p.body)
+			case <-time.After(2 * time.Second):
+				t.Fatalf("round %d: no voice over UDP after the return", round)
+			}
+			if s := client.UDPVoiceStats(); s.Fallbacks != round {
+				t.Fatalf("Fallbacks = %d, want %d", s.Fallbacks, round)
+			}
+		}
+	}
+}
+
+// A connection that loses every third ping is not good enough to return
+// to: the pings have to come back three times in a row.
+func TestUDPReturnNeedsPingsInARow(t *testing.T) {
+	client, wire, fake := udpVoiceClientFast(t, true, server16)
+	waitTransport(t, client, "udp", 2*time.Second)
+	fake.replyPings.Store(false)
+	waitTransport(t, client, "tcp", 2*time.Second)
+	readTunnelPing(t, client, wire)
+
+	fake.skipEvery.Store(3)
+	fake.replyPings.Store(true)
+	before := client.UDPVoiceStats().PingsReceived
+	for deadline := time.Now().Add(5 * time.Second); client.UDPVoiceStats().PingsReceived < before+12; {
+		if time.Now().After(deadline) {
+			t.Fatal("the pings do not go on")
+		}
+		if got := client.VoiceTransport(); got != "tcp" {
+			t.Fatalf("back on %q although every third ping is lost", got)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	fake.skipEvery.Store(0)
+	waitTransport(t, client, "udp", 2*time.Second)
+}
+
+// A closed port reports an error on the socket instead of silence. Voice
+// goes over TCP at once, and returns when the port is open again.
+func TestUDPReturnsAfterSocketError(t *testing.T) {
+	client, wire, fake := udpVoiceClientFast(t, true, server16)
+	waitTransport(t, client, "udp", 2*time.Second)
+	addr := fake.addr()
+	fake.closeOnce.Do(func() { _ = fake.conn.Close() })
+	waitTransport(t, client, "tcp", 2*time.Second)
+	readTunnelPing(t, client, wire)
+
+	conn, err := net.ListenPacket("udp", addr)
+	if err != nil {
+		t.Fatalf("open the port again: %v", err)
+	}
+	again := &fakeMurmurUDP{t: t, conn: conn, cs: fake.cs, voice: make(chan []byte, 16)}
+	again.replyPings.Store(true)
+	t.Cleanup(func() { _ = conn.Close() })
+	go again.loop()
+	waitTransport(t, client, "udp", 3*time.Second)
+}
+
+// After an error of a moment the pings count from the beginning each time:
+// three have to come back, not one more than before.
+func TestUDPReturnCountsAnew(t *testing.T) {
+	client, wire, _ := udpVoiceClientFast(t, true, server16)
+	waitTransport(t, client, "udp", 2*time.Second)
+	for round := range 3 {
+		client.udpVoice.fallback()
+		before := client.UDPVoiceStats().PingsReceived
+		readTunnelPing(t, client, wire)
+		waitTransport(t, client, "udp", 2*time.Second)
+		// One may have been counted between the fallback and the reading.
+		if got := client.UDPVoiceStats().PingsReceived - before; got < udpReturnPings-1 {
+			t.Errorf("round %d: back after %d pings, want %d", round, got, udpReturnPings)
+		}
 	}
 }
