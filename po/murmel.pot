@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 09:02+0100\n"
+"POT-Creation-Date: 2026-12-14 16:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3605,6 +3605,7 @@ msgstr ""
 
 #. TRANSLATORS: the application name, do not translate.
 #: internal/ui/window.go data/io.github.one337.murmel.desktop.in
+#: packaging/io.github.one337.murmel.metainfo.xml
 msgid "Murmel"
 msgstr ""
 
@@ -3655,9 +3656,76 @@ msgid "Retry"
 msgstr ""
 
 #: data/io.github.one337.murmel.desktop.in
+#: packaging/io.github.one337.murmel.metainfo.xml
 msgid "Voice chat on Mumble servers"
 msgstr ""
 
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Murmel is a small, fast alternative Mumble client for GNOME that looks and "
+"feels like it's from this century. Built with love, Go, GTK 4, and "
+"Libadwaita."
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Features:"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Adaptive layout for mobile devices, the Steam Deck and the (GNOME) desktop"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Voice activation or push-to-talk with a live level meter, noise suppression "
+"and echo cancellation"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Adjustable voice quality and device selection"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Saved connections with securely stored passwords"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Management of client and server certificates"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Notifications and sounds for events"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Server administration, e.g. editing channels, kicking and banning users"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "See who is in which channel and chat while you talk"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "The same channel in the dark style"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Talk to one person in a private conversation"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Connect to a saved server with one click"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Set up your microphone with a live level meter"
+msgstr ""
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "The channel list and voice controls in a narrow window"
 msgstr ""

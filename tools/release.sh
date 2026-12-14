@@ -174,7 +174,7 @@ bump_metainfo() {
 	date=$(date +%F)
 	notes=$(release_notes)
 	[ -n "$notes" ] || notes="          <li>Maintenance release</li>"
-	block=$(printf '    <release version="%s" date="%s">\n      <description>\n        <ul>\n%s\n        </ul>\n      </description>\n    </release>' "$version" "$date" "$notes")
+	block=$(printf '    <release version="%s" date="%s">\n      <description translate="no">\n        <ul>\n%s\n        </ul>\n      </description>\n    </release>' "$version" "$date" "$notes")
 	python3 - "$METAINFO" "$block" <<'PY'
 import sys
 path, block = sys.argv[1], sys.argv[2]

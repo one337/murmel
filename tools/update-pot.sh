@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # update-pot.sh — regenerate the translation template from the i18n.Tr() calls
-# in internal/ui and the desktop file.
+# in internal/ui, the desktop file and the metainfo.
 #
 # Usage: tools/update-pot.sh [output]   (default: po/murmel.pot)
 #
@@ -32,6 +32,15 @@ xgettext \
   --add-location=file \
   -o "$out" \
   data/io.github.one337.murmel.desktop.in 2>/dev/null
+
+# The metainfo: the texts software centers show, without the release notes
+# and whatever else is marked translate="no". gettext finds the rules for
+# the format by the file's name.
+xgettext \
+  --join-existing \
+  --add-location=file \
+  -o "$out" \
+  packaging/io.github.one337.murmel.metainfo.xml 2>/dev/null
 
 # Writing the real template also brings every translation up to date:
 # new and changed messages are added empty, removed ones become obsolete

@@ -104,7 +104,11 @@ install -d "$share/applications"
 msgfmt --desktop --template "data/$APP_ID.desktop.in" -d po \
 	--keyword= --keyword=Name --keyword=Comment --keyword=Keywords \
 	-o "$share/applications/$APP_ID.desktop"
-install -Dm644 packaging/$APP_ID.metainfo.xml "$share/metainfo/$APP_ID.metainfo.xml"
+# So does the metainfo. Paragraphs and list items without a translation are
+# missing from the translated description in software centers.
+install -d "$share/metainfo"
+msgfmt --xml --template "packaging/$APP_ID.metainfo.xml" -d po \
+	-o "$share/metainfo/$APP_ID.metainfo.xml"
 install -Dm644 data/$APP_ID.gschema.xml "$share/glib-2.0/schemas/$APP_ID.gschema.xml"
 # The desktop file is D-Bus activatable: the session bus starts the
 # binary named in the service file.

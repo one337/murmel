@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 09:02+0100\n"
+"POT-Creation-Date: 2026-12-14 16:42+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3777,6 +3777,7 @@ msgstr "Verbindung fehlgeschlagen: %s"
 
 #. TRANSLATORS: the application name, do not translate.
 #: internal/ui/window.go data/io.github.one337.murmel.desktop.in
+#: packaging/io.github.one337.murmel.metainfo.xml
 msgid "Murmel"
 msgstr "Murmel"
 
@@ -3828,12 +3829,86 @@ msgid "Retry"
 msgstr "Wiederholen"
 
 #: data/io.github.one337.murmel.desktop.in
+#: packaging/io.github.one337.murmel.metainfo.xml
 msgid "Voice chat on Mumble servers"
 msgstr "Sprachchat auf Mumble-Servern"
 
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Murmel is a small, fast alternative Mumble client for GNOME that looks and "
+"feels like it's from this century. Built with love, Go, GTK 4, and "
+"Libadwaita."
+msgstr ""
+"Murmel ist ein kleiner, schneller alternativer Mumble-Client für GNOME, der "
+"aussieht und sich anfühlt, als käme er aus diesem Jahrhundert. Gebaut mit "
+"Liebe, Go, GTK 4 und Libadwaita."
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Features:"
+msgstr "Funktionen:"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Adaptive layout for mobile devices, the Steam Deck and the (GNOME) desktop"
+msgstr ""
+"Anpassungsfähiges Layout für Mobilgeräte, Steam Deck und (GNOME-)Desktop"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid ""
+"Voice activation or push-to-talk with a live level meter, noise suppression "
+"and echo cancellation"
+msgstr ""
+"Sprachaktivierung oder Push-to-Talk mit Live-Pegelanzeige, "
+"Rauschunterdrückung und Echounterdrückung"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Adjustable voice quality and device selection"
+msgstr "Einstellbare Sprachqualität und Geräteauswahl"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Saved connections with securely stored passwords"
+msgstr "Gespeicherte Verbindungen mit sicher abgelegten Passwörtern"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Management of client and server certificates"
+msgstr "Verwaltung von Client- und Server-Zertifikaten"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Notifications and sounds for events"
+msgstr "Benachrichtigungen und Klänge für Ereignisse"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Server administration, e.g. editing channels, kicking and banning users"
+msgstr ""
+"Server-Administration, z. B. Kanäle bearbeiten, Nutzer kicken und bannen"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "See who is in which channel and chat while you talk"
+msgstr "Sieh, wer in welchem Kanal ist, und chatte beim Sprechen"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "The same channel in the dark style"
+msgstr "Derselbe Kanal im dunklen Stil"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Talk to one person in a private conversation"
+msgstr "Unterhalte dich privat mit einer Person"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Connect to a saved server with one click"
+msgstr "Ein Klick verbindet dich mit einem gespeicherten Server"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "Set up your microphone with a live level meter"
+msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
+
+#: packaging/io.github.one337.murmel.metainfo.xml
+msgid "The channel list and voice controls in a narrow window"
+msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
 
 #~ msgid "Jitter Buffer"
 #~ msgstr "Jitter-Puffer"

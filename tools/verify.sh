@@ -494,11 +494,15 @@ fi
 rm -rf "$TMPDESKTOP"
 
 step "metainfo: appstreamcli validate --no-net"
-if appstreamcli validate --no-net packaging/io.github.one337.murmel.metainfo.xml 2>&1; then
-  pass "metainfo is valid"
+TMPMETAINFO=$(mktemp -d /tmp/murmel-metainfo-XXXXXX)
+if msgfmt --xml --template packaging/io.github.one337.murmel.metainfo.xml -d po \
+  -o "$TMPMETAINFO/io.github.one337.murmel.metainfo.xml" 2>&1 &&
+  appstreamcli validate --no-net "$TMPMETAINFO/io.github.one337.murmel.metainfo.xml" 2>&1; then
+  pass "metainfo (as tools/install.sh builds it) is valid"
 else
   fail "metainfo is invalid"
 fi
+rm -rf "$TMPMETAINFO"
 
 step "flatpak: local manifest and Flathub template agree"
 if go run ./tools/manifestcheck packaging/io.github.one337.murmel.json \

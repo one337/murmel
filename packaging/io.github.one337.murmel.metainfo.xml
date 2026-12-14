@@ -15,19 +15,18 @@
     </p>
     <p>Features:</p>
     <ul>
-      <li>Native GTK4 / Libadwaita design following the GNOME HIG</li>
-      <li>Responsive layout: works on mobile and desktop</li>
-      <li>Voice activation with a live level meter, noise suppression and echo cancellation</li>
+      <li>Adaptive layout for mobile devices, the Steam Deck and the (GNOME) desktop</li>
+      <li>Voice activation or push-to-talk with a live level meter, noise suppression and echo cancellation</li>
       <li>Adjustable voice quality and device selection</li>
       <li>Saved connections with securely stored passwords</li>
-      <li>Client certificates and trust-on-first-use server certificates</li>
-      <li>Notifications and sounds for messages and users joining or leaving</li>
-      <li>mumble:// links</li>
+      <li>Management of client and server certificates</li>
+      <li>Notifications and sounds for events</li>
+      <li>Server administration, e.g. editing channels, kicking and banning users</li>
     </ul>
   </description>
 
   <developer id="io.github.one337">
-    <name>Murmel Contributors</name>
+    <name translate="no">Murmel Contributors</name>
   </developer>
 
   <url type="homepage">https://simon-tschoep.de/software/murmel/</url>
@@ -99,10 +98,10 @@
   </categories>
 
   <keywords>
-    <keyword>mumble</keyword>
-    <keyword>voice</keyword>
-    <keyword>voip</keyword>
-    <keyword>chat</keyword>
+    <keyword translate="no">mumble</keyword>
+    <keyword translate="no">voice</keyword>
+    <keyword translate="no">voip</keyword>
+    <keyword translate="no">chat</keyword>
   </keywords>
 
   <content_rating type="oars-1.1">
@@ -110,9 +109,10 @@
     <content_attribute id="social-audio">moderate</content_attribute>
   </content_rating>
 
+  <!-- The release notes are not translated. -->
   <releases>
     <release version="0.8.0" date="2026-12-14">
-      <description>
+      <description translate="no">
         <ul>
           <li>Chat: messages can now be viewed as speech bubbles; images can be pasted or dropped; lightbox for images</li>
           <li>Start page: saved connections can now be set as quick connect from there; labels for connections</li>
@@ -124,7 +124,7 @@
       </description>
     </release>
     <release version="0.7.0" date="2026-12-03">
-      <description>
+      <description translate="no">
         <ul>
           <li>After choosing an emoji, the message field keeps the focus, so Enter sends right away.</li>
           <li>Murmel no longer quits when the server adds its own context menu actions.</li>
@@ -134,7 +134,7 @@
       </description>
     </release>
     <release version="0.6.1" date="2026-12-02">
-      <description>
+      <description translate="no">
         <ul>
           <li>Updating is recommended: Murmel now keeps you muted or deafened after reconnecting or switching servers; before, a reconnect unmuted you without notice.</li>
           <li>While you are muted, deafened or not allowed to speak, Murmel no longer transmits audio at all; previously the server discarded it, so nobody could hear you.</li>
@@ -143,7 +143,7 @@
       </description>
     </release>
     <release version="0.6.0" date="2026-12-01">
-      <description>
+      <description translate="no">
         <ul>
           <li>Murmel no longer crashes when a damaged Ogg file is chosen or played as an event sound.</li>
           <li>Improved keyboard navigation in the channel list: Space no longer joins a channel (use Enter), and F6 switches between the channel list and the message field.</li>
@@ -155,7 +155,7 @@
       </description>
     </release>
     <release version="0.5.1" date="2026-11-26">
-      <description>
+      <description translate="no">
         <ul>
           <li>This release fixes a crash that other users can trigger; updating is recommended.</li>
           <li>Notification previews of private messages keep words apart across line breaks, paragraphs and quotes.</li>
@@ -170,7 +170,7 @@
       </description>
     </release>
     <release version="0.5.0" date="2026-11-25">
-      <description>
+      <description translate="no">
         <ul>
           <li>Moderators can let someone speak in a channel where they otherwise may not, with "Allow speaking" in the user menu; the chat notes when someone may not speak or may speak again.</li>
           <li>When the server refuses something, the chat says why, and screen readers announce it.</li>
@@ -183,7 +183,7 @@
       </description>
     </release>
     <release version="0.4.0" date="2026-11-20">
-      <description>
+      <description translate="no">
         <ul>
           <li>Switch to another server without disconnecting first; nothing of the previous server is left behind.</li>
           <li>Certificates: servers with a certificate from a trusted authority connect without the trust prompt, fingerprints are easier to read, after declining a certificate you are asked again next time, and new or exported certificates are stored privately.</li>
@@ -200,14 +200,14 @@
       </description>
     </release>
     <release version="0.3.10" date="2026-11-11">
-      <description>
+      <description translate="no">
         <ul>
           <li>New app ID io.github.one337.murmel, needed for Flathub: install Murmel again from the website and remove the old app; saved passwords, settings and shortcuts have to be set up again (certificates can be exported in the old app and imported in the new one)</li>
         </ul>
       </description>
     </release>
     <release version="0.3.9" date="2026-11-11">
-      <description>
+      <description translate="no">
         <ul>
           <li>Flatpak: saved server passwords have to be entered once more, they are now kept in Murmel's own encrypted storage</li>
           <li>Push-to-talk, with a global shortcut that also works while Murmel is in the background; the voice meter turns yellow while you speak without sending</li>
@@ -221,7 +221,7 @@
       </description>
     </release>
     <release version="0.3.8" date="2026-11-10">
-      <description>
+      <description translate="no">
         <ul>
           <li>Move users into other channels by drag and drop: a handle appears next to users you may move; drag yourself to join a channel</li>
           <li>Saved connections: reorder them by dragging or with the new row menu; the order is kept</li>
@@ -231,7 +231,7 @@
       </description>
     </release>
     <release version="0.3.7" date="2026-11-10">
-      <description>
+      <description translate="no">
         <ul>
           <li>Messages: emoji button in the composer</li>
           <li>German translation</li>
@@ -242,7 +242,7 @@
       </description>
     </release>
     <release version="0.3.6" date="2026-11-09">
-      <description>
+      <description translate="no">
         <ul>
           <li>Dark mode: choose Follow System, Light or Dark in Preferences → Behavior</li>
           <li>Create certificates in the app: from the connect dialog (+ next to the certificate) or in Preferences → Identity, which now lists all certificates with export and delete; Murmel offers to back up a new certificate</li>
@@ -255,7 +255,7 @@
       </description>
     </release>
     <release version="0.3.5" date="2026-11-09">
-      <description>
+      <description translate="no">
         <ul>
           <li>Avatars: users' uploaded pictures are shown in the channel list, round like the initials shown otherwise; set your own avatar per saved connection or a default one in Preferences</li>
           <li>New channel editor (Edit… in the channel menu) with pages for name, position, user limit and password; the description with a formatting toolbar and live preview; groups; and permissions with allow, deny or inherit per right</li>
@@ -271,7 +271,7 @@
       </description>
     </release>
     <release version="0.3.4" date="2026-11-09">
-      <description>
+      <description translate="no">
         <ul>
           <li>New chat layout: private messages open in their own view when you click a user, with unread badges next to names in the channel list</li>
           <li>Event lines in the channel chat (users joining or leaving, moves, mutes), configurable on the new Chat page in Preferences</li>
@@ -284,7 +284,7 @@
       </description>
     </release>
     <release version="0.3.3" date="2026-11-08">
-      <description>
+      <description translate="no">
         <ul>
           <li>Added echo cancellation for speakers instead of a headset (off by default)</li>
           <li>Noise suppression and echo cancellation can also be set in the waveform popover, next to the activation threshold</li>
@@ -293,7 +293,7 @@
       </description>
     </release>
     <release version="0.3.2" date="2026-11-08">
-      <description>
+      <description translate="no">
         <ul>
           <li>mumble:// links open the connect dialog with the link's server and user filled in, and join the linked channel</li>
           <li>Disconnect from the main menu; quitting while connected asks for confirmation</li>
@@ -307,7 +307,7 @@
       </description>
     </release>
     <release version="0.3.1" date="2026-11-08">
-      <description>
+      <description translate="no">
         <ul>
           <li>Fixed voice activation: the threshold now works directly and is set on a live level meter, and the click at the start of speech is gone</li>
           <li>Fixed audio latency problems: playback no longer stalls USB headsets that cannot handle very small buffers</li>
@@ -317,14 +317,14 @@
       </description>
     </release>
     <release version="0.3.0" date="2026-11-08">
-      <description>
+      <description translate="no">
         <ul>
           <li>New About dialog with version, website and issue tracker</li>
         </ul>
       </description>
     </release>
     <release version="0.2.0" date="2026-11-08">
-      <description>
+      <description translate="no">
         <ul>
           <li>Event sounds with per-event choice in Preferences</li>
           <li>Sort POT inputs so the check is deterministic</li>
@@ -351,7 +351,7 @@
       </description>
     </release>
     <release version="0.1.0" date="2026-11-06">
-      <description>
+      <description translate="no">
         <p>Initial release.</p>
       </description>
     </release>
