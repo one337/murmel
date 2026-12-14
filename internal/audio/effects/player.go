@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/one337/murmel/internal/audio/device"
+	"github.com/one337/murmel/internal/logerr"
 )
 
 const (
@@ -78,7 +79,7 @@ func (p *Player) PlayChoice(choice, output string) {
 		if !ok {
 			var err error
 			if pcm, err = Load(choice); err != nil {
-				slog.Warn("sound: cannot load", "sound", choice, "err", err)
+				slog.Warn("sound: cannot load", "err", logerr.Cause(err))
 				return
 			}
 			p.mu.Lock()

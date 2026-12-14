@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -172,7 +173,7 @@ func offerBackup(parent gtk.Widgetter, m *certs.Manager, meta certs.IdentityMeta
 		}
 		Export(parent, m, meta, func(exposed bool, err error) {
 			if err != nil {
-				slog.Info("identity backup failed", "err", err)
+				slog.Info("identity backup failed", "err", logerr.Cause(err))
 				failed := adw.NewAlertDialog(i18n.Tr("Backup Failed"), err.Error())
 				failed.AddResponse("ok", i18n.Tr("OK"))
 				failed.SetDefaultResponse("ok")

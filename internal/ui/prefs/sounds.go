@@ -16,6 +16,7 @@ import (
 
 	"github.com/one337/murmel/internal/audio/effects"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/weakref"
@@ -233,7 +234,7 @@ func pickSoundFile(parent *gtk.Window, owner gtk.Widgetter, soundsDir string, do
 		ctx := gfileio.ForWidget(owner)
 		gfileio.Load(ctx, file, gfileio.MaxSoundBytes, func(data []byte, err error) {
 			if err != nil {
-				slog.Info("sound file not read", "file", name, "err", err)
+				slog.Info("sound file not read", "err", logerr.Cause(err))
 				done("", gfileio.Message(err))
 				return
 			}
@@ -249,11 +250,11 @@ func pickSoundFile(parent *gtk.Window, owner gtk.Widgetter, soundsDir string, do
 					}
 					switch {
 					case decodeErr != nil:
-						slog.Info("sound file not usable", "file", name, "err", decodeErr)
+						slog.Info("sound file not usable", "err", logerr.Cause(decodeErr))
 						// TRANSLATORS: One-line notification; keep it under about 40 characters.
 						done("", i18n.Tr("Not a WAV or Ogg Vorbis sound"))
 					case copyErr != nil:
-						slog.Info("sound file not copied", "file", name, "err", copyErr)
+						slog.Info("sound file not copied", "err", logerr.Cause(copyErr))
 						done("", copyErr.Error())
 					default:
 						done(path, "")
@@ -307,6 +308,6 @@ func removeUnusedCopy(soundsDir, choice string, overrides map[string]string) {
 		}
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		slog.Info("sound copy not removed", "err", err)
+		slog.Info("sound copy not removed", "err", logerr.Cause(err))
 	}
 }

@@ -224,7 +224,7 @@ func (n *notifier) sendViaGio(id, title, body, target string) {
 		slog.Debug("notification not sent: no session bus", "id", id)
 		return
 	}
-	slog.Debug("notification", "id", id, "title", title, "body", body)
+	slog.Debug("notification", "id", id)
 	notification := gio.NewNotification(title)
 	notification.SetBody(body)
 	if target != "" {

@@ -16,6 +16,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -33,7 +34,7 @@ var openedImagesDir = func() string {
 // file later.
 func RemoveOpenedImages() {
 	if err := os.RemoveAll(openedImagesDir()); err != nil {
-		slog.Warn("richtext: opened images not removed", "err", err)
+		slog.Warn("richtext: opened images not removed", "err", logerr.Cause(err))
 	}
 }
 
@@ -93,7 +94,7 @@ func dismissed(err error) bool {
 func openImageWith(host gtk.Widgetter, img shownImage) {
 	ref := weakref.New(gtk.BaseWidget(host))
 	failed := func(err error) {
-		slog.Warn("richtext: image not opened", "err", err)
+		slog.Warn("richtext: image not opened", "err", logerr.Cause(err))
 		ref.Do(func(w *gtk.Widget) {
 			if t := toastsOf(w); t != nil {
 				// TRANSLATORS: Toast when a chat image could not be handed to another app.

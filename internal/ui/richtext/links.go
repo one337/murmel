@@ -15,6 +15,7 @@ import (
 	"golang.org/x/net/idna"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 )
 
@@ -220,7 +221,7 @@ var launch = func(parent *gtk.Window, uri string) {
 	l := gtk.NewURILauncher(uri)
 	l.Launch(context.Background(), parent, func(res gio.AsyncResulter) {
 		if err := l.LaunchFinish(res); err != nil {
-			slog.Info("richtext: link not opened", "err", err)
+			slog.Info("richtext: link not opened", "err", logerr.Cause(err))
 		}
 	})
 }

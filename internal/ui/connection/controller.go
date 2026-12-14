@@ -701,7 +701,7 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 	verifyFn := c.makeVerifyCallback(a)
 	tlsCfg := c.certs.TLSConfig(p.identity, p.addr, verifyFn)
 
-	slog.Info("dialing", "addr", p.addr, "user", p.username,
+	slog.Info("dialing", "addr", p.addr,
 		"password", p.password != "", "certificate", p.identity != nil)
 	// A superseded attempt gives up before it logs in: logging in later
 	// would make the server drop the newer session of the same account.
@@ -719,8 +719,8 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 	self := "?"
 	client.Do(func() {
 		if client.Self != nil {
-			self = fmt.Sprintf("session=%d channel=%q mute=%v suppressed=%v selfmute=%v",
-				client.Self.Session, channelName(client.Self.Channel), client.Self.Muted,
+			self = fmt.Sprintf("session=%d channel=%d mute=%v suppressed=%v selfmute=%v",
+				client.Self.Session, channelID(client.Self.Channel), client.Self.Muted,
 				client.Self.Suppressed, client.Self.SelfMuted)
 		}
 	})
@@ -813,7 +813,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 			if ch := client.Channels.Find(p.channelPath...); ch != nil {
 				client.Self.Move(ch)
 			} else {
-				slog.Info("link channel not found", "path", strings.Join(p.channelPath, "/"))
+				slog.Info("link channel not found", "depth", len(p.channelPath))
 			}
 		}
 	})
@@ -1128,7 +1128,7 @@ func (c *Controller) rememberAccepted(p *dialParams) {
 		entry.Label = e.Label
 	}
 	c.saveServer(entry, p.password)
-	slog.Info("password remembered", "server", entry.Name)
+	slog.Info("password remembered", "addr", net.JoinHostPort(entry.Host, strconv.Itoa(entry.Port)))
 	if p.hasDropPassword && p.dropPassword != accountOf(entry) {
 		old := p.dropPassword
 		go func() {
@@ -2129,6 +2129,14 @@ func (c *Controller) showTOFUDialog(a attempt, stored *certs.ServerEntry, presen
 	})
 	closeWhenSuperseded(a, &alert.Dialog)
 	alert.Present(c.win)
+}
+
+// channelID is the server's number for ch, 0 (the root) when unknown.
+func channelID(ch *gumble.Channel) uint32 {
+	if ch == nil {
+		return 0
+	}
+	return ch.ID
 }
 
 func channelName(ch *gumble.Channel) string {

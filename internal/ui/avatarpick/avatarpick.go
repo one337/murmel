@@ -22,6 +22,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -220,11 +221,10 @@ func (s *rowState) choose() {
 		if !ok {
 			return
 		}
-		name := file.Basename()
 		ctx := gfileio.ForWidget(row)
 		gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
 			if err != nil {
-				slog.Info("avatar: image not read", "file", name, "err", err)
+				slog.Info("avatar: image not read", "err", logerr.Cause(err))
 				s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(gfileio.Message(err)) })
 				return
 			}
@@ -235,7 +235,7 @@ func (s *rowState) choose() {
 						return
 					}
 					if err != nil {
-						slog.Info("avatar: image not usable", "file", name, "err", err)
+						slog.Info("avatar: image not usable", "err", logerr.Cause(err))
 						s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(i18n.Tr("This image could not be read.")) })
 						return
 					}

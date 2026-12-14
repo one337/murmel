@@ -311,7 +311,7 @@ func (p *parser) image(src string) {
 		p.pop("img")
 		return
 	}
-	slog.Debug("richtext: image source not supported", "src", truncate(src, 48))
+	slog.Debug("richtext: image source not supported")
 	p.text(" [image] ")
 }
 
@@ -352,13 +352,6 @@ func decodeDataURI(src string) ([]byte, bool) {
 		}
 	}
 	return nil, false
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
 }
 
 // safeLink allows only schemes a click may open (see schemes).

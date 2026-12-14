@@ -14,6 +14,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 )
 
@@ -84,7 +85,7 @@ func (c *composer) attachFile(file *gio.File, after string) {
 	gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
 		if err != nil {
 			c.imageBtn.SetSensitive(true)
-			slog.Info("chat: image not read", "file", name, "err", err)
+			slog.Info("chat: image not read", "err", logerr.Cause(err))
 			c.showError(readErrorText(err))
 			return
 		}
@@ -116,7 +117,7 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 			}
 			c.imageBtn.SetSensitive(true)
 			if err != nil {
-				slog.Info("chat: image not attached", "file", name, "err", err)
+				slog.Info("chat: image not attached", "err", logerr.Cause(err))
 				var notImage *notImageError
 				switch {
 				case errors.Is(err, errImageTooLarge):
@@ -181,7 +182,7 @@ func (c *composer) onPaste() {
 				return
 			}
 			if err != nil || t == nil {
-				slog.Info("chat: pasted image not read", "err", err)
+				slog.Info("chat: pasted image not read", "err", logerr.Cause(err))
 				c.showError(unreadableImageText())
 				return
 			}

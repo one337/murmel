@@ -14,6 +14,7 @@ import (
 
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 )
 
@@ -67,7 +68,7 @@ func importFile(owner gtk.Widgetter, m *certs.Manager, file *gio.File, done func
 	name := gfileio.Name(file)
 	gfileio.Load(ctx, file, gfileio.MaxPEMBytes, func(data []byte, err error) {
 		if err != nil {
-			slog.Info("identity file not read", "err", err)
+			slog.Info("identity file not read", "err", logerr.Cause(err))
 			importFailed(owner, gfileio.Message(err))
 			return
 		}
@@ -78,7 +79,7 @@ func importFile(owner gtk.Widgetter, m *certs.Manager, file *gio.File, done func
 					return
 				}
 				if err != nil && !errors.Is(err, certs.ErrWrongPassword) {
-					slog.Info("identity file not imported", "err", err)
+					slog.Info("identity file not imported", "err", logerr.Cause(err))
 					importFailed(owner, ImportError(err))
 					return
 				}
@@ -220,7 +221,7 @@ func writePrivateFile(path string, data []byte) error {
 		return err
 	}
 	if err := chmod(f, 0o600); err != nil {
-		slog.Info("export: file permissions not set", "err", err)
+		slog.Info("export: file permissions not set", "err", logerr.Cause(err))
 	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()

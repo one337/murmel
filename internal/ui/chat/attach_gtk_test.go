@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -346,8 +348,16 @@ func TestGTKUnreadableFileNoteIsShortAndWraps(t *testing.T) {
 	v, _, _, win := lockWindow(t, 360, perms(textAllowed), perms(textAllowed))
 	c := v.channel.composer
 	missing := filepath.Join(t.TempDir(), strings.Repeat("a-very-long-folder-name/", 8), "picture.png")
+	var log bytes.Buffer // written on the main loop only
+	before := slog.Default()
+	onMain(func() { slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil))) })
 	paste(c, uriList(missing))
 	waitNote(t, c, "The file can’t be read")
+	onMain(func() { slog.SetDefault(before) })
+	// The log tells what went wrong, but names no file either.
+	if got := log.String(); !strings.Contains(got, "image not read") || strings.Contains(got, "picture") || strings.Contains(got, "folder-name") {
+		t.Errorf("the log says %q", got)
+	}
 	// The longest note there is, to see it wrap.
 	onMain(func() { c.showError("This image is too large for this server") })
 	waitUntil(t, "the note laid out", func() bool { return c.counter.Width() > 0 })

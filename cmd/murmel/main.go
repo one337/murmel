@@ -30,7 +30,10 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(newLogHandler(os.Stderr, os.Getenv("G_MESSAGES_DEBUG"))))
+	home, _ := os.UserHomeDir() // none: nothing to hide
+	slog.SetDefault(slog.New(newLogHandler(os.Stderr, logOptions{
+		gmessagesDebug: os.Getenv("G_MESSAGES_DEBUG"), murmelDebug: os.Getenv("MURMEL_DEBUG"), home: home,
+	})))
 	gumble.RegisterMurmelOpusCodec()
 
 	st := settings.New()

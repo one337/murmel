@@ -15,6 +15,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/chat"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/richtext"
@@ -655,13 +656,12 @@ func (e *descEditor) removeLinks(start, end *gtk.TextIter) {
 
 func (e *descEditor) pickImage() {
 	gfileio.OpenImage(e.root, i18n.Tr("Insert Image"), func(file *gio.File) {
-		name := file.Basename()
 		budget := e.limit - len(e.HTML())
 		e.status.SetText(i18n.Tr("Preparing image…"))
 		ctx := gfileio.ForWidget(e.root)
 		gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
 			if err != nil {
-				slog.Info("description: image not read", "file", name, "err", err)
+				slog.Info("description: image not read", "err", logerr.Cause(err))
 				e.status.SetText(gfileio.Message(err))
 				return
 			}
@@ -673,7 +673,7 @@ func (e *descEditor) pickImage() {
 					}
 					e.status.SetText("")
 					if err != nil {
-						slog.Info("description: image not inserted", "file", name, "err", err)
+						slog.Info("description: image not inserted", "err", logerr.Cause(err))
 						e.status.SetText(i18n.Tr("The image does not fit into the description."))
 						return
 					}

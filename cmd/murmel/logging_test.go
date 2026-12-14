@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,8 +28,14 @@ func TestMain(m *testing.M) {
 // returns the written lines.
 func logLines(t *testing.T, env string, log func(l *slog.Logger)) []string {
 	t.Helper()
+	return logLinesDebug(t, env, "", log)
+}
+
+// logLinesDebug is logLines with the given MURMEL_DEBUG, too.
+func logLinesDebug(t *testing.T, env, own string, log func(l *slog.Logger)) []string {
+	t.Helper()
 	var out bytes.Buffer
-	log(slog.New(newLogHandler(&out, env)))
+	log(slog.New(newLogHandler(&out, logOptions{gmessagesDebug: env, murmelDebug: own, home: "/home/mel"})))
 	s := strings.TrimSuffix(out.String(), "\n")
 	if s == "" {
 		return nil
@@ -108,7 +115,7 @@ func TestAttrsAndGroupsKeepTheirText(t *testing.T) {
 func TestLogPackageWarningsAreWarnings(t *testing.T) {
 	var out bytes.Buffer
 	prev, w, flags := slog.Default(), log.Writer(), log.Flags()
-	slog.SetDefault(slog.New(newLogHandler(&out, "")))
+	slog.SetDefault(slog.New(newLogHandler(&out, logOptions{})))
 	defer func() {
 		// Setting slog's default back does not undo the log package's
 		// redirection.
@@ -134,5 +141,57 @@ func TestLogPackageWarningsAreWarnings(t *testing.T) {
 		if !strings.HasSuffix(got[i], want[i]) {
 			t.Errorf("line %d = %q, want suffix %q", i, got[i], want[i])
 		}
+	}
+}
+
+// MURMEL_DEBUG shows Murmel's own debug messages and only those; GLib's
+// follow G_MESSAGES_DEBUG alone. Empty and "0" change nothing.
+func TestMurmelDebugShowsOwnDebugMessages(t *testing.T) {
+	log := func(l *slog.Logger) {
+		l.Debug("voice: received", "session", 7)
+		l.Debug("details", "priority", "7", "glib_domain", "Gtk")
+		glibInfo(l)
+		l.Info("connected")
+	}
+	for _, tt := range []struct {
+		glib, own string
+		want      []string
+	}{
+		{"", "", []string{"INFO connected"}},
+		{"", "0", []string{"INFO connected"}},
+		{"", "1", []string{"DEBUG voice: received session=7", "INFO connected"}},
+		{"Gtk", "", []string{"DEBUG details priority=7 glib_domain=Gtk", "INFO connected"}},
+		{"Gtk", "yes", []string{"DEBUG voice: received session=7", "DEBUG details priority=7 glib_domain=Gtk", "INFO connected"}},
+	} {
+		got := logLinesDebug(t, tt.glib, tt.own, log)
+		for i := range got { // without the time stamp
+			got[i] = got[i][len("2006/01/02 15:04:05 "):]
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("G_MESSAGES_DEBUG=%q MURMEL_DEBUG=%q: %q, want %q", tt.glib, tt.own, got, tt.want)
+		}
+	}
+}
+
+// Murmel's own files keep their paths in the log, with "~" for the user's
+// home folder, also inside an error's text.
+func TestHomeFolderIsShownAsTilde(t *testing.T) {
+	_, missing := os.Open("/home/mel/.local/share/murmel/identities/7/cert.pem")
+	for _, tt := range []struct{ value, want string }{
+		{"/home/mel/.var/app/murmel/data.json", "~/.var/app/murmel/data.json"},
+		{missing.Error(), `"open ~/.local/share/murmel/identities/7/cert.pem: no such file or directory"`},
+		{"rename /home/mel/a /home/mel/b", `"rename ~/a ~/b"`},
+		{"/home/mel", "~"},
+		{"/home/melanie/a", "/home/melanie/a"},
+		{"/mnt/home/mel/a", "/mnt/home/mel/a"},
+		{"/etc/murmel", "/etc/murmel"},
+	} {
+		got := logLines(t, "", func(l *slog.Logger) { l.Info("x", "v", tt.value) })
+		if len(got) != 1 || !strings.HasSuffix(got[0], " INFO x v="+tt.want) {
+			t.Errorf("%s is logged as %q, want v=%s", tt.value, got, tt.want)
+		}
+	}
+	if got := hideHome("open /a/b", "/"); got != "open /a/b" {
+		t.Errorf("home /: %q", got)
 	}
 }

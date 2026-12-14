@@ -26,6 +26,8 @@ type logHandler struct {
 	buf   *bytes.Buffer // attribute text, written by attrs; guarded by mu
 	attrs slog.Handler  // a text handler for the attributes only
 	glib  glibDebug
+	own   bool // Murmel's own debug messages show, too
+	home  string
 }
 
 // glibDebug is the parsed G_MESSAGES_DEBUG.
@@ -49,7 +51,14 @@ func (d glibDebug) shows(domain string) bool { return d.all || d.domains[domain]
 
 func (d glibDebug) any() bool { return d.all || len(d.domains) > 0 }
 
-func newLogHandler(out io.Writer, gmessagesDebug string) *logHandler {
+// logOptions says what the log shows.
+type logOptions struct {
+	gmessagesDebug string // G_MESSAGES_DEBUG, see above
+	murmelDebug    string // MURMEL_DEBUG: set and not "0", Murmel's own debug messages show
+	home           string // the user's home folder, shown as "~"
+}
+
+func newLogHandler(out io.Writer, o logOptions) *logHandler {
 	buf := new(bytes.Buffer)
 	return &logHandler{
 		mu:  new(sync.Mutex),
@@ -64,14 +73,16 @@ func newLogHandler(out io.Writer, gmessagesDebug string) *logHandler {
 				return a
 			},
 		}),
-		glib: parseGLibDebug(gmessagesDebug),
+		glib: parseGLibDebug(o.gmessagesDebug),
+		own:  o.murmelDebug != "" && o.murmelDebug != "0",
+		home: o.home,
 	}
 }
 
 // Enabled lets debug records through only while G_MESSAGES_DEBUG names a
-// domain, for GLib's debug messages; Murmel's own stay hidden (Handle).
+// domain or MURMEL_DEBUG is set; Handle tells GLib's from Murmel's own.
 func (h *logHandler) Enabled(_ context.Context, l slog.Level) bool {
-	return l >= slog.LevelInfo || h.glib.any()
+	return l >= slog.LevelInfo || h.own || h.glib.any()
 }
 
 func (h *logHandler) Handle(ctx context.Context, r slog.Record) error {
@@ -83,7 +94,7 @@ func (h *logHandler) Handle(ctx context.Context, r slog.Record) error {
 			}
 			level = slog.LevelDebug
 		}
-	} else if level < slog.LevelInfo {
+	} else if level < slog.LevelInfo && !h.own {
 		return nil
 	} else if level == slog.LevelInfo && isLogWarning(r.Message) {
 		level = slog.LevelWarn
@@ -111,8 +122,38 @@ func (h *logHandler) Handle(ctx context.Context, r slog.Record) error {
 		line.WriteString(a)
 	}
 	line.WriteByte('\n')
-	_, err := io.WriteString(h.out, line.String())
+	_, err := io.WriteString(h.out, hideHome(line.String(), h.home))
 	return err
+}
+
+// hideHome shows the folder home as "~" wherever line names it or
+// something in it: the log is attached to bug reports, and the folder
+// usually is the user's name.
+func hideHome(line, home string) string {
+	if len(home) < 2 { // none, or "/"
+		return line
+	}
+	inName := func(c byte) bool {
+		return c == '_' || c == '-' || c == '.' || c >= 0x80 ||
+			'0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+	}
+	var b strings.Builder
+	for {
+		i := strings.Index(line, home)
+		if i < 0 {
+			b.WriteString(line)
+			return b.String()
+		}
+		end := i + len(home)
+		// Not the end of a longer path (/mnt/home/me) nor the beginning of
+		// another name (/home/mel).
+		if i > 0 && inName(line[i-1]) || end < len(line) && inName(line[end]) {
+			b.WriteString(line[:end])
+		} else {
+			b.WriteString(line[:i] + "~")
+		}
+		line = line[end:]
+	}
 }
 
 // isLogWarning reports whether msg is a warning written through the log
