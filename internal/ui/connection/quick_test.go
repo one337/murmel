@@ -329,6 +329,13 @@ func TestGTKQuickConnectionsPingWhileShown(t *testing.T) {
 	c1 := s.connect(t, m)
 	c1.waitSynced(t)
 	s.waitConnected(t)
+	// The start page and the Server Manager stay on screen while they fade
+	// out; their pings end when they are gone.
+	eventually(t, "the start page or the Server Manager stays", func() bool {
+		var shown bool
+		onMain(func() { shown = s.ctrl.quick.list.Mapped() || d.Mapped() })
+		return !shown
+	})
 	time.Sleep(100 * time.Millisecond) // a ping sent just before may still arrive
 	before, _ := silent.counts()
 	time.Sleep(2 * savedPingInterval)
