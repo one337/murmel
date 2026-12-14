@@ -836,7 +836,7 @@ func (e *Engine) mixLoop(ctx context.Context) {
 				attrs = append(attrs, "output_underruns", st.Underruns(),
 					"output_dropped", st.PlaybackDrops())
 			}
-			slog.Info("voice: received", attrs...)
+			slog.Debug("voice: received", attrs...)
 			e.b.Emit(bus.VoiceActivity{Session: s.session, Active: false})
 		}
 		if dev == nil || !e.outOK.Load() {
