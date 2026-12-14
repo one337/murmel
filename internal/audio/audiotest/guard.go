@@ -6,8 +6,8 @@
 // connect to a PulseAudio or PipeWire server ends the program with exit
 // status 97 and a message naming the device or server. The sound libraries
 // are C code, so this covers every way a test could reach a real device.
-// Test programs that build windows call Install from TestMain and pass
-// their exit code through Done.
+// Every test program that links package device calls Install from TestMain
+// and passes its exit code through Done (a test checks that).
 //
 // Product code never imports this package (a test checks that).
 package audiotest

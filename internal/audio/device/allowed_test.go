@@ -50,15 +50,7 @@ func TestCaptureAllowedAsSnapctlSays(t *testing.T) {
 func TestSystemDoesNotTryAMicrophoneNotAllowed(t *testing.T) {
 	// Should the check be missing, no sound system may be reachable
 	// either: no sound server, an ALSA without devices.
-	dir := t.TempDir()
-	empty := filepath.Join(dir, "asound.conf")
-	if err := os.WriteFile(empty, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("XDG_RUNTIME_DIR", dir)
-	t.Setenv("PULSE_SERVER", "unix:"+filepath.Join(dir, "none"))
-	t.Setenv("PIPEWIRE_RUNTIME_DIR", dir)
-	t.Setenv("ALSA_CONFIG_PATH", empty)
+	noSoundServer(t)
 	t.Setenv("SNAP_NAME", "murmel")
 	snapctl(t, 1)
 	for _, r := range []Request{{}, {CaptureOnly: true}} {

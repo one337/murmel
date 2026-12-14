@@ -9,13 +9,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/ui/secrets/secretstest"
 )
 
-// The program links libsecret: no test may reach the desktop's keyring.
+// The program links libsecret and the sound libraries: no test may reach
+// the desktop's keyring or sound system.
 func TestMain(m *testing.M) {
 	cleanup := secretstest.Isolate()
-	code := m.Run()
+	audiotest.Install()
+	code := audiotest.Done(m.Run())
 	cleanup()
 	os.Exit(code)
 }

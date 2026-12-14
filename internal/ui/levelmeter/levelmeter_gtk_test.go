@@ -31,8 +31,9 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	audiotest.Install()
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
-		os.Exit(m.Run())
+		os.Exit(audiotest.Done(m.Run()))
 	}
 	adw.Init()
 	// Events run on the main loop, as in the app (package ui sees to it).
@@ -45,7 +46,7 @@ func TestMain(m *testing.M) {
 		glib.IdleAdd(func() bool { loop.Quit(); return false })
 	}()
 	loop.Run()
-	os.Exit(code)
+	os.Exit(audiotest.Done(code))
 }
 
 func needGTK(t *testing.T) {

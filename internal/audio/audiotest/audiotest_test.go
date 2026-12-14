@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -158,5 +159,42 @@ func TestProductDoesNotLinkGuard(t *testing.T) {
 		if strings.HasSuffix(p, "/internal/audio/audiotest") {
 			t.Fatalf("the application links %s", p)
 		}
+	}
+}
+
+// Every test program that links package device, and with it the sound
+// libraries, installs the guard: without it a test could reach the
+// computer's sound server unnoticed.
+func TestEveryTestProgramWithSoundInstallsTheGuard(t *testing.T) {
+	const module = "github.com/one337/murmel/"
+	root := filepath.Join("..", "..", "..")
+	cmd := exec.Command("go", "list", "-test", "-f", `{{.ImportPath}}|{{join .Deps " "}}`, "./internal/...", "./cmd/...")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	checked := 0
+	for line := range strings.SplitSeq(string(out), "\n") {
+		name, deps, _ := strings.Cut(line, "|")
+		pkg, isProgram := strings.CutSuffix(name, ".test")
+		if !isProgram || !slices.Contains(strings.Fields(deps), module+"internal/audio/device") ||
+			pkg == module+"internal/audio/audiotest" { // its TestMain is above
+			continue
+		}
+		checked++
+		files, err := filepath.Glob(filepath.Join(root, strings.TrimPrefix(pkg, module), "*_test.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(files, func(f string) bool {
+			src, err := os.ReadFile(f)
+			return err == nil && strings.Contains(string(src), "audiotest.Install()")
+		}) {
+			t.Errorf("%s: its tests link the sound libraries, but no TestMain calls audiotest.Install()", pkg)
+		}
+	}
+	if checked < 5 {
+		t.Errorf("found only %d test programs that link package device: the check looks in the wrong place", checked)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -373,104 +374,41 @@ func TestConcurrentPlaybackConservation(t *testing.T) {
 	}
 }
 
-// TestInitNoDevice checks that on a host without a sound server (or
-// audio libraries), context init, GetDevices and Open all fail with clean Go errors — no panic, cgo abort or hang. On
-// hosts with live audio it skips (real devices are verified by hand).
-func TestInitNoDevice(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short mode: skipping live backend probe")
+// Without a sound server, listing and opening devices fail with clean
+// errors that blame neither side: the whole sound system is missing. There
+// is no fallback to the hardware (ALSA).
+func TestNoSoundServerFailsCleanly(t *testing.T) {
+	noSoundServer(t)
+	if list, err := GetDevices(); err == nil {
+		t.Errorf("devices without a sound server: %+v", list)
 	}
-	ctx, err := openContext(preferredBackends)
-	if err != nil {
-		t.Logf("headless environment confirmed: %v", err)
-		if _, gerr := GetDevices(); gerr == nil {
-			t.Fatal("GetDevices succeeded despite failed backend init")
-		} else {
-			t.Logf("GetDevices clean error: %v", gerr)
+	for _, cfg := range []Config{{}, {CaptureOnly: true}, {PlaybackOnly: true}} {
+		d, err := Open(cfg)
+		if err == nil {
+			_ = d.Close()
+			t.Errorf("%+v: opened without a sound server", cfg)
+			continue
 		}
-		if _, oerr := Open(Config{}); oerr == nil {
-			t.Fatal("Open succeeded despite failed backend init")
-		} else {
-			t.Logf("Open clean error: %v", oerr)
+		if errors.Is(err, ErrCapture) || errors.Is(err, ErrPlayback) {
+			t.Errorf("%+v: %v names one side", cfg, err)
 		}
-		return
-	}
-	_ = ctx.Uninit()
-	ctx.Free()
-	t.Skip("audio backends available; the failure path runs where none are")
-}
-
-func TestGetDevicesListsOrFails(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short mode: skipping live enumeration")
-	}
-	l, err := GetDevices()
-	if err != nil {
-		t.Skipf("no audio environment: %v", err)
-	}
-	t.Logf("capture=%d playback=%d devices", len(l.Capture), len(l.Playback))
-	for _, info := range l.Capture {
-		t.Logf("  capture: %q default=%v", info.Name, info.IsDefault)
-	}
-	for _, info := range l.Playback {
-		t.Logf("  playback: %q default=%v", info.Name, info.IsDefault)
 	}
 }
 
-// TestDuplexIntegration is opt-in (MURMEL_AUDIO_INTEGRATION=1): opens
-// the real default duplex device, plays a tone and captures whatever
-// the mic hears. Structural assertions only — content depends on the
-// physical room.
-func TestDuplexIntegration(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short mode: no live audio")
+// noSoundServer points the sound libraries at a server that does not
+// exist, under a name the guard (see TestMain) lets pass, and leaves ALSA
+// without devices.
+func noSoundServer(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	empty := filepath.Join(dir, "asound.conf")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if os.Getenv("MURMEL_AUDIO_INTEGRATION") == "" {
-		t.Skip("opt-in: set MURMEL_AUDIO_INTEGRATION=1 (real devices are verified by hand)")
-	}
-	d, err := Open(Config{})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	go func() {
-		time.Sleep(5 * time.Second)
-		d.Close() // watchdog: force Read EOF if the device stalls
-	}()
-	defer d.Close()
-
-	var tone [periodFrames]int16
-	for i := range tone {
-		if i%2 == 0 {
-			tone[i] = 8000
-		} else {
-			tone[i] = -8000
-		}
-	}
-	for i := range 20 {
-		if err := d.Write(tone[:]); err != nil {
-			t.Fatalf("Write(%d): %v", i, err)
-		}
-	}
-	got := 0
-	deadline := time.Now().Add(3 * time.Second)
-	for got < 20 && time.Now().Before(deadline) {
-		frame, err := d.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			t.Fatalf("Read: %v", err)
-		}
-		if len(frame) != periodFrames {
-			t.Fatalf("frame len = %d, want %d", len(frame), periodFrames)
-		}
-		got++
-	}
-	if got == 0 {
-		t.Fatalf("no frames captured (device stall?): drops=%d underruns=%d", d.CaptureDrops(), d.Underruns())
-	}
-	t.Logf("captured=%d frames, captureDrops=%d playbackDrops=%d underruns=%d",
-		got, d.CaptureDrops(), d.PlaybackDrops(), d.Underruns())
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("PULSE_SERVER", "unix:"+filepath.Join(dir, "none"))
+	t.Setenv("PIPEWIRE_RUNTIME_DIR", dir)
+	t.Setenv("ALSA_CONFIG_PATH", empty)
 }
 
 // PipeWire/PulseAudio deliver callback buffers of arbitrary size; capture

@@ -30,7 +30,8 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 - **Voice**<br>
   Opus over encrypted UDP with TCP fallback, noise suppression and echo
   cancellation, voice activation or push-to-talk with a live level meter,
-  volume and mute per user
+  volume and mute per user; needs PipeWire (with `pipewire-pulse`) or
+  PulseAudio
 - **Chat**<br>
   Channel and private messages with formatting, emoji and images;
   notifications and configurable sounds

@@ -3,8 +3,7 @@
 Murmel needs Go 1.27 or newer, GTK 4.24 and Libadwaita 1.10 or newer (as
 in Fedora 45) and WebRTC audio processing 2.x. Where the distribution is
 older, install the Flatpak instead, or build one with
-[`tools/testbuild.sh`](#flatpak). At runtime Murmel uses PulseAudio or
-PipeWire (with `pipewire-pulse`).
+[`tools/testbuild.sh`](#flatpak).
 
 The versions of the GTK stack Murmel is tested with are listed in
 [gtk-versions.md](gtk-versions.md).

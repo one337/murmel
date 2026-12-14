@@ -7,11 +7,11 @@
 //
 // # Backend selection
 //
-// PulseAudio is preferred (PipeWire serves the same native protocol via
-// pipewire-pulse, transparently); ALSA is the fallback. Headless hosts
-// (CI containers without a sound server or audio libraries) get clean
-// Go errors from Open and GetDevices — never a panic, cgo abort or
-// hang.
+// PulseAudio's protocol is the only one, which PipeWire serves too
+// (pipewire-pulse). Without a sound server or its client library, Open and
+// GetDevices fail with clean Go errors — never a panic or cgo abort. A
+// sound server that hangs holds them up for half a minute per question:
+// never call them on the main loop.
 //
 // # Callback discipline
 //

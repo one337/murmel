@@ -90,11 +90,10 @@ type Device struct {
 // (channel ops lock in the runtime; the audio thread must not lock).
 const readPoll = time.Millisecond
 
-// openContext creates the malgo backend context for the given
-// preference order (PulseAudio preferred, ALSA fallback). Shared by
+// openContext connects to the sound server (see soundServer). Shared by
 // Open and GetDevices.
-func openContext(backends []malgo.Backend) (*malgo.AllocatedContext, error) {
-	return malgo.InitContext(backends, malgo.ContextConfig{}, nil)
+func openContext() (*malgo.AllocatedContext, error) {
+	return malgo.InitContext(soundServer, malgo.ContextConfig{}, nil)
 }
 
 // Open initializes and starts the duplex stream. It fails with a clean
@@ -106,9 +105,9 @@ func Open(cfg Config) (*Device, error) {
 		playRing: ring.New(frameBytes, playbackRingSlots(cfg.PlaybackPeriod)),
 		errCh:    make(chan error, 1),
 	}
-	ctx, err := openContext(preferredBackends)
+	ctx, err := openContext()
 	if err != nil {
-		return nil, fmt.Errorf("device: init audio backends (no sound server?): %w", err)
+		return nil, fmt.Errorf("device: connect to the sound server: %w", err)
 	}
 	d.ctx = ctx
 	// Two independent streams instead of one duplex stream: miniaudio's

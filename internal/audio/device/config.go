@@ -28,11 +28,13 @@ const (
 	playbackSlots = 16 // 160 ms
 )
 
-// preferredBackends is the backend preference order: PulseAudio first
-// (pipewire-pulse serves the same protocol transparently), ALSA as the
-// fallback. miniaudio dlopen()s these lazily, so an unavailable backend
-// degrades to the next one instead of failing the import.
-var preferredBackends = []malgo.Backend{malgo.BackendPulseaudio, malgo.BackendAlsa}
+// soundServer is the only backend: PulseAudio's protocol, which PipeWire
+// serves as well (pipewire-pulse). There is no fallback to ALSA: on a
+// desktop whose sound server is down, it would list the hardware under
+// other names and could keep the sound server from getting it back.
+// miniaudio loads the client library when a context is made, so without it
+// making one fails, not starting Murmel.
+var soundServer = []malgo.Backend{malgo.BackendPulseaudio}
 
 // duplexConfig assembles the malgo device configuration for the voice
 // stream: duplex, 48 kHz, S16, mono capture and playback, one 10 ms

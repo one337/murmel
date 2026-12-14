@@ -21,12 +21,11 @@ type List struct {
 }
 
 // GetDevices enumerates capture and playback devices over a
-// short-lived context (PulseAudio preferred, ALSA fallback). In
-// headless environments — no sound server, no audio libraries — it
-// returns a clean wrapped error; it never panics, aborts or hangs, so
-// it is safe to call during application startup or from tests.
+// short-lived context. Without a sound server or its client library it
+// returns a wrapped error. A sound server that does not answer holds it up
+// for half a minute (see Shared).
 func GetDevices() (*List, error) {
-	ctx, err := openContext(preferredBackends)
+	ctx, err := openContext()
 	if err != nil {
 		return nil, fmt.Errorf("device: enumerate: init backends: %w", err)
 	}
