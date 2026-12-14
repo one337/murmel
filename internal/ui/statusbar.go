@@ -2,8 +2,8 @@ package ui
 
 import (
 	"cmp"
+	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -14,7 +14,9 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/devicelist"
 	"github.com/one337/murmel/internal/ui/levelmeter"
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 const (
@@ -162,7 +164,7 @@ func linked(toggle *gtk.ToggleButton, menu *gtk.MenuButton) *gtk.Box {
 // newDropdown builds the narrow arrow button of a split button. The
 // popover content is rebuilt by fill every time it opens so the device
 // list reflects devices plugged in since.
-func (s *statusBar) newDropdown(tooltip string, fill func(*gtk.Box)) *gtk.MenuButton {
+func (s *statusBar) newDropdown(tooltip string, fill func(context.Context, *gtk.Box)) *gtk.MenuButton {
 	btn := gtk.NewMenuButton()
 	btn.SetIconName(iconDropdown)
 	btn.SetTooltipText(tooltip)
@@ -173,8 +175,8 @@ func (s *statusBar) newDropdown(tooltip string, fill func(*gtk.Box)) *gtk.MenuBu
 }
 
 // newRefreshingPopover returns a popover whose content fill rebuilds every
-// time it opens.
-func newRefreshingPopover(fill func(*gtk.Box)) *gtk.Popover {
+// time it opens. fill's context ends when the popover closes.
+func newRefreshingPopover(fill func(context.Context, *gtk.Box)) *gtk.Popover {
 	content := gtk.NewBox(gtk.OrientationVertical, 6)
 	content.SetSizeRequest(popoverWidthPx, -1)
 	content.SetMarginTop(6)
@@ -184,33 +186,62 @@ func newRefreshingPopover(fill func(*gtk.Box)) *gtk.Popover {
 
 	pop := gtk.NewPopover()
 	pop.SetChild(content)
+	closed := func() {}
 	pop.ConnectShow(func() {
+		closed()
 		for c := content.FirstChild(); c != nil; c = content.FirstChild() {
 			content.Remove(c)
 		}
-		fill(content)
+		var ctx context.Context
+		ctx, closed = context.WithCancel(context.Background())
+		fill(ctx, content)
 	})
+	pop.ConnectUnmap(func() { closed() })
 	return pop
 }
 
-func (s *statusBar) fillInputPopover(box *gtk.Box) {
-	var infos []device.Info
-	if list, err := s.audio.Devices(); err == nil {
-		for _, d := range list.Capture {
-			// PulseAudio/PipeWire "Monitor of …" sources record an
-			// output, not a microphone.
-			if !strings.HasPrefix(d.Name, "Monitor of ") {
-				infos = append(infos, d)
+func (s *statusBar) fillInputPopover(ctx context.Context, box *gtk.Box) {
+	s.fillDevicePopover(ctx, box, i18n.Tr("Input Device"), s.settings.AudioInputDevice(), s.settings.SetAudioInputDevice,
+		func(list *device.List) []device.Info {
+			var infos []device.Info
+			for _, d := range list.Capture {
+				// PulseAudio/PipeWire "Monitor of …" sources record an
+				// output, not a microphone.
+				if !strings.HasPrefix(d.Name, "Monitor of ") {
+					infos = append(infos, d)
+				}
 			}
-		}
-	} else {
-		slog.Info("status bar: listing capture devices failed", "err", err)
-	}
-	box.Append(heading(i18n.Tr("Input Device")))
-	box.Append(deviceChoices(infos, s.settings.AudioInputDevice(), s.settings.SetAudioInputDevice))
+			return infos
+		})
 }
 
-func (s *statusBar) fillThresholdPopover(box *gtk.Box) {
+func (s *statusBar) fillOutputPopover(ctx context.Context, box *gtk.Box) {
+	s.fillDevicePopover(ctx, box, i18n.Tr("Output Device"), s.settings.AudioOutputDevice(), s.settings.SetAudioOutputDevice,
+		func(list *device.List) []device.Info { return list.Playback })
+}
+
+// fillDevicePopover offers the system default and the stored device
+// (current) at once and the devices that side picks from the list as soon
+// as the sound system names them; a note says when it does not answer.
+func (s *statusBar) fillDevicePopover(ctx context.Context, box *gtk.Box, title, current string, store func(string), side func(*device.List) []device.Info) {
+	choices := newDeviceChoices(current, store)
+	silent := gtk.NewLabel(i18n.Tr("The sound system is not responding."))
+	silent.SetXAlign(0)
+	silent.SetWrap(true)
+	silent.AddCSSClass("dimmed")
+	silent.SetVisible(false)
+	box.Append(heading(title))
+	box.Append(choices.root)
+	box.Append(silent)
+	devicelist.Ask(ctx, s.audio, func(list *device.List) {
+		silent.SetVisible(list == nil)
+		if list != nil {
+			choices.add(side(list))
+		}
+	})
+}
+
+func (s *statusBar) fillThresholdPopover(_ context.Context, box *gtk.Box) {
 	box.Append(heading(i18n.Tr("Activation Threshold")))
 	box.Append(levelmeter.New(s.settings, s.bus, s.audio).Root())
 	hint := gtk.NewLabel(i18n.Tr("Speak normally and drag the handle just below your speech level: everything louder than the handle is transmitted. Red means the input is too loud."))
@@ -253,17 +284,6 @@ func settingLine(title string, control gtk.Widgetter) *gtk.Box {
 	return line
 }
 
-func (s *statusBar) fillOutputPopover(box *gtk.Box) {
-	var infos []device.Info
-	if list, err := s.audio.Devices(); err == nil {
-		infos = list.Playback
-	} else {
-		slog.Info("status bar: listing playback devices failed", "err", err)
-	}
-	box.Append(heading(i18n.Tr("Output Device")))
-	box.Append(deviceChoices(infos, s.settings.AudioOutputDevice(), s.settings.SetAudioOutputDevice))
-}
-
 func heading(text string) *gtk.Label {
 	l := gtk.NewLabel(text)
 	l.AddCSSClass("heading")
@@ -271,53 +291,83 @@ func heading(text string) *gtk.Label {
 	return l
 }
 
-// deviceChoices renders "System default" plus every device as a radio
+// deviceChoices offers "System default" and the sound devices as a radio
 // group; picking one stores its name (or "" for the default). Long lists
 // scroll, long names are ellipsized (full name in the tooltip).
-func deviceChoices(infos []device.Info, current string, store func(string)) gtk.Widgetter {
-	box := gtk.NewBox(gtk.OrientationVertical, 2)
-	found := current == ""
+type deviceChoices struct {
+	root    *gtk.ScrolledWindow
+	box     *gtk.Box
+	store   func(string)
+	current string           // the stored device when the choices were made
+	first   *gtk.CheckButton // the system default, leads the group
+	chosen  *gtk.CheckButton // the stored device (or the system default)
+}
 
-	add := func(label, value string, group *gtk.CheckButton) *gtk.CheckButton {
-		text := gtk.NewLabel(label)
-		text.SetEllipsize(pango.EllipsizeEnd)
-		text.SetMaxWidthChars(deviceNameMaxChars)
-		text.SetXAlign(0)
-		cb := gtk.NewCheckButton()
-		cb.SetChild(text)
-		cb.SetTooltipText(label)
-		if group != nil {
-			cb.SetGroup(group)
-		}
-		if value == current {
-			cb.SetActive(true)
-			found = true
-		}
-		cb.ConnectToggled(func() {
+// newDeviceChoices begins with the system default and the stored device.
+func newDeviceChoices(current string, store func(string)) *deviceChoices {
+	c := &deviceChoices{box: gtk.NewBox(gtk.OrientationVertical, 2), store: store, current: current}
+	c.first = c.choice(i18n.Tr("System default"), "", current == "", nil)
+	c.chosen = c.first
+	if current != "" {
+		c.chosen = c.choice(current, current, true, c.first)
+	}
+
+	c.root = gtk.NewScrolledWindow()
+	c.root.SetChild(c.box)
+	c.root.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
+	c.root.SetPropagateNaturalHeight(true)
+	c.root.SetMaxContentHeight(deviceListMaxHeightPx)
+	return c
+}
+
+// choice makes the entry for value below after (nil: at the top).
+func (c *deviceChoices) choice(label, value string, active bool, after *gtk.CheckButton) *gtk.CheckButton {
+	text := gtk.NewLabel(label)
+	text.SetEllipsize(pango.EllipsizeEnd)
+	text.SetMaxWidthChars(deviceNameMaxChars)
+	text.SetXAlign(0)
+	cb := gtk.NewCheckButton()
+	cb.SetChild(text)
+	cb.SetTooltipText(label)
+	if c.first != nil {
+		cb.SetGroup(c.first)
+	}
+	cb.SetActive(active)
+	store := c.store
+	self := weakref.New(cb)
+	cb.ConnectToggled(func() {
+		self.Do(func(cb *gtk.CheckButton) {
 			if cb.Active() {
 				store(value)
 			}
 		})
-		box.Append(cb)
-		return cb
+	})
+	if after == nil {
+		c.box.Prepend(cb)
+	} else {
+		c.box.InsertChildAfter(cb, after)
 	}
+	return cb
+}
 
-	first := add(i18n.Tr("System default"), "", nil)
+// add offers infos, in their order. The entries already there stay, and
+// with them the choice and the focus.
+func (c *deviceChoices) add(infos []device.Info) {
+	after, found := c.first, c.current == ""
 	for _, d := range infos {
-		add(d.Name, d.Name, first)
+		if !found && d.Name == c.current {
+			found, after = true, c.chosen
+			continue
+		}
+		after = c.choice(d.Name, d.Name, false, after)
 	}
 	if !found {
-		// The stored device is gone (unplugged): show it so the user
-		// sees why the default is in use, and can switch away.
-		add(fmt.Sprintf(i18n.Tr("%s (not available)"), current), current, first)
+		// The stored device is gone (unplugged): the user sees why the
+		// default is in use, and can switch away.
+		label := fmt.Sprintf(i18n.Tr("%s (not available)"), c.current)
+		c.chosen.Child().(*gtk.Label).SetText(label)
+		c.chosen.SetTooltipText(label)
 	}
-
-	scroll := gtk.NewScrolledWindow()
-	scroll.SetChild(box)
-	scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
-	scroll.SetPropagateNaturalHeight(true)
-	scroll.SetMaxContentHeight(deviceListMaxHeightPx)
-	return scroll
 }
 
 // muteIcon is the icon of a mute toggle: a crossed-out microphone while

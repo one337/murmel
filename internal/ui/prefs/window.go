@@ -5,6 +5,7 @@
 package prefs
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -30,6 +31,7 @@ import (
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/chat"
 	"github.com/one337/murmel/internal/ui/clock"
+	"github.com/one337/murmel/internal/ui/devicelist"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/identities"
 	"github.com/one337/murmel/internal/ui/levelmeter"
@@ -70,8 +72,18 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 
 	identity, _ := identityPage(st, m, pw)
 	pw.Add(identity)
-	pw.Add(audioInputPage(st, audio, b, sc, pw))
-	pw.Add(audioOutputPage(st, audio))
+	input, showInputs := audioInputPage(st, audio, b, sc, pw)
+	output, showOutputs := audioOutputPage(st)
+	pw.Add(input)
+	pw.Add(output)
+	// One question for both pages. Its answer may come after the
+	// preferences are closed.
+	ctx, cancel := context.WithCancel(context.Background())
+	onClose(pw, cancel)
+	devicelist.Ask(ctx, audio, func(list *device.List) {
+		showInputs(list)
+		showOutputs(list)
+	})
 	pw.Add(chatPage(st))
 	general := generalPage(st, player, pw, sc, filepath.Join(m.DataDir(), "sounds"))
 	pwGroup, rows := passwordsGroup(passwords, st, b, pw)
@@ -446,8 +458,10 @@ func shortFingerprint(fp string) string {
 
 // --- Audio Input page ------------------------------------------------------
 
-func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesPage {
-	page := adw.NewPreferencesPage()
+// audioInputPage builds the Input page; showDevices fills its device row
+// (see deviceRow).
+func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Shortcuts, pw *adw.PreferencesDialog) (page *adw.PreferencesPage, showDevices func(*device.List)) {
+	page = adw.NewPreferencesPage()
 	// TRANSLATORS: Preferences page with the microphone settings. In narrow
 	// windows the five page titles share one row at the bottom: one short word
 	// if possible.
@@ -457,8 +471,9 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 
 	devGroup := adw.NewPreferencesGroup()
 	devGroup.SetTitle(i18n.Tr("Capture Device"))
-	devGroup.Add(deviceComboRow(audio, i18n.Tr("Device"), true, st.AudioInputDevice,
-		st.SetAudioInputDevice))
+	row, fill := deviceRow(st.AudioInputDevice, st.SetAudioInputDevice,
+		func(list *device.List) []device.Info { return list.Capture })
+	devGroup.Add(row)
 
 	noise := adw.NewComboRow()
 	noise.SetTitle(i18n.Tr("Noise Suppression"))
@@ -599,7 +614,7 @@ func audioInputPage(st settings.Settings, audio device.Opener, b *bus.Bus, sc Sh
 	page.Add(modeGroup)
 	page.Add(vadGroup)
 	page.Add(txGroup)
-	return page
+	return page, withSilentNote(devGroup, fill)
 }
 
 // micNotAllowedRow stands below the level meter while that has no level
@@ -691,8 +706,10 @@ func shortcutsGroup(sc Shortcuts, pw *adw.PreferencesDialog) *adw.PreferencesGro
 
 // --- Audio Output page -----------------------------------------------------
 
-func audioOutputPage(st settings.Settings, audio device.Opener) *adw.PreferencesPage {
-	page := adw.NewPreferencesPage()
+// audioOutputPage builds the Output page; showDevices fills its device row
+// (see deviceRow).
+func audioOutputPage(st settings.Settings) (page *adw.PreferencesPage, showDevices func(*device.List)) {
+	page = adw.NewPreferencesPage()
 	// TRANSLATORS: Preferences page with the speaker and headphone settings. In
 	// narrow windows the five page titles share one row at the bottom: one short
 	// word if possible.
@@ -702,12 +719,13 @@ func audioOutputPage(st settings.Settings, audio device.Opener) *adw.Preferences
 
 	devGroup := adw.NewPreferencesGroup()
 	devGroup.SetTitle(i18n.Tr("Playback Device"))
-	devGroup.Add(deviceComboRow(audio, i18n.Tr("Device"), false, st.AudioOutputDevice,
-		st.SetAudioOutputDevice))
+	row, fill := deviceRow(st.AudioOutputDevice, st.SetAudioOutputDevice,
+		func(list *device.List) []device.Info { return list.Playback })
+	devGroup.Add(row)
 
 	page.Add(devGroup)
 	page.Add(receptionGroup(st))
-	return page
+	return page, withSilentNote(devGroup, fill)
 }
 
 // receptionGroup holds what concerns the voices that arrive.
@@ -916,53 +934,76 @@ func onNotify[T coreglib.Objector](w T, property string, f func(T)) {
 	coreglib.BaseObject(w).NotifyProperty(property, func() { self.Do(f) })
 }
 
-// deviceComboRow builds a ComboRow backed by audio device enumeration.
-// getStored/setStored read and write the device-name key to settings.
-func deviceComboRow(audio device.Opener, title string, capture bool,
-	getStored func() string, setStored func(string)) *adw.ComboRow {
-
-	row := adw.NewComboRow()
-	row.SetTitle(title)
+// deviceRow builds the row that picks a sound device, stored by its name
+// ("" for the system default). Before the devices are known it offers the
+// system default and the stored device; fill adds the devices that side
+// picks from the list, keeps the choice and stores nothing. fill holds the
+// row only weakly.
+func deviceRow(stored func() string, store func(string), side func(*device.List) []device.Info) (row *adw.ComboRow, fill func(*device.List)) {
+	row = adw.NewComboRow()
+	row.SetTitle(i18n.Tr("Device"))
 	// Device names can be long: the chosen one shows in full as the
 	// subtitle. Set before the model, or the first value does not show.
 	row.SetUseSubtitle(true)
 
-	var infos []device.Info
-	names := []string{i18n.Tr("System default")}
-
-	if list, err := audio.Devices(); err == nil {
-		if capture {
-			infos = list.Capture
-		} else {
-			infos = list.Playback
-		}
+	var (
+		values  []string // the device names of the entries
+		filling bool     // the row changes by itself, not by the user
+	)
+	offer := func(row *adw.ComboRow, infos []device.Info, missing string) {
+		values = []string{""}
+		names := []string{i18n.Tr("System default")}
+		current, selected := stored(), 0
 		for _, d := range infos {
+			if d.Name == current && selected == 0 {
+				selected = len(values)
+			}
+			values = append(values, d.Name)
 			names = append(names, d.Name)
 		}
-	}
-
-	row.SetModel(gtk.NewStringList(names))
-
-	stored := getStored()
-	for i, d := range infos {
-		if d.Name == stored {
-			row.SetSelected(uint(i + 1))
-			break
+		if current != "" && selected == 0 {
+			selected = len(values)
+			values = append(values, current)
+			names = append(names, fmt.Sprintf(missing, current))
 		}
+		filling = true
+		row.SetModel(gtk.NewStringList(names))
+		row.SetSelected(uint(selected))
+		filling = false
 	}
-
+	offer(row, nil, "%s")
 	onNotify(row, "selected", func(row *adw.ComboRow) {
-		sel := int(row.Selected())
-		if sel == 0 {
-			setStored("")
-			return
-		}
-		if sel-1 < len(infos) {
-			setStored(infos[sel-1].Name)
+		if sel := row.Selected(); !filling && sel < uint(len(values)) {
+			store(values[sel])
 		}
 	})
 
-	return row
+	self := weakref.New(row)
+	return row, func(list *device.List) {
+		self.Do(func(row *adw.ComboRow) { offer(row, side(list), i18n.Tr("%s (not available)")) })
+	}
+}
+
+// withSilentNote returns fill for a device row in group that also takes
+// nil, for a sound system that does not answer: the group's description
+// then begins with a note until the devices come. It holds group only
+// weakly.
+func withSilentNote(group *adw.PreferencesGroup, fill func(*device.List)) func(*device.List) {
+	self, usual := weakref.New(group), group.Description()
+	return func(list *device.List) {
+		if list != nil {
+			self.Do(func(g *adw.PreferencesGroup) { g.SetDescription(usual) })
+			fill(list)
+			return
+		}
+		// TRANSLATORS: Description of the Capture Device and Playback Device
+		// groups in Preferences while the computer's sound system is stuck.
+		note := i18n.Tr("The sound system is not responding. The list of devices appears once it is back.")
+		if usual != "" {
+			note += "\n" + usual
+		}
+		self.Do(func(g *adw.PreferencesGroup) { g.SetDescription(note) })
+	}
 }
 
 // colorSchemes are the color-scheme setting's values, in the combo's order.

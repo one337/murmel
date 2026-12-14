@@ -1,0 +1,248 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/audio/device"
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/devicelist"
+)
+
+// appWithSound is testAppWith on the given sound system.
+func appWithSound(t *testing.T, st settings.Settings, audio device.Opener) (*App, *bus.Bus) {
+	t.Helper()
+	b := bus.New(nil)
+	var app *App
+	onMain(func() {
+		app = NewApp(st, b, audio)
+		app.SetFlags(app.Flags() | gio.ApplicationNonUnique)
+		if err := app.Register(context.Background()); err != nil {
+			t.Errorf("register: %v", err)
+			return
+		}
+		app.ensureWindow()
+		app.window.Present()
+	})
+	t.Cleanup(func() {
+		onMain(func() {
+			app.window.Destroy()
+			app.cancel()
+		})
+		b.Close()
+	})
+	return app, b
+}
+
+// menuState is what a device menu shows.
+type menuState struct {
+	choices []string // the entries, top to bottom
+	chosen  string   // the marked one
+	silent  bool     // the note that the sound system does not answer
+}
+
+// readMenu reads the open menu of btn (main loop only).
+func readMenu(btn *gtk.MenuButton) (m menuState) {
+	var walk func(w gtk.Widgetter)
+	walk = func(w gtk.Widgetter) {
+		switch w := coreglib.BaseObject(w).Cast().(type) {
+		case *gtk.CheckButton:
+			name := w.Child().(*gtk.Label).Text()
+			m.choices = append(m.choices, name)
+			if w.Active() {
+				m.chosen += name
+			}
+			return
+		case *gtk.Label:
+			if w.Text() == "The sound system is not responding." && w.Mapped() {
+				m.silent = true
+			}
+		}
+		for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+			walk(c)
+		}
+	}
+	walk(btn.Popover())
+	return m
+}
+
+// wantMenu waits until btn's menu shows want.
+func wantMenu(t *testing.T, btn *gtk.MenuButton, want menuState) {
+	t.Helper()
+	var got menuState
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		onMain(func() { got = readMenu(btn) })
+		if slices.Equal(got.choices, want.choices) && got.chosen == want.chosen && got.silent == want.silent {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the menu shows %+v, want %+v", got, want)
+		}
+	}
+}
+
+// threeMics is a sound system with three microphones and the recording
+// side of a speaker.
+type threeMics struct{ audiotest.Opener }
+
+func (threeMics) Devices() (*device.List, error) {
+	return &device.List{
+		Capture:  []device.Info{{Name: "Webcam"}, {Name: "Headset"}, {Name: "Monitor of Speaker"}, {Name: "Line in"}},
+		Playback: []device.Info{{Name: audiotest.SpeakerName}},
+	}, nil
+}
+
+// A device menu opens at once while the sound system hangs, with the
+// stored device marked; after two seconds it says so. The other devices
+// join once it answers, around the marked one, which keeps the focus;
+// nothing is stored by that.
+func TestGTKDeviceMenuWithASilentSoundSystem(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetAudioInputDevice("Headset")
+	system := audiotest.NewStuck(threeMics{})
+	t.Cleanup(system.Answer)
+	app, _ := appWithSound(t, st, system)
+	var stored atomic.Int32
+	t.Cleanup(st.ConnectChanged(func(string) { stored.Add(1) }))
+	menu := app.window.status.micMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+
+	start := time.Now()
+	onMain(func() { menu.Activate() })
+	waitMain(t, "the menu", func() bool { return menu.Popover().Mapped() })
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Errorf("the menu opened after %v", d)
+	}
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Headset"}, chosen: "Headset"})
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Headset"}, chosen: "Headset", silent: true})
+	if d := time.Since(start); d < 1900*time.Millisecond {
+		t.Errorf("the note came after %v, want 2 s", d)
+	}
+
+	// The marked device has the focus, reached as with the arrow keys.
+	focused := func() string {
+		f := app.window.Focus()
+		if f == nil {
+			return ""
+		}
+		if cb, ok := coreglib.BaseObject(f).Cast().(*gtk.CheckButton); ok {
+			return cb.Child().(*gtk.Label).Text()
+		}
+		return ""
+	}
+	waitMain(t, "the focus on the marked device", func() bool {
+		if focused() != "Headset" {
+			menu.Popover().ChildFocus(gtk.DirDown)
+		}
+		return focused() == "Headset"
+	})
+
+	system.Answer()
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Webcam", "Headset", "Line in"}, chosen: "Headset"})
+	onMain(func() {
+		if f := focused(); f != "Headset" {
+			t.Errorf("the focus went to %q", f)
+		}
+	})
+	if n := stored.Load(); n != 0 {
+		t.Errorf("filling the menu stored %d settings", n)
+	}
+}
+
+// A device that is gone is marked as not available once the devices are
+// known, not before; another choice is stored.
+func TestGTKDeviceMenuWithAnUnpluggedDevice(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetAudioOutputDevice("Unplugged")
+	system := audiotest.NewStuck(audiotest.Opener{})
+	t.Cleanup(system.Answer)
+	app, _ := appWithSound(t, st, system)
+	menu := app.window.status.outMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	onMain(func() { menu.Activate() })
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Unplugged"}, chosen: "Unplugged"})
+	system.Answer()
+	const gone = "Unplugged (not available)"
+	wantMenu(t, menu, menuState{choices: []string{"System default", audiotest.SpeakerName, gone}, chosen: gone})
+	onMain(func() { findCheck(menu.Popover(), audiotest.SpeakerName).Activate() })
+	waitMain(t, "the speaker stored", func() bool { return st.AudioOutputDevice() == audiotest.SpeakerName })
+}
+
+// findCheck returns the entry named name below w (main loop only).
+func findCheck(w gtk.Widgetter, name string) *gtk.CheckButton {
+	if cb, ok := coreglib.BaseObject(w).Cast().(*gtk.CheckButton); ok && cb.Child().(*gtk.Label).Text() == name {
+		return cb
+	}
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if cb := findCheck(c, name); cb != nil {
+			return cb
+		}
+	}
+	return nil
+}
+
+// A menu closed before the answer asks anew when it opens again; the late
+// answer to the first question does not fill it twice.
+func TestGTKDeviceMenuClosedBeforeTheAnswer(t *testing.T) {
+	needGTK(t)
+	system := audiotest.NewStuck(threeMics{})
+	t.Cleanup(system.Answer)
+	app, _ := appWithSound(t, settings.NewMemory(), system)
+	menu := app.window.status.micMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	for range 3 {
+		onMain(func() { menu.Popup() })
+		waitMain(t, "the menu", func() bool { return menu.Popover().Mapped() })
+		onMain(func() { menu.Popdown() })
+		waitMain(t, "the menu closed", func() bool { return !menu.Popover().Mapped() })
+	}
+	onMain(func() { menu.Popup() })
+	waitMain(t, "the menu", func() bool { return menu.Popover().Mapped() })
+	system.Answer()
+	want := menuState{choices: []string{"System default", "Webcam", "Headset", "Line in"}, chosen: "System default"}
+	wantMenu(t, menu, want)
+	time.Sleep(100 * time.Millisecond)
+	wantMenu(t, menu, want)
+}
+
+// failing is a sound system without a sound server; it counts how often it
+// is asked for its devices.
+type failing struct {
+	audiotest.Opener
+	asked *atomic.Int32
+}
+
+func (f failing) Devices() (*device.List, error) {
+	f.asked.Add(1)
+	return nil, errors.New("no sound server")
+}
+
+// A sound system that fails is asked again only while the menu is open.
+func TestGTKClosedDeviceMenuAsksNoMore(t *testing.T) {
+	needGTK(t)
+	var asked atomic.Int32
+	app, _ := appWithSound(t, settings.NewMemory(), failing{asked: &asked})
+	menu := app.window.status.outMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	onMain(func() { menu.Popup() })
+	wantMenu(t, menu, menuState{choices: []string{"System default"}, chosen: "System default", silent: true})
+	onMain(func() { menu.Popdown() })
+	waitMain(t, "the menu closed", func() bool { return !menu.Popover().Mapped() })
+	before := asked.Load()
+	time.Sleep(devicelist.Retry + 500*time.Millisecond)
+	if n := asked.Load(); before != 1 || n != before {
+		t.Errorf("asked %d times with the menu open, %d times more after it closed; want 1 and 0", before, n-before)
+	}
+}

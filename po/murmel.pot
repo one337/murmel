@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 16:42+0100\n"
+"POT-Creation-Date: 2026-12-14 17:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2919,10 +2919,6 @@ msgstr ""
 msgid "Capture Device"
 msgstr ""
 
-#: internal/ui/prefs/window.go
-msgid "Device"
-msgstr ""
-
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "Noise Suppression"
 msgstr ""
@@ -3208,8 +3204,25 @@ msgstr ""
 msgid "Sounds"
 msgstr ""
 
+#: internal/ui/prefs/window.go
+msgid "Device"
+msgstr ""
+
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "System default"
+msgstr ""
+
+#: internal/ui/prefs/window.go internal/ui/statusbar.go
+#, go-format
+msgid "%s (not available)"
+msgstr ""
+
+#. TRANSLATORS: Description of the Capture Device and Playback Device
+#. groups in Preferences while the computer's sound system is stuck.
+#: internal/ui/prefs/window.go
+msgid ""
+"The sound system is not responding. The list of devices appears once it is "
+"back."
 msgstr ""
 
 #. TRANSLATORS: Appearance setting: light, dark or the system's color scheme.
@@ -3522,6 +3535,14 @@ msgid "Input Device"
 msgstr ""
 
 #: internal/ui/statusbar.go
+msgid "Output Device"
+msgstr ""
+
+#: internal/ui/statusbar.go
+msgid "The sound system is not responding."
+msgstr ""
+
+#: internal/ui/statusbar.go
 msgid ""
 "Speak normally and drag the handle just below your speech level: everything "
 "louder than the handle is transmitted. Red means the input is too loud."
@@ -3533,15 +3554,6 @@ msgstr ""
 
 #: internal/ui/statusbar.go
 msgid "For speakers instead of a headset"
-msgstr ""
-
-#: internal/ui/statusbar.go
-msgid "Output Device"
-msgstr ""
-
-#: internal/ui/statusbar.go
-#, go-format
-msgid "%s (not available)"
 msgstr ""
 
 #. TRANSLATORS: %s is the server's address or the user's own name for it.

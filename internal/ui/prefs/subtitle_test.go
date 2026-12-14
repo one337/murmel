@@ -117,8 +117,12 @@ func TestGTKDeviceRowsShowTheWholeName(t *testing.T) {
 	st.SetAudioInputDevice(longMic)
 	var in, out *adw.ComboRow
 	onMain(func() {
-		in = deviceComboRow(longNames{}, "Device", true, st.AudioInputDevice, st.SetAudioInputDevice)
-		out = deviceComboRow(longNames{}, "Device", false, st.AudioOutputDevice, st.SetAudioOutputDevice)
+		list, _ := longNames{}.Devices()
+		var fillIn, fillOut func(*device.List)
+		in, fillIn = deviceRow(st.AudioInputDevice, st.SetAudioInputDevice, func(l *device.List) []device.Info { return l.Capture })
+		out, fillOut = deviceRow(st.AudioOutputDevice, st.SetAudioOutputDevice, func(l *device.List) []device.Info { return l.Playback })
+		fillIn(list)
+		fillOut(list)
 	})
 	rowsIn360(t, in, out)
 	waitShown(t, in, longMic)

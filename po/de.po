@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 16:42+0100\n"
+"POT-Creation-Date: 2026-12-14 17:05+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3054,10 +3054,6 @@ msgstr "Eingabe"
 msgid "Capture Device"
 msgstr "Aufnahmegerät"
 
-#: internal/ui/prefs/window.go
-msgid "Device"
-msgstr "Gerät"
-
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "Noise Suppression"
 msgstr "Rauschunterdrückung"
@@ -3364,9 +3360,28 @@ msgstr "Wenn die Verbindung nach einem Abbruch wiederhergestellt ist"
 msgid "Sounds"
 msgstr "Töne"
 
+#: internal/ui/prefs/window.go
+msgid "Device"
+msgstr "Gerät"
+
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 msgid "System default"
 msgstr "Systemstandard"
+
+#: internal/ui/prefs/window.go internal/ui/statusbar.go
+#, go-format
+msgid "%s (not available)"
+msgstr "%s (nicht verfügbar)"
+
+#. TRANSLATORS: Description of the Capture Device and Playback Device
+#. groups in Preferences while the computer's sound system is stuck.
+#: internal/ui/prefs/window.go
+msgid ""
+"The sound system is not responding. The list of devices appears once it is "
+"back."
+msgstr ""
+"Das Tonsystem antwortet nicht. Die Geräteliste erscheint, sobald es wieder da "
+"ist."
 
 #. TRANSLATORS: Appearance setting: light, dark or the system's color scheme.
 #: internal/ui/prefs/window.go
@@ -3691,6 +3706,14 @@ msgid "Input Device"
 msgstr "Eingabegerät"
 
 #: internal/ui/statusbar.go
+msgid "Output Device"
+msgstr "Ausgabegerät"
+
+#: internal/ui/statusbar.go
+msgid "The sound system is not responding."
+msgstr "Das Tonsystem antwortet nicht."
+
+#: internal/ui/statusbar.go
 msgid ""
 "Speak normally and drag the handle just below your speech level: everything "
 "louder than the handle is transmitted. Red means the input is too loud."
@@ -3706,15 +3729,6 @@ msgstr "Verarbeitung"
 #: internal/ui/statusbar.go
 msgid "For speakers instead of a headset"
 msgstr "Für Lautsprecher statt Headset"
-
-#: internal/ui/statusbar.go
-msgid "Output Device"
-msgstr "Ausgabegerät"
-
-#: internal/ui/statusbar.go
-#, go-format
-msgid "%s (not available)"
-msgstr "%s (nicht verfügbar)"
 
 #. TRANSLATORS: %s is the server's address or the user's own name for it.
 #: internal/ui/statusbar.go

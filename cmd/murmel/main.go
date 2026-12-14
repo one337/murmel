@@ -52,7 +52,7 @@ func main() {
 		func() secrets.State { return secrets.Detect(context.Background()) },
 		func() { b.Emit(bus.PasswordStorageChanged{}) })
 
-	audio := device.System{}
+	audio := device.NewShared(device.System{})
 	app := ui.NewApp(st, b, audio)
 
 	// Wire up the subsystems once, when the main window is created: on a
