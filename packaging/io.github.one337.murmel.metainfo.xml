@@ -9,9 +9,9 @@
 
   <description>
     <p>
-      Murmel is a GTK4/Libadwaita Mumble client for GNOME. It lets you join
-      Mumble servers, chat with text messages, and talk with voice — with
-      low-latency Opus audio and automatic reconnection.
+      Murmel is a small, fast alternative Mumble client for GNOME that looks
+      and feels like it's from this century. Built with love, Go, GTK 4, and
+      Libadwaita.
     </p>
     <p>Features:</p>
     <ul>
