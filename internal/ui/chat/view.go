@@ -69,6 +69,11 @@ type View struct {
 	look      look
 	namesOnly bool
 	avatars   *avatars.Cache
+	// images saves the chat's images as files; server names their folder
+	// ("" until the connection told), and early are those that wait for it.
+	images imageSaver
+	server string
+	early  []func()
 }
 
 // NewView assembles the view and subscribes to the bus. sender may be nil
@@ -85,6 +90,7 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 		windowActive: func() bool { return true },
 		avatars:      avatars.New(ctx, b),
 	}
+	v.images.failed = func() { b.Emit(bus.ChatImagesNotSaved{}) }
 	v.channel = newConversation(channelTag, i18n.Tr("Channel"), i18n.Tr("No messages yet"))
 	v.channel.avatar = v.showAvatar
 	v.channel.composer.SetSend(func(html, plain string) { v.send(v.channel, 0, html, plain) })
@@ -286,6 +292,7 @@ func (v *View) subscribe(ctx context.Context) {
 	// A new connection or leaving the server starts a fresh chat; an
 	// automatic reconnect keeps it.
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ConnectionStarting) {
+		v.server, v.early = "", nil
 		v.resuming = ev.Reconnect
 		if !ev.Reconnect {
 			v.reset()
@@ -304,6 +311,13 @@ func (v *View) subscribe(ctx context.Context) {
 			v.channel.append(rowStyle{kind: rowServer, sender: i18n.Tr("Welcome message"),
 				at: time.Now(), content: richtext.PlainText(ev.Welcome), blocks: blocks})
 		}
+	})
+	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ConnectionInfo) {
+		v.server = serverPlace(ev.Label, ev.Address)
+		for _, save := range v.early {
+			save()
+		}
+		v.early = nil
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.Disconnected) {
 		v.nav.PopToTag(channelTag)
@@ -344,8 +358,10 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		}
 		key := keyForUser(u)
 		c := v.dm(key, u.Name)
-		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: time.Now(), content: content, blocks: blocks,
+		at := time.Now()
+		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: at, content: content, blocks: blocks,
 			session: ev.Sender})
+		v.saveImages(false, privatePlace(u.Name), u.Name, at, blocks)
 		if !v.isRead(c) {
 			v.unread[key]++
 			v.bus.Emit(bus.UnreadChanged{Session: ev.Sender, Count: v.unread[key]})
@@ -356,8 +372,10 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 	if ev.Sender == 0 {
 		kind = rowServer // session 0 is never a user: the server itself
 	}
-	v.channel.append(rowStyle{kind: kind, sender: v.userName(ev.Sender), at: time.Now(),
+	at, sender := time.Now(), v.userName(ev.Sender)
+	v.channel.append(rowStyle{kind: kind, sender: sender, at: at,
 		content: content, blocks: blocks, session: ev.Sender})
+	v.saveImages(false, messagePlace(st, ev), sender, at, blocks)
 	if !v.isRead(v.channel) {
 		v.channelUnread++
 		v.bus.Emit(bus.UnreadChanged{Session: 0, Count: v.channelUnread})
@@ -452,8 +470,14 @@ func (v *View) send(c *conversation, session uint32, html, plain string) {
 			content: errorRowText(err.Error())})
 		return
 	}
-	c.appendOwn(rowStyle{kind: rowMessage, sender: selfName(st), at: time.Now(),
-		content: plain, blocks: richtext.Parse(html), session: st.SelfSession, own: true})
+	at, blocks := time.Now(), richtext.Parse(html)
+	c.appendOwn(rowStyle{kind: rowMessage, sender: selfName(st), at: at,
+		content: plain, blocks: blocks, session: st.SelfSession, own: true})
+	place := channelPlace(st, channelID)
+	if session != 0 {
+		place = privatePlace(st.Users[session].Name)
+	}
+	v.saveImages(true, place, selfName(st), at, blocks)
 }
 
 // all lists every conversation.

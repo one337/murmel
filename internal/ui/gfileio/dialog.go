@@ -9,6 +9,23 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 )
 
+// ChooseFolder asks for a folder in a dialog over owner's window and calls
+// done with its path: "" when the user cancels or the folder has no path on
+// this computer.
+func ChooseFolder(owner gtk.Widgetter, title string, done func(path string)) {
+	fd := gtk.NewFileDialog()
+	fd.SetTitle(title)
+	fd.SetModal(true)
+	fd.SelectFolder(context.Background(), WindowOf(owner), func(res gio.AsyncResulter) {
+		folder, err := fd.SelectFolderFinish(res)
+		if err != nil || folder == nil {
+			done("")
+			return
+		}
+		done(folder.Path())
+	})
+}
+
 // OpenImage asks for an image file in a dialog over owner's window and
 // passes the chosen file to done; done is not called when the user
 // cancels.

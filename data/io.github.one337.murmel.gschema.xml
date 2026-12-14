@@ -149,6 +149,22 @@
       <summary>Chat sender</summary>
       <description>How the chat shows who wrote a message, in both chat-messages looks: avatar and name ("avatar") or the name only ("name").</description>
     </key>
+    <key name="chat-images-save" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="received"/>
+        <choice value="sent"/>
+        <choice value="all"/>
+      </choices>
+      <default>'off'</default>
+      <summary>Save chat images</summary>
+      <description>Which images from the chat are also kept as files in the folder chat-images-folder: none ("off"), those of others ("received"), one's own ("sent") or both ("all").</description>
+    </key>
+    <key name="chat-images-folder" type="s">
+      <default>''</default>
+      <summary>Folder for chat images</summary>
+      <description>The folder that images from the chat are saved in (see chat-images-save), in sub-folders by server, channel and day. Empty: none chosen.</description>
+    </key>
     <key name="chat-log" type="a{sb}">
       <default>{}</default>
       <summary>Events logged in the channel chat</summary>

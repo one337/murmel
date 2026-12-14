@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 19:14+0100\n"
+"POT-Creation-Date: 2026-12-14 20:56+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1533,6 +1533,12 @@ msgstr "Nachricht nicht zugestellt."
 msgid "Message not delivered: %s"
 msgstr "Nachricht nicht zugestellt: %s"
 
+#. TRANSLATORS: Folder for the images of a private conversation; %s is the person.
+#: internal/ui/chat/saveimages.go
+#, go-format
+msgid "Private – %s"
+msgstr "Privat – %s"
+
 #: internal/ui/chat/view.go
 msgid "Channel"
 msgstr "Kanal"
@@ -2201,7 +2207,7 @@ msgstr "Kein Mikrofon"
 msgid "No sound output"
 msgstr "Keine Tonausgabe"
 
-#: internal/ui/gfileio/dialog.go
+#: internal/ui/gfileio/dialog.go internal/ui/prefs/chatimages.go
 msgid "Images"
 msgstr "Bilder"
 
@@ -2641,6 +2647,64 @@ msgstr "Selbst registrieren"
 msgid "Reset User Content"
 msgstr "Nutzerinhalte zurücksetzen"
 
+#: internal/ui/prefs/chatimages.go
+msgid ""
+"Murmel also keeps images from the chat as files, sorted by server, channel "
+"and day."
+msgstr ""
+"Murmel behält Bilder aus dem Chat zusätzlich als Dateien, sortiert nach "
+"Server, Kanal und Tag."
+
+#. TRANSLATORS: Chat setting: which images from the chat are kept as files.
+#: internal/ui/prefs/chatimages.go
+msgid "Save Images"
+msgstr "Bilder speichern"
+
+#: internal/ui/prefs/chatimages.go internal/ui/prefs/sounds.go
+#: internal/ui/prefs/window.go internal/ui/statusbar.go
+msgid "Off"
+msgstr "Aus"
+
+#. TRANSLATORS: Choice of "Save Images": those that others sent.
+#: internal/ui/prefs/chatimages.go
+msgid "Received Images"
+msgstr "Empfangene"
+
+#. TRANSLATORS: Choice of "Save Images": those one sent oneself.
+#: internal/ui/prefs/chatimages.go
+msgid "Sent Images"
+msgstr "Gesendete"
+
+#. TRANSLATORS: Choice of "Save Images": received and sent ones.
+#: internal/ui/prefs/chatimages.go
+msgid "All Images"
+msgstr "Alle"
+
+#. TRANSLATORS: Chat setting: the folder that images are saved in.
+#: internal/ui/prefs/chatimages.go
+msgid "Folder"
+msgstr "Ordner"
+
+#. TRANSLATORS: Button beside the folder for saved images.
+#: internal/ui/prefs/chatimages.go
+msgid "Choose…"
+msgstr "Wählen …"
+
+#: internal/ui/prefs/chatimages.go
+msgid "Choose Folder"
+msgstr "Ordner wählen"
+
+#. TRANSLATORS: Below "Folder" while none is chosen.
+#: internal/ui/prefs/chatimages.go
+msgid "None chosen"
+msgstr "Nicht gewählt"
+
+#. TRANSLATORS: Below "Folder"; %s is the folder.
+#: internal/ui/prefs/chatimages.go
+#, go-format
+msgid "%s – Murmel cannot save images here"
+msgstr "%s – Murmel kann hier keine Bilder speichern"
+
 #: internal/ui/prefs/passwords.go
 msgid "Passwords"
 msgstr "Passwörter"
@@ -2911,11 +2975,6 @@ msgstr "Für Verbindungen, Benutzer, Nachrichten und Push-to-Talk"
 #: internal/ui/prefs/sounds.go
 msgid "Play"
 msgstr "Abspielen"
-
-#: internal/ui/prefs/sounds.go internal/ui/prefs/window.go
-#: internal/ui/statusbar.go
-msgid "Off"
-msgstr "Aus"
 
 #: internal/ui/prefs/sounds.go
 msgid "Choose File…"
@@ -3849,6 +3908,11 @@ msgstr "Verbindung wird wiederhergestellt …"
 #: internal/ui/window.go
 msgid "No audio on the output device"
 msgstr "Kein Ton am Ausgabegerät"
+
+#. TRANSLATORS: One-line notification with a button; keep it under about 35 characters.
+#: internal/ui/window.go
+msgid "Images are not being saved"
+msgstr "Bilder werden nicht gespeichert"
 
 #. TRANSLATORS: Button on a notification that tries again what failed.
 #: internal/ui/window.go

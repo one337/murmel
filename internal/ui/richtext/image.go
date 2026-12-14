@@ -46,9 +46,28 @@ func CheckImage(data []byte, maxSide int) bool {
 	return cfg.Width > 0 && cfg.Height > 0 && cfg.Width <= maxSide && cfg.Height <= maxSide
 }
 
-// imageExtension is the file extension of an image CheckImage accepts
+// ShownImages returns the images of blocks that a message shows: no more
+// than Build does, in a format and size CheckImage accepts.
+func ShownImages(blocks []Block) [][]byte {
+	var shown [][]byte
+	n := 0
+	for _, b := range blocks {
+		if b.Image == nil {
+			continue
+		}
+		if n++; n > maxImagesPerMessage {
+			break
+		}
+		if CheckImage(b.Image, MaxImageSide) {
+			shown = append(shown, b.Image)
+		}
+	}
+	return shown
+}
+
+// ImageExtension is the file extension of an image CheckImage accepts
 // (with the dot), "" for other data.
-func imageExtension(data []byte) string {
+func ImageExtension(data []byte) string {
 	switch {
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
 		return ".png"

@@ -130,7 +130,10 @@ type Window struct {
 	// deviceToast is that notice while it shows.
 	devicesToasted bool
 	deviceToast    *deviceToast
-	shortcuts      *globalShortcuts
+	// imagesToasted: since the start, the window told that images from the
+	// chat could not be saved.
+	imagesToasted bool
+	shortcuts     *globalShortcuts
 	// quitConfirmed skips the quit confirmation once the user agreed.
 	quitConfirmed bool
 	// quitAsking is set while the quit confirmation is shown.
@@ -599,6 +602,19 @@ func (w *Window) subscribe() {
 		toast.SetButtonLabel(i18n.Tr("Preferences"))
 		toast.SetActionName("app.preferences-page")
 		toast.SetActionTargetValue(glib.NewVariantString(PrefsOutputPage))
+		w.toasts.AddToast(toast)
+	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(bus.ChatImagesNotSaved) {
+		if w.imagesToasted {
+			return
+		}
+		w.imagesToasted = true
+		// TRANSLATORS: One-line notification with a button; keep it under about 35 characters.
+		toast := adw.NewToast(i18n.Tr("Images are not being saved"))
+		toast.SetTimeout(8)
+		toast.SetButtonLabel(i18n.Tr("Preferences"))
+		toast.SetActionName("app.preferences-page")
+		toast.SetActionTargetValue(glib.NewVariantString(PrefsChatPage))
 		w.toasts.AddToast(toast)
 	})
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.AudioDevices) {

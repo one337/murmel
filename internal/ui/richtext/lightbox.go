@@ -63,7 +63,7 @@ func (img shownImage) fileName() string {
 		}
 		return r
 	}, name)
-	return name + imageExtension(img.data)
+	return name + ImageExtension(img.data)
 }
 
 // hostOf finds the overlay marked LightboxHost above w.

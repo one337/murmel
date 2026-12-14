@@ -36,7 +36,7 @@ var ownFiles = []string{"internal/settings", "internal/ui/secrets"}
 // open links: their errors would name them, so they log only the cause.
 var userFiles = []string{
 	"internal/audio/effects/player.go", "internal/ui/admin/descedit.go", "internal/ui/avatarpick/avatarpick.go",
-	"internal/ui/chat/attach.go", "internal/ui/identities/create.go", "internal/ui/identities/files.go",
+	"internal/ui/chat/attach.go", "internal/ui/chat/saveimages.go", "internal/ui/identities/create.go", "internal/ui/identities/files.go",
 	"internal/ui/prefs/sounds.go", "internal/ui/richtext/links.go", "internal/ui/richtext/openwith.go", // the names there carry the sender's
 }
 

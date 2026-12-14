@@ -284,6 +284,41 @@ func TestGTKMissingDeviceToast(t *testing.T) {
 	}
 }
 
+// Once, not again in the next connection, a toast says that images from the
+// chat are not being saved, and leads to the preferences of the chat.
+func TestGTKImagesNotSavedToast(t *testing.T) {
+	needGTK(t)
+	app, b := testApp(t)
+	pages := make(chan string, 1)
+	onMain(func() { app.OnPreferences(func(page string) { pages <- page }) })
+	connectedWith(t, b, app, bus.AudioDeviceOK, bus.AudioDeviceOK)
+	b.Emit(bus.ChatImagesNotSaved{})
+	const text = "Images are not being saved"
+	var button *gtk.Button
+	waitMain(t, "the toast", func() bool {
+		button = toastButton(app.window.toasts, "Preferences")
+		return button != nil && hasLabel(app.window.toasts, text)
+	})
+	onMain(func() { button.Activate() })
+	select {
+	case got := <-pages:
+		if got != PrefsChatPage {
+			t.Errorf("opened %q, want %q", got, PrefsChatPage)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the preferences were not opened")
+	}
+	waitMain(t, "the toast gone", func() bool { return !hasLabel(app.window.toasts, text) })
+	connectedWith(t, b, app, bus.AudioDeviceOK, bus.AudioDeviceOK)
+	b.Emit(bus.ChatImagesNotSaved{})
+	time.Sleep(300 * time.Millisecond)
+	onMain(func() {
+		if hasLabel(app.window.toasts, text) {
+			t.Error("a second toast")
+		}
+	})
+}
+
 // The window's toasts stand above the status bar, not on its buttons or
 // the meter: the one about a missing device and the one about an output
 // that plays nothing.

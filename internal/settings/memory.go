@@ -33,6 +33,8 @@ func memoryDefaults() map[string]any {
 		"sound-events":            map[string]string{},
 		"chat-messages":           "bubbles",
 		"chat-sender":             "avatar",
+		"chat-images-save":        "off",
+		"chat-images-folder":      "",
 		"chat-log":                map[string]bool{},
 		"transmission-mode":       "voice-activation",
 		"global-shortcuts":        false,
@@ -236,6 +238,10 @@ func (m *Memory) ChatMessages() string         { return m.get("chat-messages").(
 func (m *Memory) SetChatMessages(v string)     { m.set("chat-messages", v) }
 func (m *Memory) ChatSender() string           { return m.get("chat-sender").(string) }
 func (m *Memory) SetChatSender(v string)       { m.set("chat-sender", v) }
+func (m *Memory) ChatImagesSave() string       { return m.get("chat-images-save").(string) }
+func (m *Memory) SetChatImagesSave(v string)   { m.set("chat-images-save", v) }
+func (m *Memory) ChatImagesFolder() string     { return m.get("chat-images-folder").(string) }
+func (m *Memory) SetChatImagesFolder(v string) { m.set("chat-images-folder", v) }
 func (m *Memory) ChannelUsers() string         { return m.get("channel-users").(string) }
 func (m *Memory) SetChannelUsers(v string)     { m.set("channel-users", v) }
 func (m *Memory) TreeLines() bool              { return m.get("tree-lines").(bool) }

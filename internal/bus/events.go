@@ -320,6 +320,10 @@ type TextMessage struct {
 	TreeIDs []uint32
 }
 
+// ChatImagesNotSaved reports that an image from the chat could not be
+// saved in the folder the user chose for them.
+type ChatImagesNotSaved struct{}
+
 // DenyReason categorizes why the server denied a permission or action
 // (mirroring the fork's gumble.PermissionDeniedType values).
 type DenyReason int
@@ -599,6 +603,7 @@ func (VoiceActivity) isBusEvent()                {}
 func (InputLevel) isBusEvent()                   {}
 func (PushToTalk) isBusEvent()                   {}
 func (AudioDeviceProblem) isBusEvent()           {}
+func (ChatImagesNotSaved) isBusEvent()           {}
 func (AudioDevices) isBusEvent()                 {}
 func (AudioPermissionHelpRequested) isBusEvent() {}
 func (AudioPermissionGranted) isBusEvent()       {}

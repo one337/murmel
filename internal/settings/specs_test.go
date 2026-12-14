@@ -55,6 +55,16 @@ var keySpecs = map[string]keySpec{
 		get: func(s Base) any { return s.ChatSender() },
 		set: func(s Base, v any) { s.SetChatSender(v.(string)) },
 	},
+	"chat-images-save": {
+		key: "chat-images-save", gtype: "s", def: "off", sample: "received",
+		get: func(s Base) any { return s.ChatImagesSave() },
+		set: func(s Base, v any) { s.SetChatImagesSave(v.(string)) },
+	},
+	"chat-images-folder": {
+		key: "chat-images-folder", gtype: "s", def: "", sample: "/home/alice/Pictures/Murmel",
+		get: func(s Base) any { return s.ChatImagesFolder() },
+		set: func(s Base, v any) { s.SetChatImagesFolder(v.(string)) },
+	},
 	"password-storage": {
 		key: "password-storage", gtype: "s", def: "auto", sample: "file",
 		get: func(s Base) any { return s.PasswordStorage() },

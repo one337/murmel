@@ -152,6 +152,13 @@ type Base interface {
 	// looks: "avatar" (avatar and name) or "name" (the name only).
 	ChatSender() string
 	SetChatSender(v string)
+	// ChatImagesSave is which images from the chat are also kept as files:
+	// "off", "received", "sent" or "all".
+	ChatImagesSave() string
+	SetChatImagesSave(v string)
+	// ChatImagesFolder is the folder they are saved in ("" for none).
+	ChatImagesFolder() string
+	SetChatImagesFolder(path string)
 
 	// ChatLogEvents returns the per-event overrides of the channel chat
 	// log (event → shown); the map is a copy.

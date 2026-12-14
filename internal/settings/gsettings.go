@@ -154,6 +154,10 @@ func (g *GSettings) ChatMessages() string         { return g.gs.String("chat-mes
 func (g *GSettings) SetChatMessages(v string)     { g.gs.SetString("chat-messages", v) }
 func (g *GSettings) ChatSender() string           { return g.gs.String("chat-sender") }
 func (g *GSettings) SetChatSender(v string)       { g.gs.SetString("chat-sender", v) }
+func (g *GSettings) ChatImagesSave() string       { return g.gs.String("chat-images-save") }
+func (g *GSettings) SetChatImagesSave(v string)   { g.gs.SetString("chat-images-save", v) }
+func (g *GSettings) ChatImagesFolder() string     { return g.gs.String("chat-images-folder") }
+func (g *GSettings) SetChatImagesFolder(v string) { g.gs.SetString("chat-images-folder", v) }
 func (g *GSettings) ChannelUsers() string         { return g.gs.String("channel-users") }
 func (g *GSettings) SetChannelUsers(v string)     { g.gs.SetString("channel-users", v) }
 func (g *GSettings) TreeLines() bool              { return g.gs.Boolean("tree-lines") }

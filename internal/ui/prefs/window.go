@@ -84,7 +84,7 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 		showInputs(list)
 		showOutputs(list)
 	})
-	pw.Add(chatPage(st))
+	pw.Add(chatPage(st, b, pw))
 	general := generalPage(st, player, pw, sc, filepath.Join(m.DataDir(), "sounds"))
 	pwGroup, rows := passwordsGroup(passwords, st, b, pw)
 	general.Add(pwGroup)
@@ -755,15 +755,16 @@ func jitterRow(st settings.Base) *adw.SpinRow {
 
 // --- Chat page -------------------------------------------------------------
 
-func chatPage(st settings.Settings) *adw.PreferencesPage {
+func chatPage(st settings.Settings, b *bus.Bus, pw *adw.PreferencesDialog) *adw.PreferencesPage {
 	page := adw.NewPreferencesPage()
 	// TRANSLATORS: Page of the preferences. In narrow windows the five page titles
 	// share one row at the bottom: one short word if possible.
 	page.SetTitle(i18n.Tr("Chat"))
-	page.SetName("chat")
+	page.SetName(ui.PrefsChatPage)
 	page.SetIconName("chat-message-new-symbolic")
 
 	page.Add(chatAppearanceGroup(st))
+	page.Add(chatImagesGroup(st, b, pw))
 
 	group := adw.NewPreferencesGroup()
 	group.SetTitle(i18n.Tr("Channel Log"))

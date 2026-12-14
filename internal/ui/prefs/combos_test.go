@@ -32,6 +32,12 @@ func allOfType(w gtk.Widgetter, name string) []gtk.Widgetter {
 // preferences shows the Preferences dialog in a window.
 func preferences(t *testing.T, st settings.Settings) *Window {
 	t.Helper()
+	return preferencesOn(t, st, bus.New(nil))
+}
+
+// preferencesOn is preferences with the application bus b.
+func preferencesOn(t *testing.T, st settings.Settings, b *bus.Bus) *Window {
+	t.Helper()
 	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +45,7 @@ func preferences(t *testing.T, st settings.Settings) *Window {
 	win := testWindow(t)
 	var pw *Window
 	onMain(func() {
-		pw = New(st, mgr, fixedPasswords{}, nil, audiotest.Opener{}, bus.New(nil), nil)
+		pw = New(st, mgr, fixedPasswords{}, nil, audiotest.Opener{}, b, nil)
 		pw.Present(win)
 	})
 	t.Cleanup(func() { onMain(func() { pw.ForceClose() }) })
