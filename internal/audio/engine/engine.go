@@ -825,7 +825,7 @@ func (e *Engine) mixLoop(ctx context.Context) {
 		dev := e.dev
 		e.devMu.RUnlock()
 		for _, s := range started {
-			slog.Info("voice: receiving", "session", s)
+			slog.Debug("voice: receiving", "session", s)
 			e.b.Emit(bus.VoiceActivity{Session: s, Active: true})
 		}
 		for _, s := range stopped {
