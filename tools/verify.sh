@@ -52,23 +52,26 @@ fi
 # Without origin/main (the CI checks out a single commit of a pull request)
 # there is nothing to compare with.
 SUBJECT_MAX=72
-step "commits: subjects since origin/main have at most $SUBJECT_MAX characters"
+# Numbers like (B12) or (E3, F4a) refer to lists nobody else can read.
+SUBJECT_NUMBER='\([A-FP][0-9]{1,3}[a-z]?([,/ ]+[A-FP][0-9]{1,3}[a-z]?)*\)'
+step "commits: subjects since origin/main have at most $SUBJECT_MAX characters and no item numbers"
 if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
   skip "commit subjects (no origin/main)"
 elif ! subjects=$(git log --no-merges --format='%h %s' refs/remotes/origin/main..HEAD); then
   fail "commit subjects (git log failed)"
 else
-  long_subjects=()
+  bad_subjects=()
   while read -r hash subject; do
     # Characters, not bytes, whatever the locale.
     n=$(LC_ALL=C.UTF-8 bash -c 'printf %s "${#1}"' _ "$subject")
-    [ "$n" -le "$SUBJECT_MAX" ] || long_subjects+=("$hash has $n characters: $subject")
+    [ "$n" -le "$SUBJECT_MAX" ] || bad_subjects+=("$hash has $n characters: $subject")
+    [[ ! $subject =~ $SUBJECT_NUMBER ]] || bad_subjects+=("$hash has the item number ${BASH_REMATCH[0]}: $subject")
   done <<<"$subjects"
-  if [ ${#long_subjects[@]} -eq 0 ]; then
+  if [ ${#bad_subjects[@]} -eq 0 ]; then
     pass "commit subjects"
   else
-    printf '  %s\n' "${long_subjects[@]}"
-    fail "commit subjects (shorten them before the push)"
+    printf '  %s\n' "${bad_subjects[@]}"
+    fail "commit subjects (reword them before the push)"
   fi
 fi
 
