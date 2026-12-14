@@ -30,8 +30,8 @@
     <key name="jitter-target-frames" type="i">
       <range min="2" max="8"/>
       <default>3</default>
-      <summary>Jitter buffer target size</summary>
-      <description>Audio buffered per incoming speaker before playback starts, in 10 ms frames (2–8, i.e. 20–80 ms). Larger values tolerate more network jitter at the cost of latency.</description>
+      <summary>Smallest size of the jitter buffer</summary>
+      <description>Audio buffered at least per incoming speaker, in 10 ms frames (2–8, i.e. 20–80 ms). The buffer grows by itself when the network needs more; larger values keep a reserve from the start at the cost of latency.</description>
     </key>
     <key name="audio-packet-frames" type="i">
       <range min="1" max="6"/>

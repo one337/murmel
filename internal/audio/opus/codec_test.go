@@ -445,3 +445,56 @@ func TestReset(t *testing.T) {
 		t.Errorf("post-reset decode RMS %.1f too low", r)
 	}
 }
+
+// TestPacketFrames compares the length read from a packet's first bytes
+// with what the decoder makes of it.
+func TestPacketFrames(t *testing.T) {
+	dec, err := NewDecoder()
+	if err != nil {
+		t.Fatalf("NewDecoder: %v", err)
+	}
+	for _, bitrate := range []int{BitrateMin, BitrateDefault, BitrateMax} {
+		for _, frames := range []int{1, 2, 4, 6} {
+			enc, err := NewEncoder()
+			if err != nil {
+				t.Fatalf("NewEncoder: %v", err)
+			}
+			if err := enc.SetBitrate(bitrate); err != nil {
+				t.Fatal(err)
+			}
+			pcm := make([]int16, frames*FrameSize)
+			for i := range pcm {
+				pcm[i] = int16(8000 * math.Sin(float64(i)/17))
+			}
+			data, err := enc.Encode(pcm, len(pcm), 1000)
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if got := PacketFrames(data); got != frames {
+				t.Errorf("%d bit/s, %d frames: PacketFrames = %d", bitrate, frames, got)
+			}
+		}
+	}
+	// Every first byte, with two and three Opus frames in the packet: what
+	// the decoder accepts has the length read.
+	for toc := range 256 {
+		for _, data := range [][]byte{{byte(toc)}, {byte(toc), 3}, {byte(toc), 2, 0, 0}} {
+			pcm, err := dec.Decode(data, 12*FrameSize)
+			if err != nil {
+				continue
+			}
+			want := len(pcm) / FrameSize
+			if len(pcm)%FrameSize != 0 {
+				want = 0
+			}
+			if got := PacketFrames(data); got != want {
+				t.Errorf("packet % x: PacketFrames = %d, decoded %d samples", data, got, len(pcm))
+			}
+		}
+	}
+	for _, data := range [][]byte{nil, {3}, {3, 0}, {3<<3 | 3, 3}, {0x80}} {
+		if got := PacketFrames(data); got != 0 {
+			t.Errorf("packet % x: PacketFrames = %d, want 0", data, got)
+		}
+	}
+}

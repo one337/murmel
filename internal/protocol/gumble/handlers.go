@@ -126,8 +126,7 @@ func (c *Client) handleVoicePacketLegacy(buffer []byte) error {
 	}
 
 	// Sequence
-	// TODO: use in jitter buffer
-	_, n = varint.Decode(buffer)
+	number, n := varint.Decode(buffer)
 	if n <= 0 {
 		return errInvalidProtobuf
 	}
@@ -157,6 +156,8 @@ func (c *Client) handleVoicePacketLegacy(buffer []byte) error {
 		audioLength: audioLength,
 		payload:     make([]byte, len(buffer)),
 		volume:      1,
+		number:      number,
+		final:       length&0x2000 != 0,
 	}
 	copy(job.payload, buffer)
 	c.queueAudio(&job)
@@ -176,6 +177,7 @@ func (c *Client) voiceSender(session uint32) *User {
 // read loop; AudioDropped() counts the drops. UDP datagrams take the same
 // path from the transport's receive loop.
 func (c *Client) queueAudio(job *audioJob) {
+	job.received = time.Now()
 	func() {
 		c.volatile.RLock()
 		defer c.volatile.RUnlock()

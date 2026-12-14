@@ -870,3 +870,17 @@ voices sounded chopped.
 
 **Upstream**: layeh/gumble `gumble/client.go` sends packets of 10 ms by
 default, for which both counts agree.
+
+## P53 — Received voice with its packet number, undecoded on request
+
+**What**: An `AudioPacket` carries the packet's Opus data, its number, the
+end-of-stream mark and the time it arrived. A listener that implements
+`EncodedAudioListener` gets its packets without decoded audio; they are
+decoded only for other listeners. `handleVoicePacketLegacy` and
+`handleVoicePacketProtobuf` no longer drop the number and the mark.
+
+**Why**: Decoding in the order of arrival cannot put swapped packets in
+order nor replace lost ones. The application's receive buffer
+(`internal/audio/jitter`) does both before it decodes.
+
+**Upstream**: layeh/gumble `gumble/audio.go`, `gumble/handlers.go`.

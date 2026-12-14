@@ -184,6 +184,41 @@ func (d *Decoder) DecodeFEC(data []byte, frameSize int, fec bool) ([]int16, erro
 	return pcm, nil
 }
 
+// PacketFrames returns the length of an Opus packet in frames of 10 ms, as
+// its first bytes tell (RFC 6716, section 3.1 and 3.2); 0 if the packet is
+// faulty, longer than 120 ms or not made of whole frames.
+func PacketFrames(data []byte) int {
+	if len(data) == 0 {
+		return 0
+	}
+	// The length of one Opus frame in units of 2.5 ms.
+	var unit int
+	switch config := data[0] >> 3; {
+	case config < 12: // SILK
+		unit = []int{4, 8, 16, 24}[config&3]
+	case config < 16: // hybrid
+		unit = []int{4, 8}[config&1]
+	default: // CELT
+		unit = []int{1, 2, 4, 8}[config&3]
+	}
+	var count int
+	switch data[0] & 3 {
+	case 0:
+		count = 1
+	case 1, 2:
+		count = 2
+	default:
+		if len(data) < 2 {
+			return 0
+		}
+		count = int(data[1] & 0x3F)
+	}
+	if n := unit * count; n%4 == 0 && n <= 48 {
+		return n / 4
+	}
+	return 0
+}
+
 // Reset implements gumble.AudioDecoder.Reset: returns the decoder to a
 // freshly initialized state. hraban/opus does not expose
 // opus_decoder_resetctl, so this re-creates the underlying decoder.

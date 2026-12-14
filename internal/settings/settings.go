@@ -6,8 +6,8 @@ import "log/slog"
 // id in data/io.github.one337.murmel.gschema.xml.
 const SchemaID = "io.github.one337.murmel"
 
-// The range of jitter-target-frames in the schema: audio buffered per
-// speaker before playback, in 10 ms frames.
+// The range of jitter-target-frames in the schema: audio buffered at
+// least per speaker, in 10 ms frames.
 const (
 	// StartPageAll as StartPageConnections: all saved connections.
 	StartPageAll = -1

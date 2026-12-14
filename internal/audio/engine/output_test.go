@@ -297,6 +297,7 @@ func startedWith(t *testing.T, o *periodOutput) (eng *Engine, activity <-chan bu
 	bus.SubscribeCtx(ctx, b, func(bus.AudioDevices) { opened <- struct{}{} })
 	events := make(chan bus.VoiceActivity, 16)
 	bus.SubscribeCtx(ctx, b, func(ev bus.VoiceActivity) { events <- ev })
+	decodeValues(eng.mix)
 	eng.Start(ctx)
 	select {
 	case <-opened:
@@ -322,13 +323,16 @@ func TestTheEngineStocksItsOutput(t *testing.T) {
 	const period = 7
 	o := newPeriodOutput(period)
 	eng, activity := startedWith(t, o)
+	const length = 4
 	speak := func() {
-		for range defaultPrebuffer {
-			eng.mix.push(1, frame(1000), 1)
+		for i := range length {
+			p := value(int64(i), 100)
+			p.Final = i == length-1
+			eng.mix.push(1, p, time.Now())
 		}
 	}
 	speak()
-	waitQueued(t, o, period+defaultPrebuffer)
+	waitQueued(t, o, period+length)
 	o.take()
 	for pausing := false; !pausing; {
 		select {
@@ -339,7 +343,7 @@ func TestTheEngineStocksItsOutput(t *testing.T) {
 		}
 	}
 	speak()
-	waitQueued(t, o, period+defaultPrebuffer)
+	waitQueued(t, o, period+length)
 }
 
 // TestTheEngineMakesUpLeftOutTicks holds the playback loop up for several
@@ -369,8 +373,10 @@ func TestTheEngineMakesUpLeftOutTicks(t *testing.T) {
 		o.mu.Lock()
 		writes, o.queue = 0, nil
 		o.mu.Unlock()
-		for range 12 {
-			eng.mix.push(1, frame(1000), 1)
+		for i := range 12 {
+			p := value(int64(i), 100)
+			p.Final = i == 11
+			eng.mix.push(1, p, time.Now())
 		}
 		select {
 		case d := <-done:

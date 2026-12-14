@@ -40,6 +40,15 @@ type AudioListener interface {
 	OnAudioStream(e *AudioStreamEvent)
 }
 
+// EncodedAudioListener is an AudioListener that decodes the voice itself:
+// its packets carry no AudioBuffer, only Opus. A receive buffer needs them
+// so, as the packets have to be in order before they are decoded.
+type EncodedAudioListener interface {
+	AudioListener
+	// EncodedAudio only marks the listener.
+	EncodedAudio()
+}
+
 // AudioStreamEvent is event that is passed to AudioListener.OnAudioStream.
 type AudioStreamEvent struct {
 	Client *Client
@@ -92,6 +101,16 @@ type AudioPacket struct {
 	// to the packet (MumbleUDP volume_adjustment, servers since Mumble 1.5);
 	// 1 when it sent none.
 	VolumeAdjustment float32
+
+	// Opus is the voice as it came from the server.
+	Opus []byte
+	// Number is the packet's number from the network, unchecked: the
+	// position in the sender's stream in frames of 10 ms.
+	Number int64
+	// Final marks the last packet of a stream.
+	Final bool
+	// Received is when the packet arrived.
+	Received time.Time
 }
 
 // AudioMaxPacketBytes caps one encoded voice packet so the whole UDP

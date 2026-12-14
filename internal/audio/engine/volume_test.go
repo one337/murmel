@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/one337/murmel/internal/audio/jitter"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
@@ -66,17 +67,20 @@ func TestMixFramesMultipliesThenClips(t *testing.T) {
 	}
 }
 
-// Every chunk of a packet keeps that packet's volume.
+// Every frame keeps its packet's volume.
 func TestMixerKeepsPacketVolume(t *testing.T) {
-	m := newMixer()
-	m.setPrebuffer(1)
+	m := newValueMixer()
+	m.setReserve(1)
 	now := time.Now()
-	m.push(1, make([]int16, 2*mixChunk), 0.5)
-	m.push(1, make([]int16, mixChunk), 2)
+	for i, v := range []float64{0.5, 0.5, 2} {
+		p := value(int64(i), 1)
+		p.Volume = v
+		m.push(1, p, now)
+	}
 	for i, want := range []float64{0.5, 0.5, 2} {
-		f, _, _ := m.pull(now)
+		f, _, _ := m.pull(now.Add(time.Duration(i+1) * tick))
 		if got := f[1].volume; got != want {
-			t.Errorf("chunk %d: volume %v, want %v", i, got, want)
+			t.Errorf("frame %d: volume %v, want %v", i, got, want)
 		}
 	}
 }
@@ -88,26 +92,29 @@ func TestMixerKeepsPacketVolume(t *testing.T) {
 func TestEngineAppliesListenVolumes(t *testing.T) {
 	eng, _, _ := connectEngine(t, &MumbleProto.UserState{}, Options{})
 	speaker := &gumble.User{Session: 9}
+	decodeValues(eng.mix)
 	queued := func(pkts ...*gumble.AudioPacket) []float64 {
-		eng.mix.mu.Lock()
-		delete(eng.mix.queues, speaker.Session)
-		eng.mix.mu.Unlock()
+		now := time.Now()
 		c := make(chan *gumble.AudioPacket, len(pkts))
-		for _, p := range pkts {
+		for i, p := range pkts {
+			p.Number, p.Received = int64(i), now
 			c <- p
 		}
 		close(c)
 		eng.drainStream(&gumble.AudioStreamEvent{User: speaker, C: c})
-		eng.mix.mu.Lock()
-		defer eng.mix.mu.Unlock()
 		var vols []float64
-		for _, f := range eng.mix.queues[speaker.Session].frames {
-			vols = append(vols, f.volume)
+		for range testReserve + 2*jitter.MaxConceal {
+			now = now.Add(tick)
+			frames, _, _ := eng.mix.pull(now)
+			if f, ok := frames[speaker.Session]; ok && len(vols) < len(pkts) {
+				vols = append(vols, f.volume)
+			}
 		}
+		eng.mix.pull(now.Add(speakingHold)) // the speaker has left: forgotten
 		return vols
 	}
 	pkt := func(context uint32, adjust float32) *gumble.AudioPacket {
-		return &gumble.AudioPacket{Target: &gumble.VoiceTarget{ID: context}, VolumeAdjustment: adjust, AudioBuffer: make(gumble.AudioBuffer, mixChunk)}
+		return &gumble.AudioPacket{Target: &gumble.VoiceTarget{ID: context}, VolumeAdjustment: adjust, Opus: []byte{0}} // 10 ms
 	}
 	waitGain := func(want float64) {
 		t.Helper()
@@ -134,5 +141,35 @@ func TestEngineAppliesListenVolumes(t *testing.T) {
 	waitGain(1)
 	if got := queued(pkt(contextListen, 1)); !slices.Equal(got, []float64{1}) {
 		t.Errorf("after the volumes were cleared: %v, want [1]", got)
+	}
+}
+
+// TestEnginePassesTheEndOfAStream: nothing is replaced after the packet
+// that the speaker's client marked as the last.
+func TestEnginePassesTheEndOfAStream(t *testing.T) {
+	for _, marked := range []bool{false, true} {
+		eng, _, _ := connectEngine(t, &MumbleProto.UserState{}, Options{})
+		decodeValues(eng.mix)
+		now := time.Now()
+		c := make(chan *gumble.AudioPacket, 4)
+		for i := range 4 {
+			c <- &gumble.AudioPacket{VolumeAdjustment: 1, Opus: []byte{0}, Number: int64(i), Final: marked && i == 3, Received: now}
+		}
+		close(c)
+		eng.drainStream(&gumble.AudioStreamEvent{User: &gumble.User{Session: 9}, C: c})
+		played := 0
+		for range 40 {
+			now = now.Add(tick)
+			if frames, _, _ := eng.mix.pull(now); len(frames) > 0 {
+				played++
+			}
+		}
+		want := 4
+		if !marked {
+			want += jitter.MaxConceal
+		}
+		if played != want {
+			t.Errorf("last packet marked %v: %d frames played, want %d", marked, played, want)
+		}
 	}
 }

@@ -3,8 +3,9 @@
 //
 //   - Capture: malgo device → energy VAD → gumble AudioOutgoing channel
 //     (gumble encodes Opus and routes via UDP/TCP)
-//   - Playback: gumble AudioListener (decoded PCM) → per-packet volume
-//     (listening in) → per-user gain → malgo device Write
+//   - Playback: gumble AudioListener (Opus packets) → receive buffer and
+//     decoder per speaker (package jitter) → per-packet volume (listening
+//     in) → per-user gain → malgo device Write
 //   - Bus: emits VoiceActivity for self; subscribes to UserVolumeChanged for
 //     per-user gain and ListenVolumesChanged for the volume of channels one
 //     listens to; reads LatencyStats from UDP ping stats
@@ -24,6 +25,7 @@ import (
 
 	"github.com/one337/murmel/internal/audio/apm"
 	"github.com/one337/murmel/internal/audio/device"
+	"github.com/one337/murmel/internal/audio/jitter"
 	"github.com/one337/murmel/internal/audio/opus"
 	"github.com/one337/murmel/internal/audio/pipeline"
 	"github.com/one337/murmel/internal/bus"
@@ -57,8 +59,8 @@ type Options struct {
 	// meter in [0,1], see pipeline.ThresholdDB: speech at or above it is
 	// transmitted.
 	Threshold float64
-	// JitterFrames is the receive jitter buffer in 10 ms frames (0 keeps
-	// the default of 3).
+	// JitterFrames is the reserve of the receive buffers in 10 ms frames,
+	// on top of what the network calls for (0 keeps the default of 1).
 	JitterFrames int
 	// PacketFrames is the outgoing audio per packet in 10 ms frames: 1, 2,
 	// 4 or 6 (0 or another value selects 2, i.e. 20 ms).
@@ -467,9 +469,9 @@ func (e *Engine) SetThreshold(x float64) {
 	e.threshold.Store(math.Float64bits(x))
 }
 
-// SetJitterFrames sets the receive jitter buffer in 10 ms frames. Speakers
-// pick it up when they next start buffering. Safe from any goroutine.
-func (e *Engine) SetJitterFrames(n int) { e.mix.setPrebuffer(n) }
+// SetJitterFrames sets the reserve of the receive buffers in 10 ms frames,
+// on top of what the network calls for. Safe from any goroutine.
+func (e *Engine) SetJitterFrames(n int) { e.mix.setReserve(n) }
 
 // SetPacketFrames sets the outgoing audio per packet in 10 ms frames (see
 // Options.PacketFrames). It applies from the next transmission on. Safe
@@ -749,10 +751,16 @@ func (e *Engine) errLoop(ctx context.Context, dev IO) {
 	}
 }
 
-// --- Incoming (AudioListener → per-user queue → mixer → device) -----------
+// --- Incoming (AudioListener → per-user buffer → mixer → device) ----------
+
+// EncodedAudio marks the engine as a gumble.EncodedAudioListener: voice is
+// put in order first and decoded when it is played.
+func (*Engine) EncodedAudio() {}
+
+var _ gumble.EncodedAudioListener = (*Engine)(nil)
 
 // OnAudioStream implements gumble.AudioListener. gumble calls it once per
-// remote user stream; the stream's packets are queued for the mixer.
+// remote user; the user's packets go into the user's receive buffer.
 func (e *Engine) OnAudioStream(ev *gumble.AudioStreamEvent) {
 	go e.drainStream(ev)
 }
@@ -760,17 +768,21 @@ func (e *Engine) OnAudioStream(ev *gumble.AudioStreamEvent) {
 func (e *Engine) drainStream(ev *gumble.AudioStreamEvent) {
 	session := ev.User.Session
 	for pkt := range ev.C {
-		if len(pkt.AudioBuffer) == 0 {
-			continue
-		}
 		e.gainMu.RLock()
 		listen, ok := e.listenGains[session]
 		e.gainMu.RUnlock()
 		if !ok {
 			listen = 1
 		}
-		e.mix.push(session, pkt.AudioBuffer, packetVolume(pkt, listen))
+		e.mix.push(session, jitter.Packet{
+			Number: pkt.Number,
+			Frames: opus.PacketFrames(pkt.Opus),
+			Data:   pkt.Opus,
+			Final:  pkt.Final,
+			Volume: packetVolume(pkt, listen),
+		}, pkt.Received)
 	}
+	e.mix.remove(session)
 }
 
 // contextListen is the context of voice that reaches the client only
@@ -818,7 +830,8 @@ func (e *Engine) mixLoop(ctx context.Context) {
 		}
 		for _, s := range stopped {
 			attrs := []any{"session", s.session, "packets", s.packets,
-				"output", e.outputName()}
+				"buffer_ms", s.stats.Depth * 10, "replaced_ms", s.stats.Concealed * 10,
+				"late", s.stats.Late, "output", e.outputName()}
 			if st, ok := dev.(playbackStats); ok {
 				attrs = append(attrs, "output_underruns", st.Underruns(),
 					"output_dropped", st.PlaybackDrops())

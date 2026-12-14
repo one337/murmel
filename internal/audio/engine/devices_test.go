@@ -236,12 +236,9 @@ func TestWithoutAnOutputNothingIsPlayed(t *testing.T) {
 	eng, _, reports := started(t, sys)
 	wantReport(t, reports, "no output", bus.AudioDeviceOK, bus.AudioDeviceMissing)
 	io := sys.latest()
-	frame := make([]int16, 480)
-	for i := range frame {
-		frame[i] = 1000
-	}
-	for range 30 {
-		eng.mix.push(7, frame, 1)
+	decodeValues(eng.mix)
+	for i := range 30 {
+		eng.mix.push(7, value(int64(i), 100), time.Now())
 		time.Sleep(10 * time.Millisecond)
 	}
 	if n := io.writes.Load(); n != 0 {
@@ -251,8 +248,8 @@ func TestWithoutAnOutputNothingIsPlayed(t *testing.T) {
 	sys.set(true, true)
 	wantReport(t, reports, "output plugged in", bus.AudioDeviceOK, bus.AudioDeviceOK)
 	io = sys.latest()
-	for range 30 {
-		eng.mix.push(7, frame, 1)
+	for i := range 30 {
+		eng.mix.push(7, value(int64(30+i), 100), time.Now())
 		time.Sleep(10 * time.Millisecond)
 	}
 	if io.writes.Load() == 0 {

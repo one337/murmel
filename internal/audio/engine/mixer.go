@@ -1,23 +1,18 @@
 package engine
 
 import (
+	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/one337/murmel/internal/audio/jitter"
+	"github.com/one337/murmel/internal/audio/opus"
 )
 
 const (
-	// mixChunk is the mixer's unit: one 10 ms frame. Incoming packets carry
-	// 10–60 ms of audio (the official client sends 20 ms by default) and
-	// are split into chunks of this size.
-	mixChunk = 480
-	// mixQueueFrames bounds each speaker's queue in chunks (320 ms); older
-	// chunks are dropped when a speaker's packets arrive faster than they
-	// play.
-	mixQueueFrames = 32
-	// defaultPrebuffer chunks are queued before a speaker starts playing,
-	// so network jitter does not immediately starve the stream (the jitter
-	// buffer, configurable via setPrebuffer).
-	defaultPrebuffer = 3
+	// defaultReserve is the reserve of the receive buffers in frames of
+	// 10 ms (configurable via setReserve).
+	defaultReserve = 1
 	// speakingHold keeps a remote speaking indicator on across short gaps.
 	speakingHold = 250 * time.Millisecond
 )
@@ -26,64 +21,85 @@ const (
 type speakerStop struct {
 	session uint32
 	packets int
+	// stats counts since the episode began.
+	stats jitter.Stats
 }
 
-// mixer holds one frame queue per remote speaker. push runs on the gumble
-// stream goroutines, pull on the engine's playback clock.
+// mixer holds one receive buffer per remote speaker. push runs on the
+// gumble stream goroutines, pull on the engine's playback clock.
 type mixer struct {
-	mu        sync.Mutex
-	queues    map[uint32]*speakerQueue
-	prebuffer int
+	mu       sync.Mutex
+	speakers map[uint32]*speaker
+	reserve  int
+	// decoder makes the decoder of a new speaker.
+	decoder func() (jitter.Decoder, error)
 }
 
-// mixFrame is one 10 ms chunk of a speaker with the volume factor of the
+// mixFrame is one 10 ms frame of a speaker with the volume factor of the
 // packet it came from.
 type mixFrame struct {
 	pcm    []int16
 	volume float64
 }
 
-type speakerQueue struct {
-	frames   []mixFrame
-	playing  bool // prebuffer satisfied
+// speaker is kept as long as the user is on the server: the buffer knows
+// how the network delivers this user's voice.
+type speaker struct {
+	buffer   *jitter.Buffer
 	speaking bool // indicator state
+	gone     bool // the user left
 	last     time.Time
-	packets  int // packets received in the current speaking episode
+	packets  int          // received in the current speaking episode
+	before   jitter.Stats // at its beginning
 }
 
 func newMixer() *mixer {
-	return &mixer{queues: map[uint32]*speakerQueue{}, prebuffer: defaultPrebuffer}
-}
-
-// setPrebuffer sets the jitter buffer depth in 10 ms chunks (clamped to
-// 1..mixQueueFrames/2). It applies to speakers that (re)start buffering.
-func (m *mixer) setPrebuffer(chunks int) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.prebuffer = max(1, min(mixQueueFrames/2, chunks))
-}
-
-// push queues the samples of one packet of session, played at volume
-// (1 = unchanged).
-func (m *mixer) push(session uint32, pcm []int16, volume float64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	q := m.queues[session]
-	if q == nil {
-		q = &speakerQueue{}
-		m.queues[session] = q
+	return &mixer{
+		speakers: map[uint32]*speaker{},
+		reserve:  defaultReserve,
+		decoder:  func() (jitter.Decoder, error) { return opus.NewDecoder() },
 	}
-	for len(pcm) > 0 {
-		chunk := make([]int16, mixChunk) // copy; a short tail is zero-padded
-		n := copy(chunk, pcm)
-		pcm = pcm[n:]
-		if len(q.frames) >= mixQueueFrames {
-			q.frames = q.frames[1:]
+}
+
+// setReserve sets what the receive buffers keep beyond what the network
+// calls for, in frames of 10 ms.
+func (m *mixer) setReserve(frames int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reserve = frames
+	for _, s := range m.speakers {
+		s.buffer.SetReserve(frames)
+	}
+}
+
+// push adds a packet of session that arrived at now.
+func (m *mixer) push(session uint32, p jitter.Packet, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.speakers[session]
+	if s == nil {
+		dec, err := m.decoder()
+		if err != nil {
+			slog.Warn("voice: no decoder for a speaker", "err", err)
+			return
 		}
-		q.frames = append(q.frames, mixFrame{pcm: chunk, volume: volume})
+		s = &speaker{buffer: jitter.New(dec, m.reserve)}
+		m.speakers[session] = s
 	}
-	q.packets++
-	q.last = time.Now()
+	s.gone = false
+	s.buffer.Put(p, now)
+	s.packets++
+	s.last = now
+}
+
+// remove forgets a speaker who left the server, once everything received
+// is played.
+func (m *mixer) remove(session uint32) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s := m.speakers[session]; s != nil {
+		s.gone = true
+	}
 }
 
 // pull takes the next frame of every playing speaker and reports speaking
@@ -91,33 +107,29 @@ func (m *mixer) push(session uint32, pcm []int16, volume float64) {
 func (m *mixer) pull(now time.Time) (frames map[uint32]mixFrame, started []uint32, stopped []speakerStop) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for session, q := range m.queues {
-		if !q.playing && len(q.frames) >= m.prebuffer {
-			q.playing = true
-		}
-		if q.playing {
-			if len(q.frames) > 0 {
-				if frames == nil {
-					frames = map[uint32]mixFrame{}
-				}
-				frames[session] = q.frames[0]
-				q.frames = q.frames[1:]
-			} else {
-				q.playing = false // underrun: prebuffer again
+	for session, s := range m.speakers {
+		if f, ok := s.buffer.Next(now); ok {
+			if frames == nil {
+				frames = map[uint32]mixFrame{}
 			}
+			frames[session] = mixFrame{pcm: f.PCM, volume: f.Volume}
 		}
-		active := now.Sub(q.last) < speakingHold
+		active := now.Sub(s.last) < speakingHold
 		switch {
-		case active && !q.speaking:
-			q.speaking = true
+		case active && !s.speaking:
+			s.speaking = true
 			started = append(started, session)
-		case !active && q.speaking:
-			q.speaking = false
-			stopped = append(stopped, speakerStop{session: session, packets: q.packets})
-			q.packets = 0
+		case !active && s.speaking:
+			s.speaking = false
+			stats := s.buffer.Stats()
+			since := stats
+			since.Concealed -= s.before.Concealed
+			since.Late -= s.before.Late
+			stopped = append(stopped, speakerStop{session: session, packets: s.packets, stats: since})
+			s.packets, s.before = 0, stats
 		}
-		if !active && len(q.frames) == 0 {
-			delete(m.queues, session)
+		if s.gone && !active && s.buffer.Idle() {
+			delete(m.speakers, session)
 		}
 	}
 	return frames, started, stopped

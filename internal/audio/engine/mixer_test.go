@@ -3,6 +3,9 @@ package engine
 import (
 	"testing"
 	"time"
+
+	"github.com/one337/murmel/internal/audio/jitter"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 )
 
 func frame(v int16) []int16 {
@@ -13,50 +16,150 @@ func frame(v int16) []int16 {
 	return f
 }
 
-func TestMixerPrebufferAndOrder(t *testing.T) {
-	m := newMixer()
-	now := time.Now()
-	m.push(1, frame(1), 1)
-	m.push(1, frame(2), 1)
-	if f, started, _ := m.pull(now); len(f) != 0 || len(started) != 1 || started[0] != 1 {
-		t.Fatalf("before prebuffer: frames=%d started=%v, want 0 frames and speaker 1 started", len(f), started)
+// valueDecoder stands in for Opus: the first byte of a packet is the value
+// of all its samples; a replacement is -1.
+type valueDecoder struct{}
+
+func (valueDecoder) Decode(data []byte, samples int) ([]int16, error) {
+	pcm := make([]int16, samples)
+	for i := range pcm {
+		pcm[i] = int16(data[0])
 	}
-	m.push(1, frame(3), 1)
-	for want := int16(1); want <= 3; want++ {
-		f, _, _ := m.pull(now)
-		if got := f[1].pcm[0]; got != want {
-			t.Fatalf("frame order: got %d, want %d", got, want)
+	return pcm, nil
+}
+
+func (valueDecoder) DecodeFEC(_ []byte, samples int, _ bool) ([]int16, error) {
+	pcm := make([]int16, samples)
+	for i := range pcm {
+		pcm[i] = -1
+	}
+	return pcm, nil
+}
+
+// decodeValues makes m take packets made by value.
+func decodeValues(m *mixer) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.decoder = func() (jitter.Decoder, error) { return valueDecoder{}, nil }
+}
+
+// value is a packet of one frame whose samples are v.
+func value(number int64, v byte) jitter.Packet {
+	return jitter.Packet{Number: number, Frames: 1, Data: []byte{v}, Volume: 1}
+}
+
+// testReserve is the reserve of newValueMixer.
+const testReserve = 3
+
+func newValueMixer() *mixer {
+	m := newMixer()
+	m.setReserve(testReserve)
+	decodeValues(m)
+	return m
+}
+
+const tick = 10 * time.Millisecond
+
+func TestMixerPlaysInOrderAfterTheReserve(t *testing.T) {
+	m := newValueMixer()
+	now := time.Now()
+	m.push(1, value(0, 10), now)
+	m.push(1, value(2, 12), now.Add(2*tick))
+	m.push(1, value(1, 11), now.Add(2*tick)) // swapped on the way
+	if f, started, _ := m.pull(now.Add(2 * tick)); len(f) != 0 || len(started) != 1 || started[0] != 1 {
+		t.Fatalf("before the reserve is there: frames=%d started=%v, want 0 frames and speaker 1 started", len(f), started)
+	}
+	for i := range 3 {
+		f, _, _ := m.pull(now.Add(time.Duration(testReserve+i) * tick))
+		if len(f[1].pcm) == 0 || f[1].pcm[0] != int16(10+i) {
+			t.Fatalf("frame %d: %v", i, f)
 		}
 	}
 }
 
 func TestMixerTwoSpeakersAndStop(t *testing.T) {
-	m := newMixer()
+	m := newValueMixer()
 	now := time.Now()
-	for range defaultPrebuffer {
-		m.push(1, frame(10), 1)
-		m.push(2, frame(20), 1)
+	for i := range 4 {
+		m.push(1, value(int64(i), 10), now)
+		m.push(2, value(int64(i), 20), now)
 	}
+	now = now.Add(testReserve * tick)
 	f, started, _ := m.pull(now)
-	if len(f) != 2 || len(started) != 2 {
-		t.Fatalf("frames=%d started=%v, want both speakers", len(f), started)
+	if len(f) != 2 || len(started) != 2 || f[1].pcm[0] != 10 || f[2].pcm[0] != 20 {
+		t.Fatalf("frames=%v started=%v, want both speakers", f, started)
 	}
-	// The pushed slice must have been copied.
-	src := frame(5)
-	m.push(3, src, 1)
-	src[0] = 99
-	if m.queues[3].frames[0].pcm[0] != 5 {
-		t.Fatal("push must copy the frame")
+	var stopped []speakerStop
+	for range speakingHold/tick + 1 {
+		now = now.Add(tick)
+		_, _, s := m.pull(now)
+		stopped = append(stopped, s...)
 	}
-	// push stamps a speaker with the real clock, so the hold time counts
-	// from after the pushes, not from now (a busy machine may pause between).
-	_, _, stopped := m.pull(time.Now().Add(speakingHold + time.Millisecond))
-	got := map[uint32]bool{}
+	got := map[uint32]speakerStop{}
 	for _, s := range stopped {
-		got[s.session] = true
+		got[s.session] = s
 	}
-	if !got[1] || !got[2] {
-		t.Fatalf("stopped=%v, want speakers 1 and 2 after the hold time", stopped)
+	if len(stopped) != 2 || got[1].packets != 4 || got[2].packets != 4 {
+		t.Fatalf("stopped=%v, want speakers 1 and 2 with 4 packets each after the hold time", stopped)
+	}
+	if got[1].stats.Concealed != jitter.MaxConceal+1 {
+		t.Errorf("%d frames replaced at the end without a last packet", got[1].stats.Concealed)
+	}
+	// The counters of the next episode start from zero.
+	m.push(1, value(0, 10), now)
+	stopped = nil
+	for range speakingHold/tick + 1 {
+		_, _, s := m.pull(now)
+		stopped = append(stopped, s...)
+		now = now.Add(tick)
+	}
+	if len(stopped) != 1 || stopped[0].packets != 1 || stopped[0].stats.Concealed != jitter.MaxConceal+1 {
+		t.Errorf("next episode: %+v", stopped)
+	}
+}
+
+// TestMixerKeepsSpeakersUntilTheyLeave: the buffer, and with it what it
+// learned about the network, outlives the pauses, but not the user.
+func TestMixerKeepsSpeakersUntilTheyLeave(t *testing.T) {
+	m := newValueMixer()
+	now := time.Now()
+	run := func() {
+		for range 60 {
+			now = now.Add(tick)
+			m.pull(now)
+		}
+	}
+	m.push(1, value(0, 10), now)
+	run()
+	kept := m.speakers[1]
+	if kept == nil {
+		t.Fatal("a speaker was forgotten in a pause")
+	}
+	m.push(1, value(0, 10), now)
+	m.remove(1)
+	if m.pull(now); m.speakers[1] != kept {
+		t.Fatal("a speaker was forgotten before the voice was played")
+	}
+	run()
+	if len(m.speakers) != 0 {
+		t.Error("a speaker who left is still there")
+	}
+	m.remove(5) // never spoke
+}
+
+// TestMixerDepth: the setting applies to speakers that are there and to
+// new ones.
+func TestMixerReserve(t *testing.T) {
+	m := newValueMixer()
+	now := time.Now()
+	m.push(1, value(0, 1), now)
+	m.setReserve(6)
+	m.push(2, value(0, 2), now)
+	if f, _, _ := m.pull(now.Add(5 * tick)); len(f) != 0 {
+		t.Fatal("playback started below the reserve of 6 frames")
+	}
+	if f, _, _ := m.pull(now.Add(6 * tick)); len(f) != 2 {
+		t.Fatalf("%d speakers play at the reserve of 6 frames, want 2", len(f))
 	}
 }
 
@@ -88,48 +191,15 @@ func TestStallWatch(t *testing.T) {
 	}
 }
 
-// The official client sends 20 ms packets (960 samples): they must be
-// played completely, as two consecutive 10 ms chunks.
-func TestMixerSplitsLargePackets(t *testing.T) {
-	m := newMixer()
-	now := time.Now()
-	pkt := make([]int16, 960)
-	for i := range pkt {
-		pkt[i] = int16(i)
+// TestEngineReserveSetting: the setting reaches the mixer, at the start and
+// when it changes.
+func TestEngineReserveSetting(t *testing.T) {
+	eng, _, _ := connectEngine(t, &MumbleProto.UserState{}, Options{JitterFrames: 7})
+	if eng.mix.reserve != 7 {
+		t.Errorf("reserve %d, want 7", eng.mix.reserve)
 	}
-	m.push(1, pkt, 1)
-	m.push(1, pkt, 1)
-	var got []int16
-	for i := range 4 {
-		f, _, _ := m.pull(now)
-		if f[1].pcm == nil {
-			t.Fatalf("pull %d: no frame", i)
-		}
-		if len(f[1].pcm) != 480 {
-			t.Fatalf("chunk len = %d, want 480", len(f[1].pcm))
-		}
-		got = append(got, f[1].pcm...)
-	}
-	for i := range 1920 {
-		if got[i] != int16(i%960) {
-			t.Fatalf("sample %d = %d, want %d", i, got[i], i%960)
-		}
-	}
-}
-
-func TestMixerConfigurablePrebuffer(t *testing.T) {
-	m := newMixer()
-	m.setPrebuffer(6)
-	now := time.Now()
-	for range 5 {
-		m.push(1, make([]int16, mixChunk), 1)
-	}
-	if f, _, _ := m.pull(now); len(f) != 0 {
-		t.Fatal("playback started below the 6-frame jitter buffer")
-	}
-	m.push(1, make([]int16, mixChunk), 1)
-	if f, _, _ := m.pull(now); len(f) != 1 {
-		t.Fatal("playback did not start once the jitter buffer was full")
+	if eng.SetJitterFrames(5); eng.mix.reserve != 5 {
+		t.Errorf("reserve %d after the change, want 5", eng.mix.reserve)
 	}
 }
 

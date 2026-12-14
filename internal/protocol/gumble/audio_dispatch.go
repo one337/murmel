@@ -3,6 +3,7 @@ package gumble
 import (
 	"encoding/binary"
 	"math"
+	"time"
 )
 
 // audioDispatchQueueSize bounds how many raw incoming audio packets may wait
@@ -22,6 +23,10 @@ type audioJob struct {
 	codec  AudioCodec // codec resolved on the read loop when the job was queued
 	target uint32     // the context the server sent the packet in
 	volume float32    // the volume adjustment the server asks for; 1 for none
+
+	number   int64     // the packet's number (AudioPacket.Number)
+	final    bool      // the last packet of a stream
+	received time.Time // when the packet arrived
 
 	// payload holds the Opus frame bytes optionally followed by 3x
 	// little-endian float32 positional data; audioLength is the length of
@@ -78,33 +83,21 @@ func (c *Client) closeUserAudio(user *User) {
 	}
 }
 
-// dispatchAudio decodes a single queued packet and hands it to the audio
-// listeners. The body is moved from handleUDPTunnel; per-user ordering is
+// dispatchAudio hands a single queued packet to the audio listeners, decoded
+// unless they decode it themselves (EncodedAudioListener). The body is moved from handleUDPTunnel; per-user ordering is
 // preserved because a single goroutine drains the queue.
 func (c *Client) dispatchAudio(job *audioJob) {
-	decoder := job.user.decoder
-	if decoder == nil {
-		// TODO: decoder pool
-		if job.codec == nil {
-			return
-		}
-		decoder = job.codec.NewDecoder()
-		job.user.decoder = decoder
-	}
-
-	pcm, err := decoder.Decode(job.payload[:job.audioLength], AudioMaximumFrameSize)
-	if err != nil {
-		return
-	}
-
 	event := AudioPacket{
 		Client: c,
 		Sender: job.user,
 		Target: &VoiceTarget{
 			ID: job.target,
 		},
-		AudioBuffer:      AudioBuffer(pcm),
 		VolumeAdjustment: job.volume,
+		Opus:             job.payload[:job.audioLength:job.audioLength],
+		Number:           job.number,
+		Final:            job.final,
+		Received:         job.received,
 	}
 
 	if len(job.payload)-job.audioLength == 3*4 {
@@ -117,24 +110,56 @@ func (c *Client) dispatchAudio(job *audioJob) {
 		event.HasPosition = true
 	}
 
+	// Decoded once, for the first listener that wants it.
+	var decoded *AudioPacket
+	tried := false
 	c.volatile.Lock()
 	for item := c.Config.AudioListeners.head; item != nil; item = item.next {
 		c.volatile.Unlock()
-		ch := item.streams[job.user]
-		if ch == nil {
-			ch = make(chan *AudioPacket)
-			item.streams[job.user] = ch
-			streamEvent := AudioStreamEvent{
-				Client: c,
-				User:   job.user,
-				C:      ch,
+		packet := &event
+		if _, encoded := item.listener.(EncodedAudioListener); !encoded {
+			if !tried {
+				decoded, tried = decodeAudio(event, job), true
 			}
-			item.listener.OnAudioStream(&streamEvent)
+			packet = decoded
 		}
-		ch <- &event
+		if packet != nil {
+			ch := item.streams[job.user]
+			if ch == nil {
+				ch = make(chan *AudioPacket)
+				item.streams[job.user] = ch
+				streamEvent := AudioStreamEvent{
+					Client: c,
+					User:   job.user,
+					C:      ch,
+				}
+				item.listener.OnAudioStream(&streamEvent)
+			}
+			ch <- packet
+		}
 		c.volatile.Lock()
 	}
 	c.volatile.Unlock()
+}
+
+// decodeAudio returns event with the decoded voice of job, or nil if it
+// cannot be decoded.
+func decodeAudio(event AudioPacket, job *audioJob) *AudioPacket {
+	decoder := job.user.decoder
+	if decoder == nil {
+		// TODO: decoder pool
+		if job.codec == nil {
+			return nil
+		}
+		decoder = job.codec.NewDecoder()
+		job.user.decoder = decoder
+	}
+	pcm, err := decoder.Decode(event.Opus, AudioMaximumFrameSize)
+	if err != nil {
+		return nil
+	}
+	event.AudioBuffer = AudioBuffer(pcm)
+	return &event
 }
 
 // AudioDropped returns the number of incoming voice packets that had to be

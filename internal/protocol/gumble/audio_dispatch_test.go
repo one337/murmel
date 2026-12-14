@@ -1,6 +1,7 @@
 package gumble
 
 import (
+	"bytes"
 	"encoding/binary"
 	"math"
 	"sync"
@@ -318,4 +319,72 @@ func TestHandleUDPTunnelLegacyVolume(t *testing.T) {
 	if pkt := rec.packet(0); pkt.VolumeAdjustment != 1 || pkt.Target.ID != 0 {
 		t.Fatalf("volume %v, context %d", pkt.VolumeAdjustment, pkt.Target.ID)
 	}
+}
+
+// encodedRecorder is a recorder that decodes the voice itself.
+type encodedRecorder struct{ *audioRecorder }
+
+func (encodedRecorder) EncodedAudio() {}
+
+// TestEncodedAudioListener: a listener that decodes itself gets the packets
+// as they came, with number, end mark and time of arrival, in both voice
+// formats; other listeners get them decoded, and nothing is decoded while
+// there are none.
+func TestEncodedAudioListener(t *testing.T) {
+	opusData := sineFrame(t)
+	for _, protobuf := range []bool{false, true} {
+		for _, both := range []bool{false, true} {
+			client, user, plain := newDispatchTestClient(t)
+			if protobuf {
+				client.serverVersion.Store(ServerVersion{V2: protobufUDPVersion})
+			}
+			if !both {
+				client.Config.AudioListeners = AudioListeners{}
+			}
+			encoded := encodedRecorder{newAudioRecorder()}
+			client.Config.AudioListeners.Attach(encoded)
+			go client.audioDispatchRoutine()
+
+			before := time.Now()
+			for i, number := range []int64{7, 9} {
+				packet := buildUDPTunnelPacket(user.Session, number, opusData, nil)
+				if protobuf {
+					packet = protobufVoice(t, &MumbleUDP.Audio{SenderSession: user.Session, FrameNumber: uint64(number), OpusData: opusData, IsTerminator: i == 1})
+				} else if i == 1 {
+					packet = finalPacket(user.Session, number, opusData)
+				}
+				if err := client.handleUDPTunnel(packet); err != nil {
+					t.Fatalf("handleUDPTunnel: %v", err)
+				}
+			}
+			waitFor(t, func() bool { return encoded.count() == 2 && (!both || plain.count() == 2) })
+			for i, number := range []int64{7, 9} {
+				p := encoded.packet(i)
+				if !bytes.Equal(p.Opus, opusData) || p.Number != number || p.Final != (i == 1) || p.AudioBuffer != nil {
+					t.Errorf("protobuf %v, packet %d: number %d, final %v, %d bytes of Opus, %d samples", protobuf, i, p.Number, p.Final, len(p.Opus), len(p.AudioBuffer))
+				}
+				if p.Received.Before(before) || p.Received.After(time.Now()) {
+					t.Errorf("received at %v", p.Received)
+				}
+				if both && len(plain.packet(i).AudioBuffer) != AudioDefaultFrameSize {
+					t.Errorf("another listener got %d samples", len(plain.packet(i).AudioBuffer))
+				}
+			}
+			close(client.audioQueue)
+			<-encoded.closed
+			if !both && user.decoder != nil {
+				t.Error("decoded although no listener wants it")
+			}
+		}
+	}
+}
+
+// finalPacket is buildUDPTunnelPacket for the last packet of a stream.
+func finalPacket(session uint32, seq int64, opus []byte) []byte {
+	buf := []byte{byte(audioCodecIDOpus) << 5}
+	for _, v := range []int64{int64(session), seq, int64(len(opus)) | 0x2000} {
+		var b [varint.MaxVarintLen]byte
+		buf = append(buf, b[:varint.Encode(b[:], v)]...)
+	}
+	return append(buf, opus...)
 }

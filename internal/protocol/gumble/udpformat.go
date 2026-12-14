@@ -101,6 +101,8 @@ func (c *Client) handleVoicePacketProtobuf(buffer []byte) error {
 		audioLength: len(opus),
 		payload:     payload,
 		volume:      volumeAdjustment(msg.GetVolumeAdjustment()),
+		number:      int64(msg.GetFrameNumber()), // unchecked; a huge one turns negative
+		final:       msg.GetIsTerminator(),
 	})
 	return nil
 }
