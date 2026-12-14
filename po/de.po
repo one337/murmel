@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 14:45+0100\n"
+"POT-Creation-Date: 2026-12-14 09:02+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3238,9 +3238,11 @@ msgstr "Ausgabe"
 msgid "Playback Device"
 msgstr "Wiedergabegerät"
 
+#. TRANSLATORS: Heading of the settings for the voices received from
+#. the server.
 #: internal/ui/prefs/window.go
-msgid "Jitter Buffer"
-msgstr "Jitter-Puffer"
+msgid "Reception"
+msgstr "Empfang"
 
 #: internal/ui/prefs/window.go
 msgid "Jitter Buffer (ms)"
@@ -3832,6 +3834,9 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Jitter Buffer"
+#~ msgstr "Jitter-Puffer"
 
 #~ msgid "Buffer (ms)"
 #~ msgstr "Puffer (ms)"

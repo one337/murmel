@@ -705,14 +705,19 @@ func audioOutputPage(st settings.Settings, audio device.Opener) *adw.Preferences
 	devGroup.Add(deviceComboRow(audio, i18n.Tr("Device"), false, st.AudioOutputDevice,
 		st.SetAudioOutputDevice))
 
-	jitterGroup := adw.NewPreferencesGroup()
-	jitterGroup.SetTitle(i18n.Tr("Jitter Buffer"))
-
-	jitterGroup.Add(jitterRow(st))
-
 	page.Add(devGroup)
-	page.Add(jitterGroup)
+	page.Add(receptionGroup(st))
 	return page
+}
+
+// receptionGroup holds what concerns the voices that arrive.
+func receptionGroup(st settings.Base) *adw.PreferencesGroup {
+	group := adw.NewPreferencesGroup()
+	// TRANSLATORS: Heading of the settings for the voices received from
+	// the server.
+	group.SetTitle(i18n.Tr("Reception"))
+	group.Add(jitterRow(st))
+	return group
 }
 
 // jitterRow sets the reserve of the receive buffers.

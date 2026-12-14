@@ -3,6 +3,8 @@ package prefs
 import (
 	"testing"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+
 	"github.com/one337/murmel/internal/settings"
 )
 
@@ -27,6 +29,26 @@ func TestGTKJitterRow(t *testing.T) {
 		st.SetJitterTargetFrames(8)
 		if got := jitterRow(st).Value(); got != 50 {
 			t.Errorf("80 ms of an older version shown as %v ms, want 50", got)
+		}
+	})
+}
+
+// The heading says what the settings are about and does not repeat the
+// title of the row below it.
+func TestGTKReceptionGroup(t *testing.T) {
+	needGTK(t)
+	onMain(func() {
+		group := receptionGroup(settings.NewMemory())
+		if got := group.Title(); got != "Reception" {
+			t.Errorf("heading %q", got)
+		}
+		row, ok := group.Row(0).(*adw.SpinRow)
+		if !ok {
+			t.Error("the first row is not the jitter buffer")
+			return
+		}
+		if row.Title() == "" || row.Title() == group.Title() {
+			t.Errorf("row %q under the heading %q", row.Title(), group.Title())
 		}
 	})
 }
