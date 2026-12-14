@@ -111,6 +111,18 @@
   </content_rating>
 
   <releases>
+    <release version="0.8.0" date="2026-12-14">
+      <description>
+        <ul>
+          <li>Chat: messages can now be viewed as speech bubbles; images can be pasted or dropped; lightbox for images</li>
+          <li>Start page: saved connections can now be set as quick connect from there; labels for connections</li>
+          <li>Listening in: listen in on other channels and set how loud they play</li>
+          <li>Channel list: the column can now be resized; (optional) small user avatars next to each channel; (optional) tree lines</li>
+          <li>Voice: no more choppy sentence starts or dropouts on unsteady connections</li>
+          <li>Also: auto reconnect; Mumble 1.5 voice format; mute and deafen show their states clearly with additional context; fixes for saving passwords on the Steam Deck; chat links are now clickable; more help for screen readers; bug fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-03">
       <description>
         <ul>
