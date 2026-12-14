@@ -18,7 +18,7 @@
 // The malgo data callback (callback.go) is the only code that runs on
 // the audio thread, and its body is strictly memcpy between the device
 // buffers and the pre-allocated SPSC rings from internal/audio/ring,
-// plus one atomic counter for underflow statistics: no locks, no
+// plus atomic counters for underflows and the output's demand: no locks, no
 // allocations, no logging, no blocking (keep it that way when editing
 // callback.go). Capture
 // overflow drops the oldest frame; playback underflow emits silence.

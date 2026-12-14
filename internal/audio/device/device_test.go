@@ -58,6 +58,18 @@ func TestDuplexConfig(t *testing.T) {
 	}
 }
 
+// TestStreamConfigs: the output is asked for the period, but its callback
+// gets the portions as they come; the microphone stays at 10 ms.
+func TestStreamConfigs(t *testing.T) {
+	c := streamConfigs(nil, nil, 50*time.Millisecond)
+	if c.playback.PeriodSizeInFrames != 2400 || c.playback.NoFixedSizedCallback == 0 {
+		t.Errorf("playback: period %d, no fixed size %d", c.playback.PeriodSizeInFrames, c.playback.NoFixedSizedCallback)
+	}
+	if c.capture.PeriodSizeInFrames != 480 || c.capture.NoFixedSizedCallback != 0 {
+		t.Errorf("capture: period %d, no fixed size %d", c.capture.PeriodSizeInFrames, c.capture.NoFixedSizedCallback)
+	}
+}
+
 func TestCallbackCaptureToRead(t *testing.T) {
 	d := newRingDevice()
 	in := make([]byte, frameBytes)
@@ -114,6 +126,26 @@ func TestCallbackWriteToPlayback(t *testing.T) {
 	}
 	if d.Underruns() != 0 {
 		t.Fatalf("underruns = %d, want 0", d.Underruns())
+	}
+}
+
+// TestPlaybackNeedIsWhatTheOutputTakes: the need comes from the callback,
+// not from the request, and is rounded up to whole frames.
+func TestPlaybackNeedIsWhatTheOutputTakes(t *testing.T) {
+	for _, c := range []struct {
+		samples uint32
+		want    int
+	}{{480, 1}, {1024, 3}, {2400, 5}} {
+		d := newRingDevice()
+		if got := d.PlaybackNeed(); got != 0 {
+			t.Errorf("before the first callback: %d, want 0", got)
+		}
+		d.data(make([]byte, 2*c.samples), nil, c.samples)
+		// What the microphone delivers says nothing about the output.
+		d.data(nil, make([]byte, 2*9600), 9600)
+		if got := d.PlaybackNeed(); got != c.want {
+			t.Errorf("a callback for %d samples: %d frames, want %d", c.samples, got, c.want)
+		}
 	}
 }
 

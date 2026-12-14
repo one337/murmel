@@ -70,6 +70,7 @@ type Device struct {
 	closing   atomic.Bool   // Close began; suppresses the gone-signal
 	done      atomic.Bool   // no more frames will arrive; Read unblocks
 	underruns atomic.Uint64 // playback periods filled with silence
+	playNeed  atomic.Uint32 // samples the output needs in stock (see demand)
 
 	// Audio-thread-only re-chunking state (see data): partially filled
 	// capture period, and the remainder of the period being played.
@@ -77,6 +78,7 @@ type Device struct {
 	capFill   int
 	playStage [frameBytes]byte
 	playLeft  int
+	demand    demand
 
 	frame   [periodFrames]int16 // Read result buffer, valid until next Read
 	capBuf  [frameBytes]byte    // Read-side ring pop scratch
@@ -197,6 +199,15 @@ func (d *Device) Write(frame []int16) error {
 // sounds) pace themselves on it instead of on the wall clock: a stream
 // that starts late then delays the audio rather than dropping it.
 func (d *Device) PlaybackQueued() int { return d.playRing.Len() }
+
+// PlaybackNeed returns how much sound must be ready for the output not to
+// run dry while more comes in evenly, in 10 ms frames, rounded up: the
+// period the sound system settled on, which need not be the requested one,
+// and what it takes ahead of time (see demand). Known once Open returned,
+// as starting the stream takes the first period.
+func (d *Device) PlaybackNeed() int {
+	return int((d.playNeed.Load() + periodFrames - 1) / periodFrames)
+}
 
 // Errors returns the device-loss channel: cap 1, ErrDeviceGone at most
 // once per device lifetime.

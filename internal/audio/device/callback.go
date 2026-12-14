@@ -1,8 +1,11 @@
 package device
 
+import "time"
+
 // data is the malgo duplex callback, invoked on the audio thread. The body
 // only memcpys between the device buffers, two fixed staging buffers and the
-// pre-allocated rings, plus one atomic counter for underflow stats.
+// pre-allocated rings, plus two atomic counters (underruns, demand)
+// and a look at the clock for the latter.
 //
 // The backend decides the callback size: PeriodSizeInFrames is only a
 // hint, and PipeWire/PulseAudio routinely deliver other sizes. Input is
@@ -21,6 +24,9 @@ func (d *Device) data(output, input []byte, frames uint32) {
 			d.capRing.Push(d.capStage[:])
 			d.capFill = 0
 		}
+	}
+	if len(output) > 0 {
+		d.playNeed.Store(d.demand.take(frames, time.Now()))
 	}
 	for len(output) > 0 {
 		if d.playLeft == 0 {

@@ -797,68 +797,175 @@ func packetVolume(pkt *gumble.AudioPacket, listen float64) float64 {
 // mix to the device. It also derives the remote speaking indicators and
 // watches for an output device that stopped consuming audio.
 func (e *Engine) mixLoop(ctx context.Context) {
+	clock := playClock{due: time.Now().Add(pipeline.FrameDuration)}
 	tick := time.NewTicker(pipeline.FrameDuration)
 	defer tick.Stop()
 	acc := make([]int32, pipeline.FrameSize)
 	out := make([]int16, pipeline.FrameSize)
-	silence := make([]int16, pipeline.FrameSize)
 	var (
 		watch   stallWatch
 		lastDev IO
+		output  player
 	)
+	step := func(now time.Time) {
+		frames, started, stopped := e.mix.pull(now)
+		e.devMu.RLock()
+		dev := e.dev
+		e.devMu.RUnlock()
+		for _, s := range started {
+			slog.Info("voice: receiving", "session", s)
+			e.b.Emit(bus.VoiceActivity{Session: s, Active: true})
+		}
+		for _, s := range stopped {
+			attrs := []any{"session", s.session, "packets", s.packets,
+				"output", e.outputName()}
+			if st, ok := dev.(playbackStats); ok {
+				attrs = append(attrs, "output_underruns", st.Underruns(),
+					"output_dropped", st.PlaybackDrops())
+			}
+			slog.Info("voice: received", attrs...)
+			e.b.Emit(bus.VoiceActivity{Session: s.session, Active: false})
+		}
+		if dev == nil || !e.outOK.Load() {
+			return
+		}
+		if dev != lastDev {
+			// Fresh device: its counters start from zero.
+			watch, lastDev = stallWatch{}, dev
+			output.pause()
+		}
+		if len(frames) > 0 {
+			e.gainMu.RLock()
+			mixFrames(acc, out, frames, e.gains)
+			e.gainMu.RUnlock()
+			if err := output.play(dev, out); err != nil {
+				slog.Debug("voice engine: playback write error", "err", err)
+			}
+		} else {
+			output.pause()
+		}
+		// Echo reference: exactly what is played, silence included,
+		// one frame per tick so the canceller's timeline stays intact.
+		if e.proc != nil && e.echo.Load() {
+			ref := silence
+			if len(frames) > 0 {
+				ref = out
+			}
+			_ = e.proc.ProcessReverse(ref)
+		}
+		if st, ok := dev.(playbackStats); ok && watch.stalled(now, st) {
+			lastDev = nil // the reopened device gets a fresh watch
+			go e.escalatePlayback()
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-tick.C:
-			frames, started, stopped := e.mix.pull(now)
-			e.devMu.RLock()
-			dev := e.dev
-			e.devMu.RUnlock()
-			for _, s := range started {
-				slog.Info("voice: receiving", "session", s)
-				e.b.Emit(bus.VoiceActivity{Session: s, Active: true})
-			}
-			for _, s := range stopped {
-				attrs := []any{"session", s.session, "packets", s.packets,
-					"output", e.outputName()}
-				if st, ok := dev.(playbackStats); ok {
-					attrs = append(attrs, "output_underruns", st.Underruns(),
-						"output_dropped", st.PlaybackDrops())
-				}
-				slog.Info("voice: received", attrs...)
-				e.b.Emit(bus.VoiceActivity{Session: s.session, Active: false})
-			}
-			if dev == nil || !e.outOK.Load() {
-				continue
-			}
-			if dev != lastDev {
-				// Fresh device: its counters start from zero.
-				watch, lastDev = stallWatch{}, dev
-			}
-			if len(frames) > 0 {
-				e.gainMu.RLock()
-				mixFrames(acc, out, frames, e.gains)
-				e.gainMu.RUnlock()
-				if err := dev.Write(out); err != nil {
-					slog.Debug("voice engine: playback write error", "err", err)
-				}
-			}
-			// Echo reference: exactly what is played, silence included,
-			// one frame per tick so the canceller's timeline stays intact.
-			if e.proc != nil && e.echo.Load() {
-				ref := silence
-				if len(frames) > 0 {
-					ref = out
-				}
-				_ = e.proc.ProcessReverse(ref)
-			}
-			if st, ok := dev.(playbackStats); ok && watch.stalled(now, st) {
-				lastDev = nil // the reopened device gets a fresh watch
-				go e.escalatePlayback()
+			for range clock.frames(now) {
+				step(now)
 			}
 		}
 	}
+}
+
+// silence is a frame without sound.
+var silence = make([]int16, pipeline.FrameSize)
+
+// stockedOutput is an output that takes its sound a period at a time from
+// what was written before (*device.Device).
+type stockedOutput interface {
+	PlaybackQueued() int
+	PlaybackNeed() int
+	Underruns() uint64
+}
+
+var _ stockedOutput = (*device.Device)(nil)
+
+// stockCheck is how often, in frames, the player looks whether the output's
+// stock is larger than needed: about every second.
+const stockCheck = 100
+
+// player writes the mix to the output and keeps the output in stock.
+type player struct {
+	// on: the frame before was written too.
+	on bool
+	// underruns is the output's count when the frame before was written.
+	underruns uint64
+
+	// least is the smallest stock of the last frames, counted by checked.
+	least, checked int
+	// left is a frame left out, to be blended into the next one.
+	left []int16
+}
+
+// pause notes that there is nothing to play at present.
+func (p *player) pause() { p.on = false }
+
+// play writes a frame to dev. After a pause, silence first fills dev's
+// stock up to what it needs: dev takes a whole period at once while the
+// frames come one by one, so with less it would run dry between the first
+// frames of every sentence. If dev runs dry all the same, one frame of
+// silence makes the stock that much larger. An empty stock alone means
+// nothing: dev may just have taken the last frame in time.
+//
+// The stock is delay, so it gets smaller again: when dev left more than it
+// needs all the time, after the playback clock was held up for example,
+// play leaves out one frame a second.
+func (p *player) play(dev IO, frame []int16) error {
+	if s, ok := dev.(stockedOutput); ok {
+		missing := 0
+		underruns, queued := s.Underruns(), s.PlaybackQueued()
+		switch {
+		case !p.on:
+			missing = s.PlaybackNeed() - queued
+			p.least, p.checked, p.left = queued+max(0, missing), 0, nil
+		case underruns != p.underruns:
+			missing = 1
+		}
+		p.underruns = underruns
+		for range missing {
+			if err := dev.Write(silence); err != nil {
+				return err
+			}
+		}
+		if p.left != nil {
+			frame, p.left = pipeline.Blend(p.left, frame), nil
+		}
+		p.least = min(p.least, queued+max(0, missing))
+		if p.checked++; p.checked >= stockCheck {
+			tooMuch := p.least > s.PlaybackNeed()
+			p.least, p.checked = queued, 0
+			if tooMuch {
+				p.left = append([]int16(nil), frame...)
+				return nil
+			}
+		}
+	}
+	p.on = true
+	return dev.Write(frame)
+}
+
+// maxCatchUp bounds the frames a late playback clock makes up for; after a
+// longer break (the computer slept) it goes on from the present.
+const maxCatchUp = 10
+
+// playClock counts the frames the passing time asks for. A ticker alone
+// leaves out ticks when its reader is late, and the output's stock would
+// shrink with each of them.
+type playClock struct{ due time.Time }
+
+// frames returns how many frames are due at now, and counts them as played.
+func (c *playClock) frames(now time.Time) int {
+	if now.Sub(c.due) >= maxCatchUp*pipeline.FrameDuration {
+		c.due = now
+	}
+	n := 0
+	for ; !c.due.After(now); c.due = c.due.Add(pipeline.FrameDuration) {
+		n++
+	}
+	return n
 }
 
 // maxScaled bounds one scaled sample far beyond 16 bits, so a sum over

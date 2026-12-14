@@ -71,6 +71,11 @@ func streamConfigs(captureID, playbackID *malgo.DeviceID, playbackPeriod time.Du
 	capCfg.DeviceType = malgo.Capture
 	playCfg.DeviceType = malgo.Playback
 	playCfg.PeriodSizeInFrames = playbackPeriodFrames(playbackPeriod)
+	// The callback gets what the sound system wants at the moment, not
+	// blocks of the period collected for it: data copes with any size, and
+	// a block would only wait longer. The request to the sound system
+	// stays the same.
+	playCfg.NoFixedSizedCallback = 1
 	return streamPair{capture: capCfg, playback: playCfg}
 }
 
