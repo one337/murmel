@@ -43,8 +43,8 @@ type statusBar struct {
 	root       *gtk.Box
 	selfMute   *gtk.ToggleButton
 	selfDeafen *gtk.ToggleButton
-	// micHint and outHint stand in for the toggles while the connection
-	// has no microphone or no output.
+	// micHint and outHint stand in for the toggles while there is no
+	// microphone or no output.
 	micHint, outHint *deviceHint
 	// micMenu and outMenu pick the input and output device.
 	micMenu, outMenu *gtk.MenuButton
@@ -127,7 +127,7 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 	s.root.Append(s.hold.image)
 	s.listen = newListenHint(gtk.ArrowUp, s.stopListening)
 	s.root.Append(s.listen.button)
-	s.idle = newIdleMic(st, b, audio)
+	s.idle = newIdleMic(st, b, audio, s.setDevices)
 	s.setDisconnected()
 	return s
 }
@@ -145,8 +145,9 @@ func linkedHint(toggle *gtk.ToggleButton, hint *deviceHint, menu *gtk.MenuButton
 	return box
 }
 
-// setDevices shows whether the connection has a microphone and an output
-// (bus.AudioDeviceOK for both while not connected).
+// setDevices shows whether there are a microphone and an output: as the
+// voice engine finds them while connected, as the idle microphone does
+// otherwise.
 func (s *statusBar) setDevices(in, out bus.AudioDeviceState) {
 	s.micHint.show(in, s.selfMute)
 	s.outHint.show(out, s.selfDeafen)
@@ -448,7 +449,9 @@ func (s *statusBar) setDot(connected bool, tooltip, desc string) {
 }
 
 func (s *statusBar) setConnected() {
-	s.idle.stop() // the voice engine captures now
+	// The voice engine captures now. What the idle microphone found stays
+	// until the engine tells.
+	s.idle.stop()
 	s.setDot(true, i18n.Tr("Connected"), "")
 }
 

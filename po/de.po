@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 17:05+0100\n"
+"POT-Creation-Date: 2026-12-14 18:59+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2148,6 +2148,17 @@ msgstr "Mumble %d.%d · %d von %d Benutzern · %d ms"
 msgid "As a Snap, Murmel needs your permission to use the microphone."
 msgstr "Als Snap braucht Murmel deine Erlaubnis, das Mikrofon zu verwenden."
 
+#. TRANSLATORS: Heading of the note at the microphone and speaker
+#. buttons while the computer's sound system is stuck.
+#: internal/ui/devicehint.go
+msgid "No sound possible"
+msgstr "Kein Ton möglich"
+
+#: internal/ui/devicehint.go
+msgid "This computer’s sound system is not responding. Murmel keeps trying."
+msgstr ""
+"Das Tonsystem dieses Computers antwortet nicht. Murmel versucht es weiter."
+
 #: internal/ui/devicehint.go
 msgid "No microphone found"
 msgstr "Kein Mikrofon gefunden"
@@ -3380,8 +3391,8 @@ msgid ""
 "The sound system is not responding. The list of devices appears once it is "
 "back."
 msgstr ""
-"Das Tonsystem antwortet nicht. Die Geräteliste erscheint, sobald es wieder da "
-"ist."
+"Das Tonsystem antwortet nicht. Die Geräteliste erscheint, sobald es wieder "
+"da ist."
 
 #. TRANSLATORS: Appearance setting: light, dark or the system's color scheme.
 #: internal/ui/prefs/window.go

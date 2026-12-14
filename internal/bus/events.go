@@ -434,6 +434,10 @@ const (
 	// AudioDeviceNotAllowed: Murmel may not use it (a Snap without
 	// microphone access); it is not tried.
 	AudioDeviceNotAllowed
+	// AudioSystemSilent: the computer's sound system does not answer, so
+	// there is neither a microphone nor an output. Only known without a
+	// connection; the voice engine reports both as missing.
+	AudioSystemSilent
 )
 
 // AudioDevices reports, while connected, whether the microphone and the

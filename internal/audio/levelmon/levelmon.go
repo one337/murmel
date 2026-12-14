@@ -73,6 +73,17 @@ func (m *Monitor) run(process func([]int16), report func(Level)) {
 	}
 }
 
+// Ended reports whether the measurement has ended: the device is gone, or
+// Stop was called.
+func (m *Monitor) Ended() bool {
+	select {
+	case <-m.done:
+		return true
+	default:
+		return false
+	}
+}
+
 // Stop closes the capture device and waits for the reader to end.
 func (m *Monitor) Stop() {
 	m.once.Do(func() {

@@ -12,10 +12,11 @@ import (
 )
 
 // deviceHint stands in for the mute or deafen toggle of the status bar
-// while the connection has no microphone or no output: the toggle's
+// while there is no microphone or no output: the toggle's
 // crossed-out icon, greyed out. It stays focusable; activating it does not
 // mute or deafen but opens a short note with a button to the preferences
-// (or, for a microphone Murmel may not use, to the instructions).
+// (or, for a microphone Murmel may not use, to the instructions). While the
+// sound system does not answer there is nothing to choose: no button.
 type deviceHint struct {
 	button *gtk.MenuButton
 	title  *gtk.Label
@@ -119,6 +120,11 @@ func (h *deviceHint) show(state bus.AudioDeviceState, toggle *gtk.ToggleButton) 
 	case state == bus.AudioDeviceNotAllowed:
 		title = i18n.Tr("Microphone Not Allowed")
 		body = i18n.Tr("As a Snap, Murmel needs your permission to use the microphone.")
+	case state == bus.AudioSystemSilent:
+		// TRANSLATORS: Heading of the note at the microphone and speaker
+		// buttons while the computer's sound system is stuck.
+		title = i18n.Tr("No sound possible")
+		body = i18n.Tr("This computer’s sound system is not responding. Murmel keeps trying.")
 	case h.input:
 		title = i18n.Tr("No microphone found")
 		body = i18n.Tr("The others hear you once a microphone is connected.")
@@ -140,6 +146,7 @@ func (h *deviceHint) show(state bus.AudioDeviceState, toggle *gtk.ToggleButton) 
 	} else {
 		h.action.SetLabel(i18n.Tr("Preferences"))
 	}
+	h.action.SetVisible(state != bus.AudioSystemSilent)
 	toggle.SetVisible(false)
 	h.button.SetVisible(true)
 }
