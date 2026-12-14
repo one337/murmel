@@ -111,6 +111,34 @@ else
   fail "go build"
 fi
 
+# internal/audio/audiotest replaces functions of the C library (open,
+# connect, …) to keep tests away from the sound system. Only test programs
+# may carry that: the built program itself is searched for the functions
+# and for the guard's message.
+step "the app replaces no C library functions (sound guard of the tests)"
+app_problems=()
+APPDIR=$(mktemp -d /tmp/murmel-app-XXXXXX)
+guard=internal/audio/audiotest/guard.c
+mapfile -t guarded < <(sed -n '/guarded\[\] = {/,/};/p' "$guard" | grep -o '"[a-z0-9_]*"' | tr -d '"')
+[ ${#guarded[@]} -gt 0 ] || app_problems+=("no guarded functions found in $guard")
+if ! go build -o "$APPDIR/murmel" ./cmd/murmel 2>&1; then
+  app_problems+=("cmd/murmel does not build")
+elif ! defined=$(nm -D --defined-only "$APPDIR/murmel") || [ -z "$defined" ]; then
+  app_problems+=("nm cannot read the functions of the built program")
+else
+  for f in "${guarded[@]}"; do
+    ! grep -qE " $f(@|$)" <<<"$defined" || app_problems+=("the program replaces $f()")
+  done
+  ! grep -qF 'audiotest: this test program' "$APPDIR/murmel" || app_problems+=("the program contains the sound guard")
+fi
+rm -rf -- "${APPDIR:?}"
+if [ ${#app_problems[@]} -eq 0 ]; then
+  pass "no C library functions replaced (${#guarded[@]} checked)"
+else
+  printf '  %s\n' "${app_problems[@]}"
+  fail "C library functions replaced in the app"
+fi
+
 # Every module linked into the binary needs its license shipped (see
 # tools/licenses.txt), and every listed license file must exist.
 step "licenses: tools/licenses.txt covers the linked modules"
