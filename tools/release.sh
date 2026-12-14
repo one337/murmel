@@ -162,7 +162,7 @@ release_notes() {
 		range="$last..HEAD"
 	fi
 	git log --no-merges --format='%s' "$range" |
-		grep -E '^(feat|fix|perf)(\([^)]*\))?!?: ' |
+		{ grep -E '^(feat|fix|perf)(\([^)]*\))?!?: ' || (($? == 1)); } | # none is fine
 		sed -E 's/^[a-z]+(\([^)]*\))?!?: //' |
 		sed -E 's/^(.)/\U\1/' |
 		xml_escape |
