@@ -457,7 +457,9 @@ else
 fi
 
 step "i18n: translations are complete"
-# An untranslated or fuzzy message shows in English.
+# An untranslated or fuzzy message shows in English; in the metainfo it is
+# missing from the translated description. msgcmp also finds messages of the
+# template that a translation does not have at all.
 incomplete=()
 for po in po/*.po; do
   [ -e "$po" ] || continue
@@ -465,13 +467,15 @@ for po in po/*.po; do
   printf '  %s: %s\n' "$(basename "$po" .po)" "$stats"
   case $stats in
   *untranslated* | *fuzzy*) incomplete+=("$po") ;;
+  *) msgcmp "$po" po/murmel.pot 2>&1 || incomplete+=("$po") ;;
   esac
 done
 if [ ${#incomplete[@]} -eq 0 ]; then
   pass "every message is translated"
 else
   printf 'List them: msgattrib --untranslated <po>; msgattrib --only-fuzzy <po>\n'
-  fail "untranslated or fuzzy messages in ${incomplete[*]}"
+  printf 'Add missing ones: tools/update-pot.sh\n'
+  fail "missing, untranslated or fuzzy messages in ${incomplete[*]}"
 fi
 
 step "i18n: translations keep the format arguments"
