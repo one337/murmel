@@ -17,7 +17,9 @@
 # A release ends by uploading web/ to the server configured in
 # tools/release.conf (an SFTP location mounted via GVfs). The target is
 # checked first: when it cannot be reached, the script stops before it
-# commits, tags or builds anything.
+# commits, tags or builds anything. The screenshots are uploaded then too,
+# because the build downloads them from the website; the script also stops
+# when one is not served or is missing from the built software catalog.
 # A release also moves the branch stable, which Nix users install from, to
 # the new tag (fast-forward only). Push main first, then the tag together
 # with stable (git push origin refs/tags/v<version> refs/heads/stable);
@@ -358,6 +360,56 @@ upload() {
 	echo "release: uploaded web/ to $WEB_URL"
 }
 
+# metainfo_screenshots prints the address of every screenshot in the metainfo.
+metainfo_screenshots() {
+	python3 - "$METAINFO" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+for shot in ET.parse(sys.argv[1]).findall("screenshots/screenshot"):
+    print((shot.findtext("image") or "").strip() or "(no address)")
+PY
+}
+
+# publish_screenshots uploads assets/screenshots and makes sure that every
+# screenshot of the metainfo is served with the content it has there.
+# appstreamcli downloads them during the build and leaves out, without an
+# error, the ones it cannot get. Without UPLOAD_HOST they are only checked.
+publish_screenshots() {
+	local urls url file
+	urls=$(metainfo_screenshots)
+	[ -n "$urls" ] || die "no screenshots in $METAINFO"
+	if [ -n "${UPLOAD_HOST:-}" ]; then
+		rsync -r --no-perms --no-times --omit-dir-times --size-only \
+			assets/screenshots/ "$(upload_dest)/screenshots/"
+	fi
+	while read -r url; do
+		file=assets/screenshots/${url#"${WEB_URL}screenshots/"}
+		[ "$file" != "assets/screenshots/$url" ] && [ -f "$file" ] ||
+			die "screenshot $url of the metainfo is not in assets/screenshots"
+		curl -fsS --max-time 60 "$url" | cmp -s -- - "$file" ||
+			die "screenshot $url is not served with the content of $file; upload assets/screenshots to ${WEB_URL}screenshots/ first"
+	done <<<"$urls"
+	echo "release: all $(wc -l <<<"$urls") screenshots are online"
+}
+
+# check_catalog stops the script unless the software catalog of the build
+# has the original of every screenshot in the metainfo. The thumbnails do
+# not count: their number depends on the size of the pictures.
+check_catalog() {
+	python3 - "$METAINFO" "build-release/files/share/app-info/xmls/$APP_ID.xml.gz" <<'PY' ||
+import gzip
+import sys
+import xml.etree.ElementTree as ET
+want = len(ET.parse(sys.argv[1]).findall("screenshots/screenshot"))
+with gzip.open(sys.argv[2]) as f:
+    shots = ET.parse(f).findall("component/screenshots/screenshot")
+have = sum(shot.find("image[@type='source']") is not None for shot in shots)
+print(f"release: the software catalog has {have} of {want} screenshots")
+sys.exit(have != want)
+PY
+		die "the software catalog of the build is incomplete, nothing was published; run tools/release.sh --rebuild to try again"
+}
+
 # The app ID until 0.3.9. Its last build stays in the repository, marked
 # end-of-life with a pointer to the new ID (no data migration): flatpak
 # update and the software centers show the message. Runs once; later
@@ -382,15 +434,18 @@ retire_old_app() {
 # Screenshots are mirrored to ${WEB_URL}media/: appstream compose runs
 # without network inside flatpak-builder and would otherwise drop the
 # metainfo's remote screenshot URLs from the repository's AppStream data.
+# The build goes into the repository only after its catalog was checked.
 build_and_publish() {
 	mkdir -p "$WEB"
 	# The Flatpak build does not see .git: tell it the release version, so
 	# the About dialog shows "0.3.7" and not "0.3.7-dev".
 	echo "$version" >build-version
 	wrote_build_version=1
-	flatpak-builder --force-clean --default-branch="$BRANCH" "${GPG_ARGS[@]}" \
-		--mirror-screenshots-url="${WEB_URL}media/" --compose-url-policy=full \
-		--repo="$REPO" build-release "$MANIFEST"
+	local builder=(flatpak-builder --default-branch="$BRANCH" "${GPG_ARGS[@]}"
+		--mirror-screenshots-url="${WEB_URL}media/" --compose-url-policy=full)
+	"${builder[@]}" --force-clean build-release "$MANIFEST"
+	check_catalog
+	"${builder[@]}" --export-only --repo="$REPO" build-release "$MANIFEST"
 	# The mirrored screenshots and thumbnails compose produced; the
 	# AppStream data points at them with full URLs (url policy "full",
 	# since the repository summary drops a relative media base URL).
@@ -417,6 +472,7 @@ case "${1:-}" in
 		die "app files changed since v$version; release a new version instead"
 	check_steamdeck
 	ensure_upload_target
+	publish_screenshots
 	build_and_publish
 	echo "release: v$version rebuilt and published"
 	exit 0
@@ -449,6 +505,7 @@ check_stable
 check_steamdeck
 check_tag_key
 ensure_upload_target
+publish_screenshots
 
 echo "$version" > VERSION
 bump_metainfo "$version"
