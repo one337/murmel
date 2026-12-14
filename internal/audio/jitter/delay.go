@@ -1,6 +1,9 @@
 package jitter
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 const (
 	// quantile of the packets that should arrive before they are due.
@@ -8,6 +11,9 @@ const (
 	// forget is how much one packet weighs against the ones before it: a
 	// measurement fades over about 500 packets, 10 s of speech.
 	forget = 0.002
+	// forgetTime is the time over which a measurement fades at the latest: 500
+	// packets can be minutes of somebody who says little.
+	forgetTime = 30 * time.Second
 	// minWindow is how long the fastest packet counts as the reference; at
 	// least that long, at most twice, so a clock that runs a little slower
 	// at the speaker's does not look like growing delay.
@@ -18,20 +24,17 @@ const (
 // speaker arrive, and derives the depth the buffer needs from it. It
 // outlives the speaker's pauses: the network is the same after them.
 type delays struct {
-	// late is the share of packets by lateness in frames, fading.
+	// late is the share of packets by lateness in frames, fading. What is
+	// missing to 1 counts as in time, so that after a long silence the
+	// first packets do not decide alone.
 	late [MaxDepth + 1]float64
+	seen time.Time // when the last packet came
 
 	// The fastest transit of the current window and the one before, as
 	// arrival time minus position; only comparable within one stream.
 	cur, prev     time.Duration
 	hasCur, hasPr bool
 	since         time.Time
-}
-
-func newDelays() delays {
-	var d delays
-	d.late[0] = 1
-	return d
 }
 
 // restart forgets the reference: a new stream counts from another number.
@@ -59,8 +62,10 @@ func (d *delays) observe(transit time.Duration, now time.Time) {
 	// To the nearest frame: the reserve covers the rest.
 	frames := int((transit - d.fastest() + FrameDuration/2) / FrameDuration)
 	frames = max(0, min(MaxDepth, frames))
+	keep := min(1-forget, math.Exp(-now.Sub(d.seen).Seconds()/forgetTime.Seconds()))
+	d.seen = now
 	for i := range d.late {
-		d.late[i] *= 1 - forget
+		d.late[i] *= keep
 	}
 	d.late[frames] += forget
 }
@@ -68,11 +73,11 @@ func (d *delays) observe(transit time.Duration, now time.Time) {
 // depth is the smallest depth, in frames, for which the share given by
 // quantile arrives in time.
 func (d *delays) depth() int {
-	sum := 0.0
-	for i, share := range d.late {
-		if sum += share; sum >= quantile {
+	tooLate := 1 - quantile
+	for i := MaxDepth; i > 0; i-- {
+		if tooLate -= d.late[i]; tooLate < 0 {
 			return i
 		}
 	}
-	return MaxDepth
+	return 0
 }

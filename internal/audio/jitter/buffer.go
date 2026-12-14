@@ -12,17 +12,21 @@
 //     most MaxConceal frames; then the stream ends.
 //   - The depth, the time between the arrival of the fastest packets and
 //     their playback, is what the measured delays call for (see delays) and
-//     a reserve on top, as in the official client. It is kept over the
-//     speaker's pauses. It grows at once when the buffer runs dry although
-//     packets still come, and shrinks frame by frame.
+//     a reserve on top, as in the official client. It outlasts the
+//     speaker's pauses for a minute or two. It grows at once when the buffer
+//     runs dry although packets still come, and shrinks frame by frame.
 //   - Everything from the network is bounded: the numbers are only compared
 //     within MaxSpan frames, a number outside starts a new stream.
+//   - A packet whose number does not fit the time it came at, like one of
+//     the sentence before that was held up, is set aside: the next packets
+//     show whether it stands alone or a new stream has begun (see astray).
 //
 // A Buffer is not safe for concurrent use.
 package jitter
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"time"
 
@@ -57,6 +61,9 @@ const (
 	// lateAfterEnd is how long after its end packets of a stream are still
 	// expected.
 	lateAfterEnd = 60 * time.Millisecond
+	// tooEarly is how much earlier than the fastest packet, by its number, a
+	// packet has to come to be taken for one of another stream.
+	tooEarly = 100 * time.Millisecond
 	// shrinkEvery is the pause, in frames, between two frames left out to
 	// get back to the depth needed.
 	shrinkEvery = 20
@@ -125,6 +132,9 @@ type Buffer struct {
 	// after holds the packets of the next stream that arrived before the
 	// end of the present one was played.
 	after []packet
+	// strays holds the packets that do not fit the stream and came after
+	// the last one that did.
+	strays []packet
 
 	// playing: the stream has begun; next is the position due next.
 	playing bool
@@ -139,7 +149,7 @@ type Buffer struct {
 	// How positions follow from numbers: base + (number - base) × step.
 	base   int64
 	opened bool // a stream is there; base and last are set
-	last   Packet
+	last   packet
 	// byPacket: the speaker's client numbers packets one by one whatever
 	// they hold (Murmel up to 0.7.0) instead of counting frames. asFrames
 	// counts packets in a row that contradict that.
@@ -156,7 +166,7 @@ type Buffer struct {
 // New returns an empty buffer that decodes with dec and has a reserve of
 // the given number of frames.
 func New(dec Decoder, reserve int) *Buffer {
-	b := &Buffer{dec: dec, delays: newDelays(), volume: 1}
+	b := &Buffer{dec: dec, volume: 1}
 	b.SetReserve(reserve)
 	return b
 }
@@ -174,7 +184,7 @@ func (b *Buffer) Stats() Stats {
 
 // Idle reports whether nothing is playing or waiting to be played.
 func (b *Buffer) Idle() bool {
-	return !b.playing && len(b.packets) == 0 && len(b.after) == 0
+	return !b.playing && len(b.packets) == 0 && len(b.after) == 0 && len(b.strays) == 0
 }
 
 func (b *Buffer) depth() int { return min(MaxDepth, b.delays.depth()+b.reserve) }
@@ -210,7 +220,10 @@ func (b *Buffer) put(p Packet, now time.Time) {
 		pos = b.position(p)
 	}
 	q := packet{Packet: p, pos: pos, arrived: now}
-	b.last = p
+	if b.astray(q) {
+		return
+	}
+	b.last = q
 	b.delays.observe(q.transit(), now)
 	if b.playing && q.end() <= b.next {
 		// Its time has passed. If the buffer ran dry waiting for it, the
@@ -235,6 +248,53 @@ func (b *Buffer) put(p Packet, now time.Time) {
 	b.bound()
 }
 
+// astray sets q aside and reports true if it does not fit the stream. The
+// next packet that does fit shows that the strays were late ones of some
+// stream before. When none comes any more, the stream runs dry, and they are
+// the next one; so they have to fit each other.
+func (b *Buffer) astray(q packet) bool {
+	if !b.playing && len(b.packets) == 0 {
+		return false // nothing to compare with
+	}
+	n := len(b.strays)
+	fits := b.fits(q, b.last, b.delays.fastest()) ||
+		b.byPacket && b.asFrames > 0 // the positions may be wrong, see learnNumbering
+	if fits || n > 0 && !b.fits(q, b.strays[n-1], b.fastestStray()) {
+		b.stats.Late += n
+		b.strays = b.strays[:0]
+	}
+	if fits {
+		return false
+	}
+	if len(b.strays) == maxPackets {
+		b.strays = slices.Delete(b.strays, 0, 1)
+	}
+	b.strays = append(b.strays, q)
+	return true
+}
+
+// fits reports whether q can belong to the stream of which last is the last
+// packet and fastest the transit of the fastest one: not if it goes back to a
+// number so old that no depth could wait for it, nor if it comes much too
+// early.
+func (b *Buffer) fits(q, last packet, fastest time.Duration) bool {
+	last.pos = b.position(last.Packet) // the numbering may have changed
+	if q.pos < last.pos && q.transit()-last.transit() >= MaxDepth*FrameDuration {
+		return false
+	}
+	return fastest-q.transit() < tooEarly
+}
+
+// fastestStray is the transit of the fastest stray.
+func (b *Buffer) fastestStray() time.Duration {
+	fastest := time.Duration(math.MaxInt64)
+	for _, q := range b.strays {
+		q.pos = b.position(q.Packet)
+		fastest = min(fastest, q.transit())
+	}
+	return fastest
+}
+
 // transit is the arrival time minus the position, against an arbitrary
 // origin.
 func (p *packet) transit() time.Duration {
@@ -246,9 +306,11 @@ var origin = time.Now()
 
 // open begins a stream with p.
 func (b *Buffer) open(p Packet) {
-	b.opened, b.base, b.last = true, p.Number, Packet{}
+	b.opened, b.base, b.last = true, p.Number, packet{}
 	b.hasFinal, b.playing, b.concealed = false, false, 0
 	b.asFrames = 0
+	b.stats.Late += len(b.strays)
+	b.strays = b.strays[:0]
 	b.delays.restart()
 }
 
@@ -275,8 +337,8 @@ func (b *Buffer) keepForNext(p packet) {
 
 // begin turns to the packets of the next stream that came already.
 func (b *Buffer) begin() {
-	waiting := b.after
-	b.after = nil
+	waiting := append(b.after, b.strays...)
+	b.after, b.strays = nil, nil
 	if len(waiting) > 0 {
 		b.ended = time.Time{} // they are not late ones of the last stream
 	}

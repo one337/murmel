@@ -451,17 +451,19 @@ func TestPacketsCountedOneByOne(t *testing.T) {
 // TestCountingIsLearnedAgain: the numbers of a client that counts frames
 // win over an earlier guess.
 func TestCountingIsLearnedAgain(t *testing.T) {
-	b := New(testDecoder{}, 3)
-	t0 := time.Now()
-	play(b, t0, 0, 200, byPacketNumbers(speech(0, 0, 20, 2)))
-	if !b.byPacket {
-		t.Fatal("packets counted one by one were not recognised")
+	for _, n := range []int{2, 6} {
+		b := New(testDecoder{}, 3)
+		t0 := time.Now()
+		play(b, t0, 0, 200, byPacketNumbers(speech(0, 0, 20, n)))
+		if !b.byPacket {
+			t.Fatalf("%d frames a packet: packets counted one by one were not recognised", n)
+		}
+		play(b, t0, 200, 200, speech(2000, 0, 20, n))
+		if b.byPacket {
+			t.Errorf("%d frames a packet: a stream counted in frames was not recognised", n)
+		}
+		wantHeard(t, "next sentence", play(b, t0, 400, 200, speech(4000, 0, 20, n)), count(20*n))
 	}
-	play(b, t0, 200, 200, speech(2000, 0, 20, 2))
-	if b.byPacket {
-		t.Error("a stream counted in frames was not recognised")
-	}
-	wantHeard(t, "next sentence", play(b, t0, 400, 200, speech(4000, 0, 20, 2)), count(40))
 }
 
 // TestNextStreamBeforeTheEnd: a key pressed again while the end of the
@@ -493,6 +495,123 @@ func TestLatePacketAfterTheEnd(t *testing.T) {
 	wantHeard(t, "late", heard, want)
 	if s := b.Stats(); s.Late != 1 {
 		t.Errorf("%d late, want 1", s.Late)
+	}
+}
+
+// playedOn reports whether heard ends with the frames first to last in order,
+// complete but for those left out to get back to the depth needed.
+func playedOn(heard []int, first, last int) bool {
+	_, body := trim(heard)
+	n := last - first + 1
+	i := len(body) - 1
+	for i > 0 && body[i-1] >= first && body[i-1] < body[i] {
+		i--
+	}
+	return i >= 0 && body[i] == first && body[len(body)-1] == last && len(body)-i >= n-n/shrinkEvery
+}
+
+// TestHeldUpEndOfTheLastSentence: the last packets of a short sentence are
+// lost, all but one that comes much later, within the next sentence or right
+// before it. The next sentence is heard whole, and the buffer does not get
+// deeper: its packets are not late ones of the sentence before.
+func TestHeldUpEndOfTheLastSentence(t *testing.T) {
+	const length = 60 // frames
+	for _, n := range []int{1, 2, 4, 6} {
+		for _, tc := range []struct{ pause, late float64 }{{200, 400}, {300, 400}, {200, 250}, {400, 400}, {500, 480}} {
+			a := speech(0, 0, length/n, n)
+			held := a[len(a)-2]
+			held.ms += tc.late
+			a = append(a[:len(a)-2], held)
+			a = append(a, speech(600+tc.pause, 0, length/n, n)...)
+			b := New(testDecoder{}, 3)
+			heard := play(b, time.Now(), 0, 250, a)
+			if second := heard[int(600+tc.pause)/10:]; !playedOn(second, 0, length-1) {
+				t.Errorf("%d frames a packet, pause %v, late by %v: heard %v", n, tc.pause, tc.late, second)
+			}
+			if d := b.Stats().Depth; d != 3 {
+				t.Errorf("%d frames a packet, pause %v, late by %v: depth %d frames, want 3", n, tc.pause, tc.late, d)
+			}
+			// Within the next sentence it is a late one, before it a short
+			// sentence of its own.
+			want := 0
+			if held.ms > 600+tc.pause {
+				want = 1
+			}
+			if got := b.Stats().Late; got != want {
+				t.Errorf("%d frames a packet, pause %v, late by %v: %d late, want %d", n, tc.pause, tc.late, got, want)
+			}
+		}
+	}
+}
+
+// TestGoesOnAfterAStall: the network stops for a moment. Whether the packets
+// of that time come all at once and swapped, or are lost, they and what
+// follows belong to the same sentence.
+func TestGoesOnAfterAStall(t *testing.T) {
+	a := speech(0, 0, 100, 2)
+	for i := 20; i <= 36; i++ {
+		a[i].ms = 730
+	}
+	a[21], a[23] = a[23], a[21]
+	heard := play(New(testDecoder{}, 28), time.Now(), 0, 400, a)
+	if !playedOn(heard, 40, 199) {
+		t.Errorf("at once: heard %v", heard)
+	}
+
+	a = speech(0, 0, 100, 2)
+	for i := range 5 {
+		a[i].ms += 400 // the stall is as old as the sentence
+	}
+	a = slices.Delete(a, 5, 25)
+	heard = play(New(testDecoder{}, 3), time.Now(), 0, 400, a)
+	if !playedOn(heard, 50, 199) {
+		t.Errorf("lost: heard %v", heard)
+	}
+}
+
+// TestForgetsInTime: the depth that a bad network called for goes away within
+// three minutes, however little the speaker says and however long the packets
+// are.
+func TestForgetsInTime(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(3, 4))
+	for _, n := range []int{2, 6} {
+		for _, every := range []int{100, 600, 3000} { // ticks from one sentence of 0.6 s to the next
+			b, t0 := New(testDecoder{}, 3), time.Now()
+			tick := 0
+			run := func(jitter float64) {
+				a := speech(float64(10*tick), 0, 60/n, n)
+				for i := range a {
+					a[i].ms += jitter * rnd.Float64()
+				}
+				play(b, t0, tick, every, a)
+				tick += every
+			}
+			for range 60 {
+				run(150)
+			}
+			if d := b.Stats().Depth; d < 10 {
+				t.Errorf("%d frames a packet, every %d0 ms: depth %d frames with delays of up to 150 ms", n, every, d)
+			}
+			for range 18000 / every {
+				run(0)
+			}
+			if d := b.Stats().Depth; d != 3 {
+				t.Errorf("%d frames a packet, every %d0 ms: depth %d frames after three minutes of a steady network, want 3", n, every, d)
+			}
+		}
+	}
+}
+
+// TestFirstPacketAfterASilence does not decide the depth alone: a late one
+// after minutes without a word is like any other late one.
+func TestFirstPacketAfterASilence(t *testing.T) {
+	b, t0 := New(testDecoder{}, 3), time.Now()
+	play(b, t0, 0, 1000, speech(0, 0, 400, 2))
+	a := speech(300_000, 0, 60, 2)
+	a[10].ms += 100
+	play(b, t0, 30_000, 200, a)
+	if d := b.Stats().Depth; d != 3 {
+		t.Errorf("depth %d frames after one late packet, want 3", d)
 	}
 }
 
@@ -551,11 +670,29 @@ func TestBounds(t *testing.T) {
 	}
 }
 
+// TestStraysWait: packets that do not fit the stream count as waiting, and
+// not more of them than fit a buffer are kept.
+func TestStraysWait(t *testing.T) {
+	b, now := New(testDecoder{}, 3), time.Now()
+	b.Put(Packet{Number: 0, Frames: 1, Data: audio(0, 1), Volume: 1}, now)
+	for i := range int64(200) {
+		b.Put(Packet{Number: 40, Frames: 1, Data: audio(40, 1), Volume: 1}, now.Add(time.Duration(i)*time.Millisecond/2))
+		checkBounds(t, b)
+	}
+	if len(b.strays) == 0 {
+		t.Error("a packet 400 ms too early was not set aside")
+	}
+	b.packets = nil // as if played
+	if b.Idle() {
+		t.Error("idle although packets wait")
+	}
+}
+
 // checkBounds fails when b holds more than it may.
 func checkBounds(t *testing.T, b *Buffer) {
 	t.Helper()
-	if len(b.packets) > maxPackets || len(b.after) > maxPackets {
-		t.Fatalf("%d packets buffered, %d for the next stream", len(b.packets), len(b.after))
+	if len(b.packets) > maxPackets || len(b.after) > maxPackets || len(b.strays) > maxPackets {
+		t.Fatalf("%d packets buffered, %d for the next stream, %d strays", len(b.packets), len(b.after), len(b.strays))
 	}
 	if n := len(b.packets); n > 0 {
 		if span := b.packets[n-1].end() - b.start(b.packets[0].pos); span > MaxSpan {
