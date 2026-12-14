@@ -99,6 +99,11 @@ type Stats struct {
 	Late int
 	// Depth is the present depth.
 	Depth int
+	// Delay is how long after the fastest packets the last frame played:
+	// Depth in effect, and more while the buffer is getting back to it.
+	Delay time.Duration
+	// Packet is the length of the last packet, in frames.
+	Packet int
 }
 
 type packet struct {
@@ -163,6 +168,7 @@ func (b *Buffer) SetReserve(frames int) { b.reserve = max(1, min(MaxDepth, frame
 func (b *Buffer) Stats() Stats {
 	s := b.stats
 	s.Depth = b.depth()
+	s.Packet = b.last.Frames
 	return s
 }
 
@@ -388,6 +394,7 @@ func (b *Buffer) Next(now time.Time) (f Frame, ok bool) {
 	if !ok {
 		return Frame{}, false
 	}
+	b.stats.Delay = b.behind(now, b.next-1)
 	// Deeper than needed: leave out one frame, blended into the next.
 	b.sinceCut++
 	if b.concealed == 0 && b.sinceCut >= shrinkEvery &&

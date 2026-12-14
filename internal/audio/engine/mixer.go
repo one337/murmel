@@ -92,6 +92,16 @@ func (m *mixer) push(session uint32, p jitter.Packet, now time.Time) {
 	s.last = now
 }
 
+// stats returns what the receive buffer of session did so far.
+func (m *mixer) stats(session uint32) jitter.Stats {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s := m.speakers[session]; s != nil {
+		return s.buffer.Stats()
+	}
+	return jitter.Stats{}
+}
+
 // remove forgets a speaker who left the server, once everything received
 // is played.
 func (m *mixer) remove(session uint32) {

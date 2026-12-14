@@ -24,6 +24,7 @@ var attributes = []string{
 	"storage", "set-by", "keyring",
 	"device", "buffer", "input", "output", "bitrate", "wanted", "server_max_bandwidth",
 	"noise_suppression", "echo_cancellation", "packet_ms",
+	"wanted_ms", "actual_ms", "stock_ms", "need_ms", "output_period_ms",
 	"udp_voice_sent", "udp_pings_sent", "udp_pings_received",
 	"server_decrypted", "server_late", "server_lost",
 }

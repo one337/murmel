@@ -818,11 +818,12 @@ func (e *Engine) mixLoop(ctx context.Context) {
 		watch   stallWatch
 		lastDev IO
 		output  player
+		told    time.Time // when the delay was logged last
 	)
 	step := func(now time.Time) {
 		frames, started, stopped := e.mix.pull(now)
 		e.devMu.RLock()
-		dev := e.dev
+		dev, period := e.dev, playbackPeriods[e.playStep]
 		e.devMu.RUnlock()
 		for _, s := range started {
 			slog.Debug("voice: receiving", "session", s)
@@ -854,6 +855,10 @@ func (e *Engine) mixLoop(ctx context.Context) {
 			if err := output.play(dev, out); err != nil {
 				slog.Debug("voice engine: playback write error", "err", err)
 			}
+			if now.Sub(told) >= delayLogEvery {
+				told = now
+				e.logDelay(frames, dev, period)
+			}
 		} else {
 			output.pause()
 		}
@@ -880,6 +885,27 @@ func (e *Engine) mixLoop(ctx context.Context) {
 				step(now)
 			}
 		}
+	}
+}
+
+// delayLogEvery is how often the delay of received voice is logged while
+// somebody speaks.
+const delayLogEvery = 10 * time.Second
+
+// logDelay logs what the voice of everybody speaking waits for on this
+// computer: the receive buffer (wanted_ms is its depth, actual_ms the
+// delay in effect), the stock before the output (need_ms is what the
+// output calls for) and the output's period.
+func (e *Engine) logDelay(frames map[uint32]mixFrame, dev IO, period time.Duration) {
+	stock, need := 0, 0
+	if s, ok := dev.(stockedOutput); ok {
+		stock, need = s.PlaybackQueued(), s.PlaybackNeed()
+	}
+	for session := range frames {
+		st := e.mix.stats(session)
+		slog.Debug("voice: delay", "session", session, "packet_ms", st.Packet*10,
+			"wanted_ms", st.Depth*10, "actual_ms", st.Delay.Milliseconds(),
+			"stock_ms", stock*10, "need_ms", need*10, "output_period_ms", period.Milliseconds())
 	}
 }
 
