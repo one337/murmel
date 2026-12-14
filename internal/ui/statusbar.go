@@ -302,11 +302,14 @@ type deviceChoices struct {
 	current string           // the stored device when the choices were made
 	first   *gtk.CheckButton // the system default, leads the group
 	chosen  *gtk.CheckButton // the stored device (or the system default)
+	// filling: the choice moves by itself, not by the user. Shared with the
+	// entries' closures, which must not hold the widgets.
+	filling *bool
 }
 
 // newDeviceChoices begins with the system default and the stored device.
 func newDeviceChoices(current string, store func(string)) *deviceChoices {
-	c := &deviceChoices{box: gtk.NewBox(gtk.OrientationVertical, 2), store: store, current: current}
+	c := &deviceChoices{box: gtk.NewBox(gtk.OrientationVertical, 2), store: store, current: current, filling: new(bool)}
 	c.first = c.choice(i18n.Tr("System default"), "", current == "", nil)
 	c.chosen = c.first
 	if current != "" {
@@ -334,11 +337,11 @@ func (c *deviceChoices) choice(label, value string, active bool, after *gtk.Chec
 		cb.SetGroup(c.first)
 	}
 	cb.SetActive(active)
-	store := c.store
+	store, filling := c.store, c.filling
 	self := weakref.New(cb)
 	cb.ConnectToggled(func() {
 		self.Do(func(cb *gtk.CheckButton) {
-			if cb.Active() {
+			if cb.Active() && !*filling {
 				store(value)
 			}
 		})
@@ -352,7 +355,8 @@ func (c *deviceChoices) choice(label, value string, active bool, after *gtk.Chec
 }
 
 // add offers infos, in their order. The entries already there stay, and
-// with them the choice and the focus.
+// with them the choice and the focus; only a stored device that is gone
+// gives way to the system default, which is used instead.
 func (c *deviceChoices) add(infos []device.Info) {
 	after, found := c.first, c.current == ""
 	for _, d := range infos {
@@ -363,12 +367,42 @@ func (c *deviceChoices) add(infos []device.Info) {
 		after = c.choice(d.Name, d.Name, false, after)
 	}
 	if !found {
-		// The stored device is gone (unplugged): the user sees why the
-		// default is in use, and can switch away.
-		label := fmt.Sprintf(i18n.Tr("%s (not available)"), c.current)
-		c.chosen.Child().(*gtk.Label).SetText(label)
-		c.chosen.SetTooltipText(label)
+		c.useDefault()
 	}
+}
+
+// useDefault marks the system default in place of the stored device, which
+// is gone (unplugged), and says why. The device stays stored: it is used
+// again once it is back.
+func (c *deviceChoices) useDefault() {
+	gone, focused := c.chosen, c.chosen.HasFocus()
+	*c.filling = true
+	c.first.SetActive(true)
+	*c.filling = false
+	c.chosen = c.first
+	if focused {
+		c.first.GrabFocus()
+	}
+	c.box.Remove(gone)
+
+	text := c.first.Child().(*gtk.Label)
+	name := text.Text()
+	reason := fmt.Sprintf(i18n.Tr("%s is not available"), c.current)
+	note := gtk.NewLabel(reason)
+	note.SetXAlign(0)
+	note.SetWrap(true)
+	note.SetWrapMode(pango.WrapWordChar)
+	note.SetMaxWidthChars(deviceNameMaxChars)
+	note.AddCSSClass("caption")
+	note.AddCSSClass("dimmed")
+	c.first.SetChild(nil)
+	lines := gtk.NewBox(gtk.OrientationVertical, 0)
+	lines.Append(text)
+	lines.Append(note)
+	c.first.SetChild(lines)
+	c.first.SetTooltipText(name + "\n" + reason)
+	c.first.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel, gtk.AccessiblePropertyDescription},
+		[]coreglib.Value{*coreglib.NewValue(name), *coreglib.NewValue(reason)})
 }
 
 // muteIcon is the icon of a mute toggle: a crossed-out microphone while

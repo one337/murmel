@@ -16,6 +16,7 @@ import (
 	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/atspitest"
 	"github.com/one337/murmel/internal/ui/devicelist"
 )
 
@@ -48,6 +49,7 @@ func appWithSound(t *testing.T, st settings.Settings, audio device.Opener) (*App
 type menuState struct {
 	choices []string // the entries, top to bottom
 	chosen  string   // the marked one
+	note    string   // below the system default
 	silent  bool     // the note that the sound system does not answer
 }
 
@@ -57,8 +59,9 @@ func readMenu(btn *gtk.MenuButton) (m menuState) {
 	walk = func(w gtk.Widgetter) {
 		switch w := coreglib.BaseObject(w).Cast().(type) {
 		case *gtk.CheckButton:
-			name := w.Child().(*gtk.Label).Text()
+			name, note := choiceText(w)
 			m.choices = append(m.choices, name)
+			m.note += note
 			if w.Active() {
 				m.chosen += name
 			}
@@ -76,13 +79,22 @@ func readMenu(btn *gtk.MenuButton) (m menuState) {
 	return m
 }
 
+// choiceText is the name of an entry and the note below it, if any.
+func choiceText(cb *gtk.CheckButton) (name, note string) {
+	if l, ok := cb.Child().(*gtk.Label); ok {
+		return l.Text(), ""
+	}
+	first := gtk.BaseWidget(cb.Child()).FirstChild()
+	return first.(*gtk.Label).Text(), gtk.BaseWidget(first).NextSibling().(*gtk.Label).Text()
+}
+
 // wantMenu waits until btn's menu shows want.
 func wantMenu(t *testing.T, btn *gtk.MenuButton, want menuState) {
 	t.Helper()
 	var got menuState
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		onMain(func() { got = readMenu(btn) })
-		if slices.Equal(got.choices, want.choices) && got.chosen == want.chosen && got.silent == want.silent {
+		if slices.Equal(got.choices, want.choices) && got.chosen == want.chosen && got.note == want.note && got.silent == want.silent {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -137,7 +149,8 @@ func TestGTKDeviceMenuWithASilentSoundSystem(t *testing.T) {
 			return ""
 		}
 		if cb, ok := coreglib.BaseObject(f).Cast().(*gtk.CheckButton); ok {
-			return cb.Child().(*gtk.Label).Text()
+			name, _ := choiceText(cb)
+			return name
 		}
 		return ""
 	}
@@ -160,8 +173,9 @@ func TestGTKDeviceMenuWithASilentSoundSystem(t *testing.T) {
 	}
 }
 
-// A device that is gone is marked as not available once the devices are
-// known, not before; another choice is stored.
+// Once the devices are known, a chosen device that is gone gives way to
+// the system default, which is used instead, with the reason below it; the
+// focus goes along. The device stays stored until the user chooses.
 func TestGTKDeviceMenuWithAnUnpluggedDevice(t *testing.T) {
 	needGTK(t)
 	st := settings.NewMemory()
@@ -173,17 +187,36 @@ func TestGTKDeviceMenuWithAnUnpluggedDevice(t *testing.T) {
 	waitMain(t, "the window", func() bool { return menu.Mapped() })
 	onMain(func() { menu.Activate() })
 	wantMenu(t, menu, menuState{choices: []string{"System default", "Unplugged"}, chosen: "Unplugged"})
+	waitMain(t, "the focus on the chosen device", func() bool {
+		cb := findCheck(menu.Popover(), "Unplugged")
+		if !cb.HasFocus() {
+			menu.Popover().ChildFocus(gtk.DirDown)
+		}
+		return cb.HasFocus()
+	})
 	system.Answer()
-	const gone = "Unplugged (not available)"
-	wantMenu(t, menu, menuState{choices: []string{"System default", audiotest.SpeakerName, gone}, chosen: gone})
+	const note = "Unplugged is not available"
+	wantMenu(t, menu, menuState{choices: []string{"System default", audiotest.SpeakerName}, chosen: "System default", note: note})
+	onMain(func() {
+		if cb := findCheck(menu.Popover(), "System default"); !cb.HasFocus() || cb.TooltipText() != "System default\n"+note {
+			t.Errorf("the system default has the focus %v, tooltip %q", cb.HasFocus(), cb.TooltipText())
+		}
+	})
+	if got := st.AudioOutputDevice(); got != "Unplugged" {
+		t.Errorf("showing the system default stored %q", got)
+	}
 	onMain(func() { findCheck(menu.Popover(), audiotest.SpeakerName).Activate() })
 	waitMain(t, "the speaker stored", func() bool { return st.AudioOutputDevice() == audiotest.SpeakerName })
+	onMain(func() { findCheck(menu.Popover(), "System default").Activate() })
+	waitMain(t, "the system default stored", func() bool { return st.AudioOutputDevice() == "" })
 }
 
 // findCheck returns the entry named name below w (main loop only).
 func findCheck(w gtk.Widgetter, name string) *gtk.CheckButton {
-	if cb, ok := coreglib.BaseObject(w).Cast().(*gtk.CheckButton); ok && cb.Child().(*gtk.Label).Text() == name {
-		return cb
+	if cb, ok := coreglib.BaseObject(w).Cast().(*gtk.CheckButton); ok {
+		if got, _ := choiceText(cb); got == name {
+			return cb
+		}
 	}
 	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 		if cb := findCheck(c, name); cb != nil {
@@ -236,6 +269,10 @@ func TestGTKClosedDeviceMenuAsksNoMore(t *testing.T) {
 	app, _ := appWithSound(t, settings.NewMemory(), failing{asked: &asked})
 	menu := app.window.status.outMenu
 	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	// The idle microphone asks for the devices, too: only the menu counts.
+	onMain(app.window.status.stopIdleMic)
+	waitMain(t, "the idle microphone stopped", func() bool { return !app.window.status.idle.busy })
+	asked.Store(0)
 	onMain(func() { menu.Popup() })
 	wantMenu(t, menu, menuState{choices: []string{"System default"}, chosen: "System default", silent: true})
 	onMain(func() { menu.Popdown() })
@@ -244,5 +281,37 @@ func TestGTKClosedDeviceMenuAsksNoMore(t *testing.T) {
 	time.Sleep(devicelist.Retry + 500*time.Millisecond)
 	if n := asked.Load(); before != 1 || n != before {
 		t.Errorf("asked %d times with the menu open, %d times more after it closed; want 1 and 0", before, n-before)
+	}
+}
+
+// Screen readers hear why the system default is used; asked over AT-SPI.
+func TestGTKUnpluggedDeviceOverATSPI(t *testing.T) {
+	needGTK(t)
+	if !atspitest.Own(t, "TestGTKUnpluggedDeviceOverATSPI") {
+		return
+	}
+	st := settings.NewMemory()
+	st.SetAudioOutputDevice("Unplugged")
+	app, _ := appWithSound(t, st, audiotest.Opener{})
+	menu := app.window.status.outMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	onMain(func() { menu.Activate() })
+	wantMenu(t, menu, menuState{choices: []string{"System default", audiotest.SpeakerName}, chosen: "System default", note: "Unplugged is not available"})
+	root := atspitest.Root(t)
+	got := map[string]string{}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && len(got) == 0; time.Sleep(50 * time.Millisecond) {
+		for _, n := range root.Find("", "System default") {
+			if n.Showing() && n.Role() != "label" && n.Role() != "tool tip" {
+				got[n.Role()] = n.Description()
+			}
+		}
+	}
+	if len(got) != 1 {
+		t.Fatalf("entries named \"System default\": %v, want one", got)
+	}
+	for role, desc := range got {
+		if desc != "Unplugged is not available" {
+			t.Errorf("the %s is described as %q", role, desc)
+		}
 	}
 }

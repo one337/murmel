@@ -937,8 +937,9 @@ func onNotify[T coreglib.Objector](w T, property string, f func(T)) {
 // deviceRow builds the row that picks a sound device, stored by its name
 // ("" for the system default). Before the devices are known it offers the
 // system default and the stored device; fill adds the devices that side
-// picks from the list, keeps the choice and stores nothing. fill holds the
-// row only weakly.
+// picks from the list, keeps the choice and stores nothing. While the
+// stored device is gone, the row shows what is used instead, the system
+// default, and says so below it. fill holds the row only weakly.
 func deviceRow(stored func() string, store func(string), side func(*device.List) []device.Info) (row *adw.ComboRow, fill func(*device.List)) {
 	row = adw.NewComboRow()
 	row.SetTitle(i18n.Tr("Device"))
@@ -950,7 +951,7 @@ func deviceRow(stored func() string, store func(string), side func(*device.List)
 		values  []string // the device names of the entries
 		filling bool     // the row changes by itself, not by the user
 	)
-	offer := func(row *adw.ComboRow, infos []device.Info, missing string) {
+	offer := func(row *adw.ComboRow, infos []device.Info, known bool) {
 		values = []string{""}
 		names := []string{i18n.Tr("System default")}
 		current, selected := stored(), 0
@@ -962,16 +963,22 @@ func deviceRow(stored func() string, store func(string), side func(*device.List)
 			names = append(names, d.Name)
 		}
 		if current != "" && selected == 0 {
-			selected = len(values)
-			values = append(values, current)
-			names = append(names, fmt.Sprintf(missing, current))
+			if known {
+				// TRANSLATORS: Below "System default", which is used while the
+				// chosen microphone or speaker %s is unplugged.
+				names[0] += "\n" + fmt.Sprintf(i18n.Tr("%s is not available"), current)
+			} else {
+				selected = len(values)
+				values = append(values, current)
+				names = append(names, current)
+			}
 		}
 		filling = true
 		row.SetModel(gtk.NewStringList(names))
 		row.SetSelected(uint(selected))
 		filling = false
 	}
-	offer(row, nil, "%s")
+	offer(row, nil, false)
 	onNotify(row, "selected", func(row *adw.ComboRow) {
 		if sel := row.Selected(); !filling && sel < uint(len(values)) {
 			store(values[sel])
@@ -980,7 +987,7 @@ func deviceRow(stored func() string, store func(string), side func(*device.List)
 
 	self := weakref.New(row)
 	return row, func(list *device.List) {
-		self.Do(func(row *adw.ComboRow) { offer(row, side(list), i18n.Tr("%s (not available)")) })
+		self.Do(func(row *adw.ComboRow) { offer(row, side(list), true) })
 	}
 }
 

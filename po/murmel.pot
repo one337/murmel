@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 18:59+0100\n"
+"POT-Creation-Date: 2026-12-14 19:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3222,9 +3222,11 @@ msgstr ""
 msgid "System default"
 msgstr ""
 
+#. TRANSLATORS: Below "System default", which is used while the
+#. chosen microphone or speaker %s is unplugged.
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 #, go-format
-msgid "%s (not available)"
+msgid "%s is not available"
 msgstr ""
 
 #. TRANSLATORS: Description of the Capture Device and Playback Device

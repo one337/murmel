@@ -21,9 +21,11 @@ import (
 type fickle struct {
 	mu      sync.Mutex
 	err     error         // what opening and listing fail with
+	mics    []string      // the microphones there are besides the test microphone
 	hang    chan struct{} // closed once it answers; nil: it answers at once
 	opens   int           // how often the microphone was asked for
 	devices []string      // the devices asked for
+	asked   int           // questions, for the devices or a microphone
 	now     int           // questions under way
 	atOnce  int           // the most questions under way at the same time
 	streams []*fickleMic
@@ -49,6 +51,7 @@ func (f *fickle) stall() (answer func()) {
 func (f *fickle) answer() error {
 	f.mu.Lock()
 	hang := f.hang
+	f.asked++
 	f.now++
 	f.atOnce = max(f.atOnce, f.now)
 	f.mu.Unlock()
@@ -65,8 +68,17 @@ func (f *fickle) Devices() (*device.List, error) {
 	if err := f.answer(); err != nil {
 		return nil, err
 	}
-	return audiotest.Opener{}.Devices()
+	list, err := audiotest.Opener{}.Devices()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, name := range f.mics {
+		list.Capture = append(list.Capture, device.Info{Name: name})
+	}
+	return list, err
 }
+
+// plug makes names the microphones there are besides the test microphone.
+func (f *fickle) plug(names ...string) { f.mu.Lock(); f.mics = names; f.mu.Unlock() }
 
 func (f *fickle) Open(r device.Request) (device.Stream, error) {
 	f.mu.Lock()
@@ -97,6 +109,9 @@ func (f *fickle) counts() (opens, atOnce, open int) {
 	}
 	return f.opens, f.atOnce, open
 }
+
+// questions is how often anything was asked.
+func (f *fickle) questions() int { f.mu.Lock(); defer f.mu.Unlock(); return f.asked }
 
 // last is the microphone opened last.
 func (f *fickle) last() *fickleMic {
@@ -231,8 +246,8 @@ func TestGTKIdleMicWithAHangingSoundSystem(t *testing.T) {
 		st.SetAudioInputDevice("")
 	})
 	time.Sleep(3 * testRetry)
-	if opens, atOnce, _ := sound.counts(); opens != 1 || atOnce != 1 {
-		t.Errorf("asked %d times, %d at once; want 1 and 1", opens, atOnce)
+	if n := sound.questions(); n != 1 {
+		t.Errorf("asked %d times while the first question is unanswered, want once", n)
 	}
 	i.waitTold(t, "still silent after the new start", bus.AudioSystemSilent, bus.AudioSystemSilent)
 	answer()
@@ -270,7 +285,7 @@ func TestGTKIdleMicOpensTheDeviceChosenMeanwhile(t *testing.T) {
 	answer := sound.stall()
 	t.Cleanup(answer)
 	i := startIdleMicWith(t, st, sound, time.Hour)
-	waitMain(t, "the question", func() bool { opens, _, _ := sound.counts(); return opens == 1 })
+	waitMain(t, "the question", func() bool { return sound.questions() == 1 })
 	onMain(func() { st.SetAudioInputDevice(audiotest.MicName) })
 	answer()
 	waitMain(t, "the chosen microphone", func() bool { return i.mon != nil })
@@ -309,6 +324,48 @@ func TestGTKIdleMicWithASilentMicrophone(t *testing.T) {
 	}
 }
 
+// A microphone that is unplugged falls silent without ending: the idle
+// microphone opens anew, then the sound system gives the default, and once
+// more when the chosen one is back. Nothing counts as missing, and as long
+// as no microphone comes or goes, it stays open.
+func TestGTKIdleMicFollowsThePlug(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetAudioInputDevice("Headset")
+	sound := &fickle{}
+	sound.plug("Headset")
+	i := startIdleMic(t, st, sound)
+	waitMain(t, "the microphone", func() bool { return i.mon != nil })
+	time.Sleep(4 * testRetry)
+	if opens, _, _ := sound.counts(); opens != 1 {
+		t.Fatalf("opened %d times with nothing plugged or unplugged, want once", opens)
+	}
+	for n, step := range []struct {
+		what string
+		plug []string
+	}{{"unplugged", nil}, {"plugged in again", []string{"Headset"}}} {
+		old := sound.last()
+		old.silent.Store(true)
+		sound.plug(step.plug...)
+		waitMain(t, "the microphone anew after it was "+step.what, func() bool {
+			opens, _, open := sound.counts()
+			return opens == n+2 && open == 1 && old.closed.Load() && i.mon != nil
+		})
+	}
+	time.Sleep(4 * testRetry)
+	if opens, atOnce, _ := sound.counts(); opens != 3 || atOnce != 1 {
+		t.Errorf("opened %d times, %d questions at once; want 3 and 1", opens, atOnce)
+	}
+	onMain(func() {
+		if i.told != 0 {
+			t.Errorf("told %d times that something is missing", i.told)
+		}
+	})
+	if got := st.AudioInputDevice(); got != "Headset" {
+		t.Errorf("the chosen microphone became %q", got)
+	}
+}
+
 // Stopped, the idle microphone neither tries nor tells anything more, and
 // a microphone that opens only then is closed.
 func TestGTKStoppedIdleMicKeepsQuiet(t *testing.T) {
@@ -317,7 +374,7 @@ func TestGTKStoppedIdleMicKeepsQuiet(t *testing.T) {
 	answer := sound.stall()
 	t.Cleanup(answer)
 	i := startIdleMic(t, settings.NewMemory(), sound)
-	waitMain(t, "the question", func() bool { opens, _, _ := sound.counts(); return opens == 1 })
+	waitMain(t, "the question", func() bool { return sound.questions() == 1 })
 	onMain(i.stop)
 	time.Sleep(testPatience + 2*testRetry)
 	answer()

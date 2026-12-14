@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -30,7 +31,9 @@ const idleHoldWindows = 10
 //
 // It also finds out whether the sound system works at all: a microphone
 // that cannot be opened is tried again until it can, and report tells what
-// is missing meanwhile. Main loop only, except for threshold and heard.
+// is missing meanwhile. When microphones come or go, it opens anew: the
+// chosen one, or the system default while that is gone. Main loop only,
+// except for threshold.
 type idleMic struct {
 	st     settings.Settings
 	bus    *bus.Bus
@@ -48,7 +51,7 @@ type idleMic struct {
 	// late runs out while a question is unanswered, tick repeats the check.
 	late, tick glib.SourceHandle
 	threshold  atomic.Uint64
-	heard      atomic.Bool          // a level came since the last check
+	seen       string               // the microphones there were at the last opening
 	in, out    bus.AudioDeviceState // told last
 }
 
@@ -126,13 +129,14 @@ func (m *idleMic) open() {
 				process = func(f []int16) { _ = proc.Process(f) }
 			}
 		}
+		list, _ := m.audio.Devices() // an error shows when opening, too
 		mon, err := levelmon.Start(m.audio, dev, process, m.level())
 		return func(current bool) {
 			switch {
 			case !current && err == nil:
 				go mon.Stop()
 			case current:
-				m.mon = mon
+				m.mon, m.seen = mon, microphones(list)
 				m.tell(stateOf(err))
 			}
 		}
@@ -143,7 +147,6 @@ func (m *idleMic) open() {
 func (m *idleMic) level() func(levelmon.Level) {
 	hold := 0
 	return func(l levelmon.Level) {
-		m.heard.Store(true)
 		thr := math.Float64frombits(m.threshold.Load())
 		if l.DB >= thr {
 			hold = idleHoldWindows
@@ -159,9 +162,21 @@ func (m *idleMic) level() func(levelmon.Level) {
 	}
 }
 
-// check tries a microphone that did not open or that ended again. One that
-// is open but says nothing may belong to a sound system that stopped
-// answering: it is asked for its devices.
+// microphones describes the microphones in list.
+func microphones(list *device.List) string {
+	if list == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, d := range list.Capture {
+		b.WriteString(d.Name + "\n")
+	}
+	return b.String()
+}
+
+// check tries a microphone that did not open or that ended again. With one
+// open it asks for the devices: a sound system may have stopped answering,
+// and an unplugged microphone falls silent without ending.
 func (m *idleMic) check() {
 	switch {
 	case m.mon == nil:
@@ -169,12 +184,16 @@ func (m *idleMic) check() {
 	case m.mon.Ended():
 		m.close()
 		m.open()
-	case !m.heard.Swap(false):
+	default:
 		m.ask(func() func(bool) {
-			_, err := m.audio.Devices()
+			list, err := m.audio.Devices()
 			return func(current bool) {
-				if current {
-					m.tell(stateOf(err))
+				if !current {
+					return
+				}
+				m.tell(stateOf(err))
+				if err == nil && microphones(list) != m.seen {
+					m.close() // ask's end opens anew
 				}
 			}
 		})

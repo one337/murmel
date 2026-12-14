@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 18:59+0100\n"
+"POT-Creation-Date: 2026-12-14 19:14+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3379,10 +3379,12 @@ msgstr "Gerät"
 msgid "System default"
 msgstr "Systemstandard"
 
+#. TRANSLATORS: Below "System default", which is used while the
+#. chosen microphone or speaker %s is unplugged.
 #: internal/ui/prefs/window.go internal/ui/statusbar.go
 #, go-format
-msgid "%s (not available)"
-msgstr "%s (nicht verfügbar)"
+msgid "%s is not available"
+msgstr "%s ist nicht verfügbar"
 
 #. TRANSLATORS: Description of the Capture Device and Playback Device
 #. groups in Preferences while the computer's sound system is stuck.
@@ -3934,6 +3936,10 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "%s (not available)"
+#~ msgstr "%s (nicht verfügbar)"
 
 #~ msgid "Jitter Buffer"
 #~ msgstr "Jitter-Puffer"

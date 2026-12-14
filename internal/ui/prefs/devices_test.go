@@ -146,7 +146,9 @@ func TestGTKPreferencesWithASilentSoundSystem(t *testing.T) {
 
 	system.Answer()
 	in.wantOffers(t, audiotest.MicName, "System default", audiotest.MicName)
-	out.wantOffers(t, "Unplugged (not available)", "System default", audiotest.SpeakerName, "Unplugged (not available)")
+	// The chosen speaker is gone: the row shows what is used instead.
+	const instead = "System default\nUnplugged is not available"
+	out.wantOffers(t, instead, instead, audiotest.SpeakerName)
 	until(t, "the note gone", func() bool { return in.group.Description() == usual && out.group.Description() == "" })
 	if n := stored.Load(); n != 0 {
 		t.Errorf("filling the rows stored %d settings", n)
@@ -155,9 +157,9 @@ func TestGTKPreferencesWithASilentSoundSystem(t *testing.T) {
 	if got := st.AudioOutputDevice(); got != audiotest.SpeakerName {
 		t.Errorf("choosing the speaker stored %q", got)
 	}
-	onMain(func() { out.row.SetSelected(2) })
-	if got := st.AudioOutputDevice(); got != "Unplugged" {
-		t.Errorf("choosing the unplugged device again stored %q", got)
+	onMain(func() { out.row.SetSelected(0) })
+	if got := st.AudioOutputDevice(); got != "" {
+		t.Errorf("choosing the system default stored %q", got)
 	}
 }
 
