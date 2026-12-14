@@ -29,11 +29,16 @@
   big.alt="";
   dlg.insertBefore(big,dlg.querySelector(".next"));
   var items=Array.prototype.slice.call(document.querySelectorAll(".zoom"));
+  // A picture with an animated version shows that one, unless the system
+  // asks for reduced motion; the link itself leads to the still picture.
+  var calm=window.matchMedia("(prefers-reduced-motion: reduce)");
   var cur=0;
   function show(i){
     cur=(i+items.length)%items.length;
     var img=items[cur].querySelector("img");
-    big.src=items[cur].href;
+    var moving=calm.matches?"":items[cur].getAttribute("data-animated");
+    big.src=moving||items[cur].href;
+    big.classList.toggle("lb-moving",!!moving);
     big.alt=img.alt;
     var fc=items[cur].parentElement.querySelector("figcaption");
     cap.textContent=fc?fc.textContent:img.alt;
@@ -42,6 +47,7 @@
     if(!wide.matches)return;
     e.preventDefault();show(i);dlg.showModal();
   });});
+  calm.addEventListener("change",function(){if(dlg.open)show(cur);});
   dlg.querySelector(".lb-close").addEventListener("click",function(){dlg.close();});
   dlg.querySelector(".prev").addEventListener("click",function(e){e.stopPropagation();show(cur-1);});
   dlg.querySelector(".next").addEventListener("click",function(e){e.stopPropagation();show(cur+1);});

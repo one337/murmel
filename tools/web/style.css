@@ -46,6 +46,7 @@ footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.5rem 0;color:v
 #lightbox[open]{display:flex;align-items:center;justify-content:center;flex-direction:column;animation:lbfade .15s ease-out}
 #lightbox::backdrop{background:rgba(10,8,6,.82);backdrop-filter:blur(6px)}
 #lightbox img{max-width:min(94vw,90rem);max-height:84vh;width:auto;height:auto;object-fit:contain;filter:drop-shadow(0 20px 50px rgba(0,0,0,.5))}
+#lightbox img.lb-moving{width:min(94vw,90rem,84vh*1.4)}
 .lb-cap{margin:.8rem 0 0;font-size:.9rem;color:rgba(255,255,255,.75);min-height:1.4em}
 .lb-close,.lb-nav{position:absolute;border:0;background:rgba(255,255,255,.1);color:#fff;width:2.6rem;height:2.6rem;border-radius:50%;font-size:1.6rem;line-height:1;cursor:pointer;display:grid;place-items:center}
 .lb-close:hover,.lb-nav:hover{background:rgba(255,255,255,.22)}
