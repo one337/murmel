@@ -28,10 +28,10 @@
       <description>Microphone level above which voice is transmitted, as a position on the level meter: 0.0 is -60 dBFS, 1.0 is 0 dBFS (default 0.35 ≈ -39 dBFS). Lower values are more sensitive.</description>
     </key>
     <key name="jitter-target-frames" type="i">
-      <range min="2" max="8"/>
-      <default>3</default>
-      <summary>Smallest size of the jitter buffer</summary>
-      <description>Audio buffered at least per incoming speaker, in 10 ms frames (2–8, i.e. 20–80 ms). The buffer grows by itself when the network needs more; larger values keep a reserve from the start at the cost of latency.</description>
+      <range min="1" max="8"/>
+      <default>1</default>
+      <summary>Reserve of the jitter buffer</summary>
+      <description>Audio buffered per incoming speaker on top of what the network calls for, which the buffer finds out by itself, in 10 ms frames (1–5, i.e. 10–50 ms). Larger values, from versions that offered them, count as 5.</description>
     </key>
     <key name="audio-packet-frames" type="i">
       <range min="1" max="6"/>

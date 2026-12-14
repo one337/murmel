@@ -52,7 +52,7 @@
 //	audio-input-device   AudioInputDevice / SetAudioInputDevice     input device combo
 //	audio-output-device  AudioOutputDevice / SetAudioOutputDevice   output device combo
 //	vad-threshold        VADThreshold / SetVADThreshold             sensitivity scale
-//	jitter-target-frames JitterTargetFrames / SetJitterTargetFrames jitter buffer spin (20–80 ms)
+//	jitter-target-frames JitterTargetFrames / SetJitterTargetFrames jitter buffer spin (10–50 ms)
 //	audio-packet-frames  AudioPacketFrames / SetAudioPacketFrames   audio per packet combo (10–60 ms)
 //	audio-quality        AudioQuality / SetAudioQuality             quality spin (32–192 kbit/s)
 //	noise-suppression    NoiseSuppression / SetNoiseSuppression     noise suppression combo (0–4)

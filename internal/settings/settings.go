@@ -6,14 +6,17 @@ import "log/slog"
 // id in data/io.github.one337.murmel.gschema.xml.
 const SchemaID = "io.github.one337.murmel"
 
-// The range of jitter-target-frames in the schema: audio buffered at
-// least per speaker, in 10 ms frames.
+// The range of jitter-target-frames that is offered and used: audio
+// buffered per speaker on top of what the network calls for, in 10 ms
+// frames, as in the official client ("Default Jitter Buffer"). The schema
+// allows more, for values saved when the setting reached to 80 ms: GSettings
+// would replace a value outside its range by the default.
 const (
 	// StartPageAll as StartPageConnections: all saved connections.
 	StartPageAll = -1
 
-	JitterTargetFramesMin = 2
-	JitterTargetFramesMax = 8
+	JitterTargetFramesMin = 1
+	JitterTargetFramesMax = 5
 )
 
 // ServerEntry is one saved server (see Store). Label is the user's own name for it ("" for none); an

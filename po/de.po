@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 19:07+0100\n"
+"POT-Creation-Date: 2026-12-13 14:45+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3243,16 +3243,16 @@ msgid "Jitter Buffer"
 msgstr "Jitter-Puffer"
 
 #: internal/ui/prefs/window.go
-msgid "Buffer (ms)"
-msgstr "Puffer (ms)"
+msgid "Jitter Buffer (ms)"
+msgstr "Jitter-Puffer (ms)"
 
 #: internal/ui/prefs/window.go
 msgid ""
-"Raise it if voices stutter on unstable connections; lower values reduce "
-"delay. Default: 30 ms"
+"Smallest reserve against unsteady connections; the buffer grows by itself "
+"when needed. Default: 10 ms"
 msgstr ""
-"Erhöhen, wenn Stimmen bei instabilen Verbindungen stocken; niedrigere Werte "
-"verringern die Verzögerung. Standard: 30 ms"
+"Kleinste Reserve gegen schwankende Verbindungen; der Puffer wächst bei "
+"Bedarf von selbst. Standard: 10 ms"
 
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
 #. share one row at the bottom: one short word if possible.
@@ -3832,6 +3832,16 @@ msgstr "Sprachchat auf Mumble-Servern"
 #: data/io.github.one337.murmel.desktop.in
 msgid "Mumble;Voice;Chat;VoIP;Talk;"
 msgstr "Mumble;Sprache;Chat;VoIP;Sprechen;Sprachchat;"
+
+#~ msgid "Buffer (ms)"
+#~ msgstr "Puffer (ms)"
+
+#~ msgid ""
+#~ "Raise it if voices stutter on unstable connections; lower values reduce "
+#~ "delay. Default: 30 ms"
+#~ msgstr ""
+#~ "Erhöhen, wenn Stimmen bei instabilen Verbindungen stocken; niedrigere "
+#~ "Werte verringern die Verzögerung. Standard: 30 ms"
 
 #~ msgid "The file is too large."
 #~ msgstr "Die Datei ist zu groß."

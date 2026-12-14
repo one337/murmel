@@ -708,21 +708,26 @@ func audioOutputPage(st settings.Settings, audio device.Opener) *adw.Preferences
 	jitterGroup := adw.NewPreferencesGroup()
 	jitterGroup.SetTitle(i18n.Tr("Jitter Buffer"))
 
-	// Shown in milliseconds, stored in 10 ms frames.
-	jitterSpin := adw.NewSpinRow(gtk.NewAdjustment(
-		float64(st.JitterTargetFrames()*10), float64(settings.JitterTargetFramesMin*10),
-		float64(settings.JitterTargetFramesMax*10), 10, 10, 0), 10, 0)
-	jitterSpin.SetTitle(i18n.Tr("Buffer (ms)"))
-	jitterSpin.SetSubtitle(i18n.Tr("Raise it if voices stutter on unstable connections; lower values reduce delay. Default: 30 ms"))
-	jitterSpin.SetSnapToTicks(true)
-	onNotify(jitterSpin, "value", func(jitterSpin *adw.SpinRow) {
-		st.SetJitterTargetFrames(int(jitterSpin.Value()+5) / 10)
-	})
-	jitterGroup.Add(jitterSpin)
+	jitterGroup.Add(jitterRow(st))
 
 	page.Add(devGroup)
 	page.Add(jitterGroup)
 	return page
+}
+
+// jitterRow sets the reserve of the receive buffers.
+func jitterRow(st settings.Base) *adw.SpinRow {
+	// Shown in milliseconds, stored in 10 ms frames.
+	row := adw.NewSpinRow(gtk.NewAdjustment(
+		float64(st.JitterTargetFrames()*10), float64(settings.JitterTargetFramesMin*10),
+		float64(settings.JitterTargetFramesMax*10), 10, 10, 0), 10, 0)
+	row.SetTitle(i18n.Tr("Jitter Buffer (ms)"))
+	row.SetSubtitle(i18n.Tr("Smallest reserve against unsteady connections; the buffer grows by itself when needed. Default: 10 ms"))
+	row.SetSnapToTicks(true)
+	onNotify(row, "value", func(row *adw.SpinRow) {
+		st.SetJitterTargetFrames(int(row.Value()+5) / 10)
+	})
+	return row
 }
 
 // --- Chat page -------------------------------------------------------------

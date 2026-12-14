@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 19:07+0100\n"
+"POT-Creation-Date: 2026-12-13 14:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3091,13 +3091,13 @@ msgid "Jitter Buffer"
 msgstr ""
 
 #: internal/ui/prefs/window.go
-msgid "Buffer (ms)"
+msgid "Jitter Buffer (ms)"
 msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid ""
-"Raise it if voices stutter on unstable connections; lower values reduce "
-"delay. Default: 30 ms"
+"Smallest reserve against unsteady connections; the buffer grows by itself "
+"when needed. Default: 10 ms"
 msgstr ""
 
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles

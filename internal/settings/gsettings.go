@@ -50,7 +50,9 @@ func (g *GSettings) VADThreshold() float64 { return g.gs.Double("vad-threshold")
 func (g *GSettings) SetVADThreshold(v float64) {
 	g.gs.SetDouble("vad-threshold", v)
 }
-func (g *GSettings) JitterTargetFrames() int { return g.gs.Int("jitter-target-frames") }
+func (g *GSettings) JitterTargetFrames() int {
+	return min(JitterTargetFramesMax, g.gs.Int("jitter-target-frames"))
+}
 func (g *GSettings) SetJitterTargetFrames(v int) {
 	g.gs.SetInt("jitter-target-frames", v)
 }

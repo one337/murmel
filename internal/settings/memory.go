@@ -15,7 +15,7 @@ func memoryDefaults() map[string]any {
 		"audio-input-device":      "",
 		"audio-output-device":     "",
 		"vad-threshold":           0.35,
-		"jitter-target-frames":    3,
+		"jitter-target-frames":    1,
 		"audio-packet-frames":     2,
 		"audio-quality":           40,
 		"noise-suppression":       2,
@@ -116,7 +116,9 @@ func (m *Memory) SetAudioOutputDevice(v string) {
 }
 func (m *Memory) VADThreshold() float64     { return m.get("vad-threshold").(float64) }
 func (m *Memory) SetVADThreshold(v float64) { m.set("vad-threshold", v) }
-func (m *Memory) JitterTargetFrames() int   { return m.get("jitter-target-frames").(int) }
+func (m *Memory) JitterTargetFrames() int {
+	return min(JitterTargetFramesMax, m.get("jitter-target-frames").(int))
+}
 func (m *Memory) SetJitterTargetFrames(v int) {
 	m.set("jitter-target-frames", v)
 }

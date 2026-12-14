@@ -86,7 +86,7 @@ var keySpecs = map[string]keySpec{
 		set: func(s Base, v any) { s.SetVADThreshold(v.(float64)) },
 	},
 	"jitter-target-frames": {
-		key: "jitter-target-frames", gtype: "i", def: 3, sample: 6,
+		key: "jitter-target-frames", gtype: "i", def: 1, sample: 4,
 		get: func(s Base) any { return s.JitterTargetFrames() },
 		set: func(s Base, v any) { s.SetJitterTargetFrames(v.(int)) },
 	},
