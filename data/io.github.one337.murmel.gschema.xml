@@ -165,6 +165,17 @@
       <summary>Chat sender</summary>
       <description>How the chat shows who wrote a message, in both chat-messages looks: avatar and name ("avatar") or the name only ("name").</description>
     </key>
+    <key name="banner-height" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="small"/>
+        <choice value="medium"/>
+        <choice value="tall"/>
+      </choices>
+      <default>'medium'</default>
+      <summary>Banner height</summary>
+      <description>How much of a channel description's banner image the channel chat shows while the description is collapsed: none ("off": the description is behind a button under the header), a small, medium or tall part ("small", "medium", "tall"), at most a third of the window's height.</description>
+    </key>
     <key name="chat-images-save" type="s">
       <choices>
         <choice value="off"/>

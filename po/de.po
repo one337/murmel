@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 09:31+0100\n"
+"POT-Creation-Date: 2026-12-15 10:38+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1205,6 +1205,10 @@ msgstr "Weniger anzeigen"
 #: internal/ui/chat/channelinfo.go
 msgid "Show more"
 msgstr "Mehr anzeigen"
+
+#: internal/ui/chat/channelinfo.go
+msgid "Channel Description"
+msgstr "Kanalbeschreibung"
 
 #: internal/ui/chat/composer.go
 msgid "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
@@ -3405,6 +3409,28 @@ msgstr "Erscheinungsbild"
 #: internal/ui/prefs/window.go
 msgid "Bubbles show your own messages on the right."
 msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
+
+#. TRANSLATORS: Chat setting: how much of a channel description's banner
+#. image (a wide picture at its start) the channel chat shows above the
+#. messages.
+#: internal/ui/prefs/window.go
+msgid "Banner Height"
+msgstr "Höhe des Titelbilds"
+
+#. TRANSLATORS: Choice of "Banner Height".
+#: internal/ui/prefs/window.go
+msgid "Small"
+msgstr "Schmal"
+
+#. TRANSLATORS: Choice of "Banner Height".
+#: internal/ui/prefs/window.go
+msgid "Medium"
+msgstr "Mittel"
+
+#. TRANSLATORS: Choice of "Banner Height".
+#: internal/ui/prefs/window.go
+msgid "Tall"
+msgstr "Hoch"
 
 #. TRANSLATORS: Chat setting: how the sender of a message is shown (in bubbles and classic lines).
 #: internal/ui/prefs/window.go

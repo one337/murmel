@@ -854,7 +854,42 @@ func chatAppearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	group.SetDescription(i18n.Tr("Bubbles show your own messages on the right."))
 	group.Add(chatMessagesRow(st))
 	group.Add(chatSenderRow(st))
+	group.Add(bannerHeightRow(st))
 	return group
+}
+
+// bannerHeights are the banner-height setting's values, in the combo's
+// order.
+var bannerHeights = []string{"off", "small", "medium", "tall"}
+
+// bannerHeightRow chooses the banner-height setting.
+func bannerHeightRow(st settings.Settings) *adw.ComboRow {
+	row := adw.NewComboRow()
+	// TRANSLATORS: Chat setting: how much of a channel description's banner
+	// image (a wide picture at its start) the channel chat shows above the
+	// messages.
+	row.SetTitle(i18n.Tr("Banner Height"))
+	row.SetUseSubtitle(true)
+	row.SetModel(gtk.NewStringList([]string{
+		i18n.Tr("Off"),
+		// TRANSLATORS: Choice of "Banner Height".
+		i18n.Tr("Small"),
+		// TRANSLATORS: Choice of "Banner Height".
+		i18n.Tr("Medium"),
+		// TRANSLATORS: Choice of "Banner Height".
+		i18n.Tr("Tall"),
+	}))
+	for i, v := range bannerHeights {
+		if v == st.BannerHeight() {
+			row.SetSelected(uint(i))
+		}
+	}
+	onNotify(row, "selected", func(row *adw.ComboRow) {
+		if i := int(row.Selected()); i < len(bannerHeights) {
+			st.SetBannerHeight(bannerHeights[i])
+		}
+	})
+	return row
 }
 
 // chatSenders are the chat-sender setting's values, in the combo's order.

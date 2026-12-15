@@ -159,6 +159,11 @@ type Base interface {
 	ChatMessages() string
 	SetChatMessages(v string)
 
+	// BannerHeight is how much of a channel description's banner image
+	// the channel chat shows collapsed: "off", "small", "medium" or "tall".
+	BannerHeight() string
+	SetBannerHeight(v string)
+
 	// ChatSender is how the chat shows who wrote a message, in both
 	// looks: "avatar" (avatar and name) or "name" (the name only).
 	ChatSender() string

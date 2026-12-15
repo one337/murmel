@@ -115,19 +115,23 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 	return v
 }
 
-// UseSettings makes the channel chat log follow the chat-log setting and
-// every conversation the chat-messages and chat-sender settings, also when
-// they change, until ctx ends.
+// UseSettings makes the channel chat log follow the chat-log setting,
+// every conversation the chat-messages and chat-sender settings and the
+// channel description the banner-height setting, also when they change,
+// until ctx ends.
 func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 	v.settings = st
 	v.setLook(lookOf(st.ChatMessages()))
 	v.setNamesOnly(st.ChatSender() == "name")
+	v.channel.info.setBanner(st.BannerHeight())
 	stop := st.ConnectChanged(func(key string) {
 		switch key {
 		case "chat-messages":
 			v.setLook(lookOf(st.ChatMessages()))
 		case "chat-sender":
 			v.setNamesOnly(st.ChatSender() == "name")
+		case "banner-height":
+			v.channel.info.setBanner(st.BannerHeight())
 		}
 	})
 	context.AfterFunc(ctx, func() {

@@ -1,6 +1,7 @@
 package chat
 
 import (
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -33,7 +34,34 @@ const (
 	infoNone   infoMode = iota // no description
 	infoNormal                 // text under the header
 	infoHero                   // banner image behind the header
+	// infoHeroOff: a description with a banner image while the banner is
+	// off (banner-height setting): collapsed only its button under the
+	// header, expanded the image and the rest below the header.
+	infoHeroOff
 )
+
+// Banner heights collapsed (banner-height setting), from the window's top
+// edge to the bottom of the description's button; a banner is never
+// taller than its image nor than a third of the window.
+const (
+	bannerSmall  = 104
+	bannerMedium = 174
+	bannerTall   = 214
+)
+
+// bannerHeight maps the banner-height setting to the collapsed height
+// (0: off). Unknown values count as medium.
+func bannerHeight(setting string) int {
+	switch setting {
+	case "off":
+		return 0
+	case "small":
+		return bannerSmall
+	case "tall":
+		return bannerTall
+	}
+	return bannerMedium
+}
 
 // channelInfo shows the channel description above the channel chat:
 // collapsed to a few lines with the rest fading out, expandable with a
@@ -63,6 +91,12 @@ type channelInfo struct {
 	heroTex    *gdk.Texture
 	heroText   *gtk.Box
 	heroToggle *gtk.Button
+	// heroImage holds the picture with its scrim and fade; heroScrim
+	// darkens it behind the header.
+	heroImage *gtk.Overlay
+	heroScrim *gtk.Box
+	// banner is the collapsed banner height (bannerHeight; 0 = off).
+	banner int
 	// The toggle sits on the image's faded bottom (heroOnImage), or below
 	// the text when an expanded banner has more description.
 	heroOnImage *gtk.Box
@@ -77,7 +111,7 @@ type channelInfo struct {
 }
 
 func newChannelInfo() *channelInfo {
-	i := &channelInfo{}
+	i := &channelInfo{banner: bannerMedium}
 	i.view = richtext.NewViewport()
 	i.scroll = gtk.NewScrolledWindow()
 	i.scroll.SetChild(i.view)
@@ -133,21 +167,22 @@ func newChannelInfo() *channelInfo {
 	i.heroPic.SetContentFit(gtk.ContentFitCover)
 	i.heroPic.SetCanShrink(true)
 	i.heroPic.SetHExpand(true)
-	scrim := gtk.NewBox(gtk.OrientationVertical, 0)
-	scrim.AddCSSClass("channel-hero-scrim")
-	scrim.SetVAlign(gtk.AlignStart)
-	scrim.SetCanTarget(false)
+	i.heroScrim = gtk.NewBox(gtk.OrientationVertical, 0)
+	i.heroScrim.AddCSSClass("channel-hero-scrim")
+	i.heroScrim.SetVAlign(gtk.AlignStart)
+	i.heroScrim.SetCanTarget(false)
 	// The picture is an overlay child: the overlay takes its height from
 	// the sizer alone, and the picture covers (and is cropped to) that.
 	i.heroSizer = gtk.NewBox(gtk.OrientationVertical, 0)
-	heroImage := gtk.NewOverlay()
+	i.heroImage = gtk.NewOverlay()
+	heroImage := i.heroImage
 	heroImage.SetChild(i.heroSizer)
 	// The picture stops short of the bottom, where the fade is opaque:
 	// with fractional scaling its last pixel row would otherwise peek out
 	// below the fade as a thin line.
 	i.heroPic.SetMarginBottom(heroPicInset)
 	heroImage.AddOverlay(i.heroPic)
-	heroImage.AddOverlay(scrim)
+	heroImage.AddOverlay(i.heroScrim)
 	heroImage.SetOverflow(gtk.OverflowHidden)
 	// The image's bottom, behind the toggle, fades into the chat colour.
 	heroFade := gtk.NewBox(gtk.OrientationVertical, 0)
@@ -195,7 +230,8 @@ func newChannelInfo() *channelInfo {
 		return true
 	})
 	i.heroRoot.AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
-		if w := i.heroRoot.Width() + 1000*i.header(); w != i.lastWidth && i.heroRoot.Width() > 0 {
+		// Width, header and window height (the banner's cap) in one number.
+		if w := i.heroRoot.Width() + 1000*i.header() + 1000000*i.windowHeight(); w != i.lastWidth && i.heroRoot.Width() > 0 {
 			i.lastWidth = w
 			i.layout()
 		}
@@ -220,7 +256,12 @@ func (i *channelInfo) set(html string) {
 	}
 	i.html = html
 	i.expanded = false
-	blocks := richtext.Parse(html)
+	i.apply()
+}
+
+// apply shows i.html in the mode it calls for.
+func (i *channelInfo) apply() {
+	blocks := richtext.Parse(i.html)
 	i.mode = infoNone
 	i.heroTex = nil
 	if len(blocks) > 0 {
@@ -228,13 +269,17 @@ func (i *channelInfo) set(html string) {
 		if blocks[0].Image != nil && richtext.CheckImage(blocks[0].Image, richtext.MaxImageSide) {
 			if tex, err := gdk.NewTextureFromBytes(glib.NewBytes(blocks[0].Image)); err == nil && tex.Width() >= heroMinWidth {
 				i.mode = infoHero
+				if i.banner == 0 {
+					i.mode = infoHeroOff
+				}
 				i.heroTex = tex
 				blocks = blocks[1:]
 			}
 		}
 	}
 	i.root.SetVisible(i.mode == infoNormal)
-	i.heroRoot.SetVisible(i.mode == infoHero)
+	i.heroRoot.SetVisible(i.mode == infoHero || i.mode == infoHeroOff)
+	i.heroScrim.SetVisible(i.mode == infoHero)
 	i.bottomFade.SetVisible(i.mode == infoNormal)
 	if i.onMode != nil {
 		i.onMode(i.mode)
@@ -245,7 +290,7 @@ func (i *channelInfo) set(html string) {
 		i.view.SetChild(nil)
 		i.content = nil
 		return
-	case infoHero:
+	case infoHero, infoHeroOff:
 		i.heroPic.SetPaintable(i.heroTex)
 		for c := i.heroText.FirstChild(); c != nil; c = i.heroText.FirstChild() {
 			i.heroText.Remove(c)
@@ -265,15 +310,6 @@ func (i *channelInfo) set(html string) {
 // heroPicInset is how far the banner picture ends above its faded bottom.
 const heroPicInset = 8
 
-// stackedHeaderShrink: with the text description as a second top bar,
-// libadwaita collapses the header's spacing, so the text starts this much
-// higher than a lone header (the banner's case) ends.
-const stackedHeaderShrink = 3
-
-// infoTopPadding is the description's top padding (style.css
-// .channel-info), part of the collapsed height in both modes.
-const infoTopPadding = 2
-
 // lineSample is two lines of text, measured (never shown) for the height
 // of the collapsed description.
 const lineSample = "X\nX"
@@ -289,7 +325,7 @@ func (i *channelInfo) collapsedHeight() int {
 // to two lines and fades it out; the toggle appears only when the text is
 // longer than that.
 func (i *channelInfo) layout() {
-	if i.mode == infoHero {
+	if i.mode == infoHero || i.mode == infoHeroOff {
 		i.layoutHero()
 		return
 	}
@@ -334,10 +370,11 @@ func toggleLabel(text, icon string) *gtk.Box {
 }
 
 // layoutHero sizes the banner. Collapsed it reaches from the window's top
-// edge exactly to where a collapsed text description ends (header height
-// plus the collapsed lines), so "Show more" sits at the same height for
-// every channel; expanded it shows the whole image, the rest of the
-// description below it.
+// edge to the bottom of the description's button, as high as the
+// banner-height setting asks (never taller than the image nor than a third
+// of the window); with the banner off only the button shows, under the
+// header. Expanded it shows the whole image, the rest of the description
+// below it.
 func (i *channelInfo) layoutHero() {
 	if i.heroTex == nil {
 		return
@@ -346,29 +383,72 @@ func (i *channelInfo) layoutHero() {
 	if width <= 0 {
 		width = 600
 	}
-	collapsed := i.header() - stackedHeaderShrink + infoTopPadding + i.collapsedHeight()
 	full := min(heroExpandedMaxPx, width*i.heroTex.Height()/max(1, i.heroTex.Width()))
 	hasText := i.heroText.FirstChild() != nil
-	overflow := full > collapsed || hasText
-	i.heroToggle.SetVisible(overflow)
-	if !overflow {
+	off := i.mode == infoHeroOff
+	// The button shows when there is more than the collapsed banner: always
+	// with the banner off (height 0), where it is the only way to the
+	// description.
+	more := hasText || full+toggleHeight(i.heroToggle) > i.banner
+	i.heroToggle.SetVisible(more)
+	if !more {
 		i.expanded = false
 	}
-	// The image continues behind the toggle and fades out there; the
-	// toggle starts where a text description's toggle starts.
 	_, toggleH, _, _ := i.heroToggle.Measure(gtk.OrientationVertical, -1)
-	below := i.expanded && hasText
+	below := (i.expanded && hasText) || (off && !i.expanded)
 	i.placeHeroToggle(below)
 	i.heroBelow.SetVisible(below)
+	i.heroImage.SetVisible(!off || i.expanded)
 	if i.expanded {
 		i.heroSizer.SetSizeRequest(-1, full+toggleH)
 		i.heroText.SetVisible(hasText)
-		i.heroToggle.SetChild(toggleLabel(i18n.Tr("Show less"), "pan-up-symbolic"))
 	} else {
-		i.heroSizer.SetSizeRequest(-1, min(collapsed, full)+toggleH)
+		height := min(i.banner, full+toggleH)
+		if h := i.windowHeight(); h > 0 {
+			height = min(height, h/3)
+		}
+		i.heroSizer.SetSizeRequest(-1, max(height, toggleH))
 		i.heroText.SetVisible(false)
-		i.heroToggle.SetChild(toggleLabel(i18n.Tr("Show more"), "pan-down-symbolic"))
 	}
+	i.heroToggle.SetChild(toggleLabel(i18n.Tr("Channel Description"), expandIcon(i.expanded)))
+	// The expanded state is "boolean or undefined": GTK reads it as int.
+	expanded := int32(0)
+	if i.expanded {
+		expanded = 1
+	}
+	i.heroToggle.UpdateState([]gtk.AccessibleState{gtk.AccessibleStateExpanded},
+		[]coreglib.Value{*coreglib.NewValue(expanded)})
+}
+
+func toggleHeight(b *gtk.Button) int {
+	_, h, _, _ := b.Measure(gtk.OrientationVertical, -1)
+	return h
+}
+
+func expandIcon(expanded bool) string {
+	if expanded {
+		return "pan-up-symbolic"
+	}
+	return "pan-down-symbolic"
+}
+
+// windowHeight is the height of the window the description is in (0
+// while it is not in one).
+func (i *channelInfo) windowHeight() int {
+	if root := i.heroRoot.Root(); root != nil {
+		return gtk.BaseWidget(root).Height()
+	}
+	return 0
+}
+
+// setBanner follows the banner-height setting.
+func (i *channelInfo) setBanner(setting string) {
+	h := bannerHeight(setting)
+	if h == i.banner {
+		return
+	}
+	i.banner = h
+	i.apply()
 }
 
 // placeHeroToggle moves the banner's toggle below the text (or back

@@ -162,6 +162,8 @@ func (g *GSettings) ColorScheme() string          { return g.gs.String("color-sc
 func (g *GSettings) SetColorScheme(v string)      { g.gs.SetString("color-scheme", v) }
 func (g *GSettings) ChatMessages() string         { return g.gs.String("chat-messages") }
 func (g *GSettings) SetChatMessages(v string)     { g.gs.SetString("chat-messages", v) }
+func (g *GSettings) BannerHeight() string         { return g.gs.String("banner-height") }
+func (g *GSettings) SetBannerHeight(v string)     { g.gs.SetString("banner-height", v) }
 func (g *GSettings) ChatSender() string           { return g.gs.String("chat-sender") }
 func (g *GSettings) SetChatSender(v string)       { g.gs.SetString("chat-sender", v) }
 func (g *GSettings) ChatImagesSave() string       { return g.gs.String("chat-images-save") }

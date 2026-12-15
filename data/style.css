@@ -338,11 +338,30 @@ button.channel-info-toggle {
   min-height: 96px;
   background-image: linear-gradient(to bottom, alpha(black, 0.55), alpha(black, 0));
 }
-/* The banner's bottom fades into the chat behind "Show more"; text below
-   an expanded banner sits on the chat colour. */
+/* The banner's bottom fades into the chat behind the description's button
+   along a smooth curve (smoothstep, no kinks that would show as bands): 85 %
+   at the top of the 24 px button, which ends at the banner's bottom. Text
+   below an expanded banner sits on the chat colour. */
 .channel-hero-fade {
-  min-height: 72px;
-  background-image: linear-gradient(to bottom, alpha(var(--view-bg-color), 0), alpha(var(--view-bg-color), 0.85) 55%, var(--view-bg-color) 75%);
+  min-height: 91px;
+  background-image: linear-gradient(to bottom,
+    alpha(var(--view-bg-color), 0.000) 0.00%,
+    alpha(var(--view-bg-color), 0.012) 6.25%,
+    alpha(var(--view-bg-color), 0.045) 12.50%,
+    alpha(var(--view-bg-color), 0.097) 18.75%,
+    alpha(var(--view-bg-color), 0.164) 25.00%,
+    alpha(var(--view-bg-color), 0.243) 31.25%,
+    alpha(var(--view-bg-color), 0.330) 37.50%,
+    alpha(var(--view-bg-color), 0.424) 43.75%,
+    alpha(var(--view-bg-color), 0.520) 50.00%,
+    alpha(var(--view-bg-color), 0.615) 56.25%,
+    alpha(var(--view-bg-color), 0.706) 62.50%,
+    alpha(var(--view-bg-color), 0.791) 68.75%,
+    alpha(var(--view-bg-color), 0.865) 75.00%,
+    alpha(var(--view-bg-color), 0.926) 81.25%,
+    alpha(var(--view-bg-color), 0.971) 87.50%,
+    alpha(var(--view-bg-color), 0.996) 93.75%,
+    alpha(var(--view-bg-color), 1.000) 100.00%);
 }
 .channel-hero-text {
   padding: 0 12px;
