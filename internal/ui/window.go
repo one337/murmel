@@ -364,8 +364,10 @@ func (w *Window) closeDialogs() {
 }
 
 // confirmQuit asks before quitting while connected; agreeing leaves the
-// server and closes the window.
+// server and closes the window. The window comes forward first, so the
+// question is seen also when quitting from outside, such as the launcher.
 func (w *Window) confirmQuit() {
+	w.Present()
 	alert := adw.NewAlertDialog(i18n.Tr("Quit Murmel?"),
 		i18n.Tr("You are still connected to a server. Quitting ends the connection."))
 	alert.AddResponse("cancel", i18n.Tr("Cancel"))
