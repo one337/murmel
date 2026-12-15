@@ -202,7 +202,7 @@ func newChannelInfo() *channelInfo {
 	i.toggle.AddCSSClass("flat")
 	i.toggle.AddCSSClass("channel-info-toggle")
 	i.toggle.SetHAlign(gtk.AlignCenter)
-	i.toggle.SetChild(toggleLabel(i18n.Tr("Show more"), "pan-down-symbolic"))
+	i.toggle.SetChild(toggleLabel(i18n.Tr("Channel Description"), "pan-down-symbolic"))
 	i.toggle.ConnectClicked(i.requestOpen)
 
 	// A click on the collapsed text opens the description as well.

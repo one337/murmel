@@ -102,7 +102,7 @@ func TestGTKInfoPageOpensOverTheMessages(t *testing.T) {
 		c := v.channel
 		openInfoPage(t, c, c.info.heroToggle)
 		onMain(func() {
-			if c.heading.Title() != "Channel Description" || c.heading.Subtitle() != "#Quiet" {
+			if c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "Channel Description" {
 				t.Errorf("%v: header %q / %q", size, c.heading.Title(), c.heading.Subtitle())
 			}
 			if !c.back.IsDrawable() || c.header.ShowBackButton() {
@@ -186,8 +186,8 @@ func TestGTKInfoPageCloses(t *testing.T) {
 			return !c.info.open && c.pages.VisibleChildName() == "chat" && c.scroll.IsDrawable()
 		})
 		onMain(func() {
-			if c.heading.Title() != "#Quiet" || c.back.Visible() || !c.header.ShowBackButton() || !c.info.heroRoot.IsDrawable() {
-				t.Errorf("%s: header %q, back %v, header's back button %v, banner %v", way, c.heading.Title(),
+			if c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "" || c.back.Visible() || !c.header.ShowBackButton() || !c.info.heroRoot.IsDrawable() {
+				t.Errorf("%s: header %q / %q, back %v, header's back button %v, banner %v", way, c.heading.Title(), c.heading.Subtitle(),
 					c.back.Visible(), c.header.ShowBackButton(), c.info.heroRoot.IsDrawable())
 			}
 			if !focusOn(win, c.info.heroToggle) {
@@ -308,16 +308,16 @@ func TestGTKInfoPageSendShowsTheMessage(t *testing.T) {
 	})
 }
 
-// A description without a banner image opens the same page: the
-// collapsed text hides meanwhile, the page has no image, the text the
-// focus; folded up, the focus is back on Show more.
+// A description without a banner image has the same button and opens the
+// same page: the collapsed text hides meanwhile, the page has no image,
+// the text the focus; folded up, the focus is back on the button.
 func TestGTKInfoPageTextOnly(t *testing.T) {
 	needGTK(t)
 	v, _, win, _ := infoChat(t, 600, 800, settings.NewMemory(), longRules)
 	c := v.channel
-	waitUntil(t, "Show more", func() bool { return c.info.mode == infoNormal && c.info.toggle.IsDrawable() })
+	waitUntil(t, "the button", func() bool { return c.info.mode == infoNormal && c.info.toggle.IsDrawable() })
 	onMain(func() {
-		if text, icon := toggleText(c.info.toggle); text != "Show more" || icon != "pan-down-symbolic" {
+		if text, icon := toggleText(c.info.toggle); text != "Channel Description" || icon != "pan-down-symbolic" {
 			t.Errorf("button %q with %q", text, icon)
 		}
 	})
@@ -327,8 +327,8 @@ func TestGTKInfoPageTextOnly(t *testing.T) {
 			t.Errorf("collapsed text %v, banner %v, spacer %v, image %v; want only the text", c.info.root.IsDrawable(),
 				c.info.pageHero.root.Visible(), c.info.pageSpacer.Visible(), c.info.pageOff.Visible())
 		}
-		if c.header.HasCSSClass("hero-header") || c.heading.Title() != "Channel Description" {
-			t.Errorf("header styled %v, title %q", c.header.HasCSSClass("hero-header"), c.heading.Title())
+		if c.header.HasCSSClass("hero-header") || c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "Channel Description" {
+			t.Errorf("header styled %v, title %q / %q", c.header.HasCSSClass("hero-header"), c.heading.Title(), c.heading.Subtitle())
 		}
 		if !focusIn(win, c.info.pageText) {
 			t.Errorf("focus on %T, want the text", win.Focus())
@@ -342,7 +342,7 @@ func TestGTKInfoPageTextOnly(t *testing.T) {
 	waitUntil(t, "the collapsed text", func() bool { return !c.info.open && c.info.root.IsDrawable() })
 	onMain(func() {
 		if !focusOn(win, c.info.toggle) {
-			t.Errorf("focus on %T, want Show more", win.Focus())
+			t.Errorf("focus on %T, want the button", win.Focus())
 		}
 	})
 }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 15:26+0100\n"
+"POT-Creation-Date: 2026-12-15 19:39+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1197,10 +1197,6 @@ msgstr "Dieses Bild kann nicht gelesen werden"
 #: internal/ui/chat/attach.go
 msgid "The file can’t be read"
 msgstr "Die Datei kann nicht gelesen werden"
-
-#: internal/ui/chat/channelinfo.go
-msgid "Show more"
-msgstr "Mehr anzeigen"
 
 #: internal/ui/chat/channelinfo.go internal/ui/chat/infopage.go
 msgid "Channel Description"
@@ -4103,6 +4099,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Show more"
+#~ msgstr "Mehr anzeigen"
 
 #~ msgid "Show less"
 #~ msgstr "Weniger anzeigen"

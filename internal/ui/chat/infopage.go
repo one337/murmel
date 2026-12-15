@@ -95,16 +95,15 @@ func (c *conversation) closeInfo(toButton bool) {
 	}
 }
 
-// showHeading shows the channel in the header, or while the description's
-// page is open its name over the channel's, with back instead of the
-// header's own back button.
+// showHeading shows the channel in the header, while the description's
+// page is open with "Channel Description" under its name and with back
+// instead of the header's own back button.
 func (c *conversation) showHeading() {
 	open := c.info != nil && c.info.open
+	c.heading.SetTitle(c.title)
 	if open {
-		c.heading.SetTitle(i18n.Tr("Channel Description"))
-		c.heading.SetSubtitle(c.title)
+		c.heading.SetSubtitle(i18n.Tr("Channel Description"))
 	} else {
-		c.heading.SetTitle(c.title)
 		c.heading.SetSubtitle(c.subtitle)
 	}
 	if c.back != nil {
