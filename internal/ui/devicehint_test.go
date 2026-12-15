@@ -293,7 +293,7 @@ func TestGTKImagesNotSavedToast(t *testing.T) {
 	onMain(func() { app.OnPreferences(func(page string) { pages <- page }) })
 	connectedWith(t, b, app, bus.AudioDeviceOK, bus.AudioDeviceOK)
 	b.Emit(bus.ChatImagesNotSaved{})
-	const text = "Images are not being saved"
+	const text = "Images not saved"
 	var button *gtk.Button
 	waitMain(t, "the toast", func() bool {
 		button = toastButton(app.window.toasts, "Preferences")

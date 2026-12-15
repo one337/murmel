@@ -609,8 +609,8 @@ func (w *Window) subscribe() {
 			return
 		}
 		w.imagesToasted = true
-		// TRANSLATORS: One-line notification with a button; keep it under about 35 characters.
-		toast := adw.NewToast(i18n.Tr("Images are not being saved"))
+		// TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
+		toast := adw.NewToast(i18n.Tr("Images not saved"))
 		toast.SetTimeout(8)
 		toast.SetButtonLabel(i18n.Tr("Preferences"))
 		toast.SetActionName("app.preferences-page")

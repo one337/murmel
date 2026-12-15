@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 20:56+0100\n"
+"POT-Creation-Date: 2026-12-15 01:23+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3909,10 +3909,10 @@ msgstr "Verbindung wird wiederhergestellt …"
 msgid "No audio on the output device"
 msgstr "Kein Ton am Ausgabegerät"
 
-#. TRANSLATORS: One-line notification with a button; keep it under about 35 characters.
+#. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
 #: internal/ui/window.go
-msgid "Images are not being saved"
-msgstr "Bilder werden nicht gespeichert"
+msgid "Images not saved"
+msgstr "Bildablage gestört"
 
 #. TRANSLATORS: Button on a notification that tries again what failed.
 #: internal/ui/window.go
@@ -4000,6 +4000,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Images are not being saved"
+#~ msgstr "Bilder werden nicht gespeichert"
 
 #, go-format
 #~ msgid "%s (not available)"
