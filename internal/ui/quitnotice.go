@@ -23,18 +23,18 @@ const (
 )
 
 // quitNotice delivers and withdraws the quit notice; functions so tests
-// can replace them.
+// can replace them. send reports whether the notice went out.
 type quitNotice struct {
-	send     func(id, title, body string)
+	send     func(id, title, body string) bool
 	withdraw func(id string)
 }
 
 func newQuitNotice(app *App) quitNotice {
 	return quitNotice{
-		send: func(id, title, body string) {
+		send: func(id, title, body string) bool {
 			if app.DBusConnection() == nil {
 				slog.Debug("notification not sent: no session bus", "id", id)
-				return
+				return false
 			}
 			n := gio.NewNotification(title)
 			n.SetBody(body)
@@ -42,6 +42,7 @@ func newQuitNotice(app *App) quitNotice {
 			n.SetDefaultAction("app." + showQuitAction)
 			n.AddButton(i18n.Tr("Quit Anyway"), "app."+quitAnywayAction)
 			app.SendNotification(id, n)
+			return true
 		},
 		withdraw: func(id string) { app.WithdrawNotification(id) },
 	}
@@ -73,16 +74,19 @@ func (a *App) registerQuitNoticeActions() {
 	a.AddAction(anyway)
 }
 
-// noticeQuit sends the quit notice when the window is not active; a
-// repeated quit replaces it.
-func (w *Window) noticeQuit() {
+// noticeQuit sends the quit notice when the window is not active and
+// reports whether it went out; a repeated quit replaces it.
+func (w *Window) noticeQuit() bool {
 	if w.IsActive() {
-		return
+		return false
 	}
-	w.app.quitNotice.send(notificationIDQuit, i18n.Tr("Murmel is still connected"),
+	if !w.app.quitNotice.send(notificationIDQuit, i18n.Tr("Murmel is still connected"),
 		// TRANSLATORS: %s is the server's name as the sidebar header shows it.
-		fmt.Sprintf(i18n.Tr("Quitting ends the connection to “%s”."), w.serverTitle.Title()))
+		fmt.Sprintf(i18n.Tr("Quitting ends the connection to “%s”."), w.serverTitle.Title())) {
+		return false
+	}
 	w.quitNoticed = true
+	return true
 }
 
 // withdrawQuitNotice takes the quit notice back once it is no longer
@@ -100,7 +104,7 @@ func (w *Window) withdrawQuitNotice() {
 // connection still keeps Murmel open, else only the window.
 func (w *Window) showQuit() {
 	if w.connected && !w.quitConfirmed && !w.quitAsking {
-		w.confirmQuit()
+		w.confirmQuit(true)
 		return
 	}
 	w.Present()

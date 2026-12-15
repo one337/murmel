@@ -102,31 +102,3 @@ func TestGTKQuitWhileConnectedAsksAboveDialog(t *testing.T) {
 		waitMain(t, "the disconnect request", func() bool { return len(disconnects) > 0 })
 	}
 }
-
-// Quitting while connected brings the window forward with the question,
-// also when another window is active.
-func TestGTKQuitWhileConnectedBringsWindowForward(t *testing.T) {
-	needGTK(t)
-	app, b := testApp(t)
-	b.Emit(bus.Connected{})
-	waitMain(t, "the window to see the connection", func() bool { return app.window.connected })
-
-	var other *gtk.Window
-	onMain(func() {
-		other = gtk.NewWindow()
-		other.SetDefaultSize(200, 100)
-		other.Present()
-	})
-	t.Cleanup(func() { onMain(func() { other.Destroy() }) })
-	waitMain(t, "the other window to become active", func() bool {
-		return other.IsActive() && !app.window.IsActive()
-	})
-
-	onMain(func() { app.ActivateAction("quit", nil) })
-	waitMain(t, "the window to come forward", func() bool { return app.window.IsActive() })
-	onMain(func() {
-		if n := openDialogs(app); n != 1 {
-			t.Errorf("open dialogs after quit = %d, want 1 (the question)", n)
-		}
-	})
-}

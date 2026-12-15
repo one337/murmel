@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -12,13 +13,22 @@ import (
 )
 
 // noticeLog records the quit notices sent and withdrawn, in order; only
-// touched on the main thread.
-type noticeLog struct{ events []string }
+// touched on the main thread. With unsent set, no notice goes out, as
+// without a session bus.
+type noticeLog struct {
+	events []string
+	unsent bool
+}
 
 func (l *noticeLog) replace(app *App) {
 	app.quitNotice = quitNotice{
-		send: func(id, title, body string) {
+		send: func(id, title, body string) bool {
+			if l.unsent {
+				l.events = append(l.events, "unsent "+id)
+				return false
+			}
 			l.events = append(l.events, "send "+id+": "+title+" | "+body)
+			return true
 		},
 		withdraw: func(id string) { l.events = append(l.events, "withdraw "+id) },
 	}
@@ -71,17 +81,28 @@ func activateOther(t *testing.T, app *App) *gtk.Window {
 	return other
 }
 
-// noticeShowing quits while another window is active and, once the main
-// window came forward, makes the other one active again and quits once
-// more: the question is open, the notice showing and the window inactive.
+// staysInactive fails the test when the main window becomes active within
+// half a second; under Xvfb without a window manager a presented window
+// becomes active at once.
+func staysInactive(t *testing.T, app *App, what string) {
+	t.Helper()
+	for range 10 {
+		time.Sleep(50 * time.Millisecond)
+		var active bool
+		onMain(func() { active = app.window.IsActive() })
+		if active {
+			t.Fatalf("%s: the window came forward", what)
+		}
+	}
+}
+
+// noticeShowing quits twice while another window is active: the question
+// is open, the notice showing and the window still inactive.
 func noticeShowing(t *testing.T) (*App, *bus.Bus, *noticeLog) {
 	t.Helper()
 	app, b, log := quitNoticeApp(t)
-	other := activateOther(t, app)
+	activateOther(t, app)
 	onMain(func() { app.ActivateAction("quit", nil) })
-	waitMain(t, "the window to come forward", func() bool { return app.window.IsActive() })
-	onMain(func() { other.Present() })
-	waitMain(t, "the other window to become active again", func() bool { return !app.window.IsActive() })
 	onMain(func() { app.ActivateAction("quit", nil) })
 	onMain(func() {
 		if n := log.count("send "); n != 2 {
@@ -97,22 +118,89 @@ func noticeShowing(t *testing.T) (*App, *bus.Bus, *noticeLog) {
 	return app, b, log
 }
 
-// Quitting while connected and another window is active sends the notice,
-// even with every event notification off; the window coming forward takes
-// it back.
+// Quitting or closing the window while connected and another window is
+// active sends the notice, even with every event notification off, and
+// puts the question in the window without bringing it forward; the window
+// becoming active takes the notice back.
 func TestGTKQuitWhileInactiveSendsNotice(t *testing.T) {
 	needGTK(t)
+	for _, how := range []string{"quit", "close"} {
+		t.Run(how, func(t *testing.T) {
+			app, _, log := quitNoticeApp(t)
+			activateOther(t, app)
+			onMain(func() {
+				if how == "quit" {
+					app.ActivateAction("quit", nil)
+				} else {
+					app.window.Close()
+				}
+			})
+			onMain(func() {
+				want := "send quit: Murmel is still connected | Quitting ends the connection to “example.test”."
+				if len(log.events) != 1 || log.events[0] != want {
+					t.Errorf("notices = %q, want only %q", log.events, want)
+				}
+				if n := openDialogs(app); n != 1 {
+					t.Errorf("open dialogs = %d, want 1 (the question)", n)
+				}
+				if !app.window.IsVisible() {
+					t.Error("the window closed")
+				}
+			})
+			staysInactive(t, app, how)
+			onMain(func() { app.window.Present() })
+			waitMain(t, "the notice to be withdrawn", func() bool { return log.count("withdraw quit") == 1 })
+		})
+	}
+}
+
+// Closing the active window while connected, as with its own close button,
+// only asks.
+func TestGTKCloseWhileActiveOnlyAsks(t *testing.T) {
+	needGTK(t)
 	app, _, log := quitNoticeApp(t)
-	activateOther(t, app)
-	onMain(func() { app.ActivateAction("quit", nil) })
+	waitMain(t, "the window to become active", func() bool { return app.window.IsActive() })
+	onMain(func() { app.window.Close() })
 	onMain(func() {
-		want := "send quit: Murmel is still connected | Quitting ends the connection to “example.test”."
-		if len(log.events) == 0 || log.events[0] != want {
-			t.Errorf("notices = %q, want first %q", log.events, want)
+		if len(log.events) != 0 {
+			t.Errorf("notices from the active window: %q", log.events)
+		}
+		if n := openDialogs(app); n != 1 {
+			t.Errorf("open dialogs = %d, want 1 (the question)", n)
+		}
+		if !app.window.IsVisible() {
+			t.Error("the window closed")
 		}
 	})
-	waitMain(t, "the window to come forward", func() bool { return app.window.IsActive() })
-	waitMain(t, "the notice to be withdrawn", func() bool { return log.count("withdraw quit") == 1 })
+}
+
+// When no notice can go out, quitting or closing the inactive window while
+// connected brings it forward with the question.
+func TestGTKQuitWithoutNoticeBringsWindowForward(t *testing.T) {
+	needGTK(t)
+	for _, how := range []string{"quit", "close"} {
+		t.Run(how, func(t *testing.T) {
+			app, _, log := quitNoticeApp(t)
+			onMain(func() { log.unsent = true })
+			activateOther(t, app)
+			onMain(func() {
+				if how == "quit" {
+					app.ActivateAction("quit", nil)
+				} else {
+					app.window.Close()
+				}
+			})
+			waitMain(t, "the window to come forward", func() bool { return app.window.IsActive() })
+			onMain(func() {
+				if n := openDialogs(app); n != 1 {
+					t.Errorf("open dialogs = %d, want 1 (the question)", n)
+				}
+				if log.count("unsent quit") != 1 || log.count("withdraw") != 0 {
+					t.Errorf("notices = %q, want one unsent and nothing withdrawn", log.events)
+				}
+			})
+		})
+	}
 }
 
 // Quitting from the active window, or without a connection, sends no

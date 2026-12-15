@@ -279,7 +279,7 @@ func newWindow(app *App) *Window {
 	})
 	w.ConnectCloseRequest(func() bool {
 		if w.connected && !w.quitConfirmed {
-			w.confirmQuit()
+			w.askQuit()
 			return true // keep the window until the user decides
 		}
 		w.saveGeometry()
@@ -350,10 +350,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 // would only close the topmost dialog.
 func (w *Window) quit() {
 	if w.connected && !w.quitConfirmed {
-		w.noticeQuit()
-		if !w.quitAsking {
-			w.confirmQuit()
-		}
+		w.askQuit()
 		return
 	}
 	w.closeDialogs()
@@ -371,11 +368,25 @@ func (w *Window) closeDialogs() {
 	}
 }
 
-// confirmQuit asks before quitting while connected; agreeing leaves the
-// server and closes the window. The window comes forward first, so the
-// question is seen also when quitting from outside, such as the launcher.
-func (w *Window) confirmQuit() {
-	w.Present()
+// askQuit answers a request to quit or to close the window while
+// connected: the question in the window and, while the window is not
+// active, the quit notice, whose click brings the window forward. Without
+// the notice the window comes forward itself, so the question is seen also
+// when quitting from outside, such as the launcher.
+func (w *Window) askQuit() {
+	forward := !w.IsActive() && !w.noticeQuit()
+	if !w.quitAsking {
+		w.confirmQuit(forward)
+	}
+}
+
+// confirmQuit asks before quitting while connected, bringing the window
+// forward first if asked to; agreeing leaves the server and closes the
+// window.
+func (w *Window) confirmQuit(forward bool) {
+	if forward {
+		w.Present()
+	}
 	alert := adw.NewAlertDialog(i18n.Tr("Quit Murmel?"),
 		i18n.Tr("You are still connected to a server. Quitting ends the connection."))
 	alert.AddResponse("cancel", i18n.Tr("Cancel"))
