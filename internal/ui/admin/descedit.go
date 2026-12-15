@@ -281,6 +281,12 @@ func newDescEditor(html string, limit int) *descEditor {
 		}
 		styleWatch = nil
 	})
+	// Loading the description scheduled a preview like an edit; the one
+	// built here is enough.
+	if e.previewTick != 0 {
+		gioglib.SourceRemove(e.previewTick)
+		e.previewTick = 0
+	}
 	e.renderPreview()
 	return e
 }
