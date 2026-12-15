@@ -188,6 +188,9 @@ func TestActivateAndLaunchOverTheBus(t *testing.T) {
 	x.mu.Unlock()
 	x.call("ActivateResult", glib.NewVariantString(id(north)), glib.NewVariantStrv([]string{"nord"}), glib.NewVariantUint32(2))
 	x.call("LaunchSearch", glib.NewVariantStrv([]string{"nord"}), glib.NewVariantUint32(3))
+	// The reply goes out before the provider acts on the call: wait until
+	// the main loop has finished handling it.
+	onMain(func() {})
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if !slices.Equal(x.activated, []string{"Spielgruppe Nord", "-"}) || x.launched != 1 {
