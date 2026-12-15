@@ -45,7 +45,9 @@ type View struct {
 	sender   Sender
 	settings settings.Settings // nil: log defaults
 	// requestedDescription remembers channels whose description was
-	// fetched, so a missing one is asked for once.
+	// asked for and has not arrived yet, so a missing one is asked for
+	// once; a description saved later, announced by a new hash, is asked
+	// for again.
 	requestedDescription map[uint32]bool
 	// requestedPermission remembers channels whose permissions were asked
 	// for and have not arrived yet.
@@ -585,7 +587,9 @@ func (v *View) refreshDescription(st bus.State) {
 		v.channel.info.set("")
 		return
 	}
-	if ch.Description == "" && ch.DescriptionPending && !v.requestedDescription[id] {
+	if ch.Description != "" {
+		delete(v.requestedDescription, id)
+	} else if ch.DescriptionPending && !v.requestedDescription[id] {
 		if v.requestedDescription == nil {
 			v.requestedDescription = map[uint32]bool{}
 		}
