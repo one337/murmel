@@ -29,6 +29,10 @@ func passwordEditor(t *testing.T, rules []bus.ACLRuleInfo, listeners bool) (*cha
 	var mu sync.Mutex
 	var saves []bus.ACLSaveRequested
 	t.Cleanup(bus.Subscribe(b, func(ev bus.ACLSaveRequested) { mu.Lock(); saves = append(saves, ev); mu.Unlock() }))
+	// The server's answer to the check before a write: the ACL unchanged.
+	t.Cleanup(bus.Subscribe(b, func(ev bus.ACLRequested) {
+		b.Emit(bus.ACLFetched{ChannelID: ev.ChannelID, Rules: slices.Clone(rules)})
+	}))
 	var e *channelEditor
 	var d *adw.Dialog
 	onMain(func() {
@@ -45,6 +49,8 @@ func passwordEditor(t *testing.T, rules []bus.ACLRuleInfo, listeners bool) (*cha
 		})
 	})
 	return e, d, func() []bus.ACLSaveRequested {
+		// A save that writes the ACL first asks the server again.
+		waitFor(t, "the check before writing", func() bool { return !e.checking })
 		time.Sleep(200 * time.Millisecond)
 		onMain(func() {})
 		mu.Lock()

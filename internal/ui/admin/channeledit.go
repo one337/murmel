@@ -74,6 +74,11 @@ type channelEditor struct {
 	acl       *bus.ACLFetched
 	aclDenied bool
 	origPW    string
+	// checking: saving waits for the server's current ACL, to compare it
+	// with acl before writing (see save). conflict is the question shown
+	// when it was changed elsewhere meanwhile.
+	checking bool
+	conflict *adw.AlertDialog
 
 	// Groups and Permissions pages work on one copy of the ACL.
 	work       *aclWork
@@ -172,16 +177,26 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	}
 
 	subscribeWhileOpen(dialog, b, func(ev bus.ACLFetched) {
-		if ev.ChannelID != info.ID || e.acl != nil {
-			return
+		switch {
+		case ev.ChannelID != info.ID:
+		case e.acl == nil:
+			e.acl = &ev
+			e.aclLoaded()
+		case e.checking:
+			e.checked(&ev)
 		}
-		e.acl = &ev
-		e.aclLoaded()
 	})
 	subscribeWhileOpen(dialog, b, func(ev bus.PermissionDenied) {
-		if e.acl == nil && !e.aclDenied {
+		switch {
+		case e.acl == nil && !e.aclDenied:
 			e.aclDenied = true
 			e.aclLoaded()
+		case e.checking:
+			// The server no longer shows the ACL: saving goes ahead,
+			// and the server decides about the write as before.
+			e.checking = false
+			e.saveBtn.SetSensitive(true)
+			e.commit()
 		}
 	})
 
@@ -364,6 +379,11 @@ func (e *channelEditor) aclLoaded() {
 		return
 	}
 	e.work = newACLWork(e.acl, userCatalog(e.acl, e.b.State().Users, e.registered))
+	// The hint and the note follow this ACL (also after a reload).
+	e.protectPW = false
+	e.pwHint.SetVisible(false)
+	e.pwDone.SetVisible(false)
+	e.password.ResetProperty(gtk.AccessiblePropertyDescription)
 	e.groups = newGroupsPage(e.work, e.groupsBox)
 	e.origPW = channelPassword(e.acl.Rules)
 	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
@@ -408,14 +428,88 @@ func (e *channelEditor) describePassword(text string) {
 
 // --- Save ------------------------------------------------------------------
 
+// save checks the input and saves. When saving writes the ACL, which
+// replaces all of the channel's rules and groups on the server, it first
+// fetches the ACL again: if someone changed it since the dialog opened,
+// the user decides (see checked).
 func (e *channelEditor) save() {
-	name := e.name.Text()
-	if name == "" {
+	if e.name.Text() == "" {
 		e.name.AddCSSClass("error")
 		e.stack.SetVisibleChildName(PageGeneral)
 		e.name.GrabFocus()
 		return
 	}
+	if e.desc != nil && e.desc.Changed() && e.desc.TooLong() {
+		e.stack.SetVisibleChildName(PageDescription)
+		return
+	}
+	if e.writesACL() {
+		e.checking = true
+		e.saveBtn.SetSensitive(false)
+		e.b.Emit(bus.ACLRequested{ChannelID: e.info.ID})
+		return
+	}
+	e.commit()
+}
+
+// writesACL reports whether saving writes the ACL.
+func (e *channelEditor) writesACL() bool {
+	if e.work == nil {
+		return false
+	}
+	_, rewrite := e.rulesToSave()
+	return e.work.dirty || rewrite
+}
+
+// checked continues a save with the ACL the server has now: unchanged
+// since the dialog opened, it saves; otherwise it asks whether to save
+// anyway, reload (discarding the changes to the permissions) or keep
+// editing (which only closes the question).
+func (e *channelEditor) checked(now *bus.ACLFetched) {
+	e.checking = false
+	e.saveBtn.SetSensitive(true)
+	if !aclChanged(e.acl, now) {
+		e.commit()
+		return
+	}
+	q := adw.NewAlertDialog(i18n.Tr("The Permissions Were Changed Elsewhere Meanwhile"),
+		i18n.Tr("“Reload” shows the new state and discards your changes to the permissions. “Save Anyway” replaces the new state with yours."))
+	// TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+	q.AddResponse("keep", i18n.Tr("Keep Editing"))
+	// TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+	q.AddResponse("reload", i18n.Tr("Reload"))
+	// TRANSLATORS: Button of the same question: replace the other changes with yours.
+	q.AddResponse("save", i18n.Tr("Save Anyway"))
+	q.SetResponseAppearance("save", adw.ResponseDestructive)
+	q.SetDefaultResponse("keep")
+	q.SetCloseResponse("keep")
+	q.ConnectResponse(e.onResponse(func(e *channelEditor, response string) {
+		e.conflict = nil
+		switch response {
+		case "save":
+			e.commit()
+		case "reload":
+			e.acl = now
+			e.aclLoaded()
+		}
+	}))
+	e.conflict = q
+	e.dialog.Do(func(d *adw.Dialog) { q.Present(d) })
+}
+
+// onResponse is on for a callback with an argument.
+func (e *channelEditor) onResponse(fn func(e *channelEditor, response string)) func(string) {
+	ws := e.self
+	return func(response string) {
+		if e := ws.Value(); e != nil {
+			fn(e, response)
+		}
+	}
+}
+
+// commit sends what changed and closes the dialog.
+func (e *channelEditor) commit() {
+	name := e.name.Text()
 	edit := bus.ChannelEditRequested{ChannelID: e.info.ID}
 	changed := false
 	if name != e.info.Name {
@@ -428,10 +522,6 @@ func (e *channelEditor) save() {
 		edit.MaxUsers, changed = &mu, true
 	}
 	if e.desc != nil && e.desc.Changed() {
-		if e.desc.TooLong() {
-			e.stack.SetVisibleChildName(PageDescription)
-			return
-		}
 		html := e.desc.HTML()
 		edit.Description, changed = &html, true
 	}

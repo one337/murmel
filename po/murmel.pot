@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 07:57+0100\n"
+"POT-Creation-Date: 2026-12-15 09:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -458,6 +458,31 @@ msgstr ""
 msgid ""
 "Users need this password to enter the channel, listen in or reach its sub-"
 "channels. Leave it empty for an open channel."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "The Permissions Were Changed Elsewhere Meanwhile"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"“Reload” shows the new state and discards your changes to the permissions. "
+"“Save Anyway” replaces the new state with yours."
+msgstr ""
+
+#. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+#: internal/ui/admin/channeledit.go
+msgid "Keep Editing"
+msgstr ""
+
+#. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+#: internal/ui/admin/channeledit.go
+msgid "Reload"
+msgstr ""
+
+#. TRANSLATORS: Button of the same question: replace the other changes with yours.
+#: internal/ui/admin/channeledit.go
+msgid "Save Anyway"
 msgstr ""
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go

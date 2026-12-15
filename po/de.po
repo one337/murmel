@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 07:57+0100\n"
+"POT-Creation-Date: 2026-12-15 09:31+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -479,6 +479,33 @@ msgid ""
 msgstr ""
 "Wer den Kanal betreten, mithören oder seine Unterkanäle erreichen will, "
 "braucht dieses Passwort. Leer lassen für einen offenen Kanal."
+
+#: internal/ui/admin/channeledit.go
+msgid "The Permissions Were Changed Elsewhere Meanwhile"
+msgstr "Die Rechte wurden inzwischen woanders geändert"
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"“Reload” shows the new state and discards your changes to the permissions. "
+"“Save Anyway” replaces the new state with yours."
+msgstr ""
+"„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen an den "
+"Rechten. „Trotzdem speichern“ ersetzt den neuen Stand durch deinen."
+
+#. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+#: internal/ui/admin/channeledit.go
+msgid "Keep Editing"
+msgstr "Weiter bearbeiten"
+
+#. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+#: internal/ui/admin/channeledit.go
+msgid "Reload"
+msgstr "Neu laden"
+
+#. TRANSLATORS: Button of the same question: replace the other changes with yours.
+#: internal/ui/admin/channeledit.go
+msgid "Save Anyway"
+msgstr "Trotzdem speichern"
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
 msgid "Bold (Ctrl+B)"
