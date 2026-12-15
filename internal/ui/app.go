@@ -59,6 +59,9 @@ type App struct {
 
 	// notifier implements the desktop notifications.
 	notifier *notifier
+	// quitNotice tells about a quit request the inactive window keeps
+	// waiting for an answer.
+	quitNotice quitNotice
 	// windowCreated wires the subsystems once the window exists.
 	windowCreated func(*Window)
 	// presence derives join/leave/move events for notifier and sounds.
@@ -126,6 +129,8 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	})
 
 	app.registerActions()
+	app.registerQuitNoticeActions()
+	app.quitNotice = newQuitNotice(app)
 	app.presence = presence.NewTracker()
 	app.notifier = newNotifier(app)
 	app.soundPlayer = effects.NewPlayer(audio)

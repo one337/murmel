@@ -138,6 +138,8 @@ type Window struct {
 	quitConfirmed bool
 	// quitAsking is set while the quit confirmation is shown.
 	quitAsking bool
+	// quitNoticed is set while the quit notice may be showing.
+	quitNoticed bool
 }
 
 func newWindow(app *App) *Window {
@@ -270,6 +272,11 @@ func newWindow(app *App) *Window {
 	w.restoreGeometry()
 	w.subscribe()
 	w.installPlaceholders()
+	w.NotifyProperty("is-active", func() {
+		if w.IsActive() {
+			w.withdrawQuitNotice()
+		}
+	})
 	w.ConnectCloseRequest(func() bool {
 		if w.connected && !w.quitConfirmed {
 			w.confirmQuit()
@@ -343,6 +350,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 // would only close the topmost dialog.
 func (w *Window) quit() {
 	if w.connected && !w.quitConfirmed {
+		w.noticeQuit()
 		if !w.quitAsking {
 			w.confirmQuit()
 		}
@@ -377,16 +385,22 @@ func (w *Window) confirmQuit() {
 	alert.SetCloseResponse("cancel")
 	alert.ConnectResponse(func(response string) {
 		w.quitAsking = false
-		if response != "quit" {
-			return
+		w.withdrawQuitNotice()
+		if response == "quit" {
+			w.quitNow()
 		}
-		w.quitConfirmed = true
-		w.app.bus.Emit(bus.DisconnectRequested{})
-		w.closeDialogs()
-		w.Close()
 	})
 	w.quitAsking = true
 	alert.Present(w)
+}
+
+// quitNow leaves the server and closes the window without asking.
+// Closing the question takes the quit notice back.
+func (w *Window) quitNow() {
+	w.quitConfirmed = true
+	w.app.bus.Emit(bus.DisconnectRequested{})
+	w.closeDialogs()
+	w.Close()
 }
 
 // Sidebar returns the sidebar region slot (channel tree).
@@ -576,6 +590,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
+		w.withdrawQuitNotice()
 		w.setServerTitle("", "")
 		w.showPrimary()
 	})
@@ -587,6 +602,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
+		w.withdrawQuitNotice()
 		w.setServerTitle("", "")
 		w.showPrimary()
 	})

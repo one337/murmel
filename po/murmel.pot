@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 10:38+0100\n"
+"POT-Creation-Date: 2026-12-15 14:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3466,6 +3466,20 @@ msgstr ""
 
 #: internal/ui/presence/presence.go
 msgid "Kicked from the server"
+msgstr ""
+
+#: internal/ui/quitnotice.go
+msgid "Quit Anyway"
+msgstr ""
+
+#: internal/ui/quitnotice.go
+msgid "Murmel is still connected"
+msgstr ""
+
+#. TRANSLATORS: %s is the server's name as the sidebar header shows it.
+#: internal/ui/quitnotice.go
+#, go-format
+msgid "Quitting ends the connection to “%s”."
 msgstr ""
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.

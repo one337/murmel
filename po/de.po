@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 10:38+0100\n"
+"POT-Creation-Date: 2026-12-15 14:10+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3635,6 +3635,20 @@ msgstr "Vom Server gebannt"
 #: internal/ui/presence/presence.go
 msgid "Kicked from the server"
 msgstr "Vom Server geworfen"
+
+#: internal/ui/quitnotice.go
+msgid "Quit Anyway"
+msgstr "Trotzdem beenden"
+
+#: internal/ui/quitnotice.go
+msgid "Murmel is still connected"
+msgstr "Murmel ist noch verbunden"
+
+#. TRANSLATORS: %s is the server's name as the sidebar header shows it.
+#: internal/ui/quitnotice.go
+#, go-format
+msgid "Quitting ends the connection to “%s”."
+msgstr "Beenden trennt die Verbindung zu „%s“."
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
 #: internal/ui/richtext/lightbox.go
