@@ -52,6 +52,10 @@ type Controller struct {
 	devices   device.Opener
 	appCtx    context.Context
 
+	// switchAlert asks before a search result ends the shown connection
+	// (nil when not asking). Main loop only.
+	switchAlert *adw.AlertDialog
+
 	mu      sync.Mutex
 	client  *gumble.Client
 	connBus *bus.Bus
@@ -356,14 +360,7 @@ func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *conn
 		host, port, user, ok := c.shownConnection()
 		banner.SetRevealed(ok)
 		if ok {
-			shown := serverLabel(c.settings.Servers(), net.JoinHostPort(host, strconv.Itoa(port)), user)
-			if shown == "" {
-				shown = host
-				if port != ui.DefaultPort {
-					shown = net.JoinHostPort(host, strconv.Itoa(port))
-				}
-			}
-			banner.SetTitle(fmt.Sprintf(i18n.Tr("Connected to %s. Connecting to another server ends this connection."), shown))
+			banner.SetTitle(fmt.Sprintf(i18n.Tr("Connected to %s. Connecting to another server ends this connection."), c.shownName(host, port, user)))
 		}
 		saved.markConnected(host, port, user, ok)
 	}
@@ -578,6 +575,19 @@ func (c *Controller) shownConnection() (host string, port int, username string, 
 	}
 	port, _ = strconv.Atoi(portStr)
 	return host, port, p.username, true
+}
+
+// shownName is what the shown connection to host, port and username is
+// called: the label of its saved entry, else its address (with the port
+// when it is not the default).
+func (c *Controller) shownName(host string, port int, username string) string {
+	if label := serverLabel(c.settings.Servers(), net.JoinHostPort(host, strconv.Itoa(port)), username); label != "" {
+		return label
+	}
+	if port != ui.DefaultPort {
+		return net.JoinHostPort(host, strconv.Itoa(port))
+	}
+	return host
 }
 
 // saveServerEntry stores the connection in the saved list (in place, or at

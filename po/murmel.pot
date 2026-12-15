@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 19:39+0100\n"
+"POT-Creation-Date: 2026-12-15 20:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -262,10 +262,11 @@ msgstr ""
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/channeledit.go internal/ui/admin/kick.go
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/connection/controller.go internal/ui/connection/search.go
+#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go internal/ui/prefs/passwords.go
+#: internal/ui/prefs/window.go internal/ui/richtext/links.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr ""
 
@@ -2096,6 +2097,21 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+#: internal/ui/connection/search.go
+msgid "Switch Server?"
+msgstr ""
+
+#. TRANSLATORS: The first %s is the server chosen in the GNOME search,
+#. the second the server Murmel is connected to.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connecting to “%s” ends the connection to “%s”."
+msgstr ""
+
+#: internal/ui/connection/search.go
+msgid "Switch"
+msgstr ""
+
 #: internal/ui/connection/serverrow.go
 msgid "Checking the server…"
 msgstr ""
@@ -3554,6 +3570,30 @@ msgstr ""
 #. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
 #: internal/ui/richtext/widget.go
 msgid "Open Image"
+msgstr ""
+
+#: internal/ui/searchprovider/results.go
+msgid "Connected · Show window"
+msgstr ""
+
+#. TRANSLATORS: Search result in the GNOME overview. The first %s is the
+#. server Murmel is connected to, the second the address of the result.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Switch, disconnects “%s” · %s"
+msgstr ""
+
+#. TRANSLATORS: Search result in the GNOME overview. The first %s is the
+#. username, the second the server's address.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Connect as %s · %s"
+msgstr ""
+
+#. TRANSLATORS: Search result in the GNOME overview. %s is the server's address.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Connect · %s"
 msgstr ""
 
 #: internal/ui/serverhold.go

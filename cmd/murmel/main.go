@@ -66,6 +66,7 @@ func main() {
 
 		ctrl = connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
+		app.OnSearch(ctrl.SearchShown, ctrl.ConnectFromSearch)
 		ctrl.AttachQuickConnections(win)
 		if monitor := gio.NetworkMonitorGetDefault(); monitor != nil {
 			ctrl.WatchNetwork(monitor)
@@ -95,6 +96,15 @@ func main() {
 		app.OnBanList(func() { admin.ShowBanList(win, b) })
 		app.OnUserList(func() { admin.ShowUserList(win, b) })
 	})
+
+	// The GNOME Shell search lists the saved connections. The provider is
+	// registered before the application owns its name: a search may start
+	// Murmel and call at once. Without a session bus there is no shell.
+	if conn, err := gio.BusGetSync(context.Background(), gio.BusTypeSession); err == nil {
+		if err := app.ExportSearchProvider(conn); err != nil {
+			slog.Warn("search provider not registered", "err", err)
+		}
+	}
 
 	code := app.Run(os.Args)
 	if ctrl != nil {

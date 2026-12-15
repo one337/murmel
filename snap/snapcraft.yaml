@@ -70,3 +70,7 @@ parts:
       glib-compile-schemas "$CRAFT_PART_INSTALL/usr/share/glib-2.0/schemas"
       craftctl set version="$(tools/version.sh)"
     parse-info: [usr/share/metainfo/io.github.one337.murmel.metainfo.xml]
+    # snapd does not pass search providers on to GNOME Shell, which reads
+    # them only from the system's data folders.
+    prime:
+      - -usr/share/gnome-shell

@@ -20,6 +20,7 @@ import (
 	"github.com/one337/murmel/internal/ui/presence"
 	"github.com/one337/murmel/internal/ui/resources"
 	"github.com/one337/murmel/internal/ui/richtext"
+	"github.com/one337/murmel/internal/ui/searchprovider"
 )
 
 // App owns the adw.Application lifecycle: the unique instance, the app-level
@@ -52,6 +53,11 @@ type App struct {
 
 	// userListRequested opens the registered users dialog (set via OnUserList).
 	userListRequested func()
+
+	// searchShown and searchConnect serve the GNOME Shell search (set via
+	// OnSearch): the shown connection, and connecting to a chosen saved one.
+	searchShown   func() (searchprovider.Shown, bool)
+	searchConnect func(e settings.ServerEntry)
 
 	// onOpenChat opens a user's conversation (set via OnOpenChat).
 	// Activating a PM notification routes here.

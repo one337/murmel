@@ -14,8 +14,9 @@
 #
 # Installs the binary, the settings schema, the desktop file, the
 # metainfo, the icons, the D-Bus service (Murmel is D-Bus activated), the
-# translations, and the licenses of Murmel and of the components built
-# into it (tools/licenses.txt). Without --destdir it also compiles the schemas and
+# GNOME Shell search provider, the translations, and the licenses of
+# Murmel and of the components built into it (tools/licenses.txt).
+# Without --destdir it also compiles the schemas and
 # refreshes the icon and desktop caches. The Flatpak manifest and the RPM
 # spec use this script too.
 set -euo pipefail
@@ -52,6 +53,7 @@ files=(
 	"share/metainfo/$APP_ID.metainfo.xml"
 	"share/glib-2.0/schemas/$APP_ID.gschema.xml"
 	"share/dbus-1/services/$APP_ID.service"
+	"share/gnome-shell/search-providers/$APP_ID.search-provider.ini"
 	"share/icons/hicolor/scalable/apps/$APP_ID.svg"
 )
 for s in $sizes; do
@@ -115,6 +117,10 @@ install -Dm644 data/$APP_ID.gschema.xml "$share/glib-2.0/schemas/$APP_ID.gschema
 install -d "$share/dbus-1/services"
 sed "s|^Exec=.*/murmel |Exec=$prefix/bin/murmel |" data/$APP_ID.service \
 	>"$share/dbus-1/services/$APP_ID.service"
+# The GNOME Shell search lists the saved connections; the shell reads the
+# file from the system data folders and starts Murmel over D-Bus.
+install -Dm644 data/$APP_ID.search-provider.ini \
+	"$share/gnome-shell/search-providers/$APP_ID.search-provider.ini"
 install -Dm644 data/icons/hicolor/scalable/apps/$APP_ID.svg \
 	"$share/icons/hicolor/scalable/apps/$APP_ID.svg"
 for s in $sizes; do

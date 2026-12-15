@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 19:39+0100\n"
+"POT-Creation-Date: 2026-12-15 20:56+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -276,10 +276,11 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/channeledit.go internal/ui/admin/kick.go
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/connection/controller.go internal/ui/connection/search.go
+#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go internal/ui/prefs/passwords.go
+#: internal/ui/prefs/window.go internal/ui/richtext/links.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -2170,6 +2171,21 @@ msgstr "Verbindung vergessen"
 msgid "Undo"
 msgstr "Rückgängig"
 
+#: internal/ui/connection/search.go
+msgid "Switch Server?"
+msgstr "Server wechseln?"
+
+#. TRANSLATORS: The first %s is the server chosen in the GNOME search,
+#. the second the server Murmel is connected to.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connecting to “%s” ends the connection to “%s”."
+msgstr "Beim Verbinden mit „%s“ wird die Verbindung zu „%s“ getrennt."
+
+#: internal/ui/connection/search.go
+msgid "Switch"
+msgstr "Wechseln"
+
 #: internal/ui/connection/serverrow.go
 msgid "Checking the server…"
 msgstr "Server wird geprüft …"
@@ -3727,6 +3743,30 @@ msgstr "Bild nicht angezeigt"
 #: internal/ui/richtext/widget.go
 msgid "Open Image"
 msgstr "Bild öffnen"
+
+#: internal/ui/searchprovider/results.go
+msgid "Connected · Show window"
+msgstr "Verbunden · Fenster öffnen"
+
+#. TRANSLATORS: Search result in the GNOME overview. The first %s is the
+#. server Murmel is connected to, the second the address of the result.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Switch, disconnects “%s” · %s"
+msgstr "Wechseln, trennt „%s“ · %s"
+
+#. TRANSLATORS: Search result in the GNOME overview. The first %s is the
+#. username, the second the server's address.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Connect as %s · %s"
+msgstr "Verbinden als %s · %s"
+
+#. TRANSLATORS: Search result in the GNOME overview. %s is the server's address.
+#: internal/ui/searchprovider/results.go
+#, go-format
+msgid "Connect · %s"
+msgstr "Verbinden · %s"
 
 #: internal/ui/serverhold.go
 msgid "Deafened on the server"

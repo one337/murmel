@@ -103,6 +103,9 @@ grep -q '^Exec=%{_bindir}/murmel ' %{buildroot}%{_datadir}/dbus-1/services/%{app
 %{_metainfodir}/%{app_id}.metainfo.xml
 %{_datadir}/glib-2.0/schemas/%{app_id}.gschema.xml
 %{_datadir}/dbus-1/services/%{app_id}.service
+%dir %{_datadir}/gnome-shell
+%dir %{_datadir}/gnome-shell/search-providers
+%{_datadir}/gnome-shell/search-providers/%{app_id}.search-provider.ini
 %{_datadir}/icons/hicolor/*/apps/%{app_id}.*
 
 %changelog
