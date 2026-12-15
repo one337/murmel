@@ -40,7 +40,7 @@ func TestGTKSavedDescriptionIsFetchedAgain(t *testing.T) {
 	// pending once more (the title shows the change) and asks no second time.
 	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: 4, Name: "Rules", DescriptionPending: true},
 		Changed: bus.ChannelChangeName})
-	waitUntil(t, "the renamed channel", func() bool { return v.channel.title.Title() == "#Rules" })
+	waitUntil(t, "the renamed channel", func() bool { return v.channel.heading.Title() == "#Rules" })
 	time.Sleep(200 * time.Millisecond) // a second request would have reached the subscriber
 	if n := requests.Load(); n != 1 {
 		t.Errorf("requests while the description was on its way = %d, want 1", n)

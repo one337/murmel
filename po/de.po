@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 14:10+0100\n"
+"POT-Creation-Date: 2026-12-15 15:26+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1199,16 +1199,19 @@ msgid "The file can’t be read"
 msgstr "Die Datei kann nicht gelesen werden"
 
 #: internal/ui/chat/channelinfo.go
-msgid "Show less"
-msgstr "Weniger anzeigen"
-
-#: internal/ui/chat/channelinfo.go
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
-#: internal/ui/chat/channelinfo.go
+#: internal/ui/chat/channelinfo.go internal/ui/chat/infopage.go
 msgid "Channel Description"
 msgstr "Kanalbeschreibung"
+
+#: internal/ui/chat/channelinfo.go
+#, go-format
+msgid "%d new message"
+msgid_plural "%d new messages"
+msgstr[0] "%d neue Nachricht"
+msgstr[1] "%d neue Nachrichten"
 
 #: internal/ui/chat/composer.go
 msgid "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
@@ -1357,6 +1360,12 @@ msgstr "%s darf das in %s nicht."
 #, go-format
 msgid "%s does not have the “%s” permission in %s."
 msgstr "%s fehlt das Recht „%s“ in %s."
+
+#. TRANSLATORS: Button at the top left of a chat image shown over the
+#. whole window: back to the chat.
+#: internal/ui/chat/infopage.go internal/ui/richtext/lightbox.go
+msgid "Back"
+msgstr "Zurück"
 
 #: internal/ui/chat/logevents.go
 msgid "User joins your channel"
@@ -3661,12 +3670,6 @@ msgstr "Bild"
 msgid "Image from %s"
 msgstr "Bild von %s"
 
-#. TRANSLATORS: Button at the top left of a chat image shown over the
-#. whole window: back to the chat.
-#: internal/ui/richtext/lightbox.go
-msgid "Back"
-msgstr "Zurück"
-
 #. TRANSLATORS: Button over a chat image shown over the whole window:
 #. asks which app to open the image in.
 #: internal/ui/richtext/lightbox.go
@@ -4100,6 +4103,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Show less"
+#~ msgstr "Weniger anzeigen"
 
 #~ msgid "Images are not being saved"
 #~ msgstr "Bilder werden nicht gespeichert"

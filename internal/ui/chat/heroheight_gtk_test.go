@@ -69,9 +69,9 @@ func bannerChatWith(t *testing.T, width, height int, st settings.Settings, text 
 	return v, win
 }
 
-// toggleText is the text of the description's button and its icon.
-func toggleText(i *channelInfo) (text, icon string) {
-	box := gtk.BaseWidget(i.heroToggle.Child())
+// toggleText is the text of one of the description's buttons and its icon.
+func toggleText(b *gtk.Button) (text, icon string) {
+	box := gtk.BaseWidget(b.Child())
 	for c := box.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 		switch w := c.(type) {
 		case *gtk.Label:
@@ -95,14 +95,14 @@ func TestGTKBannerFollowsTheSetting(t *testing.T) {
 		want    int
 	}{{"medium", bannerMedium}, {"small", bannerSmall}, {"tall", bannerTall}, {"medium", bannerMedium}} {
 		onMain(func() { st.SetBannerHeight(c.setting) })
-		waitUntil(t, c.setting+" banner", func() bool { return info.heroImage.Height() == c.want })
+		waitUntil(t, c.setting+" banner", func() bool { return info.heroImage.root.Height() == c.want })
 		onMain(func() {
-			if info.mode != infoHero || !v.channel.header.HasCSSClass("hero-header") || !info.heroScrim.Visible() {
+			if info.mode != infoHero || !v.channel.header.HasCSSClass("hero-header") || !info.heroImage.scrim.Visible() {
 				t.Errorf("%s: mode %d, header styled %v, scrim %v; want the banner behind the header", c.setting, info.mode,
-					v.channel.header.HasCSSClass("hero-header"), info.heroScrim.Visible())
+					v.channel.header.HasCSSClass("hero-header"), info.heroImage.scrim.Visible())
 			}
 			// The button's place (with its margin) ends at the banner's bottom.
-			b, ok := info.heroOnImage.ComputeBounds(info.heroImage)
+			b, ok := info.heroOnImage.ComputeBounds(info.heroImage.root)
 			if !ok || int(b.Y()+b.Height()+0.5) != c.want || !info.heroToggle.IsAncestor(info.heroOnImage) {
 				t.Errorf("%s: button's place ends at %v, want at the banner's bottom %d", c.setting, b.Y()+b.Height(), c.want)
 			}
@@ -117,39 +117,42 @@ func TestGTKBannerAtMostAThirdOfTheWindow(t *testing.T) {
 	st.SetBannerHeight("tall")
 	v, win := bannerChat(t, 600, 330, st)
 	info := v.channel.info
-	waitUntil(t, "the capped banner", func() bool { return info.heroImage.Height() == 110 })
+	waitUntil(t, "the capped banner", func() bool { return info.heroImage.root.Height() == 110 })
 	onMain(func() { win.SetSizeRequest(600, 800) })
-	waitUntil(t, "the banner after the window grew", func() bool { return info.heroImage.Height() == bannerTall })
+	waitUntil(t, "the banner after the window grew", func() bool { return info.heroImage.root.Height() == bannerTall })
 }
 
-// The button names the description in both states, with an arrow down or
-// up, and tells screen readers whether it is expanded.
+// The button names the description with an arrow down and tells screen
+// readers whether its page is open.
 func TestGTKBannerButton(t *testing.T) {
 	needGTK(t)
 	v, _ := bannerChat(t, 600, 800, settings.NewMemory())
 	info := v.channel.info
-	for _, expanded := range []bool{false, true, false} {
+	for _, open := range []bool{false, true, false} {
 		onMain(func() {
-			text, icon := toggleText(info)
-			wantIcon := "pan-down-symbolic"
-			if expanded {
-				wantIcon = "pan-up-symbolic"
+			text, icon := toggleText(info.heroToggle)
+			if text != "Channel Description" || icon != "pan-down-symbolic" || info.open != open {
+				t.Errorf("open %v: %q with %q (page open %v)", open, text, icon, info.open)
 			}
-			if text != "Channel Description" || icon != wantIcon || info.expanded != expanded {
-				t.Errorf("expanded %v: %q with %q (state %v)", expanded, text, icon, info.expanded)
+			// The value is checked over AT-SPI in the probe: GTK has no
+			// getter for it.
+			if !gtk.TestAccessibleHasState(info.heroToggle, gtk.AccessibleStateExpanded) ||
+				!gtk.TestAccessibleHasState(info.closeButton, gtk.AccessibleStateExpanded) {
+				t.Error("a button does not tell whether the description is open")
 			}
-			if !gtk.TestAccessibleHasState(info.heroToggle, gtk.AccessibleStateExpanded) {
-				t.Error("the button does not tell whether it is expanded")
+			if open {
+				info.closeButton.Emit("clicked")
+			} else {
+				info.heroToggle.Emit("clicked")
 			}
-			info.heroToggle.Emit("clicked")
 		})
 		settleFrames()
 	}
 }
 
 // With the banner off there is no banner: the header is a normal one and
-// only the button shows below it; expanded, the image and the text show
-// below the header, without the dark scrim.
+// only the button shows below it; on the page the image is part of the
+// description, without the dark scrim.
 func TestGTKBannerOff(t *testing.T) {
 	needGTK(t)
 	st := settings.NewMemory()
@@ -161,30 +164,34 @@ func TestGTKBannerOff(t *testing.T) {
 		if info.mode != infoHeroOff || v.channel.header.HasCSSClass("hero-header") {
 			t.Errorf("mode %d, header styled %v; want no banner", info.mode, v.channel.header.HasCSSClass("hero-header"))
 		}
-		if info.heroImage.Visible() || !info.heroToggle.Visible() || !info.toggleBelow {
-			t.Errorf("image shown %v, button shown %v below %v; want only the button", info.heroImage.Visible(), info.heroToggle.Visible(), info.toggleBelow)
+		if info.heroImage.root.Visible() || !info.heroToggle.Visible() || !info.toggleBelow {
+			t.Errorf("image shown %v, button shown %v below %v; want only the button", info.heroImage.root.Visible(), info.heroToggle.Visible(), info.toggleBelow)
 		}
-		if text, _ := toggleText(info); text != "Channel Description" {
+		if text, _ := toggleText(info.heroToggle); text != "Channel Description" {
 			t.Errorf("button %q", text)
 		}
 		info.heroToggle.Emit("clicked")
 	})
-	waitUntil(t, "the expanded description", func() bool {
-		return info.heroImage.Visible() && info.heroImage.Height() > bannerTall && info.heroText.Visible()
+	// On the page the image is part of the description, without the
+	// banner's look.
+	waitUntil(t, "the page with the image", func() bool {
+		// The image (960×640) whole at the page's width, without its margins.
+		want := min(heroExpandedMaxPx, (info.page.Width()-2*pageImageMargin)*2/3)
+		return info.open && info.pageOff.IsDrawable() && info.pagePic.Height() == want && want > bannerTall && info.pageText.IsDrawable()
 	})
 	onMain(func() {
-		if info.heroScrim.Visible() || v.channel.header.HasCSSClass("hero-header") {
-			t.Error("expanded with the banner off, the header has the banner's look")
+		if info.pageHero.root.Visible() || info.pageSpacer.Visible() || v.channel.header.HasCSSClass("hero-header") {
+			t.Error("on the page with the banner off, the header has the banner's look")
 		}
 	})
-	// Switching the banner on shows it at once (still expanded); collapsed
-	// it has its height.
+	// Switching the banner on shows it at once (the page stays open);
+	// closed, the banner has its height.
 	onMain(func() { st.SetBannerHeight("medium") })
 	waitUntil(t, "the banner", func() bool {
-		return info.mode == infoHero && v.channel.header.HasCSSClass("hero-header") && info.heroScrim.Visible()
+		return info.mode == infoHero && v.channel.header.HasCSSClass("hero-header") && info.pageHero.root.IsDrawable() && !info.pageOff.Visible()
 	})
-	onMain(func() { info.heroToggle.Emit("clicked") })
-	waitUntil(t, "the collapsed banner", func() bool { return info.heroImage.Height() == bannerMedium })
+	onMain(func() { info.closeButton.Emit("clicked") })
+	waitUntil(t, "the collapsed banner", func() bool { return info.heroImage.root.Height() == bannerMedium })
 }
 
 // With the banner off, a description that is only an image still has its
@@ -197,8 +204,8 @@ func TestGTKBannerOffImageOnly(t *testing.T) {
 	info := v.channel.info
 	settleFrames()
 	onMain(func() {
-		if !info.heroToggle.Visible() || info.heroImage.Visible() {
-			t.Errorf("button shown %v, image shown %v; want only the button", info.heroToggle.Visible(), info.heroImage.Visible())
+		if !info.heroToggle.Visible() || info.heroImage.root.Visible() {
+			t.Errorf("button shown %v, image shown %v; want only the button", info.heroToggle.Visible(), info.heroImage.root.Visible())
 		}
 	})
 }

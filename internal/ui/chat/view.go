@@ -381,6 +381,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 	at, sender := time.Now(), v.userName(ev.Sender)
 	v.channel.append(rowStyle{kind: kind, sender: sender, at: at,
 		content: content, blocks: blocks, session: ev.Sender})
+	v.channel.infoNews()
 	v.saveImages(false, messagePlace(st, ev), sender, at, blocks)
 	if !v.isRead(v.channel) {
 		v.channelUnread++

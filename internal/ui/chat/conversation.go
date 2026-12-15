@@ -17,14 +17,20 @@ import (
 type conversation struct {
 	page     *adw.NavigationPage
 	header   *adw.HeaderBar
-	title    *adw.WindowTitle
+	heading  *adw.WindowTitle
 	banners  *gtk.Box // right under the header
 	scroll   *gtk.ScrolledWindow
 	list     *gtk.ListBox
 	jump     *gtk.Revealer
 	composer *composer
 	// info is the channel description (channel chat only; nil otherwise).
-	info *channelInfo
+	// Its page is shown instead of the messages (pages; see openInfo),
+	// with back in the header; title and subtitle are the channel's,
+	// which the header shows while the page is not.
+	info            *channelInfo
+	pages           *gtk.Stack
+	back            *gtk.Button
+	title, subtitle string
 	// person, name and where make a private conversation's header: the
 	// person's avatar, name and channel (all nil in the channel chat, whose
 	// header is title).
@@ -145,8 +151,8 @@ func newConversation(tag, title, emptyText string) *conversation {
 		c.header.PackStart(head)
 		c.header.SetShowTitle(false)
 	} else {
-		c.title = adw.NewWindowTitle(title, "")
-		c.header.SetTitleWidget(c.title)
+		c.heading = adw.NewWindowTitle(title, "")
+		c.header.SetTitleWidget(c.heading)
 	}
 
 	c.banners = gtk.NewBox(gtk.OrientationVertical, 0)
@@ -167,8 +173,16 @@ func newConversation(tag, title, emptyText string) *conversation {
 		content := gtk.NewBox(gtk.OrientationVertical, 0)
 		content.Append(c.info.heroRoot)
 		content.Append(overlay)
-		toolbar.SetContent(withComposerBar(content, c.composer.root))
+		c.pages = gtk.NewStack()
+		c.pages.AddNamed(content, "chat")
+		c.pages.AddNamed(c.info.page, "info")
+		c.pages.SetVisibleChildName("chat")
+		toolbar.SetContent(withComposerBar(c.pages, c.composer.root))
+		c.setupInfoPage(toolbar)
 		c.info.onMode = func(m infoMode) {
+			if m == infoNone {
+				c.closeInfo(true)
+			}
 			toolbar.SetExtendContentToTopEdge(m == infoHero)
 			if m == infoHero {
 				c.header.AddCSSClass("hero-header")
@@ -190,15 +204,15 @@ func newConversation(tag, title, emptyText string) *conversation {
 
 // setTitle updates the header (and the page title used by back buttons).
 func (c *conversation) setTitle(title, subtitle string) {
+	c.page.SetTitle(title)
 	if c.private {
 		c.name.SetText(title)
 		c.where.SetText(subtitle)
 		c.where.SetVisible(subtitle != "")
-	} else {
-		c.title.SetTitle(title)
-		c.title.SetSubtitle(subtitle)
+		return
 	}
-	c.page.SetTitle(title)
+	c.title, c.subtitle = title, subtitle
+	c.showHeading()
 }
 
 // headLabel is one line of a private conversation's header in the style
@@ -350,6 +364,7 @@ func (c *conversation) refreshAvatar(session uint32, name string) {
 // appendOwn adds one's own message: the view goes to the bottom with it
 // and stays there.
 func (c *conversation) appendOwn(st rowStyle) {
+	c.closeInfo(false)
 	c.pin = true
 	c.jump.SetRevealChild(false)
 	c.append(st)

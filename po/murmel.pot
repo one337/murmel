@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 14:10+0100\n"
+"POT-Creation-Date: 2026-12-15 15:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1173,16 +1173,19 @@ msgid "The file can’t be read"
 msgstr ""
 
 #: internal/ui/chat/channelinfo.go
-msgid "Show less"
-msgstr ""
-
-#: internal/ui/chat/channelinfo.go
 msgid "Show more"
 msgstr ""
 
-#: internal/ui/chat/channelinfo.go
+#: internal/ui/chat/channelinfo.go internal/ui/chat/infopage.go
 msgid "Channel Description"
 msgstr ""
+
+#: internal/ui/chat/channelinfo.go
+#, go-format
+msgid "%d new message"
+msgid_plural "%d new messages"
+msgstr[0] ""
+msgstr[1] ""
 
 #: internal/ui/chat/composer.go
 msgid "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
@@ -1326,6 +1329,12 @@ msgstr ""
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "%s does not have the “%s” permission in %s."
+msgstr ""
+
+#. TRANSLATORS: Button at the top left of a chat image shown over the
+#. whole window: back to the chat.
+#: internal/ui/chat/infopage.go internal/ui/richtext/lightbox.go
+msgid "Back"
 msgstr ""
 
 #: internal/ui/chat/logevents.go
@@ -3491,12 +3500,6 @@ msgstr ""
 #: internal/ui/richtext/lightbox.go
 #, go-format
 msgid "Image from %s"
-msgstr ""
-
-#. TRANSLATORS: Button at the top left of a chat image shown over the
-#. whole window: back to the chat.
-#: internal/ui/richtext/lightbox.go
-msgid "Back"
 msgstr ""
 
 #. TRANSLATORS: Button over a chat image shown over the whole window:

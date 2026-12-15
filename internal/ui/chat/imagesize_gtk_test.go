@@ -171,7 +171,7 @@ func wholeImage(root gtk.Widgetter) (width int, whole bool, picW, picH int) {
 }
 
 // An image in a long channel description is shown whole, collapsed and
-// expanded (the description then scrolls), and after scrolling it.
+// on the description's page (which then scrolls), and after scrolling it.
 func TestGTKDescriptionImageKeepsItsSize(t *testing.T) {
 	needGTK(t)
 	v, b := chatWindowSized(t, 600)
@@ -181,28 +181,29 @@ func TestGTKDescriptionImageKeepsItsSize(t *testing.T) {
 	info := v.channel.info
 	waitUntil(t, "the description", func() bool { return info.content != nil && info.toggle.Visible() })
 	settleFrames()
-	check := func(when string) {
+	check := func(when string, root func() gtk.Widgetter) {
 		t.Helper()
 		var width, avail, w, h int
 		var whole bool
 		onMain(func() {
-			width, whole, w, h = wholeImage(info.content)
-			avail = info.content.Width()
+			width, whole, w, h = wholeImage(root())
+			avail = gtk.BaseWidget(root()).Width()
 		})
 		// At most infoImageMaxWidth, else the description's width.
 		if !whole || width != min(infoImageMaxWidth, avail) && (width > avail || width < avail-24) {
 			t.Errorf("%s: image %d px wide (description %d px), picture %d×%d; want the whole image at full width", when, width, avail, w, h)
 		}
 	}
-	check("collapsed")
+	check("collapsed", func() gtk.Widgetter { return info.content })
 	onMain(func() { info.toggle.Emit("clicked") })
-	waitUntil(t, "the expanded description", func() bool { return info.expanded })
+	waitUntil(t, "the page", func() bool { return info.open && info.pageText.IsDrawable() })
 	settleFrames()
-	check("expanded")
+	page := func() gtk.Widgetter { return info.pageText.FirstChild() }
+	check("on the page", page)
 	onMain(func() {
-		adj := info.scroll.VAdjustment()
+		adj := info.pageScroll.VAdjustment()
 		adj.SetValue(adj.Upper())
 	})
 	settleFrames()
-	check("scrolled to the end")
+	check("scrolled to the end", page)
 }

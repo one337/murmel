@@ -367,6 +367,14 @@ button.channel-info-toggle {
   padding: 0 12px;
   background-color: var(--view-bg-color);
 }
+/* The description's page: its text on the chat colour, the button that
+   folds it up below in the window colour. */
+.channel-page-text {
+  padding: 12px;
+}
+.channel-page-bar {
+  padding-top: 4px;
+}
 headerbar.hero-header {
   background: none;
   box-shadow: none;
