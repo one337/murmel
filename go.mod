@@ -6,7 +6,7 @@ require (
 	github.com/diamondburned/gotk4-adwaita/pkg v0.0.0-20261031204147-41c057c79b39
 	github.com/diamondburned/gotk4/pkg v0.4.2-0.20261031093702-169e0f82bca8
 	github.com/gen2brain/malgo v0.11.27
-	github.com/jfreymuth/oggvorbis v1.0.5
+	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/leonelquinteros/gotext v1.8.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.64.0
@@ -16,7 +16,6 @@ require (
 )
 
 require (
-	github.com/jfreymuth/vorbis v1.0.2 // indirect
 	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

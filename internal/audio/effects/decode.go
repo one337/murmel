@@ -67,8 +67,9 @@ func Decode(data []byte) ([]int16, error) {
 	return nil, ErrUnsupported
 }
 
-// readOgg decodes an Ogg Vorbis file. The decoder panics on some damaged
-// files (for example a page without segments); that becomes an error.
+// readOgg decodes an Ogg Vorbis file. Should the decoder panic on a damaged
+// file, as older versions did on a page without segments, that becomes an
+// error: sound files come from anywhere.
 func readOgg(data []byte) (samples []float32, format *oggvorbis.Format, err error) {
 	defer func() {
 		if p := recover(); p != nil {

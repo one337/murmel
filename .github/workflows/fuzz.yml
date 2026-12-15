@@ -70,6 +70,7 @@ jobs:
           ./internal/protocol/gumble FuzzParsePingReply
           ./internal/protocol/gumble FuzzHandleMessages
           ./internal/audio/effects FuzzDecode
+          ./internal/audio/effects FuzzReadOgg
           ./internal/audio/jitter FuzzBuffer
           ./internal/certs FuzzReadIdentity
           ./internal/certs FuzzParsePEMBundle

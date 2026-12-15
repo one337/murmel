@@ -69,7 +69,7 @@ func (f *floor0) Apply(out []float32, data interface{}) {
 				tmp := math.Cos(float64(d.coefficients[2*j+1])) - cosw
 				p *= 4 * tmp * tmp
 			}
-			q = 1 / 4
+			q = 1. / 4
 			for j := 0; j <= int(f.order-1)/2; j++ {
 				tmp := math.Cos(float64(d.coefficients[2*j])) - cosw
 				q *= 4 * tmp * tmp

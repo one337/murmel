@@ -1,8 +1,12 @@
 package effects
 
 import (
+	"bytes"
 	"encoding/binary"
+	"io/fs"
 	"testing"
+
+	"github.com/jfreymuth/oggvorbis"
 )
 
 // wavFile builds a WAV file with the given format fields and PCM bytes.
@@ -42,5 +46,24 @@ func FuzzDecode(f *testing.F) {
 		if len(out) > maxSeconds*sampleRate {
 			t.Fatalf("decoded %d samples, more than %d", len(out), maxSeconds*sampleRate)
 		}
+	})
+}
+
+// FuzzReadOgg feeds arbitrary data to the Ogg Vorbis decoder itself, without
+// the recover in readOgg: a panic there is a bug of the decoder to report.
+func FuzzReadOgg(f *testing.F) {
+	files, err := fs.Glob(builtinFS, "sounds/*.ogg")
+	if err != nil || len(files) == 0 {
+		f.Fatalf("no built-in sounds: %v", err)
+	}
+	for _, name := range files {
+		ogg, err := builtinFS.ReadFile(name)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(ogg)
+	}
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		_, _, _ = oggvorbis.ReadAll(bytes.NewReader(data))
 	})
 }

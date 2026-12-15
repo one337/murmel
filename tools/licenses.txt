@@ -14,7 +14,6 @@ x-image          golang.org/x/image                          vendor/golang.org/x
 x-net            golang.org/x/net                            vendor/golang.org/x/net/LICENSE vendor/golang.org/x/net/PATENTS
 x-text           golang.org/x/text                           vendor/golang.org/x/text/LICENSE vendor/golang.org/x/text/PATENTS
 oggvorbis        github.com/jfreymuth/oggvorbis              vendor/github.com/jfreymuth/oggvorbis/LICENSE
-vorbis           github.com/jfreymuth/vorbis                 vendor/github.com/jfreymuth/vorbis/LICENSE
 gotext           github.com/leonelquinteros/gotext           vendor/github.com/leonelquinteros/gotext/LICENSE
 go-pkcs12        software.sslmate.com/src/go-pkcs12          vendor/software.sslmate.com/src/go-pkcs12/LICENSE
 opus             gopkg.in/hraban/opus.v2                     third_party/hraban-opus/LICENSE third_party/hraban-opus/AUTHORS

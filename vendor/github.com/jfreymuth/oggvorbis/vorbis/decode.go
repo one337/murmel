@@ -166,13 +166,13 @@ func (d *Decoder) inverseCoupling(mapping *mapping, residueVectors [][]float32) 
 			a := angleVector[j]
 			if m > 0 {
 				if a > 0 {
-					m, a = m, m-a
+					a = m - a
 				} else {
 					a, m = m, m+a
 				}
 			} else {
 				if a > 0 {
-					m, a = m, m+a
+					a = m + a
 				} else {
 					a, m = m, m-a
 				}

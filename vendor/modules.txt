@@ -25,12 +25,10 @@ github.com/diamondburned/gotk4/pkg/pango
 # github.com/gen2brain/malgo v0.11.27
 ## explicit; go 1.21
 github.com/gen2brain/malgo
-# github.com/jfreymuth/oggvorbis v1.0.5
+# github.com/jfreymuth/oggvorbis v1.0.6
 ## explicit; go 1.15
 github.com/jfreymuth/oggvorbis
-# github.com/jfreymuth/vorbis v1.0.2
-## explicit; go 1.15
-github.com/jfreymuth/vorbis
+github.com/jfreymuth/oggvorbis/vorbis
 # github.com/leonelquinteros/gotext v1.8.0
 ## explicit; go 1.27
 github.com/leonelquinteros/gotext

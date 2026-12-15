@@ -72,7 +72,7 @@ func legalSections() []legalSection {
 		{"golang.org/x/net", "© 2009 The Go Authors", gtk.LicenseBSD3, "", []string{"x-net"}},
 		{"golang.org/x/text", "© 2009 The Go Authors", gtk.LicenseBSD3, "", []string{"x-text"}},
 		{"hraban/opus", "© 2015–2022 Go Opus Authors", gtk.LicenseMITX11, "", []string{"opus"}},
-		{"oggvorbis, vorbis", "© 2016 Johann Freymuth", gtk.LicenseMITX11, "", []string{"oggvorbis", "vorbis"}},
+		{"oggvorbis", "© 2016 Johann Freymuth", gtk.LicenseMITX11, "", []string{"oggvorbis"}},
 		{"gotext", "© 2016 Leonel Quinteros", gtk.LicenseMITX11, "", []string{"gotext"}},
 		{"GNOME Icon Development Kit", "", gtk.LicenseCustom, i18n.Tr("CC0 1.0 (public domain), for two user icons."), nil},
 	}
