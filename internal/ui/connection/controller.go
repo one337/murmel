@@ -822,18 +822,20 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 	var voiceCtx context.Context
 	voiceCtx, c.voiceCancel = context.WithCancel(c.appCtx)
 	opts := engine.Options{
-		CaptureDevice:    c.settings.AudioInputDevice(),
-		PlaybackDevice:   c.settings.AudioOutputDevice(),
-		Threshold:        c.settings.VADThreshold(),
-		JitterFrames:     c.settings.JitterTargetFrames(),
-		PacketFrames:     c.settings.AudioPacketFrames(),
-		Bitrate:          c.settings.AudioQuality() * 1000,
-		NoiseSuppression: c.settings.NoiseSuppression(),
-		EchoCancellation: c.settings.EchoCancellation(),
-		Mode:             transmitMode(c.settings.TransmissionMode()),
-		SelfMuted:        c.selfMuted || c.selfDeafened,
-		Open:             func(r device.Request) (engine.IO, error) { return c.devices.Open(r) },
-		Devices:          c.devices.Devices,
+		CaptureDevice:              c.settings.AudioInputDevice(),
+		PlaybackDevice:             c.settings.AudioOutputDevice(),
+		Threshold:                  c.settings.VADThreshold(),
+		JitterFrames:               c.settings.JitterTargetFrames(),
+		PacketFrames:               c.settings.AudioPacketFrames(),
+		Bitrate:                    c.settings.AudioQuality() * 1000,
+		NoiseSuppression:           c.settings.NoiseSuppression(),
+		EchoCancellation:           c.settings.EchoCancellation(),
+		Mode:                       transmitMode(c.settings.TransmissionMode()),
+		SelfMuted:                  c.selfMuted || c.selfDeafened,
+		ListenerAttenuation:        listenerAttenuation(c.settings.ListenerAttenuation()),
+		ListenerAttenuationPercent: c.settings.ListenerAttenuationPercent(),
+		Open:                       func(r device.Request) (engine.IO, error) { return c.devices.Open(r) },
+		Devices:                    c.devices.Devices,
 	}
 	c.micAccessShown = false
 	if p := c.lastDial; p != nil {
@@ -1234,6 +1236,9 @@ func (c *Controller) onSettingChanged(key string) {
 		eng.SetTransmitMode(transmitMode(c.settings.TransmissionMode()))
 	case "audio-quality":
 		eng.SetBitrate(c.settings.AudioQuality() * 1000)
+	case "listener-attenuation", "listener-attenuation-percent":
+		eng.SetListenerAttenuation(listenerAttenuation(c.settings.ListenerAttenuation()),
+			c.settings.ListenerAttenuationPercent())
 	case "audio-input-device", "audio-output-device":
 		capture, playback := c.settings.AudioInputDevice(), c.settings.AudioOutputDevice()
 		// Reopening the stream blocks briefly; keep it off the main loop.
@@ -2225,4 +2230,15 @@ func transmitMode(v string) engine.TransmitMode {
 		return engine.TransmitContinuous
 	}
 	return engine.TransmitVoiceActivation
+}
+
+// listenerAttenuation maps the listener-attenuation setting to the engine.
+func listenerAttenuation(v string) engine.Attenuation {
+	switch v {
+	case "talk":
+		return engine.AttenuateTalk
+	case "always":
+		return engine.AttenuateAlways
+	}
+	return engine.AttenuateOff
 }

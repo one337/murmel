@@ -80,6 +80,17 @@ type Base interface {
 	JitterTargetFrames() int
 	SetJitterTargetFrames(v int)
 
+	// ListenerAttenuation is when voices heard only through listening to
+	// a channel are played quieter: "off", "talk" (while someone in the
+	// own channel talks) or "always".
+	ListenerAttenuation() string
+	SetListenerAttenuation(v string)
+
+	// ListenerAttenuationPercent is by how much they are played quieter
+	// (10–100).
+	ListenerAttenuationPercent() int
+	SetListenerAttenuationPercent(v int)
+
 	AudioPacketFrames() int
 	SetAudioPacketFrames(v int)
 

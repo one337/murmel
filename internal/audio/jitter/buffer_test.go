@@ -732,3 +732,29 @@ func TestVolume(t *testing.T) {
 		t.Errorf("volumes %v, want %v", got, want)
 	}
 }
+
+// Every frame carries the context of the packet it came from; a replaced
+// frame keeps that of the packet before.
+func TestContext(t *testing.T) {
+	a := speech(0, 0, 4, 2)
+	for i, c := range []uint32{3, 0, 2, 3} {
+		a[i].p.Context = c
+	}
+	a = slices.Delete(a, 2, 3)
+	b := New(testDecoder{}, 6)
+	t0 := time.Now()
+	var got []uint32
+	for i := range 30 {
+		now := t0.Add(time.Duration(10*i+5) * time.Millisecond)
+		for len(a) > 0 && a[0].ms <= float64(10*i+5) {
+			b.Put(a[0].p, t0.Add(time.Duration(a[0].ms)*time.Millisecond))
+			a = a[1:]
+		}
+		if f, ok := b.Next(now); ok {
+			got = append(got, f.Context)
+		}
+	}
+	if want := []uint32{3, 3, 0, 0, 0, 0, 3, 3}; !slices.Equal(got, want) {
+		t.Errorf("contexts %v, want %v", got, want)
+	}
+}

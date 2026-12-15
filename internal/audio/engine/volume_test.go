@@ -47,16 +47,16 @@ func TestMixFramesMultipliesThenClips(t *testing.T) {
 		gains  map[uint32]float64
 		want   int16
 	}{
-		{"unchanged", map[uint32]mixFrame{1: {pcm(1000), 1}}, nil, 1000},
-		{"volume times gain", map[uint32]mixFrame{1: {pcm(1000), 0.5}}, map[uint32]float64{1: 3}, 1500},
-		{"no clipping before the gain", map[uint32]mixFrame{1: {pcm(20000), 4}}, map[uint32]float64{1: 0.25}, 20000},
-		{"two speakers sum", map[uint32]mixFrame{1: {pcm(1000), 2}, 2: {pcm(500), 1}}, map[uint32]float64{2: 2}, 3000},
-		{"clipped after the sum", map[uint32]mixFrame{1: {pcm(30000), 1}, 2: {pcm(30000), 1}}, nil, 32767},
-		{"absurd volume", map[uint32]mixFrame{1: {pcm(30000), 1e30}, 2: {pcm(30000), 1e30}, 3: {pcm(30000), 1e30}}, nil, 32767},
+		{"unchanged", map[uint32]mixFrame{1: {pcm(1000), 1, false}}, nil, 1000},
+		{"volume times gain", map[uint32]mixFrame{1: {pcm(1000), 0.5, false}}, map[uint32]float64{1: 3}, 1500},
+		{"no clipping before the gain", map[uint32]mixFrame{1: {pcm(20000), 4, false}}, map[uint32]float64{1: 0.25}, 20000},
+		{"two speakers sum", map[uint32]mixFrame{1: {pcm(1000), 2, false}, 2: {pcm(500), 1, false}}, map[uint32]float64{2: 2}, 3000},
+		{"clipped after the sum", map[uint32]mixFrame{1: {pcm(30000), 1, false}, 2: {pcm(30000), 1, false}}, nil, 32767},
+		{"absurd volume", map[uint32]mixFrame{1: {pcm(30000), 1e30, false}, 2: {pcm(30000), 1e30, false}, 3: {pcm(30000), 1e30, false}}, nil, 32767},
 	} {
 		acc := make([]int32, 2)
 		out := make([]int16, 2)
-		mixFrames(acc, out, tc.frames, tc.gains)
+		mixFrames(acc, out, tc.frames, tc.gains, 1)
 		low := -tc.want // the negative samples, clipped at their own end
 		if tc.want == 32767 {
 			low = -32768

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 01:23+0100\n"
+"POT-Creation-Date: 2026-12-15 07:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3163,6 +3163,39 @@ msgstr ""
 msgid ""
 "Smallest reserve against unsteady connections; the buffer grows by itself "
 "when needed. Default: 10 ms"
+msgstr ""
+
+#. TRANSLATORS: Heading of the settings for voices one hears because one
+#. listens in on their channel without being in it.
+#: internal/ui/prefs/window.go
+msgid "Listening In"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid "Voices from channels you only listen in on"
+msgstr ""
+
+#. TRANSLATORS: Setting under "Listening In": when those voices are played
+#. quieter.
+#: internal/ui/prefs/window.go
+msgid "Make Quieter"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Make Quieter": while someone in the user's own
+#. channel speaks (or whispers to them).
+#: internal/ui/prefs/window.go
+msgid "While Someone in Your Channel Speaks"
+msgstr ""
+
+#. TRANSLATORS: Choice of "Make Quieter": all the time.
+#: internal/ui/prefs/window.go
+msgid "Always"
+msgstr ""
+
+#. TRANSLATORS: Setting under "Listening In": by how many percent the
+#. voices are played quieter.
+#: internal/ui/prefs/window.go
+msgid "How Much Quieter (%)"
 msgstr ""
 
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles

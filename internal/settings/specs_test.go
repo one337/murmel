@@ -100,6 +100,16 @@ var keySpecs = map[string]keySpec{
 		get: func(s Base) any { return s.JitterTargetFrames() },
 		set: func(s Base, v any) { s.SetJitterTargetFrames(v.(int)) },
 	},
+	"listener-attenuation": {
+		key: "listener-attenuation", gtype: "s", def: "off", sample: "talk",
+		get: func(s Base) any { return s.ListenerAttenuation() },
+		set: func(s Base, v any) { s.SetListenerAttenuation(v.(string)) },
+	},
+	"listener-attenuation-percent": {
+		key: "listener-attenuation-percent", gtype: "i", def: 50, sample: 30,
+		get: func(s Base) any { return s.ListenerAttenuationPercent() },
+		set: func(s Base, v any) { s.SetListenerAttenuationPercent(v.(int)) },
+	},
 	"audio-packet-frames": {
 		key: "audio-packet-frames", gtype: "i", def: 2, sample: 4,
 		get: func(s Base) any { return s.AudioPacketFrames() },

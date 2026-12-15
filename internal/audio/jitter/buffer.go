@@ -90,12 +90,17 @@ type Packet struct {
 	Final bool
 	// Volume is the factor to play the packet at.
 	Volume float64
+	// Context is the packet's audio context from the network, handed on
+	// to its frames unchanged.
+	Context uint32
 }
 
-// Frame is 10 ms of sound to play.
+// Frame is 10 ms of sound to play, with the Volume and Context of the
+// packet it came from.
 type Frame struct {
-	PCM    []int16
-	Volume float64
+	PCM     []int16
+	Volume  float64
+	Context uint32
 }
 
 // Stats counts what a Buffer did since its creation, in frames.
@@ -157,9 +162,10 @@ type Buffer struct {
 	asFrames int
 
 	pcm       []int16 // decoded, not played yet
-	volume    float64
-	concealed int // frames replaced in a row
-	sinceCut  int // frames since the last one left out
+	volume    float64 // of the packet pcm came from
+	context   uint32  // likewise
+	concealed int     // frames replaced in a row
+	sinceCut  int     // frames since the last one left out
 	stats     Stats
 }
 
@@ -466,7 +472,7 @@ func (b *Buffer) Next(now time.Time) (f Frame, ok bool) {
 		}
 		b.sinceCut = 0
 	}
-	return Frame{PCM: pcm, Volume: b.volume}, true
+	return Frame{PCM: pcm, Volume: b.volume, Context: b.context}, true
 }
 
 // behind is the time since the fastest packet for pos arrived or would
@@ -507,6 +513,7 @@ func (b *Buffer) decode() {
 		if err == nil && len(pcm) == p.Frames*FrameSize {
 			b.pcm = pcm[(b.next-p.pos)*FrameSize:]
 			b.volume = p.Volume
+			b.context = p.Context
 			b.concealed = 0
 			return
 		}

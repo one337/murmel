@@ -10,41 +10,43 @@ import (
 // this map drifts from the schema file.
 func memoryDefaults() map[string]any {
 	return map[string]any{
-		"first-run":               true,
-		"last-identity":           "",
-		"audio-input-device":      "",
-		"audio-output-device":     "",
-		"vad-threshold":           0.35,
-		"jitter-target-frames":    1,
-		"audio-packet-frames":     2,
-		"audio-quality":           40,
-		"noise-suppression":       2,
-		"echo-cancellation":       false,
-		"color-scheme":            "system",
-		"channel-users":           "subtree",
-		"tree-lines":              false,
-		"password-storage":        "auto",
-		"language":                "",
-		"notify-private-messages": true,
-		"notify-reconnect":        true,
-		"notify-channel-presence": false,
-		"notify-server-presence":  false,
-		"sounds-enabled":          true,
-		"sound-events":            map[string]string{},
-		"chat-messages":           "bubbles",
-		"chat-sender":             "avatar",
-		"chat-images-save":        "off",
-		"chat-images-folder":      "",
-		"chat-log":                map[string]bool{},
-		"transmission-mode":       "voice-activation",
-		"global-shortcuts":        false,
-		"auto-reconnect":          true,
-		"start-page-connections":  3,
-		"window-width":            900,
-		"window-height":           700,
-		"window-maximized":        false,
-		"sidebar-width":           0,
-		"self-mute-state":         "unmuted",
+		"first-run":                    true,
+		"last-identity":                "",
+		"audio-input-device":           "",
+		"audio-output-device":          "",
+		"vad-threshold":                0.35,
+		"jitter-target-frames":         1,
+		"audio-packet-frames":          2,
+		"listener-attenuation":         "off",
+		"listener-attenuation-percent": 50,
+		"audio-quality":                40,
+		"noise-suppression":            2,
+		"echo-cancellation":            false,
+		"color-scheme":                 "system",
+		"channel-users":                "subtree",
+		"tree-lines":                   false,
+		"password-storage":             "auto",
+		"language":                     "",
+		"notify-private-messages":      true,
+		"notify-reconnect":             true,
+		"notify-channel-presence":      false,
+		"notify-server-presence":       false,
+		"sounds-enabled":               true,
+		"sound-events":                 map[string]string{},
+		"chat-messages":                "bubbles",
+		"chat-sender":                  "avatar",
+		"chat-images-save":             "off",
+		"chat-images-folder":           "",
+		"chat-log":                     map[string]bool{},
+		"transmission-mode":            "voice-activation",
+		"global-shortcuts":             false,
+		"auto-reconnect":               true,
+		"start-page-connections":       3,
+		"window-width":                 900,
+		"window-height":                700,
+		"window-maximized":             false,
+		"sidebar-width":                0,
+		"self-mute-state":              "unmuted",
 	}
 }
 
@@ -123,6 +125,16 @@ func (m *Memory) JitterTargetFrames() int {
 }
 func (m *Memory) SetJitterTargetFrames(v int) {
 	m.set("jitter-target-frames", v)
+}
+func (m *Memory) ListenerAttenuation() string { return m.get("listener-attenuation").(string) }
+func (m *Memory) SetListenerAttenuation(v string) {
+	m.set("listener-attenuation", v)
+}
+func (m *Memory) ListenerAttenuationPercent() int {
+	return m.get("listener-attenuation-percent").(int)
+}
+func (m *Memory) SetListenerAttenuationPercent(v int) {
+	m.set("listener-attenuation-percent", v)
 }
 func (m *Memory) AudioPacketFrames() int { return m.get("audio-packet-frames").(int) }
 func (m *Memory) SetAudioPacketFrames(v int) {

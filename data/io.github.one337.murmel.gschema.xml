@@ -33,6 +33,22 @@
       <summary>Reserve of the jitter buffer</summary>
       <description>Audio buffered per incoming speaker on top of what the network calls for, which the buffer finds out by itself, in 10 ms frames (1–5, i.e. 10–50 ms). Larger values, from versions that offered them, count as 5.</description>
     </key>
+    <key name="listener-attenuation" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="talk"/>
+        <choice value="always"/>
+      </choices>
+      <default>'off'</default>
+      <summary>Quieter listened channels</summary>
+      <description>When voices heard only through listening to a channel are played quieter: never ("off"), while someone in the own channel talks or whispers or shouts to the user ("talk"), or always ("always"), as in the official Mumble client since 1.6.</description>
+    </key>
+    <key name="listener-attenuation-percent" type="i">
+      <range min="10" max="100"/>
+      <default>50</default>
+      <summary>How much quieter listened channels are</summary>
+      <description>By how many percent voices heard only through listening are played quieter when listener-attenuation applies (100 silences them).</description>
+    </key>
     <key name="audio-packet-frames" type="i">
       <range min="1" max="6"/>
       <default>2</default>

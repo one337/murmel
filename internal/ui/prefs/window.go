@@ -725,6 +725,7 @@ func audioOutputPage(st settings.Settings) (page *adw.PreferencesPage, showDevic
 
 	page.Add(devGroup)
 	page.Add(receptionGroup(st))
+	page.Add(listeningGroup(st))
 	return page, withSilentNote(devGroup, fill)
 }
 
@@ -751,6 +752,61 @@ func jitterRow(st settings.Base) *adw.SpinRow {
 		st.SetJitterTargetFrames(int(row.Value()+5) / 10)
 	})
 	return row
+}
+
+// listenerAttenuations are the listener-attenuation setting's values, in
+// the combo's order.
+var listenerAttenuations = []string{"off", "talk", "always"}
+
+// listeningGroup sets how voices from channels one only listens in on are
+// played: quieter never, while someone in the own channel speaks, or
+// always, and by how much.
+func listeningGroup(st settings.Base) *adw.PreferencesGroup {
+	group := adw.NewPreferencesGroup()
+	// TRANSLATORS: Heading of the settings for voices one hears because one
+	// listens in on their channel without being in it.
+	group.SetTitle(i18n.Tr("Listening In"))
+	group.SetDescription(i18n.Tr("Voices from channels you only listen in on"))
+
+	mode := adw.NewComboRow()
+	// TRANSLATORS: Setting under "Listening In": when those voices are played
+	// quieter.
+	mode.SetTitle(i18n.Tr("Make Quieter"))
+	mode.SetUseSubtitle(true)
+	mode.SetModel(gtk.NewStringList([]string{
+		i18n.Tr("Off"),
+		// TRANSLATORS: Choice of "Make Quieter": while someone in the user's own
+		// channel speaks (or whispers to them).
+		i18n.Tr("While Someone in Your Channel Speaks"),
+		// TRANSLATORS: Choice of "Make Quieter": all the time.
+		i18n.Tr("Always"),
+	}))
+	for i, v := range listenerAttenuations {
+		if v == st.ListenerAttenuation() {
+			mode.SetSelected(uint(i))
+		}
+	}
+
+	amount := adw.NewSpinRow(gtk.NewAdjustment(
+		float64(st.ListenerAttenuationPercent()), 10, 100, 10, 10, 0), 10, 0)
+	// TRANSLATORS: Setting under "Listening In": by how many percent the
+	// voices are played quieter.
+	amount.SetTitle(i18n.Tr("How Much Quieter (%)"))
+	amount.SetSnapToTicks(true)
+	amount.SetSensitive(st.ListenerAttenuation() != "off")
+	onNotify(amount, "value", func(row *adw.SpinRow) {
+		st.SetListenerAttenuationPercent(int(row.Value()))
+	})
+
+	onNotify(mode, "selected", func(row *adw.ComboRow) {
+		if i := int(row.Selected()); i < len(listenerAttenuations) {
+			st.SetListenerAttenuation(listenerAttenuations[i])
+			amount.SetSensitive(listenerAttenuations[i] != "off")
+		}
+	})
+	group.Add(mode)
+	group.Add(amount)
+	return group
 }
 
 // --- Chat page -------------------------------------------------------------

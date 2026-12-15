@@ -56,6 +56,16 @@ func (g *GSettings) JitterTargetFrames() int {
 func (g *GSettings) SetJitterTargetFrames(v int) {
 	g.gs.SetInt("jitter-target-frames", v)
 }
+func (g *GSettings) ListenerAttenuation() string { return g.gs.String("listener-attenuation") }
+func (g *GSettings) SetListenerAttenuation(v string) {
+	g.gs.SetString("listener-attenuation", v)
+}
+func (g *GSettings) ListenerAttenuationPercent() int {
+	return g.gs.Int("listener-attenuation-percent")
+}
+func (g *GSettings) SetListenerAttenuationPercent(v int) {
+	g.gs.SetInt("listener-attenuation-percent", v)
+}
 func (g *GSettings) AudioPacketFrames() int { return g.gs.Int("audio-packet-frames") }
 func (g *GSettings) SetAudioPacketFrames(v int) {
 	g.gs.SetInt("audio-packet-frames", v)

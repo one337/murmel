@@ -33,21 +33,27 @@ type mixer struct {
 	reserve  int
 	// decoder makes the decoder of a new speaker.
 	decoder func() (jitter.Decoder, error)
+	// inChannel reports whether a session is in the own channel (nil:
+	// nobody is).
+	inChannel func(session uint32) bool
 }
 
 // mixFrame is one 10 ms frame of a speaker with the volume factor of the
-// packet it came from.
+// packet it came from; listened marks voice heard only through listening
+// to the speaker's channel.
 type mixFrame struct {
-	pcm    []int16
-	volume float64
+	pcm      []int16
+	volume   float64
+	listened bool
 }
 
 // speaker is kept as long as the user is on the server: the buffer knows
 // how the network delivers this user's voice.
 type speaker struct {
 	buffer   *jitter.Buffer
-	speaking bool // indicator state
-	gone     bool // the user left
+	speaking bool   // indicator state
+	context  uint32 // of the last packet
+	gone     bool   // the user left
 	last     time.Time
 	packets  int          // received in the current speaking episode
 	before   jitter.Stats // at its beginning
@@ -90,6 +96,30 @@ func (m *mixer) push(session uint32, p jitter.Packet, now time.Time) {
 	s.buffer.Put(p, now)
 	s.packets++
 	s.last = now
+	s.context = p.Context
+}
+
+// channelTalk reports whether someone the user hears directly is
+// speaking, as of the last pull: a speaker in the own channel, or one who
+// whispers or shouts to the user. As in the official client, voice from
+// linked channels does not count.
+func (m *mixer) channelTalk() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for session, s := range m.speakers {
+		if !s.speaking {
+			continue
+		}
+		switch s.context {
+		case contextShout, contextWhisper:
+			return true
+		case contextNormal:
+			if m.inChannel != nil && m.inChannel(session) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // stats returns what the receive buffer of session did so far.
@@ -122,7 +152,7 @@ func (m *mixer) pull(now time.Time) (frames map[uint32]mixFrame, started []uint3
 			if frames == nil {
 				frames = map[uint32]mixFrame{}
 			}
-			frames[session] = mixFrame{pcm: f.PCM, volume: f.Volume}
+			frames[session] = mixFrame{pcm: f.PCM, volume: f.Volume, listened: f.Context == contextListen}
 		}
 		active := now.Sub(s.last) < speakingHold
 		switch {

@@ -5,7 +5,8 @@
 //     (gumble encodes Opus and routes via UDP/TCP)
 //   - Playback: gumble AudioListener (Opus packets) → receive buffer and
 //     decoder per speaker (package jitter) → per-packet volume (listening
-//     in) → per-user gain → malgo device Write
+//     in) → per-user gain, quieter listened voice (listened.go) → malgo
+//     device Write
 //   - Bus: emits VoiceActivity for self; subscribes to UserVolumeChanged for
 //     per-user gain and ListenVolumesChanged for the volume of channels one
 //     listens to; reads LatencyStats from UDP ping stats
@@ -88,6 +89,11 @@ type Options struct {
 	// microphone or the output is missing, the engine opens them again
 	// when the list changes; when a device in use goes away, it tells.
 	Devices func() (*device.List, error)
+	// ListenerAttenuation and ListenerAttenuationPercent set when and by
+	// how much voice heard only through listening is played quieter (see
+	// SetListenerAttenuation).
+	ListenerAttenuation        Attenuation
+	ListenerAttenuationPercent int
 	// DevicesEvery is how often Devices is asked (0: every 2 s).
 	DevicesEvery time.Duration
 }
@@ -168,6 +174,14 @@ type Engine struct {
 	// by speaking session (servers before Mumble 1.5).
 	listenGains map[uint32]float64
 
+	// attMode and attFactor are the listener attenuation (see
+	// SetListenerAttenuation); attFactor holds float64 bits.
+	attMode   atomic.Int32
+	attFactor atomic.Uint64
+	// peers are the other users in the own channel, kept current by the
+	// client's events (see setPeers).
+	peers atomic.Pointer[map[uint32]bool]
+
 	mix *mixer
 }
 
@@ -211,6 +225,8 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	e.SetEchoCancellation(opts.EchoCancellation)
 	e.SetTransmitMode(opts.Mode)
 	e.SetSelfMuted(opts.SelfMuted)
+	e.SetListenerAttenuation(opts.ListenerAttenuation, opts.ListenerAttenuationPercent)
+	e.mix.inChannel = e.inChannel
 	if proc, err := apm.New(apm.Config{}); err != nil {
 		// Without the WebRTC module voice still works, just unprocessed.
 		slog.Warn("voice: input processing unavailable", "err", err)
@@ -227,13 +243,18 @@ func New(client *gumble.Client, b *bus.Bus, self uint32, opts Options) (*Engine,
 	client.Do(func() {
 		client.Config.AudioListeners.Attach(e)
 		e.serverPasses.Store(serverPasses(client.Self))
+		e.setPeers(client.Self)
 		e.detach = client.Config.Attach(gumbleutil.Listener{
 			UserChange: func(ev *gumble.UserChangeEvent) {
 				if ev.User == ev.Client.Self {
 					e.serverPasses.Store(serverPasses(ev.User))
 				}
+				e.setPeers(ev.Client.Self)
 			},
-			Disconnect: func(*gumble.DisconnectEvent) { e.serverPasses.Store(false) },
+			Disconnect: func(*gumble.DisconnectEvent) {
+				e.serverPasses.Store(false)
+				e.setPeers(nil)
+			},
 		})
 	})
 	return e, nil
@@ -774,21 +795,31 @@ func (e *Engine) drainStream(ev *gumble.AudioStreamEvent) {
 		if !ok {
 			listen = 1
 		}
+		var context uint32
+		if pkt.Target != nil {
+			context = pkt.Target.ID
+		}
 		e.mix.push(session, jitter.Packet{
-			Number: pkt.Number,
-			Frames: opus.PacketFrames(pkt.Opus),
-			Data:   pkt.Opus,
-			Final:  pkt.Final,
-			Volume: packetVolume(pkt, listen),
+			Number:  pkt.Number,
+			Frames:  opus.PacketFrames(pkt.Opus),
+			Data:    pkt.Opus,
+			Final:   pkt.Final,
+			Volume:  packetVolume(pkt, listen),
+			Context: context,
 		}, pkt.Received)
 	}
 	e.mix.remove(session)
 }
 
-// contextListen is the context of voice that reaches the client only
-// because it listens to the speaker's channel (MumbleProtocol.h
-// AudioContext::LISTEN).
-const contextListen = 3
+// The audio contexts a server sends voice in (MumbleProtocol.h
+// AudioContext): contextListen is voice that reaches the client only
+// because it listens to the speaker's channel.
+const (
+	contextNormal  = 0
+	contextShout   = 1
+	contextWhisper = 2
+	contextListen  = 3
+)
 
 // packetVolume is the volume factor of one received packet before the
 // per-user gain, as the official client applies it (AudioOutput.cpp,
@@ -849,8 +880,9 @@ func (e *Engine) mixLoop(ctx context.Context) {
 			output.pause()
 		}
 		if len(frames) > 0 {
+			listened := e.listenedFactor()
 			e.gainMu.RLock()
-			mixFrames(acc, out, frames, e.gains)
+			mixFrames(acc, out, frames, e.gains, listened)
 			e.gainMu.RUnlock()
 			if err := output.play(dev, out); err != nil {
 				slog.Debug("voice engine: playback write error", "err", err)
@@ -1013,9 +1045,9 @@ const maxScaled = 1 << 22
 
 // mixFrames sums one frame per speaker into out: each sample times its
 // packet's volume times the speaker's gain (1 for a speaker without one),
-// clipped to 16 bits only after the sum. acc is scratch space of out's
-// length.
-func mixFrames(acc []int32, out []int16, frames map[uint32]mixFrame, gains map[uint32]float64) {
+// and voice heard only through listening also times listened, clipped to
+// 16 bits only after the sum. acc is scratch space of out's length.
+func mixFrames(acc []int32, out []int16, frames map[uint32]mixFrame, gains map[uint32]float64, listened float64) {
 	clear(acc)
 	for session, f := range frames {
 		gain, ok := gains[session]
@@ -1023,6 +1055,9 @@ func mixFrames(acc []int32, out []int16, frames map[uint32]mixFrame, gains map[u
 			gain = 1
 		}
 		gain *= f.volume
+		if f.listened {
+			gain *= listened
+		}
 		for i := 0; i < len(f.pcm) && i < len(acc); i++ {
 			acc[i] += int32(max(-maxScaled, min(maxScaled, float64(f.pcm[i])*gain)))
 		}
