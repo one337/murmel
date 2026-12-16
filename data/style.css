@@ -661,3 +661,10 @@ row.move-blocked > box > overlay > box {
 .link-color-swatch {
   color: var(--accent-color);
 }
+
+/* Stand-in for an image the description editor cannot show. */
+.image-placeholder {
+  border: 2px dashed alpha(currentColor, 0.25);
+  border-radius: 8px;
+  padding: 12px;
+}

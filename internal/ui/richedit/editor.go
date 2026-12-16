@@ -13,6 +13,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/richtext"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -35,8 +36,11 @@ type Editor struct {
 	// swatch is an invisible box whose style colour is the link colour
 	// (style.css): a text tag cannot use CSS.
 	swatch  *gtk.Box
-	images  map[uintptr][]byte // texture → image file
+	images  map[uintptr]Line // texture or placeholder anchor → its image line
 	imagePx int
+	// forgetPending is set while the text history is about to be
+	// cleared after a deletion that took an image.
+	forgetPending bool
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	typing             struct{ bold, italic bool }
@@ -53,7 +57,7 @@ func New(imagePx int) *Editor {
 	e := &Editor{
 		imagePx: imagePx,
 		links:   map[uintptr]string{},
-		images:  map[uintptr][]byte{},
+		images:  map[uintptr]Line{},
 	}
 	e.self = weak.Make(e)
 	ws := e.self
@@ -86,6 +90,24 @@ func New(imagePx int) *Editor {
 		}
 		e.notify()
 	}))
+	// GTK's undo restores a deleted image or placeholder as a bare
+	// object-replacement character: after a deletion that takes one, the
+	// text history starts afresh. That is done once the deletion and the
+	// user action around it are recorded, before further input.
+	e.buffer.ConnectDeleteRange(func(start, end *gtk.TextIter) {
+		e := ws.Value()
+		if e == nil || e.forgetPending || !e.hasImage(start, end) {
+			return
+		}
+		e.forgetPending = true
+		glib.IdleAddPriority(glib.PriorityHigh, func() {
+			if e := ws.Value(); e != nil {
+				e.forgetPending = false
+				e.buffer.BeginIrreversibleAction()
+				e.buffer.EndIrreversibleAction()
+			}
+		})
+	})
 	e.buffer.ConnectMarkSet(func(_ *gtk.TextIter, mark *gtk.TextMark) {
 		if e := ws.Value(); e != nil && mark.Name() == "insert" {
 			e.syncButtons()
@@ -392,7 +414,34 @@ func (e *Editor) toggleLines(tag *gtk.TextTag) {
 
 func (e *Editor) isImageLine(line int) bool {
 	start, _ := e.lineBounds(line)
-	return start.Paintable() != nil
+	return e.imageAt(start) != nil
+}
+
+// imageAt is the image or placeholder at it, nil if there is none.
+func (e *Editor) imageAt(it *gtk.TextIter) *Line {
+	var k uintptr
+	if p := it.Paintable(); p != nil {
+		k = key(p)
+	} else if a := it.ChildAnchor(); a != nil {
+		k = key(a)
+	} else {
+		return nil
+	}
+	if l, ok := e.images[k]; ok {
+		return &l
+	}
+	return nil
+}
+
+// hasImage reports whether an image or placeholder lies between start and
+// end.
+func (e *Editor) hasImage(start, end *gtk.TextIter) bool {
+	for it := start.Copy(); it.Compare(end) < 0; it.ForwardChar() {
+		if it.Paintable() != nil || it.ChildAnchor() != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // --- links ---------------------------------------------------------------
@@ -477,7 +526,7 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 		it.ForwardToLineEnd()
 		e.buffer.Insert(it, "\n")
 	}
-	if !e.insertImage(it, data) {
+	if !e.insertImage(it, Line{Kind: ImageLine, Image: data}) {
 		return false
 	}
 	if !it.EndsLine() || it.IsEnd() {
@@ -487,26 +536,48 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 	return true
 }
 
-// insertImage inserts a scaled-down view of data at it (advancing it).
-func (e *Editor) insertImage(it *gtk.TextIter, data []byte) bool {
-	loader := gdkpixbuf.NewPixbufLoader()
-	if err := loader.Write(data); err != nil {
+// insertImage inserts a scaled-down view of the image at it (advancing
+// it). An image read from HTML that Murmel cannot show gets a placeholder;
+// an image without attributes (inserted in the editor) must be readable.
+func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
+	if tex := e.texture(l.Image); tex != nil {
+		e.images[key(tex)] = l
+		e.buffer.InsertPaintable(it, tex)
+		return true
+	}
+	if len(l.Attrs) == 0 {
 		return false
 	}
+	anchor := e.buffer.CreateChildAnchor(it)
+	e.images[key(anchor)] = l
+	e.view.AddChildAtAnchor(newPlaceholder(l, e.imagePx), anchor)
+	return true
+}
+
+// texture is a view of the image file data at most imagePx wide, nil if
+// Murmel does not show it.
+func (e *Editor) texture(data []byte) *gdk.Texture {
+	// Only what Murmel shows elsewhere: the formats and sizes it checks
+	// before GTK decodes anything.
+	if !richtext.CheckImage(data, richtext.MaxImageSide) {
+		return nil
+	}
+	loader := gdkpixbuf.NewPixbufLoader()
+	if err := loader.Write(data); err != nil {
+		_ = loader.Close()
+		return nil
+	}
 	if err := loader.Close(); err != nil {
-		return false
+		return nil
 	}
 	pb := loader.Pixbuf()
 	if pb == nil {
-		return false
+		return nil
 	}
 	if w, h := pb.Width(), pb.Height(); w > e.imagePx {
 		pb = pb.ScaleSimple(e.imagePx, max(1, h*e.imagePx/w), gdkpixbuf.InterpBilinear)
 	}
-	tex := gdk.NewTextureForPixbuf(pb) //nolint:staticcheck // no Go binding for glycin yet; GTK 4.24 still has it
-	e.images[key(tex)] = data
-	e.buffer.InsertPaintable(it, tex)
-	return true
+	return gdk.NewTextureForPixbuf(pb) //nolint:staticcheck // no Go binding for glycin yet; GTK 4.24 still has it
 }
 
 // --- model <-> buffer ------------------------------------------------------
@@ -521,7 +592,7 @@ func (e *Editor) Load(lines []Line) {
 		}
 		line := e.buffer.EndIter().Line()
 		if l.Kind == ImageLine {
-			e.insertImage(e.buffer.EndIter(), l.Image)
+			e.insertImage(e.buffer.EndIter(), l)
 			continue
 		}
 		for _, r := range l.Runs {
@@ -570,15 +641,19 @@ func (e *Editor) Lines() []Line {
 			}
 		}
 		for it := start.Copy(); it.Compare(end) < 0; it.ForwardChar() {
-			if p := it.Paintable(); p != nil {
+			if it.Paintable() != nil || it.ChildAnchor() != nil {
 				flush()
 				if len(line.Runs) > 0 {
 					out = append(out, line)
 				}
-				if data, ok := e.images[key(p)]; ok {
-					out = append(out, Line{Kind: ImageLine, Image: data})
+				if img := e.imageAt(it); img != nil {
+					out = append(out, *img)
 				}
 				line = Line{Kind: line.Kind}
+				continue
+			}
+			if it.Char() == 0xFFFC {
+				// An object-replacement character without its image.
 				continue
 			}
 			if it.HasTag(e.bulletTag) {

@@ -41,8 +41,16 @@ type Run struct {
 type Line struct {
 	Kind  Kind
 	Runs  []Run
-	Image []byte // ImageLine: the encoded image file
+	Image []byte // ImageLine: the encoded image file, nil if it could not be read
+	// Attrs are the attributes of an image read from HTML, in their
+	// order. Such an image is written back with exactly these attributes,
+	// whether Murmel can show it or not; an image inserted in the editor
+	// has none.
+	Attrs []Attr
 }
+
+// Attr is an attribute of an HTML element.
+type Attr struct{ Name, Value string }
 
 // Parse imports Mumble HTML into lines.
 func Parse(s string) []Line {
@@ -170,10 +178,21 @@ func (p *parser) start(t xml.StartElement) {
 	case "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center", "hr":
 		p.breakLine()
 	case "img":
-		if data, ok := richtext.DecodeDataURI(attrOf(t, "src")); ok {
-			p.breakLine()
-			p.lines = append(p.lines, Line{Kind: ImageLine, Image: data})
+		src := attrOf(t, "src")
+		if strings.TrimSpace(src) == "" {
+			break
 		}
+		data, _ := richtext.DecodeDataURI(src)
+		attrs := make([]Attr, 0, len(t.Attr))
+		for _, a := range t.Attr {
+			name := a.Name.Local
+			if a.Name.Space != "" {
+				name = a.Name.Space + ":" + name
+			}
+			attrs = append(attrs, Attr{Name: name, Value: a.Value})
+		}
+		p.breakLine()
+		p.lines = append(p.lines, Line{Kind: ImageLine, Image: data, Attrs: attrs})
 	}
 }
 
@@ -243,6 +262,14 @@ func HTML(lines []Line) string {
 		}
 		switch l.Kind {
 		case ImageLine:
+			if len(l.Attrs) > 0 {
+				b.WriteString("<img")
+				for _, a := range l.Attrs {
+					b.WriteString(" " + a.Name + `="` + html.EscapeString(a.Value) + `"`)
+				}
+				b.WriteString("/>")
+				break
+			}
 			mime := http.DetectContentType(l.Image)
 			if !strings.HasPrefix(mime, "image/") {
 				mime = "image/png"

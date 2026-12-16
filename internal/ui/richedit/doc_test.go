@@ -1,7 +1,9 @@
 package richedit
 
 import (
+	"encoding/base64"
 	"encoding/xml"
+	"html"
 	"io"
 	"reflect"
 	"strings"
@@ -53,8 +55,52 @@ func TestRoundTripIsXML(t *testing.T) {
 			t.Fatalf("not well-formed XML: %v\n%s", err, out)
 		}
 	}
-	if back := Parse(out); !reflect.DeepEqual(back, lines) {
+	// Read back, the image carries its attributes; written again, the
+	// text is the same.
+	back := Parse(out)
+	if len(back) == 0 || len(back[0].Attrs) != 1 || back[0].Attrs[0].Name != "src" {
+		t.Fatalf("image read back without its src attribute: %+v", back)
+	}
+	back[0].Attrs = nil
+	if !reflect.DeepEqual(back, lines) {
 		t.Fatalf("round trip:\n got %+v\nwant %+v", back, lines)
+	}
+	if again := HTML(Parse(out)); again != out {
+		t.Fatalf("written again:\n got %s\nwant %s", again, out)
+	}
+}
+
+// Images read from HTML are written back with all their attributes and
+// their src unchanged, whether Murmel can read them or not: a picture on
+// the web, an unreadable data image, a readable one in an encoding Murmel
+// would not write itself. An image without src is dropped.
+func TestImagesKeepTheirAttributes(t *testing.T) {
+	wrapped := "data:image/jpg;base64," + base64.StdEncoding.EncodeToString(png1x1)[:20] + "\n" + base64.StdEncoding.EncodeToString(png1x1)[20:]
+	imgs := []struct{ name, html, src string }{
+		{"web", `<img src="https://example.org/a.png?x=1&amp;y=2" alt="Karte" width="64" height="32" class="x"/>`, "https://example.org/a.png?x=1&y=2"},
+		{"unknown format", `<img alt="Logo" src="data:image/webp;base64,UklGRhIAAABXRUJQVlA4"/>`, "data:image/webp;base64,UklGRhIAAABXRUJQVlA4"},
+		{"broken base64", `<img src='data:image/png;base64,@@@'>`, "data:image/png;base64,@@@"},
+		{"other encoding", `<IMG SRC="` + wrapped + `" title="t">`, wrapped},
+	}
+	for _, c := range imgs {
+		t.Run(c.name, func(t *testing.T) {
+			in := "<p>vorher</p>" + c.html + "<p>nachher</p>"
+			lines := Parse(in)
+			if len(lines) != 3 || lines[1].Kind != ImageLine {
+				t.Fatalf("parsed %+v; want paragraph, image, paragraph", lines)
+			}
+			out := HTML(lines)
+			if !strings.Contains(out, `="`+html.EscapeString(c.src)+`"`) {
+				t.Errorf("src not written back unchanged:\n%s", out)
+			}
+			back := Parse(out)
+			if len(back) != 3 || !reflect.DeepEqual(back[1].Attrs, lines[1].Attrs) {
+				t.Errorf("attributes changed:\n got %+v\nwant %+v", back, lines[1].Attrs)
+			}
+		})
+	}
+	if got := Parse(`<p>a</p><img src=""/><img alt="x"/><p>b</p>`); len(got) != 2 {
+		t.Errorf("images without src: %+v; want them dropped", got)
 	}
 }
 

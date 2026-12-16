@@ -2,12 +2,14 @@ package richedit
 
 import (
 	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,11 +68,14 @@ func onMain(f func()) {
 }
 
 // pngFile is a small PNG file GTK can read.
-func pngFile(t *testing.T) []byte {
+func pngFile(t *testing.T) []byte { return pngSized(t, 48, 32) }
+
+// pngSized is a PNG file of w×h pixels.
+func pngSized(t *testing.T, w, h int) []byte {
 	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 48, 32))
-	for x := range 48 {
-		for y := range 32 {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for x := range w {
+		for y := range h {
 			img.Set(x, y, color.RGBA{200, 120, 40, 255})
 		}
 	}
@@ -138,8 +143,14 @@ func TestGTKEditorLoadsAndWritesBack(t *testing.T) {
 		{Kind: ItemLine, Runs: []Run{{Text: "zwei ", Italic: true}, {Text: "drei"}}},
 		{Runs: []Run{{Text: "Ende"}}},
 	}
-	e := shown(t, HTML(doc))
-	wantLines(t, "read back", lines(t, e), doc)
+	// Read from HTML, the image carries its attributes.
+	in := HTML(doc)
+	e := shown(t, in)
+	wantLines(t, "read back", lines(t, e), Parse(in))
+	if got := lines(t, e); len(got) > 0 {
+		got[0].Attrs = nil
+		wantLines(t, "read back without the image's attributes", got, doc)
+	}
 	onMain(func() {
 		if e.Changed() {
 			t.Error("Changed after loading; want unchanged")
@@ -351,5 +362,158 @@ func TestGTKEditorIsFreed(t *testing.T) {
 		if time.Since(start) >= 30*time.Second {
 			t.Fatalf("after 30 s: editor still held %v, window freed %v", ref.Value() != nil, winFreed.Load())
 		}
+	}
+}
+
+// placeholders are the stand-ins for images the editor cannot show.
+func placeholders(w gtk.Widgetter) []*gtk.Box {
+	var out []*gtk.Box
+	if b, ok := coreglib.BaseObject(w).Cast().(*gtk.Box); ok && b.HasCSSClass("image-placeholder") {
+		out = append(out, b)
+	}
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		out = append(out, placeholders(c)...)
+	}
+	return out
+}
+
+// imgTags are the <img> elements of html, as written.
+func imgTags(html string) []string {
+	var out []string
+	for rest := html; ; {
+		i := strings.Index(rest, "<img")
+		if i < 0 {
+			return out
+		}
+		j := strings.Index(rest[i:], "/>")
+		out = append(out, rest[i:i+j+2])
+		rest = rest[i+j+2:]
+	}
+}
+
+// Images Murmel cannot show stay in the description unchanged, with all
+// their attributes, when text around them is edited; the editor shows a
+// placeholder for each, at most as large as the image would be shown.
+func TestGTKEditorKeepsImagesItCannotShow(t *testing.T) {
+	needGTK(t)
+	web := `<img src="https://example.org/karte.png" alt="Karte" width="100" height="40"/>`
+	webp := `<img src="data:image/webp;base64,UklGRhIAAABXRUJQVlA4" alt="Logo" class="logo"/>`
+	big := `<img src="https://example.org/gross.png" width="1000" height="500"/>`
+	in := "<p>Anfang</p>" + web + "<p>Mitte</p>" + webp + big + "<p>Ende</p>"
+	want := imgTags(HTML(Parse(in)))
+	if len(want) != 3 {
+		t.Fatalf("written HTML has %d images: %v", len(want), want)
+	}
+	e := shown(t, in)
+	onMain(func() {
+		ph := placeholders(e.View())
+		if len(ph) != 3 {
+			t.Errorf("%d placeholders, want 3", len(ph))
+			return
+		}
+		for i, size := range [][2]int{{100, 40}, {320, 120}, {320, 160}} {
+			if w, h := ph[i].SizeRequest(); w != size[0] || h != size[1] {
+				t.Errorf("placeholder %d: size %d×%d, want %d×%d", i, w, h, size[0], size[1])
+			}
+		}
+		b := e.Buffer()
+		b.PlaceCursor(b.StartIter())
+		typeText(e, "Neuer ")
+		cursorToEnd(e)
+		typeText(e, " und Schluss")
+	})
+	var out string
+	onMain(func() { out = e.HTML() })
+	if got := imgTags(out); !reflect.DeepEqual(got, want) {
+		t.Errorf("images after editing the text:\n got %v\nwant %v", got, want)
+	}
+	if !strings.Contains(out, "<p>Neuer Anfang</p>") || !strings.Contains(out, "<p>Ende und Schluss</p>") {
+		t.Errorf("text edits missing: %s", out)
+	}
+}
+
+// A placeholder is deleted like a character; neither that nor deleting a
+// shown image leaves anything behind after undo.
+func TestGTKEditorDeletesImagesWithoutTrace(t *testing.T) {
+	needGTK(t)
+	img := pngFile(t)
+	in := HTML([]Line{{Runs: []Run{{Text: "a"}}}, {Kind: ImageLine, Image: img}, {Runs: []Run{{Text: "b"}}}}) +
+		`<img src="https://example.org/x.png"/><p>c</p>`
+	e := shown(t, in)
+	onMain(func() {
+		b := e.Buffer()
+		for _, line := range []int{3, 1} { // the placeholder, then the image
+			start, _ := b.IterAtLine(line)
+			end := start.Copy()
+			end.ForwardChar()
+			b.BeginUserAction()
+			b.DeleteInteractive(start, end, true)
+			b.EndUserAction()
+		}
+	})
+	onMain(func() {}) // the main loop turns, as between two key presses
+	onMain(func() {
+		b := e.Buffer()
+		b.Undo()
+		b.Undo()
+		if text := b.Text(b.StartIter(), b.EndIter(), true); strings.Contains(text, "\uFFFC") {
+			t.Errorf("editor shows %q after undo; want no replacement character", text)
+		}
+		// A replacement character that comes as text (pasted from
+		// elsewhere) is no image either.
+		cursorToEnd(e)
+		typeText(e, "d\uFFFCe")
+	})
+	var out string
+	onMain(func() { out = e.HTML() })
+	if !strings.Contains(out, "de") {
+		t.Errorf("typed text missing: %s", out)
+	}
+	if strings.Contains(out, "<img") || strings.Contains(out, "￼") {
+		t.Errorf("after deleting and undo: %s; want no image and no replacement character", out)
+	}
+	if !strings.Contains(out, "a") || !strings.Contains(out, "c") {
+		t.Errorf("text lost: %s", out)
+	}
+}
+
+// The placeholder says why the image is not shown and what it is, also to
+// screen readers.
+func TestGTKPlaceholderText(t *testing.T) {
+	needGTK(t)
+	large := pngSized(t, 3000, 10)
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>`)
+	cases := []struct {
+		html, title, detail string
+	}{
+		{`<img src="https://example.org/a.png"/>`, "Murmel does not load images from the web.", "Image on the web · example.org · kept"},
+		{`<img src="data:image/webp;base64,UklGRhIAAABXRUJQVlA4"/>`, "Murmel cannot show this image format.", "WebP · " + glib.FormatSize(15) + " · kept"},
+		// GTK could read these two; Murmel does not show them (A5).
+		{`<img src="data:image/svg+xml;base64,` + base64.StdEncoding.EncodeToString(svg) + `"/>`, "Murmel cannot show this image format.",
+			"SVG · " + glib.FormatSize(uint64(len(svg))) + " · kept"},
+		{`<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(large) + `"/>`, "Murmel does not show images this large.",
+			"3000 × 10 px · " + glib.FormatSize(uint64(len(large))) + " · kept"},
+	}
+	for _, c := range cases {
+		e := shown(t, c.html)
+		onMain(func() {
+			ph := placeholders(e.View())
+			if len(ph) != 1 {
+				t.Errorf("%s: %d placeholders", c.html, len(ph))
+				return
+			}
+			var texts []string
+			for w := ph[0].FirstChild(); w != nil; w = gtk.BaseWidget(w).NextSibling() {
+				if l, ok := w.(*gtk.Label); ok {
+					texts = append(texts, l.Label())
+				}
+			}
+			if !reflect.DeepEqual(texts, []string{c.title, c.detail}) {
+				t.Errorf("texts %q, want %q and %q", texts, c.title, c.detail)
+			}
+			if ph[0].AccessibleRole() != gtk.AccessibleRoleImg {
+				t.Errorf("role %v, want img", ph[0].AccessibleRole())
+			}
+		})
 	}
 }

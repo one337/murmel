@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 15:43+0100\n"
+"POT-Creation-Date: 2026-12-16 17:08+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3826,6 +3826,51 @@ msgstr "Murmel ist noch verbunden"
 #, go-format
 msgid "Quitting ends the connection to “%s”."
 msgstr "Beenden trennt die Verbindung zu „%s“."
+
+#. TRANSLATORS: Tooltip of the stand-in for an image in the channel
+#. description editor; %s is "Murmel cannot show this image format." or
+#. "Murmel does not load images from the web."
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "%s It stays unchanged when you save. Delete or Backspace removes it."
+msgstr ""
+"%s Es bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt es."
+
+#. TRANSLATORS: Detail line of the stand-in for an image on the web in
+#. the channel description editor; %s is the image's host, e.g.
+#. example.org. "kept" means: saved unchanged.
+#: internal/ui/richedit/placeholder.go
+msgid "Murmel does not load images from the web."
+msgstr "Murmel lädt keine Bilder aus dem Netz."
+
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "Image on the web · %s · kept"
+msgstr "Bild im Netz · %s · bleibt erhalten"
+
+#. TRANSLATORS: Detail line of the stand-in for an image too large to
+#. show in the channel description editor: its width and height in
+#. pixels and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
+#: internal/ui/richedit/placeholder.go
+msgid "Murmel does not show images this large."
+msgstr "So große Bilder zeigt Murmel nicht an."
+
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "%d × %d px · %s · kept"
+msgstr "%d × %d px · %s · bleibt erhalten"
+
+#. TRANSLATORS: Detail line of the stand-in for an image Murmel cannot
+#. show in the channel description editor: the image format (e.g. WebP)
+#. and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
+#: internal/ui/richedit/placeholder.go
+msgid "Murmel cannot show this image format."
+msgstr "Dieses Bildformat kann Murmel nicht anzeigen."
+
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "%s · %s · kept"
+msgstr "%s · %s · bleibt erhalten"
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
 #: internal/ui/richtext/lightbox.go
