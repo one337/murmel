@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/devicelist"
+	"github.com/one337/murmel/internal/ui/levelmeter"
 )
 
 // idleHoldWindows keeps "voice detected" up for 300 ms (10 × 30 ms) after
@@ -122,6 +123,7 @@ func (m *idleMic) open() {
 	// The same noise suppression as the voice engine, so detection here
 	// matches what a connection would transmit.
 	level := m.st.NoiseSuppression()
+	audio := device.WithStreamNames(m.audio, levelmeter.MonitorStream(), "")
 	m.ask(func() func(current bool) {
 		var process func([]int16)
 		if level > 0 {
@@ -130,7 +132,7 @@ func (m *idleMic) open() {
 			}
 		}
 		list, _ := m.audio.Devices() // an error shows when opening, too
-		mon, err := levelmon.Start(m.audio, dev, process, m.level())
+		mon, err := levelmon.Start(audio, dev, process, m.level())
 		return func(current bool) {
 			switch {
 			case !current && err == nil:

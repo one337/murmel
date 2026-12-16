@@ -337,3 +337,26 @@ func TestGTKEventsRunOnTheMainLoop(t *testing.T) {
 		t.Fatal("the event did not arrive")
 	}
 }
+
+// The level display listens on a stream named for it in the system's
+// volume controls.
+func TestGTKMeterStreamIsNamed(t *testing.T) {
+	needGTK(t)
+	audio := &audiotest.Requests{}
+	var win *gtk.Window
+	onMain(func() {
+		m := New(settings.NewMemory(), bus.New(nil), audio)
+		win = gtk.NewWindow()
+		win.SetChild(m.Root())
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(func() { win.Destroy() }) })
+	for deadline := time.Now().Add(5 * time.Second); len(audio.Seen()) == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the meter never opened the microphone")
+		}
+	}
+	if r := audio.Seen()[0]; !r.CaptureOnly || r.CaptureStream != "Microphone level" {
+		t.Errorf("the meter opened %+v, want only the microphone, named %q", r, "Microphone level")
+	}
+}

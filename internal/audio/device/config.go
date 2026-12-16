@@ -67,12 +67,14 @@ type streamPair struct {
 	capture, playback malgo.DeviceConfig
 }
 
-func streamConfigs(captureID, playbackID *malgo.DeviceID, playbackPeriod time.Duration) streamPair {
-	base := duplexConfig(captureID, playbackID)
+func streamConfigs(cfg Config) streamPair {
+	base := duplexConfig(cfg.CaptureID, cfg.PlaybackID)
 	capCfg, playCfg := base, base
 	capCfg.DeviceType = malgo.Capture
 	playCfg.DeviceType = malgo.Playback
-	playCfg.PeriodSizeInFrames = playbackPeriodFrames(playbackPeriod)
+	capCfg.Pulse.StreamNameCapture = cfg.CaptureStream
+	playCfg.Pulse.StreamNamePlayback = cfg.PlaybackStream
+	playCfg.PeriodSizeInFrames = playbackPeriodFrames(cfg.PlaybackPeriod)
 	// The callback gets what the sound system wants at the moment, not
 	// blocks of the period collected for it: data copes with any size, and
 	// a block would only wait longer. The request to the sound system

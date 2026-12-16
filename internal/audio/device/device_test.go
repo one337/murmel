@@ -62,7 +62,7 @@ func TestDuplexConfig(t *testing.T) {
 // TestStreamConfigs: the output is asked for the period, but its callback
 // gets the portions as they come; the microphone stays at 10 ms.
 func TestStreamConfigs(t *testing.T) {
-	c := streamConfigs(nil, nil, 50*time.Millisecond)
+	c := streamConfigs(Config{PlaybackPeriod: 50 * time.Millisecond})
 	if c.playback.PeriodSizeInFrames != 2400 || c.playback.NoFixedSizedCallback == 0 {
 		t.Errorf("playback: period %d, no fixed size %d", c.playback.PeriodSizeInFrames, c.playback.NoFixedSizedCallback)
 	}
@@ -490,7 +490,7 @@ func TestCallbackRechunksOddPlaybackSizes(t *testing.T) {
 }
 
 func TestStreamConfigsSplitDuplex(t *testing.T) {
-	p := streamConfigs(nil, nil, 0)
+	p := streamConfigs(Config{})
 	if p.capture.DeviceType != malgo.Capture || p.playback.DeviceType != malgo.Playback {
 		t.Fatalf("device types = %v/%v, want Capture/Playback", p.capture.DeviceType, p.playback.DeviceType)
 	}
@@ -502,10 +502,10 @@ func TestStreamConfigsSplitDuplex(t *testing.T) {
 }
 
 func TestPlaybackPeriodSizing(t *testing.T) {
-	if got := streamConfigs(nil, nil, 0).playback.PeriodSizeInFrames; got != 480 {
+	if got := streamConfigs(Config{}).playback.PeriodSizeInFrames; got != 480 {
 		t.Fatalf("default playback period = %d frames, want 480", got)
 	}
-	p := streamConfigs(nil, nil, 50*time.Millisecond)
+	p := streamConfigs(Config{PlaybackPeriod: 50 * time.Millisecond})
 	if p.playback.PeriodSizeInFrames != 2400 || p.capture.PeriodSizeInFrames != 480 {
 		t.Fatalf("periods = capture %d / playback %d, want 480 / 2400",
 			p.capture.PeriodSizeInFrames, p.playback.PeriodSizeInFrames)

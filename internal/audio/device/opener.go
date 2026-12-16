@@ -64,6 +64,30 @@ type Request struct {
 	// PlaybackPeriod is the requested playback buffer granularity (see
 	// Config.PlaybackPeriod).
 	PlaybackPeriod time.Duration
+	// CaptureStream and PlaybackStream name the streams in the system's
+	// volume controls (see Config).
+	CaptureStream, PlaybackStream string
+}
+
+// WithStreamNames returns audio with the streams it opens named capture
+// and playback, unless the request names them already.
+func WithStreamNames(audio Opener, capture, playback string) Opener {
+	return streamNames{Opener: audio, capture: capture, playback: playback}
+}
+
+type streamNames struct {
+	Opener
+	capture, playback string
+}
+
+func (n streamNames) Open(r Request) (Stream, error) {
+	if r.CaptureStream == "" {
+		r.CaptureStream = n.capture
+	}
+	if r.PlaybackStream == "" {
+		r.PlaybackStream = n.playback
+	}
+	return n.Opener.Open(r)
 }
 
 // Opener lists and opens sound devices. The application passes System;
@@ -86,13 +110,19 @@ func (System) Open(r Request) (Stream, error) {
 	if !r.PlaybackOnly && !CaptureAllowed() {
 		return nil, fmt.Errorf("%w (%w)", ErrCaptureNotAllowed, ErrCapture)
 	}
-	cfg := Resolve(r.Capture, r.Playback)
-	cfg.CaptureOnly = r.CaptureOnly
-	cfg.PlaybackOnly = r.PlaybackOnly
-	cfg.PlaybackPeriod = r.PlaybackPeriod
-	d, err := Open(cfg)
+	d, err := Open(configFor(r, Resolve(r.Capture, r.Playback)))
 	if err != nil {
 		return nil, err
 	}
 	return d, nil
+}
+
+// configFor completes cfg, the devices r resolved to, with the rest of r.
+func configFor(r Request, cfg Config) Config {
+	cfg.CaptureOnly = r.CaptureOnly
+	cfg.PlaybackOnly = r.PlaybackOnly
+	cfg.PlaybackPeriod = r.PlaybackPeriod
+	cfg.CaptureStream = r.CaptureStream
+	cfg.PlaybackStream = r.PlaybackStream
+	return cfg
 }

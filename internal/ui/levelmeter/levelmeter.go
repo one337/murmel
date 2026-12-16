@@ -323,8 +323,9 @@ func (m *Meter) startMonitor() {
 		}
 	}
 	m.starting = true
+	audio := device.WithStreamNames(m.audio, MonitorStream(), "")
 	go func() {
-		mon, err := levelmon.Start(m.audio, dev, process, func(l levelmon.Level) {
+		mon, err := levelmon.Start(audio, dev, process, func(l levelmon.Level) {
 			glib.IdleAdd(func() {
 				if gen == m.monGen {
 					m.feed(l.DB, l.Clipping)
@@ -513,4 +514,12 @@ func roundedRect(cr *cairo.Context, x, y, w, h, r float64) {
 	cr.Arc(x+r, y+h-r, r, math.Pi/2, math.Pi)
 	cr.Arc(x+r, y+r, r, math.Pi, 3*math.Pi/2)
 	cr.ClosePath()
+}
+
+// MonitorStream is the name of the microphone stream a level display
+// opens, as the system's volume controls show it.
+func MonitorStream() string {
+	// TRANSLATORS: Name of Murmel's sound stream in the system's volume
+	// controls, while a level display listens to the microphone.
+	return i18n.Tr("Microphone level")
 }

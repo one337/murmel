@@ -144,7 +144,9 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	app.searchNotice = newSearchNotice(app)
 	app.presence = presence.NewTracker()
 	app.notifier = newNotifier(app)
-	app.soundPlayer = effects.NewPlayer(audio)
+	// TRANSLATORS: Name of Murmel's sound stream for event sounds in the
+	// system's volume controls.
+	app.soundPlayer = effects.NewPlayer(device.WithStreamNames(audio, "", i18n.Tr("Event sounds")))
 	app.sounds = newEventSounds(app)
 	app.presence.Subscribe(app.ctx, app.bus)
 	return app

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:08+0100\n"
+"POT-Creation-Date: 2026-12-16 10:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -722,6 +722,12 @@ msgstr ""
 
 #: internal/ui/app.go internal/ui/shortcutsdialog.go
 msgid "Open the Server Manager"
+msgstr ""
+
+#. TRANSLATORS: Name of Murmel's sound stream for event sounds in the
+#. system's volume controls.
+#: internal/ui/app.go internal/ui/prefs/sounds.go
+msgid "Event sounds"
 msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
@@ -1834,6 +1840,18 @@ msgstr ""
 msgid "Connected to %s. Connecting to another server ends this connection."
 msgstr ""
 
+#. TRANSLATORS: Name of Murmel's microphone stream in the system's
+#. volume controls.
+#: internal/ui/connection/controller.go
+msgid "Microphone"
+msgstr ""
+
+#. TRANSLATORS: Name of Murmel's stream with the others' voices in
+#. the system's volume controls.
+#: internal/ui/connection/controller.go
+msgid "Voice"
+msgstr ""
+
 #: internal/ui/connection/controller.go
 #, go-format
 msgid ""
@@ -2587,6 +2605,12 @@ msgstr ""
 msgid "Below threshold"
 msgstr ""
 
+#. TRANSLATORS: Name of Murmel's sound stream in the system's volume
+#. controls, while a level display listens to the microphone.
+#: internal/ui/levelmeter/levelmeter.go
+msgid "Microphone level"
+msgstr ""
+
 #. TRANSLATORS: Menu entry of the ear in the status bar; %s is a
 #. channel one listens in on.
 #: internal/ui/listenhint.go
@@ -3018,10 +3042,6 @@ msgstr ""
 
 #: internal/ui/prefs/sounds.go
 msgid "Tick"
-msgstr ""
-
-#: internal/ui/prefs/sounds.go
-msgid "Event sounds"
 msgstr ""
 
 #: internal/ui/prefs/sounds.go

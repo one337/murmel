@@ -849,6 +849,13 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 	// Start voice engine on a per-connection context.
 	var voiceCtx context.Context
 	voiceCtx, c.voiceCancel = context.WithCancel(c.appCtx)
+	voice := device.WithStreamNames(c.devices,
+		// TRANSLATORS: Name of Murmel's microphone stream in the system's
+		// volume controls.
+		i18n.Tr("Microphone"),
+		// TRANSLATORS: Name of Murmel's stream with the others' voices in
+		// the system's volume controls.
+		i18n.Tr("Voice"))
 	opts := engine.Options{
 		CaptureDevice:              c.settings.AudioInputDevice(),
 		PlaybackDevice:             c.settings.AudioOutputDevice(),
@@ -862,7 +869,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		SelfMuted:                  c.selfMuted || c.selfDeafened,
 		ListenerAttenuation:        listenerAttenuation(c.settings.ListenerAttenuation()),
 		ListenerAttenuationPercent: c.settings.ListenerAttenuationPercent(),
-		Open:                       func(r device.Request) (engine.IO, error) { return c.devices.Open(r) },
+		Open:                       func(r device.Request) (engine.IO, error) { return voice.Open(r) },
 		Devices:                    c.devices.Devices,
 	}
 	c.micAccessShown = false

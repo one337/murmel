@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 	"sync/atomic"
 	"time"
 
@@ -52,6 +53,10 @@ type Config struct {
 	PlaybackOnly bool
 	// CaptureOnly opens no playback stream (microphone level test).
 	CaptureOnly bool
+	// CaptureStream and PlaybackStream are the names the system's volume
+	// controls show for the streams, next to the application name
+	// (appName). Empty leaves the naming to the audio library.
+	CaptureStream, PlaybackStream string
 }
 
 // Device pairs a capture and a playback malgo stream (see package doc).
@@ -90,11 +95,34 @@ type Device struct {
 // (channel ops lock in the runtime; the audio thread must not lock).
 const readPoll = time.Millisecond
 
+// appName is the application name the sound server gets, and shows in its
+// volume controls (it finds Murmel's icon by it, through the desktop
+// file's name). Without it the server takes the program's file name.
+const appName = "Murmel"
+
 // openContext connects to the sound server (see soundServer). Shared by
 // Open and GetDevices.
 func openContext() (*malgo.AllocatedContext, error) {
-	return malgo.InitContext(soundServer, malgo.ContextConfig{}, nil)
+	name := cString(appName)
+	// malgo hands the pointer to C as it is; miniaudio copies the name
+	// while making the context, so it only has to stay in place until
+	// then.
+	var pin runtime.Pinner
+	pin.Pin(&name[0])
+	defer pin.Unpin()
+	return malgo.InitContext(soundServer, contextConfig(name), nil)
 }
+
+// contextConfig is the context configuration with the application name
+// name, a NUL-terminated string.
+func contextConfig(name []byte) malgo.ContextConfig {
+	var cfg malgo.ContextConfig
+	cfg.Pulse.PApplicationName = &name[0]
+	return cfg
+}
+
+// cString returns s as a NUL-terminated byte string.
+func cString(s string) []byte { return append([]byte(s), 0) }
 
 // Open initializes and starts the duplex stream. It fails with a clean
 // error (wrapped, non-fatal) when no audio backend is available — e.g.
@@ -114,7 +142,7 @@ func Open(cfg Config) (*Device, error) {
 	// PulseAudio duplex mode never invokes the data callback when the
 	// server negotiates a different playback period (PipeWire does), which
 	// silently disabled both capture and playback.
-	streams := streamConfigs(cfg.CaptureID, cfg.PlaybackID, cfg.PlaybackPeriod)
+	streams := streamConfigs(cfg)
 	if !cfg.PlaybackOnly {
 		capDev, err := malgo.InitDevice(ctx.Context, streams.capture, malgo.DeviceCallbacks{
 			Data: func(_, input []byte, frames uint32) { d.data(nil, input, frames) },
