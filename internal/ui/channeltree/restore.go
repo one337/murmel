@@ -374,6 +374,7 @@ func (t *Tree) unwatchFocus() {
 // GTK forgets the list's focus row when the focus leaves it, and the
 // window tells about the new focus only after that.
 func (t *Tree) focusMoved() {
+	t.moveFocusMoved()
 	if row := focusedRow(t.focusRoot.Focus(), t.list); row != nil {
 		t.lastFocus, t.hasLastFocus = t.rowIDOf(row)
 		return

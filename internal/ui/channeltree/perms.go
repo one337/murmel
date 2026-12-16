@@ -113,7 +113,7 @@ func (m *treeModel) passwordNeeded(id uint32) bool {
 
 // userMenuState is which user menu entries are enabled.
 type userMenuState struct {
-	message, move, mute, unsuppress, deafen, priority, kick, ban, register, stats bool
+	message, move, moveTo, mute, unsuppress, deafen, priority, kick, ban, register, stats bool
 }
 
 func userMenuPerms(m *treeModel, session uint32) userMenuState {
@@ -128,6 +128,7 @@ func userMenuPerms(m *treeModel, session uint32) userMenuState {
 		// Registering binds the account to the client certificate: not
 		// possible without one, nor for the (already registered) SuperUser.
 		return userMenuState{
+			moveTo:     canDragUser(m, session),
 			unsuppress: unsuppress,
 			register: u.UserID == 0 && u.HasCertificate && !m.isSuperUser() &&
 				m.allowed(0, gumble.PermissionRegisterSelf),
@@ -142,6 +143,7 @@ func userMenuPerms(m *treeModel, session uint32) userMenuState {
 	return userMenuState{
 		message:    true,
 		move:       !inMyChannel && m.allowed(u.Channel, gumble.PermissionMove),
+		moveTo:     canDragUser(m, session),
 		mute:       muteDeafen,
 		unsuppress: unsuppress,
 		deafen:     muteDeafen,

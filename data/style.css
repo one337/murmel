@@ -585,6 +585,32 @@ row.drop-target {
 row.drop-target-maybe {
   box-shadow: inset 0 0 0 1px alpha(var(--accent-color), 0.5);
 }
+/* Moving a user with the keyboard: the user's row has a dashed outline, the
+   focused channel looks like a drop target while dragging, channels the
+   user cannot be moved to fade; a bar below the list tells the keys. */
+row.moving-user > box {
+  outline: 1px dashed var(--accent-color);
+  outline-offset: -1px;
+  border-radius: 8px;
+}
+row.moving-user .move-badge {
+  color: var(--accent-color);
+}
+row.move-yes:focus {
+  background-color: alpha(var(--accent-bg-color), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-color);
+}
+row.move-maybe:focus {
+  box-shadow: inset 0 0 0 1px alpha(var(--accent-color), 0.5);
+}
+row.move-blocked > box > overlay > box {
+  opacity: 0.45;
+}
+.move-bar {
+  padding: 8px 10px;
+  background-color: alpha(var(--accent-bg-color), 0.14);
+  border-top: 1px solid alpha(currentColor, 0.12);
+}
 .user-drag-icon {
   padding: 6px 12px 6px 6px;
   border-radius: 999px;

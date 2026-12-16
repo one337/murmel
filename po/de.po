@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 22:29+0100\n"
+"POT-Creation-Date: 2026-12-16 08:08+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -276,11 +276,11 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/channeledit.go internal/ui/admin/kick.go
-#: internal/ui/connection/controller.go internal/ui/connection/search.go
-#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
-#: internal/ui/identities/importdlg.go internal/ui/prefs/passwords.go
-#: internal/ui/prefs/window.go internal/ui/richtext/links.go
-#: internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/channeltree/move.go internal/ui/connection/controller.go
+#: internal/ui/connection/search.go internal/ui/identities/create.go
+#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -1019,6 +1019,98 @@ msgstr "Lautstärke beim Mithören"
 msgid "Stop Listening"
 msgstr "Mithören beenden"
 
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name while a user is being moved: the
+#. channel the user is in now.
+#: internal/ui/channeltree/move.go
+msgid "current channel"
+msgstr "aktueller Kanal"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name while a user is being moved: Enter
+#. moves the user here.
+#: internal/ui/channeltree/move.go
+msgid "target"
+msgstr "Ziel"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name while a user is being moved: Enter
+#. asks the server, which may refuse.
+#: internal/ui/channeltree/move.go
+msgid "target, the server decides"
+msgstr "Ziel, der Server entscheidet"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name while a user is being moved: the user
+#. cannot be moved here.
+#. TRANSLATORS: Said by screen readers when Enter is pressed on a
+#. channel the user cannot be moved to.
+#: internal/ui/channeltree/move.go
+msgid "locked"
+msgstr "gesperrt"
+
+#: internal/ui/channeltree/move.go
+msgid "Cannot be moved here"
+msgstr "Hierhin nicht verschiebbar"
+
+#: internal/ui/channeltree/move.go
+msgid "Being moved"
+msgstr "Wird verschoben"
+
+#. TRANSLATORS: Part of the hint shown while moving a user; the
+#. parts are joined with " · " and each is kept on one line.
+#: internal/ui/channeltree/move.go
+msgid "Arrow keys pick the channel"
+msgstr "Pfeiltasten wählen den Kanal"
+
+#. TRANSLATORS: Part of the hint shown while moving a user.
+#: internal/ui/channeltree/move.go
+msgid "Enter moves"
+msgstr "Enter verschiebt"
+
+#. TRANSLATORS: Part of the hint shown while moving a user.
+#: internal/ui/channeltree/move.go
+msgid "Escape cancels"
+msgstr "Escape bricht ab"
+
+#: internal/ui/channeltree/move.go
+#, go-format
+msgid "Move %s"
+msgstr "%s verschieben"
+
+#. TRANSLATORS: Said by screen readers when moving a user starts;
+#. %s is the user's name, the hint's parts follow.
+#: internal/ui/channeltree/move.go
+#, go-format
+msgid "Moving %s."
+msgstr "%s verschieben."
+
+#. TRANSLATORS: Said by screen readers when moving a user is
+#. cancelled.
+#: internal/ui/channeltree/move.go
+msgid "Moving cancelled"
+msgstr "Verschieben abgebrochen"
+
+#. TRANSLATORS: Said by screen readers when Enter is pressed on
+#. the channel the user being moved is in already.
+#: internal/ui/channeltree/move.go
+msgid "Not moved"
+msgstr "Nicht verschoben"
+
+#. TRANSLATORS: Said by screen readers after a user was moved:
+#. the user's name, then the channel's.
+#: internal/ui/channeltree/move.go
+#, go-format
+msgid "%[1]s moved to %[2]s"
+msgstr "%[1]s nach %[2]s verschoben"
+
+#. TRANSLATORS: Said by screen readers when the user being
+#. moved leaves the server; %s is the user's name.
+#: internal/ui/channeltree/move.go
+#, go-format
+msgid "%s left the server, moving cancelled"
+msgstr "%s hat den Server verlassen, Verschieben abgebrochen"
+
 #: internal/ui/channeltree/rows.go
 #, go-format
 msgid "Unread messages: %d"
@@ -1112,6 +1204,12 @@ msgstr "Lautstärke für mich"
 #: internal/ui/channeltree/rows.go
 msgid "Mute for me"
 msgstr "Für mich stummschalten"
+
+#. TRANSLATORS: User menu entry: then the arrow keys pick the channel
+#. in the channel list, Enter moves the user there.
+#: internal/ui/channeltree/rows.go
+msgid "Move…"
+msgstr "Verschieben …"
 
 #: internal/ui/channeltree/rows.go
 msgid "Move to my channel"

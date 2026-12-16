@@ -28,8 +28,11 @@ import (
 // keyboard focus marks nothing (see onKey).
 // Construct on the main loop; ctx tears the subscriptions down.
 type Tree struct {
-	root *gtk.ScrolledWindow
-	list *gtk.ListBox
+	// outer holds root and below it the bar shown while a user is being
+	// moved with the keyboard (moveBar, see move.go).
+	outer *gtk.Box
+	root  *gtk.ScrolledWindow
+	list  *gtk.ListBox
 
 	model        *treeModel
 	channelRows  map[uint32]*channelRowWidgets
@@ -65,6 +68,12 @@ type Tree struct {
 	// connecting.
 	drag      *treeDrag
 	permAsked map[uint32]bool
+	// moving is the user being moved with the keyboard (nil otherwise);
+	// moveWait, a move sent to the server whose answer the focus waits
+	// for (see move.go).
+	moving   *moving
+	moveWait *moveWaiting
+	moveBar  *moveBar
 
 	// localAudio is the volume and mute set for oneself, by session.
 	localAudio map[uint32]localAudio
@@ -208,12 +217,28 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	// The list's width decides how many avatars a channel row shows.
 	coreglib.BaseObject(t.root.HAdjustment()).NotifyProperty("page-size", t.onListWidth)
 
+	t.moveBar = newMoveBar(func() { t.cancelMove(true) })
+	t.outer = gtk.NewBox(gtk.OrientationVertical, 0)
+	t.outer.Append(t.root)
+	t.outer.Append(t.moveBar.root)
+	// Escape also cancels a move from the bar's button.
+	escape := gtk.NewEventControllerKey()
+	escape.SetPropagationPhase(gtk.PhaseCapture)
+	escape.ConnectKeyPressed(func(keyval, _ uint, _ gdk.ModifierType) bool {
+		if keyval == gdk.KEY_Escape && t.moving != nil {
+			t.cancelMove(true)
+			return true
+		}
+		return false
+	})
+	t.outer.AddController(escape)
+
 	t.subscribe(ctx)
 	return t
 }
 
 // Root returns the top-level widget for the window's sidebar slot.
-func (t *Tree) Root() gtk.Widgetter { return t.root }
+func (t *Tree) Root() gtk.Widgetter { return t.outer }
 
 func (t *Tree) subscribe(ctx context.Context) {
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.Connected) { t.handle(ev) })
@@ -307,6 +332,9 @@ func (t *Tree) handle(ev bus.Event) {
 		t.menuRefresh()
 	}
 	t.closeOrphanedMenu()
+	if t.moving != nil || t.moveWait != nil {
+		t.moveSeen(ev)
+	}
 }
 
 // closeOrphanedMenu closes the open context menu when the user or channel
@@ -433,6 +461,9 @@ func (t *Tree) rebuild() {
 	t.refreshSelfBelow()
 	t.applyUnread()
 	t.restoreListState(state)
+	if t.moving != nil {
+		t.refreshMoveMarks()
+	}
 }
 
 // rowID names the row of a walk entry.
@@ -603,7 +634,8 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 			func(x, y float64) { t.showChannelMenu(id, x, y) },
 			func() {
 				// The row may outlive the channel until the pending rebuild.
-				if _, ok := t.model.channels[id]; ok {
+				// While a user is being moved, a click only picks the target.
+				if _, ok := t.model.channels[id]; ok && t.moving == nil {
 					t.markTarget(rowID{id: id})
 					t.b.Emit(bus.ChatTargetChanged{ChannelID: id})
 				}
@@ -648,7 +680,7 @@ func (t *Tree) newRowFor(e entry) gtk.Widgetter {
 			func(x, y float64) { t.showUserMenu(session, x, y) },
 			func() {
 				// The row may outlive the user until the pending rebuild.
-				if _, ok := t.model.users[session]; ok {
+				if _, ok := t.model.users[session]; ok && t.moving == nil {
 					t.markTarget(rowID{user: true, id: session})
 					t.b.Emit(bus.ChatTargetChanged{Session: session})
 				}
@@ -747,6 +779,9 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 	t.refreshLines()
 	t.refreshSelfBelow()
 	t.applyUnread()
+	if t.moving != nil {
+		t.refreshMoveMarks()
+	}
 }
 
 // refreshSelfBelow marks the closed channel one's own channel is hidden
@@ -875,8 +910,12 @@ func (t *Tree) openUserMenu(session uint32, id rowID, row *gtk.ListBoxRow, at gd
 
 		LocalAudio: t.localAudioOf(session),
 
-		Message:    func() { t.b.Emit(bus.ChatTargetChanged{Session: session}) },
-		Move:       func() { t.b.Emit(bus.UserMoveRequested{Session: session}) },
+		Message: func() { t.b.Emit(bus.ChatTargetChanged{Session: session}) },
+		Move:    func() { t.b.Emit(bus.UserMoveRequested{Session: session}) },
+		// After the menu closed and gave the focus back.
+		MoveTo: func() {
+			glib.IdleAdd(func() { t.startMove(session) })
+		},
 		Mute:       func() { t.b.Emit(bus.UserMuteRequested{Session: session, Muted: !isMuted}) },
 		Unsuppress: func() { t.b.Emit(bus.UserUnsuppressRequested{Session: session}) },
 		Deafen:     func() { t.b.Emit(bus.UserDeafenRequested{Session: session, Deafened: !isDeafened}) },
@@ -941,6 +980,11 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 //     (see sideways); in right-to-left layouts they swap.
 func (t *Tree) onKey(keyval, _ uint, state gdk.ModifierType) bool {
 	mods := state & (gdk.ShiftMask | gdk.ControlMask | gdk.AltMask | gdk.SuperMask)
+	if t.moving != nil {
+		if handled, ok := t.moveKey(keyval, mods); ok {
+			return handled
+		}
+	}
 	switch {
 	case rowmenu.IsMenuKey(keyval, state):
 		return t.menuForFocused()
@@ -1062,6 +1106,7 @@ func (t *Tree) menuForFocused() bool {
 // while it is open update its entries, and asks the server for the
 // permissions it still lacks. Rebuilds wait while it is open.
 func (t *Tree) openMenu(m *openMenu, refresh func(), channels []uint32) {
+	t.cancelMove(false)
 	t.menuRefresh = refresh
 	t.menu = m
 	m.popover.ConnectClosed(func() {
@@ -1088,7 +1133,7 @@ func (t *Tree) openMenu(m *openMenu, refresh func(), channels []uint32) {
 func (t *Tree) focusAfterMenu(id rowID) {
 	glib.IdleAdd(func() {
 		root := t.list.Root()
-		if root == nil {
+		if root == nil || t.moving != nil {
 			return
 		}
 		if f := root.Focus(); f != nil && focusedRow(f, t.list) == nil {
@@ -1116,6 +1161,16 @@ func sameRow(a, b *gtk.ListBoxRow) bool {
 // the chat target already. The row may still show a channel or user that
 // a pending rebuild removes: only those the model knows count.
 func (t *Tree) onActivate(row *gtk.ListBoxRow) {
+	if t.moving != nil {
+		// A double-click while a user is being moved: on a channel it is
+		// Enter there, on a user nothing.
+		for id, r := range t.channelRows {
+			if sameRow(r.root, row) {
+				t.commitMove(id)
+			}
+		}
+		return
+	}
 	for id, r := range t.channelRows {
 		if sameRow(r.root, row) {
 			if _, ok := t.model.channels[id]; ok {

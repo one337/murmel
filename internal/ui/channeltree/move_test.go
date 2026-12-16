@@ -1,0 +1,580 @@
+package channeltree
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/graphene"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/protocol/gumble"
+)
+
+// Channel and user ids of the move tree.
+const (
+	mvRoot, mvLobby, mvGames, mvStrategy, mvShooter, mvMusic, mvQuiet = 0, 1, 2, 3, 4, 5, 6
+	mvSelf, mvAnna, mvBen, mvCara, mvDora                             = 1, 2, 3, 4, 5
+)
+
+// moveTree shows
+//
+//	Root
+//	  Lobby: me, Anna, Ben
+//	  Games
+//	    Strategy
+//	    Shooter (full: room for one, Dora; no Write there)
+//	  Music: Cara (closed)
+//	  Quiet (permissions not known yet)
+//
+// with Move, Enter and Write everywhere else, in a window with an entry
+// below the tree; the focus is on Anna's row.
+func moveTree(t *testing.T) (*Tree, *bus.Bus, *gtk.Entry, keys) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	b := bus.New(nil)
+	var tree *Tree
+	var win *gtk.Window
+	var entry *gtk.Entry
+	onMain(func() {
+		win = gtk.NewWindow()
+		win.SetDefaultSize(320, 600)
+		tree = NewTree(ctx, b, win)
+		entry = gtk.NewEntry()
+		box := gtk.NewBox(gtk.OrientationVertical, 0)
+		box.Append(tree.Root())
+		box.Append(entry)
+		win.SetChild(box)
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(func() { win.Destroy() }) })
+	all := p(gumble.PermissionMove, gumble.PermissionEnter, gumble.PermissionWrite)
+	noWrite := p(gumble.PermissionMove, gumble.PermissionEnter)
+	ev := bus.Connected{SelfSession: mvSelf}
+	ev.Channels = []bus.ChannelInfo{
+		{ID: mvRoot, Name: "Root", Permissions: all},
+		{ID: mvLobby, ParentID: mvRoot, Name: "Lobby", Permissions: all},
+		{ID: mvGames, ParentID: mvRoot, Name: "Games", Permissions: all},
+		{ID: mvStrategy, ParentID: mvGames, Name: "Strategy", Permissions: all},
+		{ID: mvShooter, ParentID: mvGames, Name: "Shooter", Permissions: noWrite, MaxUsers: 1},
+		{ID: mvMusic, ParentID: mvRoot, Name: "Music", Permissions: all},
+		{ID: mvQuiet, ParentID: mvRoot, Name: "Quiet"},
+	}
+	ev.Users = []bus.UserInfo{
+		{Session: mvSelf, Name: "me", Channel: mvLobby},
+		{Session: mvAnna, Name: "Anna", Channel: mvLobby},
+		{Session: mvBen, Name: "Ben", Channel: mvLobby},
+		{Session: mvCara, Name: "Cara", Channel: mvMusic},
+		{Session: mvDora, Name: "Dora", Channel: mvShooter},
+	}
+	b.Emit(ev)
+	waitFor(t, "the tree to be built", func() bool { return len(tree.channelRows) == 7 && len(tree.userRows) == 5 })
+	time.Sleep(3 * rebuildInterval)
+	onMain(func() { tree.setExpanded(mvMusic, false) })
+	focusRow(t, tree, rowID{user: true, id: mvAnna})
+	return tree, b, entry, keys{tree}
+}
+
+// startMoving starts moving session as the user does: the Menu key on the
+// focused row, then "Move…".
+func startMoving(t *testing.T, tree *Tree, session uint32) {
+	t.Helper()
+	id := rowID{user: true, id: session}
+	focusRow(t, tree, id)
+	onMain(func() { tree.menuForFocused() })
+	pop := shownMenu(t, tree, id)
+	onMain(func() {
+		if !pop.ActivateAction("ctx.move-to", nil) {
+			t.Error("the user's menu has no Move… entry")
+		}
+		pop.Popdown()
+	})
+	waitFor(t, "the move to start", func() bool { return tree.moving != nil })
+}
+
+func channelFocus(t *testing.T, tree *Tree) uint32 {
+	t.Helper()
+	id, ok := focused(tree)
+	if !ok || id.user || id.listener {
+		t.Fatalf("the focus is on %+v (in the list %v), not on a channel", id, ok)
+	}
+	return id.id
+}
+
+func desc(tree *Tree, ch uint32) string {
+	var d string
+	onMain(func() { d = tree.channelRows[ch].text.desc })
+	return d
+}
+
+// "Move…" starts choosing the channel: the focus goes to the user's
+// channel, the user's row is marked, the bar names the user, the channels
+// say what Enter would do there.
+func TestGTKMoveStartsOnTheUsersChannel(t *testing.T) {
+	needGTK(t)
+	tree, _, _, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	if got := channelFocus(t, tree); got != mvLobby {
+		t.Errorf("the focus is on channel %d, want Anna's channel Lobby", got)
+	}
+	onMain(func() {
+		if !tree.moveBar.root.IsVisible() || tree.moveBar.title.Text() != "Move Anna" {
+			t.Errorf("bar visible %v with %q, want it to name Anna", tree.moveBar.root.IsVisible(), tree.moveBar.title.Text())
+		}
+		if r := tree.userRows[mvAnna]; !r.root.HasCSSClass("moving-user") || !r.moveBadge.IsVisible() {
+			t.Error("Anna's row is not marked as being moved")
+		}
+		if r := tree.userRows[mvBen]; r.root.HasCSSClass("moving-user") || r.moveBadge.IsVisible() {
+			t.Error("Ben's row is marked as being moved")
+		}
+		sh := tree.channelRows[mvShooter]
+		if !sh.root.HasCSSClass("move-blocked") || !sh.blocked.IsVisible() {
+			t.Error("the full Shooter channel is not marked as locked")
+		}
+		if !tree.channelRows[mvStrategy].root.HasCSSClass("move-yes") || !tree.channelRows[mvQuiet].root.HasCSSClass("move-maybe") {
+			t.Error("Strategy and Quiet are not marked as targets")
+		}
+		if tree.channelRows[mvStrategy].root.HasTooltip() {
+			t.Error("the rows still offer “Double-click to join”")
+		}
+	})
+	for ch, want := range map[uint32]string{
+		mvStrategy: "target", mvQuiet: "target, the server decides", mvShooter: "locked",
+	} {
+		if d := desc(tree, ch); !strings.HasPrefix(d, want) {
+			t.Errorf("channel %d says %q, want it to begin with %q", ch, d, want)
+		}
+	}
+}
+
+// The menu entry is there only where the user can be moved at all.
+func TestGTKMoveEntryNeedsMove(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	enter := p(gumble.PermissionEnter)
+	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: mvMusic, ParentID: mvRoot, Name: "Music", Permissions: enter}})
+	time.Sleep(2 * rebuildInterval)
+	onMain(func() { tree.setExpanded(mvMusic, true) })
+	waitFor(t, "Cara's row", func() bool { _, ok := tree.userRows[mvCara]; return ok })
+	id := rowID{user: true, id: mvCara}
+	focusRow(t, tree, id)
+	onMain(func() { tree.menuForFocused() })
+	pop := shownMenu(t, tree, id)
+	onMain(func() {
+		pop.ActivateAction("ctx.move-to", nil)
+		pop.Popdown()
+	})
+	time.Sleep(3 * rebuildInterval)
+	onMain(func() {
+		if tree.moving != nil {
+			t.Error("moving Cara started without Move in her channel")
+		}
+	})
+}
+
+// Up and Down step over the channels only, locked ones included; Home and
+// End go to the first and last channel. The list sorts channels by name:
+// Root, Games, Shooter (Dora), Strategy, Lobby (me, Anna, Ben), Music,
+// Quiet.
+func TestGTKMoveArrowsStepOverChannels(t *testing.T) {
+	needGTK(t)
+	tree, _, _, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	for _, step := range []struct {
+		key  uint
+		want uint32
+	}{
+		{gdk.KEY_Down, mvMusic}, {gdk.KEY_Down, mvQuiet}, {gdk.KEY_Down, mvQuiet},
+		{gdk.KEY_Up, mvMusic}, {gdk.KEY_Up, mvLobby}, {gdk.KEY_Up, mvStrategy}, {gdk.KEY_Up, mvShooter},
+		{gdk.KEY_KP_Up, mvGames}, {gdk.KEY_Home, mvRoot}, {gdk.KEY_End, mvQuiet},
+	} {
+		var handled bool
+		onMain(func() { handled = press(keys, step.key, 0) })
+		if got := channelFocus(t, tree); !handled || got != step.want {
+			t.Fatalf("key %d: handled %v, focus on %d, want channel %d", step.key, handled, got, step.want)
+		}
+	}
+}
+
+// Right opens a closed channel and on an open one goes to its first
+// sub-channel, over its users; Left closes as usual.
+func TestGTKMoveRightOpensAndEnters(t *testing.T) {
+	needGTK(t)
+	tree, _, _, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.channelRows[mvMusic].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Right, 0) })
+	waitFor(t, "Music to open", func() bool { return tree.model.channels[mvMusic].expanded })
+	onMain(func() { press(keys, gdk.KEY_Right, 0) })
+	if got := channelFocus(t, tree); got != mvMusic {
+		t.Errorf("Right on open Music without sub-channels moved the focus to %d", got)
+	}
+	onMain(func() { tree.channelRows[mvRoot].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Right, 0) })
+	if got := channelFocus(t, tree); got != mvGames {
+		t.Errorf("Right on the open root went to %d, want its first sub-channel Games", got)
+	}
+	onMain(func() { press(keys, gdk.KEY_Right, 0) })
+	if got := channelFocus(t, tree); got != mvShooter {
+		t.Errorf("Right on Games went to %d, want its first sub-channel Shooter", got)
+	}
+	onMain(func() { tree.channelRows[mvLobby].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Right, 0) })
+	if got := channelFocus(t, tree); got != mvLobby {
+		t.Errorf("Right on Lobby (users only) went to %d, want it to stay", got)
+	}
+	onMain(func() { press(keys, gdk.KEY_Left, 0) })
+	waitFor(t, "Lobby to close", func() bool { return !tree.model.channels[mvLobby].expanded })
+	if tree.moving == nil {
+		t.Error("closing the moved user's channel ended the move")
+	}
+}
+
+// Enter on a locked channel does nothing; on the user's own channel it
+// ends without moving, the focus back on the user.
+func TestGTKMoveEnterOnLockedAndCurrent(t *testing.T) {
+	needGTK(t)
+	tree, b, _, keys := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.channelRows[mvShooter].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Return, 0) })
+	if tree.moving == nil {
+		t.Fatal("Enter on the locked channel ended the move")
+	}
+	onMain(func() { tree.channelRows[mvLobby].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_KP_Enter, 0) })
+	onMain(func() {
+		if tree.moving != nil || tree.moveBar.root.IsVisible() {
+			t.Error("Enter on Anna's own channel did not end the move")
+		}
+	})
+	if got, _ := focused(tree); got != (rowID{user: true, id: mvAnna}) {
+		t.Errorf("the focus is on %+v, want Anna's row", got)
+	}
+	if got := moves(0); len(got) != 0 {
+		t.Errorf("moves sent: %+v", got)
+	}
+	onMain(func() {
+		for id, r := range tree.channelRows {
+			if r.move != moveNone || r.root.HasCSSClass("move-blocked") || r.blocked.IsVisible() {
+				t.Errorf("channel %d keeps its mark after the move ended", id)
+			}
+		}
+		if tree.userRows[mvAnna].root.HasCSSClass("moving-user") {
+			t.Error("Anna's row keeps its mark")
+		}
+		if !tree.channelRows[mvStrategy].root.HasTooltip() {
+			t.Error("the rows lost their tooltips after the move")
+		}
+	})
+	if d := desc(tree, mvShooter); strings.Contains(d, "locked") {
+		t.Errorf("Shooter still says %q", d)
+	}
+}
+
+// Enter on a target moves the user there; once the server reports it the
+// focus is on the user's row in the new channel.
+func TestGTKMoveEnterMovesAndFollows(t *testing.T) {
+	needGTK(t)
+	tree, b, _, keys := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.channelRows[mvStrategy].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Return, 0) })
+	got := moves(1)
+	if len(got) != 1 || got[0] != (bus.UserMoveRequested{Session: mvAnna, ChannelID: mvStrategy, ToChannel: true}) {
+		t.Fatalf("moves sent %+v, want Anna to Strategy", got)
+	}
+	onMain(func() {
+		if tree.moving != nil || tree.moveBar.root.IsVisible() {
+			t.Error("the move mode is still on after Enter")
+		}
+	})
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: mvAnna, Name: "Anna", Channel: mvStrategy}})
+	waitFor(t, "the focus on Anna in Strategy", func() bool {
+		root := tree.list.Root()
+		row := focusedRow(root.Focus(), tree.list)
+		id, ok := rowID{}, false
+		if row != nil {
+			id, ok = tree.rowIDOf(row)
+		}
+		return ok && id == rowID{user: true, id: mvAnna} && tree.model.users[mvAnna].Channel == mvStrategy
+	})
+}
+
+// A double-click on a channel moves too; on a user it does nothing.
+func TestGTKMoveDoubleClick(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
+	targets := record[bus.ChatTargetChanged](t, b)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.userRows[mvBen].root.Emit("activate") })
+	if tree.moving == nil {
+		t.Fatal("activating Ben's row ended the move")
+	}
+	onMain(func() { tree.channelRows[mvQuiet].root.Emit("activate") })
+	if got := moves(1); len(got) != 1 || got[0].ChannelID != mvQuiet {
+		t.Errorf("moves sent %+v, want Anna to Quiet", got)
+	}
+	if got := targets(0); len(got) != 0 {
+		t.Errorf("the chat target changed: %+v", got)
+	}
+}
+
+// Moving oneself joins the channel, as a double click on it does.
+func TestGTKMoveSelfJoins(t *testing.T) {
+	needGTK(t)
+	tree, b, _, keys := moveTree(t)
+	joins := record[bus.ChannelJoinRequested](t, b)
+	moves := record[bus.UserMoveRequested](t, b)
+	startMoving(t, tree, mvSelf)
+	onMain(func() { tree.channelRows[mvStrategy].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Return, 0) })
+	if got := joins(1); len(got) != 1 || got[0].ChannelID != mvStrategy {
+		t.Errorf("joins sent %+v, want Strategy", got)
+	}
+	if got := moves(0); len(got) != 0 {
+		t.Errorf("moves sent %+v, want none", got)
+	}
+}
+
+// Without an answer from the server the focus goes back to the user where
+// they are after moveAnswerWait.
+func TestGTKMoveWithoutAnswerFocusesTheUser(t *testing.T) {
+	needGTK(t)
+	tree, _, _, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.channelRows[mvStrategy].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Return, 0) })
+	time.Sleep(moveAnswerWait - time.Second)
+	if got := channelFocus(t, tree); got != mvStrategy {
+		t.Fatalf("the focus left Strategy for %d before the wait ended", got)
+	}
+	waitFor(t, "the focus on Anna in Lobby", func() bool {
+		row := focusedRow(tree.list.Root().Focus(), tree.list)
+		id, ok := rowID{}, false
+		if row != nil {
+			id, ok = tree.rowIDOf(row)
+		}
+		return ok && id == rowID{user: true, id: mvAnna}
+	})
+}
+
+// The answer does not pull the focus out of the rest of the window.
+func TestGTKMoveAnswerLeavesOtherFocus(t *testing.T) {
+	needGTK(t)
+	tree, b, entry, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { tree.channelRows[mvStrategy].root.GrabFocus() })
+	onMain(func() { press(keys, gdk.KEY_Return, 0) })
+	onMain(func() { entry.GrabFocus() })
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: mvAnna, Name: "Anna", Channel: mvStrategy}})
+	time.Sleep(3 * rebuildInterval)
+	onMain(func() {
+		if f := tree.list.Root().Focus(); f == nil || !gtk.BaseWidget(f).IsAncestor(entry) {
+			t.Error("the move took the focus from the entry")
+		}
+	})
+}
+
+// Escape, the bar's Cancel button and the focus going elsewhere cancel
+// without moving; Escape and Cancel give the focus back to the user.
+func TestGTKMoveCancels(t *testing.T) {
+	needGTK(t)
+	tree, _, entry, keys := moveTree(t)
+	b := tree.b
+	moves := record[bus.UserMoveRequested](t, b)
+	anna := rowID{user: true, id: mvAnna}
+
+	startMoving(t, tree, mvAnna)
+	onMain(func() { press(keys, gdk.KEY_Down, 0) })
+	onMain(func() { press(keys, gdk.KEY_Escape, 0) })
+	if got, _ := focused(tree); tree.moving != nil || got != anna {
+		t.Errorf("Escape: moving %v, focus on %+v, want ended and on Anna", tree.moving != nil, got)
+	}
+
+	startMoving(t, tree, mvAnna)
+	onMain(func() {
+		btn, ok := find[*gtk.Button](tree.moveBar.root)
+		if !ok {
+			t.Fatal("the bar has no button")
+		}
+		btn.Emit("clicked")
+	})
+	if got, _ := focused(tree); tree.moving != nil || got != anna {
+		t.Errorf("Cancel: moving %v, focus on %+v, want ended and on Anna", tree.moving != nil, got)
+	}
+
+	startMoving(t, tree, mvAnna)
+	onMain(func() { entry.GrabFocus() })
+	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.root.IsVisible() })
+	if got := moves(0); len(got) != 0 {
+		t.Errorf("moves sent: %+v", got)
+	}
+}
+
+// A context menu cancels the move.
+func TestGTKMoveMenuCancels(t *testing.T) {
+	needGTK(t)
+	tree, _, _, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	onMain(func() { press(keys, gdk.KEY_Menu, 0) })
+	onMain(func() {
+		if tree.moving != nil {
+			t.Error("the context menu did not cancel the move")
+		}
+		if tree.menu != nil {
+			tree.menu.popover.Popdown()
+		}
+	})
+}
+
+// The user leaving ends the move.
+func TestGTKMoveUserLeaves(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	b.Emit(bus.UserRemoved{Session: mvAnna})
+	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.root.IsVisible() })
+}
+
+// Changes during the move keep it going: a new channel gets its mark, the
+// focused channel going away leaves the focus on a channel, and Anna being
+// moved by someone else makes her new channel the current one.
+func TestGTKMoveFollowsChanges(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	all := p(gumble.PermissionMove, gumble.PermissionEnter, gumble.PermissionWrite)
+	b.Emit(bus.ChannelAdded{Channel: bus.ChannelInfo{ID: 7, ParentID: mvGames, Name: "Puzzle", Permissions: all}})
+	waitFor(t, "the new channel marked", func() bool {
+		r, ok := tree.channelRows[7]
+		return ok && r.move == moveYes
+	})
+	onMain(func() { tree.channelRows[7].root.GrabFocus() })
+	b.Emit(bus.ChannelRemoved{ID: 7})
+	waitFor(t, "the channel gone", func() bool { _, ok := tree.channelRows[7]; return !ok })
+	time.Sleep(2 * rebuildInterval)
+	channelFocus(t, tree)
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: mvAnna, Name: "Anna", Channel: mvStrategy}})
+	waitFor(t, "Strategy as Anna's channel", func() bool {
+		return tree.channelRows[mvStrategy].move == moveCurrent && tree.channelRows[mvLobby].move == moveYes
+	})
+	if tree.moving == nil {
+		t.Error("the move ended")
+	}
+}
+
+// Permissions that arrive during the move change the marks.
+func TestGTKMovePermissionsArrive(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: mvQuiet, ParentID: mvRoot, Name: "Quiet",
+		Permissions: p(gumble.PermissionMove, gumble.PermissionEnter)}})
+	waitFor(t, "Quiet as a sure target", func() bool { return tree.channelRows[mvQuiet].move == moveYes })
+}
+
+// The hint keeps each part on one line: only the separators break.
+func TestMoveHintBreaksBetweenParts(t *testing.T) {
+	h := moveHint()
+	parts := strings.Split(h, " · ")
+	if len(parts) != 3 {
+		t.Fatalf("hint %q has %d parts, want 3", h, len(parts))
+	}
+	for _, p := range parts {
+		if strings.Contains(p, " ") {
+			t.Errorf("part %q can break inside", p)
+		}
+		if !strings.Contains(p, " ") {
+			t.Errorf("part %q has no protected space", p)
+		}
+	}
+}
+
+// A click outside the tree cancels the move; one inside keeps it.
+func TestGTKMoveClickOutsideCancels(t *testing.T) {
+	needGTK(t)
+	tree, _, entry, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	press := func(w gtk.Widgetter) {
+		var x, y float64
+		onMain(func() {
+			p, ok := gtk.BaseWidget(w).ComputePoint(tree.moving.root, graphene.NewPointAlloc().Init(5, 5))
+			if !ok {
+				t.Fatal("no point for the click")
+			}
+			x, y = float64(p.X()), float64(p.Y())
+			tree.moving.click.Emit("pressed", 1, x, y)
+		})
+		time.Sleep(rebuildInterval)
+	}
+	press(tree.channelRows[mvGames].root)
+	onMain(func() {
+		if tree.moving == nil {
+			t.Fatal("a click on a channel cancelled the move")
+		}
+	})
+	press(entry)
+	waitFor(t, "the move to end", func() bool { return tree.moving == nil })
+}
+
+// A click on a channel while moving picks the target, not the chat.
+func TestGTKMoveClickPicksNoChat(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	targets := record[bus.ChatTargetChanged](t, b)
+	release := func() {
+		onMain(func() {
+			for _, c := range listControllers[*gtk.GestureClick](tree.channelRows[mvGames].root) {
+				if c.Button() == gdk.BUTTON_PRIMARY {
+					c.Emit("released", 1, 5.0, 5.0)
+				}
+			}
+		})
+	}
+	startMoving(t, tree, mvAnna)
+	release()
+	if got := targets(0); len(got) != 0 {
+		t.Errorf("a click while moving changed the chat target: %+v", got)
+	}
+	onMain(func() { tree.cancelMove(false) })
+	release()
+	if got := targets(1); len(got) != 1 {
+		t.Errorf("a click after the move changed the chat target %d times, want once", len(got))
+	}
+}
+
+// listControllers are w's event controllers of type T.
+func listControllers[T any](w gtk.Widgetter) []T {
+	var out []T
+	ctrls := gtk.BaseWidget(w).ObserveControllers()
+	for i := uint(0); i < ctrls.NItems(); i++ {
+		if c, ok := ctrls.Item(i).Cast().(T); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// "Move…" is offered only where the user can be moved.
+func TestGTKMoveEntryOnlyWhereMovable(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: mvMusic, ParentID: mvRoot, Name: "Music", Permissions: p(gumble.PermissionEnter)}})
+	time.Sleep(2 * rebuildInterval)
+	onMain(func() {
+		if !userMenuPerms(tree.model, mvAnna).moveTo || !userMenuPerms(tree.model, mvSelf).moveTo {
+			t.Error("Move… is not offered for Anna or oneself")
+		}
+		if userMenuPerms(tree.model, mvCara).moveTo {
+			t.Error("Move… is offered for Cara without Move in her channel")
+		}
+	})
+}

@@ -30,6 +30,10 @@ const (
 	iconRecording         = "media-record-symbolic"
 	iconCurrentChannel    = "mark-location-symbolic"
 	iconDragHandle        = "list-drag-handle-symbolic"
+	// While a user is being moved with the keyboard: the mark on the
+	// user and on the channels they cannot be moved to.
+	iconMoving      = "mail-forward-symbolic"
+	iconMoveBlocked = "action-unavailable-symbolic"
 	// The emblem on a mute or deafen icon when the server keeps the user
 	// from speaking or hearing.
 	emblemServer = "changes-prevent-symbolic"
@@ -87,6 +91,10 @@ type channelRowWidgets struct {
 	// left alone.
 	shown    channelShown
 	hasShown bool
+	// move is what the channel is while a user is being moved (see
+	// move.go); blocked shows that the user cannot be moved here.
+	move    moveMark
+	blocked *gtk.Image
 }
 
 // channelShown is what a channel row shows of its channel.
@@ -120,6 +128,8 @@ type userRowWidgets struct {
 	// movable is whether the handle offers dragging (see
 	// refreshDragHandles); movableSet once it was set.
 	movable, movableSet bool
+	// moveBadge shows that the user is being moved (see move.go).
+	moveBadge *gtk.Image
 }
 
 // rowText is what a row tells assistive technologies: its name and, as
@@ -308,6 +318,9 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	r.badge = newBadge()
 
 	// "You are here" marker for the channel the local user is in.
+	r.blocked = gtk.NewImageFromIconName(iconMoveBlocked)
+	r.blocked.SetVisible(false)
+
 	r.here = gtk.NewImageFromIconName(iconCurrentChannel)
 	r.here.AddCSSClass("here-icon")
 	r.here.SetTooltipText(i18n.Tr("You are in this channel"))
@@ -317,6 +330,7 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	box.Append(r.name)
 	box.Append(r.badge.Label)
 	box.Append(expander())
+	box.Append(r.blocked)
 	box.Append(r.here)
 	box.Append(r.count)
 	r.stack = newUserStack()
@@ -391,6 +405,10 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	}
 	box.Append(r.mic.root)
 	box.Append(r.speaker.root)
+	r.moveBadge = gtk.NewImageFromIconName(iconMoving)
+	r.moveBadge.AddCSSClass("move-badge")
+	r.moveBadge.SetVisible(false)
+	box.Append(r.moveBadge)
 	r.box = box
 	r.root = newTreeRow()
 	r.depth = -1
@@ -562,6 +580,9 @@ func (r *channelRowWidgets) parts() []part {
 	}
 	if r.selfBelow && !slices.ContainsFunc(parts, func(p part) bool { return p.key == keyBelowHere }) {
 		parts = append(parts, belowHerePart())
+	}
+	if p, ok := r.move.part(); ok {
+		parts = append([]part{p}, parts...)
 	}
 	return parts
 }
@@ -883,8 +904,11 @@ type UserMenuActions struct {
 	LocalAudio    localAudio
 	SetLocalAudio func(localAudio)
 
-	Message    func()
-	Move       func()
+	Message func()
+	Move    func()
+	// MoveTo starts choosing the channel to move the user to with the
+	// keyboard (see move.go).
+	MoveTo     func()
 	Mute       func()
 	Unsuppress func()
 	Deafen     func()
@@ -914,6 +938,7 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 	}
 	add("message", a.Message)
 	add("move", a.Move)
+	add("move-to", a.MoveTo)
 	add("mute", a.Mute)
 	add("unsuppress", a.Unsuppress)
 	add("deafen", a.Deafen)
@@ -926,7 +951,7 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 	refresh := func() {
 		st := userMenuPerms(m, session)
 		for name, ok := range map[string]bool{
-			"message": st.message, "move": st.move, "mute": st.mute,
+			"message": st.message, "move": st.move, "move-to": st.moveTo, "mute": st.mute,
 			"unsuppress": st.unsuppress, "deafen": st.deafen,
 			"priority": st.priority, "kick": st.kick, "ban": st.ban,
 			"register": st.register, "stats": st.stats,
@@ -970,6 +995,9 @@ func buildUserMenu(m *treeModel, session uint32, a UserMenuActions) (*gtk.Popove
 	admin := gio.NewMenu()
 	menu.AppendSection("", admin)
 	menu = admin
+	// TRANSLATORS: User menu entry: then the arrow keys pick the channel
+	// in the channel list, Enter moves the user there.
+	menu.Append(i18n.Tr("Move…"), "ctx.move-to")
 	menu.Append(i18n.Tr("Move to my channel"), "ctx.move")
 	// Shown only while the user is suppressed (and one may lift it).
 	// TRANSLATORS: User menu entry: lets a user speak whom the channel's

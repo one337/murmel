@@ -102,6 +102,7 @@ func (t *Tree) dragUser(r *userRowWidgets, session uint32) {
 		if t.drag != nil || !ok || !canDragUser(t.model, session) {
 			return nil
 		}
+		t.cancelMove(false)
 		t.drag = &treeDrag{session: session, row: row}
 		// The targets' permissions decide how they are highlighted.
 		ids := make([]uint32, 0, len(t.model.channels))
