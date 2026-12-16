@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     # The packages build against GTK 4.24 and Libadwaita 1.10, as in
     # verify.yml.
-    container: fedora:45
+    container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 60
     permissions:
       contents: read

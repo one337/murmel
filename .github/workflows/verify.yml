@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     # Murmel targets the current GNOME stack (GTK 4.24, Libadwaita 1.10,
     # Go 1.27), which Fedora ships; Ubuntu's runner images are too old.
-    container: fedora:45
+    container: registry.fedoraproject.org/fedora:45
     env:
       GOCACHE: /github/home/.cache/go-build
       GOMODCACHE: /github/home/go/pkg/mod

@@ -21,7 +21,7 @@ jobs:
   go:
     runs-on: ubuntu-latest
     # The Go build needs GTK 4.24 and Libadwaita 1.10, as in verify.yml.
-    container: fedora:45
+    container: registry.fedoraproject.org/fedora:45
     permissions:
       contents: read
       security-events: write
