@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 20:56+0100\n"
+"POT-Creation-Date: 2026-12-15 22:29+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2171,6 +2171,44 @@ msgstr "Verbindung vergessen"
 msgid "Undo"
 msgstr "Rückgängig"
 
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Switch to “%s”?"
+msgstr "Zu „%s“ wechseln?"
+
+#. TRANSLATORS: %s is the server Murmel is connected to.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Disconnects “%s”."
+msgstr "Trennt „%s“."
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connected to “%s”"
+msgstr "Verbunden mit „%s“"
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connecting to “%s”"
+msgstr "Verbinden mit „%s“"
+
+#: internal/ui/connection/search.go
+msgid "Murmel needs an answer to connect."
+msgstr "Murmel braucht eine Antwort, um zu verbinden."
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Could not connect to “%s”"
+msgstr "Verbindung zu „%s“ fehlgeschlagen"
+
 #: internal/ui/connection/search.go
 msgid "Switch Server?"
 msgstr "Server wechseln?"
@@ -2182,7 +2220,7 @@ msgstr "Server wechseln?"
 msgid "Connecting to “%s” ends the connection to “%s”."
 msgstr "Beim Verbinden mit „%s“ wird die Verbindung zu „%s“ getrennt."
 
-#: internal/ui/connection/search.go
+#: internal/ui/connection/search.go internal/ui/searchnotice.go
 msgid "Switch"
 msgstr "Wechseln"
 

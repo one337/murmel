@@ -55,6 +55,15 @@ type Controller struct {
 	// switchAlert asks before a search result ends the shown connection
 	// (nil when not asking). Main loop only.
 	switchAlert *adw.AlertDialog
+	// notices tells about search results while the window stays behind;
+	// switchOffer is the saved connection the switch offer names (nil
+	// while none may be showing), searchWatch the connection whose outcome
+	// is told (nil while none), noticeShown whether a notice may be
+	// showing. Main loop only.
+	notices     searchNotices
+	switchOffer *settings.ServerEntry
+	searchWatch *searchWatch
+	noticeShown bool
 
 	mu      sync.Mutex
 	client  *gumble.Client
@@ -209,6 +218,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	bus.SubscribeCtx(ctx, appBus, c.onAccessTokenAdded)
 	bus.SubscribeCtx(ctx, appBus, c.onPermissionDenied)
 	bus.SubscribeCtx(ctx, appBus, c.onDisconnectRequested)
+	bus.SubscribeCtx(ctx, appBus, c.searchConnectionEnded)
 	bus.SubscribeCtx(ctx, appBus, c.onReconnectNowRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onChannelPermissionRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onChannelDescriptionRequested)
@@ -675,6 +685,11 @@ func (c *Controller) switchAttempt(p *dialParams) attempt {
 		c.appBus.Emit(bus.ReconnectEnded{})
 	}
 	c.appBus.Emit(bus.ConnectionStarting{Reconnect: false})
+	if c.searchWatch != nil && c.watched(p.addr, p.username) == nil {
+		// Another connection than the search started: its notice is over.
+		c.searchWatch = nil
+		c.withdrawSearchNotice()
+	}
 	return a
 }
 
@@ -792,6 +807,9 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 			return false
 		})
 		return
+	}
+	if p := c.lastDial; p != nil {
+		c.searchConnected(p.addr, p.username)
 	}
 
 	// Join the channel a mumble:// link pointed to; read the session for
@@ -926,6 +944,10 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 			return
 		}
 	}
+	if p != nil {
+		_, body := errorText(class, err)
+		c.searchFailed(p.addr, p.username, body)
+	}
 	c.showErrorDialog(class, err)
 }
 
@@ -1031,6 +1053,7 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 	})
 	closeWhenSuperseded(a, &alert.Dialog)
 	alert.Present(c.win)
+	c.searchAsks(p.addr, p.username)
 }
 
 // promptPassword asks for the password the server wants — the user's
@@ -1078,6 +1101,7 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 	closeWhenSuperseded(a, &alert.Dialog)
 	alert.Present(c.win)
 	entry.GrabFocus()
+	c.searchAsks(p.addr, p.username)
 }
 
 // rememberRow is the password prompt's "Remember Password" switch: on, or
@@ -1910,6 +1934,8 @@ func (c *Controller) onDisconnectRequested(bus.DisconnectRequested) {
 	c.chain = nil
 	c.lastDial = nil
 	c.mu.Unlock()
+	c.searchWatch, c.switchOffer = nil, nil
+	c.withdrawSearchNotice()
 	if connected {
 		slog.Info("disconnected by the user")
 		c.appBus.Emit(bus.Disconnected{Reason: bus.DisconnectUser})
@@ -2144,6 +2170,12 @@ func (c *Controller) showTOFUDialog(a attempt, stored *certs.ServerEntry, presen
 	})
 	closeWhenSuperseded(a, &alert.Dialog)
 	alert.Present(c.win)
+	c.mu.Lock()
+	p := c.lastDial
+	c.mu.Unlock()
+	if p != nil {
+		c.searchAsks(p.addr, p.username)
+	}
 }
 
 // channelID is the server's number for ch, 0 (the root) when unknown.

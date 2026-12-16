@@ -43,8 +43,16 @@ func TestGTKSearchResultOpensTheWindowAndConnects(t *testing.T) {
 		app.SetFlags(app.Flags() | gio.ApplicationNonUnique)
 		app.OnWindowCreated(func(*Window) {
 			app.OnConnect(func(req ConnectRequest) { requests = append(requests, req) })
-			app.OnSearch(func() (searchprovider.Shown, bool) { return searchprovider.Shown{}, false },
-				func(e settings.ServerEntry) { connected = append(connected, e) })
+			app.OnSearch(SearchHandlers{
+				Shown: func() (searchprovider.Shown, bool) { return searchprovider.Shown{}, false },
+				Connect: func(e settings.ServerEntry, front bool) bool {
+					if !front {
+						t.Error("the new window is not in front")
+					}
+					connected = append(connected, e)
+					return false
+				},
+			})
 		})
 		owner := dial()
 		if err := app.ExportSearchProvider(owner); err != nil {

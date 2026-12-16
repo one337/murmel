@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 20:56+0100\n"
+"POT-Creation-Date: 2026-12-15 22:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2097,6 +2097,44 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Switch to “%s”?"
+msgstr ""
+
+#. TRANSLATORS: %s is the server Murmel is connected to.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Disconnects “%s”."
+msgstr ""
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connected to “%s”"
+msgstr ""
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Connecting to “%s”"
+msgstr ""
+
+#: internal/ui/connection/search.go
+msgid "Murmel needs an answer to connect."
+msgstr ""
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Could not connect to “%s”"
+msgstr ""
+
 #: internal/ui/connection/search.go
 msgid "Switch Server?"
 msgstr ""
@@ -2108,7 +2146,7 @@ msgstr ""
 msgid "Connecting to “%s” ends the connection to “%s”."
 msgstr ""
 
-#: internal/ui/connection/search.go
+#: internal/ui/connection/search.go internal/ui/searchnotice.go
 msgid "Switch"
 msgstr ""
 

@@ -20,7 +20,6 @@ import (
 	"github.com/one337/murmel/internal/ui/presence"
 	"github.com/one337/murmel/internal/ui/resources"
 	"github.com/one337/murmel/internal/ui/richtext"
-	"github.com/one337/murmel/internal/ui/searchprovider"
 )
 
 // App owns the adw.Application lifecycle: the unique instance, the app-level
@@ -54,10 +53,14 @@ type App struct {
 	// userListRequested opens the registered users dialog (set via OnUserList).
 	userListRequested func()
 
-	// searchShown and searchConnect serve the GNOME Shell search (set via
-	// OnSearch): the shown connection, and connecting to a chosen saved one.
-	searchShown   func() (searchprovider.Shown, bool)
-	searchConnect func(e settings.ServerEntry)
+	// search serves the GNOME Shell search (set via OnSearch).
+	search SearchHandlers
+	// searchNotice tells about a search result chosen while the window
+	// stays behind another one; searchNoticeKind is the kind that may be
+	// showing, searchFront numbers the waits for the window (see whenFront).
+	searchNotice     searchNotice
+	searchNoticeKind searchNoticeKind
+	searchFront      uint64
 
 	// onOpenChat opens a user's conversation (set via OnOpenChat).
 	// Activating a PM notification routes here.
@@ -137,6 +140,8 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	app.registerActions()
 	app.registerQuitNoticeActions()
 	app.quitNotice = newQuitNotice(app)
+	app.registerSearchNoticeActions()
+	app.searchNotice = newSearchNotice(app)
 	app.presence = presence.NewTracker()
 	app.notifier = newNotifier(app)
 	app.soundPlayer = effects.NewPlayer(audio)
@@ -220,6 +225,7 @@ func (a *App) createWindow() {
 		return
 	}
 	a.window = newWindow(a)
+	a.watchSearchNotice(a.window)
 	if a.windowCreated != nil {
 		a.windowCreated(a.window)
 	}

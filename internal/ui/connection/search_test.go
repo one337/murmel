@@ -34,7 +34,7 @@ func TestGTKSearchResultConnectsWhenDisconnected(t *testing.T) {
 	if err := s.ctrl.passwords.Save(accountOf(e), "search-secret"); err != nil {
 		t.Fatal(err)
 	}
-	onMain(func() { s.ctrl.ConnectFromSearch(e) })
+	onMain(func() { s.ctrl.ConnectFromSearch(e, true) })
 	c := m.next(t)
 	c.waitSynced(t)
 	c.mu.Lock()
@@ -65,7 +65,7 @@ func TestGTKSearchResultOfTheShownConnectionKeepsIt(t *testing.T) {
 	onMain(func() {
 		sh, ok := s.ctrl.SearchShown()
 		name, shown = sh.Name, ok
-		s.ctrl.ConnectFromSearch(e)
+		s.ctrl.ConnectFromSearch(e, true)
 	})
 	if !shown || name != "Game Night" {
 		t.Errorf("search sees the connection as %q (shown %v), want its label", name, shown)
@@ -110,7 +110,7 @@ func TestGTKSearchResultAsksBeforeSwitchingAndCancelKeeps(t *testing.T) {
 	c1.waitSynced(t)
 	s.waitConnected(t)
 
-	onMain(func() { s.ctrl.ConnectFromSearch(e2) })
+	onMain(func() { s.ctrl.ConnectFromSearch(e2, true) })
 	waitUntil(t, "the question", func() bool { return shownAlert(s) != nil })
 	onMain(func() {
 		a := shownAlertNow(s)
@@ -142,7 +142,7 @@ func TestGTKSearchResultSwitchesAfterAgreeing(t *testing.T) {
 	c1.waitSynced(t)
 	s.waitConnected(t)
 
-	onMain(func() { s.ctrl.ConnectFromSearch(e2) })
+	onMain(func() { s.ctrl.ConnectFromSearch(e2, true) })
 	waitUntil(t, "the question", func() bool { return shownAlert(s) != nil })
 	onMain(func() {
 		a := shownAlertNow(s)
@@ -174,9 +174,9 @@ func TestGTKSearchSecondChoiceReplacesTheQuestion(t *testing.T) {
 	c1.waitSynced(t)
 	s.waitConnected(t)
 
-	onMain(func() { s.ctrl.ConnectFromSearch(e2) })
+	onMain(func() { s.ctrl.ConnectFromSearch(e2, true) })
 	waitUntil(t, "the first question", func() bool { return shownAlert(s) != nil })
-	onMain(func() { s.ctrl.ConnectFromSearch(e3) })
+	onMain(func() { s.ctrl.ConnectFromSearch(e3, true) })
 	waitUntil(t, "the second question alone", func() bool {
 		var n uint
 		var body string

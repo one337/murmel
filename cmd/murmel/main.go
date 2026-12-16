@@ -66,7 +66,9 @@ func main() {
 
 		ctrl = connection.NewController(ctx, win, b, st, certsManager, passwords, audio)
 		app.OnConnect(ctrl.OnConnectRequest)
-		app.OnSearch(ctrl.SearchShown, ctrl.ConnectFromSearch)
+		app.OnSearch(ui.SearchHandlers{Shown: ctrl.SearchShown, Connect: ctrl.ConnectFromSearch,
+			ShowSwitch: ctrl.ShowSwitch, SwitchNow: ctrl.SwitchNow})
+		ctrl.UseSearchNotices(app.SendSearchNotice, app.WithdrawSearchNotice)
 		ctrl.AttachQuickConnections(win)
 		if monitor := gio.NetworkMonitorGetDefault(); monitor != nil {
 			ctrl.WatchNetwork(monitor)

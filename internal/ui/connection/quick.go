@@ -100,6 +100,7 @@ func (c *Controller) AttachQuickConnections(host quickHost) {
 // page; the running connection follows a changed label.
 func (c *Controller) setServers(list []settings.ServerEntry) {
 	c.settings.SetServers(list)
+	c.dropStaleOffer()
 	if c.quick != nil {
 		c.quick.rebuild()
 	}
@@ -219,6 +220,7 @@ func (c *Controller) connectSaved(e settings.ServerEntry) {
 		if err != nil {
 			slog.Warn("connect: certificate not loaded", "id", e.IdentityID, "err", err)
 			c.editSaved(e).identityNote(i18n.Tr("This certificate could not be loaded."))
+			c.searchAsks(net.JoinHostPort(e.Host, strconv.Itoa(e.Port)), e.Username)
 			return
 		}
 		identity = id
