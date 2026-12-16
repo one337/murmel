@@ -14,7 +14,8 @@
     "--share=ipc",
     "--socket=pulseaudio",
     "--share=network",
-    "--device=dri"
+    "--device=dri",
+    "--env=PULSE_PROP=application.icon_name=io.github.one337.murmel"
   ],
   "build-options": {
     "append-path": "/usr/lib/sdk/golang/bin",
