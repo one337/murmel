@@ -27,8 +27,10 @@ const placeholderHeight = 120
 
 // newPlaceholder stands in the editor for an image Murmel cannot show. It
 // says why and what the image is; the image itself stays in the document
-// unchanged. The frame is at most as large as the image would be shown.
-func newPlaceholder(l Line, maxWidth int) gtk.Widgetter {
+// unchanged. The frame is width wide (the width of images in the editor,
+// see Editor.fitPlaceholders) and as high as the image would be shown, or
+// placeholderHeight if its size is not known; its text may make it higher.
+func newPlaceholder(l Line, width int) (*gtk.Box, int) {
 	title, detail := placeholderText(l)
 	// The role can only be given when the box is created.
 	b := gtk.NewBuilderFromString(`<interface><object class="GtkBox" id="p">
@@ -37,14 +39,14 @@ func newPlaceholder(l Line, maxWidth int) gtk.Widgetter {
 	box.SetOrientation(gtk.OrientationVertical)
 	box.SetSpacing(6)
 	box.AddCSSClass("image-placeholder")
-	w, h := maxWidth, placeholderHeight
+	h := placeholderHeight
 	if iw, ih, ok := imageSize(l); ok {
-		w, h = iw, ih
-		if w > maxWidth {
-			w, h = maxWidth, max(1, h*maxWidth/w)
+		h = ih
+		if iw > width {
+			h = max(1, ih*width/iw)
 		}
 	}
-	box.SetSizeRequest(w, h)
+	box.SetSizeRequest(width, h)
 
 	icon := gtk.NewImageFromIconName("image-missing-symbolic")
 	icon.SetPixelSize(32)
@@ -73,7 +75,7 @@ func newPlaceholder(l Line, maxWidth int) gtk.Widgetter {
 	box.SetTooltipText(fmt.Sprintf(i18n.Tr("%s It stays unchanged when you save. Delete or Backspace removes it."), title))
 	box.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel, gtk.AccessiblePropertyDescription},
 		[]coreglib.Value{*coreglib.NewValue(title), *coreglib.NewValue(detail)})
-	return box
+	return box, h
 }
 
 // placeholderText is the placeholder's title (why the image is not shown)

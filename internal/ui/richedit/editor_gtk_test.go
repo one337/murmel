@@ -393,7 +393,8 @@ func imgTags(html string) []string {
 
 // Images Murmel cannot show stay in the description unchanged, with all
 // their attributes, when text around them is edited; the editor shows a
-// placeholder for each, at most as large as the image would be shown.
+// placeholder for each, as wide as images in the editor and as high as the
+// image would be shown.
 func TestGTKEditorKeepsImagesItCannotShow(t *testing.T) {
 	needGTK(t)
 	web := `<img src="https://example.org/karte.png" alt="Karte" width="100" height="40"/>`
@@ -411,7 +412,8 @@ func TestGTKEditorKeepsImagesItCannotShow(t *testing.T) {
 			t.Errorf("%d placeholders, want 3", len(ph))
 			return
 		}
-		for i, size := range [][2]int{{100, 40}, {320, 120}, {320, 160}} {
+		// As wide as images in the editor; as high as the image would be.
+		for i, size := range [][2]int{{320, 40}, {320, 120}, {320, 160}} {
 			if w, h := ph[i].SizeRequest(); w != size[0] || h != size[1] {
 				t.Errorf("placeholder %d: size %d×%d, want %d×%d", i, w, h, size[0], size[1])
 			}
@@ -516,4 +518,50 @@ func TestGTKPlaceholderText(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A placeholder is never wider than the text area: placed in a narrow
+// editor it takes the width there, and it grows to the width of images when
+// the editor gets wider.
+func TestGTKPlaceholderFitsTheEditor(t *testing.T) {
+	needGTK(t)
+	var e *Editor
+	var win *gtk.Window
+	onMain(func() {
+		e = New(320)
+		e.View().SetLeftMargin(12)
+		e.View().SetRightMargin(12)
+		sc := gtk.NewScrolledWindow()
+		sc.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
+		sc.SetChild(e.View())
+		win = gtk.NewWindow()
+		win.SetDefaultSize(250, 400)
+		win.SetChild(sc)
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(win.Destroy) })
+	widths := func() (frame, area int) {
+		onMain(func() {
+			if ph := placeholders(e.View()); len(ph) == 1 {
+				frame, _ = ph[0].SizeRequest()
+			}
+			area = e.View().Width() - 24
+		})
+		return frame, area
+	}
+	wait := func(what string, ok func(frame, area int) bool) {
+		t.Helper()
+		var frame, area int
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			if frame, area = widths(); area > 0 && ok(frame, area) {
+				return
+			}
+		}
+		t.Fatalf("%s: placeholder %d px wide, text area %d px", what, frame, area)
+	}
+	wait("narrow editor shown", func(_, area int) bool { return area < 320 })
+	onMain(func() { e.Load(Parse(`<p>a</p><img src="https://example.org/a.png"/><p>b</p>`)) })
+	wait("placeholder in the narrow editor", func(frame, area int) bool { return area < 320 && frame == area })
+	onMain(func() { win.SetDefaultSize(500, 400) })
+	wait("wider editor", func(frame, area int) bool { return area > 320 && frame == 320 })
 }

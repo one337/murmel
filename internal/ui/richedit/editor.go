@@ -38,6 +38,10 @@ type Editor struct {
 	swatch  *gtk.Box
 	images  map[uintptr]Line // texture or placeholder anchor → its image line
 	imagePx int
+	// placeholders stand in for images Murmel cannot show; placeholderW
+	// is the width they have.
+	placeholders []placeholder
+	placeholderW int
 	// forgetPending is set while the text history is about to be
 	// cleared after a deletion that took an image.
 	forgetPending bool
@@ -50,6 +54,12 @@ type Editor struct {
 	}
 	busy    bool // the editor itself is changing the buffer
 	changed func()
+}
+
+// placeholder is a placeholder in the text and the height it asks for.
+type placeholder struct {
+	box    weakref.Ref[*gtk.Box]
+	height int
 }
 
 // New returns an empty editor; images in it are at most imagePx wide.
@@ -122,6 +132,29 @@ func New(imagePx int) *Editor {
 		return e != nil && e.onKey(keyval, state)
 	})
 	e.view.AddController(keys)
+	// Placeholders follow the width of the text area. A text view tells
+	// no change of its size; in a scrolled window its horizontal
+	// adjustment does (the page size is the width).
+	fit := func() {
+		if e := ws.Value(); e != nil && len(e.placeholders) > 0 {
+			e.fitPlaceholders()
+		}
+	}
+	var adjWatch glib.SignalHandle
+	var adjRef *weakref.Ref[*gtk.Adjustment]
+	e.view.NotifyProperty("hadjustment", func() {
+		if adjRef != nil {
+			adjRef.Do(func(adj *gtk.Adjustment) { adj.HandlerDisconnect(adjWatch) })
+			adjRef = nil
+		}
+		if e := ws.Value(); e != nil {
+			if adj := e.view.HAdjustment(); adj != nil {
+				r := weakref.New(adj)
+				adjRef = &r
+				adjWatch = adj.ConnectChanged(fit)
+			}
+		}
+	})
 
 	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.bold, func(e *Editor, on bool) { e.typing.bold = on })
 	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.italic, func(e *Editor, on bool) { e.typing.italic = on })
@@ -550,8 +583,38 @@ func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
 	}
 	anchor := e.buffer.CreateChildAnchor(it)
 	e.images[key(anchor)] = l
-	e.view.AddChildAtAnchor(newPlaceholder(l, e.imagePx), anchor)
+	box, h := newPlaceholder(l, e.placeholderWidth())
+	e.placeholders = append(e.placeholders, placeholder{weakref.New(box), h})
+	e.view.AddChildAtAnchor(box, anchor)
 	return true
+}
+
+// placeholderWidth is the width of a placeholder: that of images in the
+// editor, but no wider than the text area.
+func (e *Editor) placeholderWidth() int {
+	w := e.imagePx
+	if avail := e.view.Width() - e.view.LeftMargin() - e.view.RightMargin(); e.view.Width() > 0 && avail < w {
+		w = max(1, avail)
+	}
+	return w
+}
+
+// fitPlaceholders gives the placeholders the width of the text area when
+// it changes.
+func (e *Editor) fitPlaceholders() {
+	w := e.placeholderWidth()
+	if w == e.placeholderW {
+		return
+	}
+	e.placeholderW = w
+	live := e.placeholders[:0]
+	for _, p := range e.placeholders {
+		if box, ok := p.box.Get(); ok && box.Parent() != nil {
+			box.SetSizeRequest(w, p.height)
+			live = append(live, p)
+		}
+	}
+	e.placeholders = live
 }
 
 // texture is a view of the image file data at most imagePx wide, nil if
