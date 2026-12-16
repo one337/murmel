@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 10:11+0100\n"
+"POT-Creation-Date: 2026-12-16 15:43+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -507,14 +507,6 @@ msgstr "Neu laden"
 #: internal/ui/admin/channeledit.go
 msgid "Save Anyway"
 msgstr "Trotzdem speichern"
-
-#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
-msgid "Bold (Ctrl+B)"
-msgstr "Fett (Strg+B)"
-
-#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
-msgid "Italic (Ctrl+I)"
-msgstr "Kursiv (Strg+I)"
 
 #: internal/ui/admin/descedit.go
 msgid "Heading"
@@ -1323,6 +1315,14 @@ msgstr ""
 #: internal/ui/chat/composer.go
 msgid "Message"
 msgstr "Nachricht"
+
+#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
+msgid "Bold (Ctrl+B)"
+msgstr "Fett (Strg+B)"
+
+#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
+msgid "Italic (Ctrl+I)"
+msgstr "Kursiv (Strg+I)"
 
 #: internal/ui/chat/composer.go
 msgid "Attach an image"

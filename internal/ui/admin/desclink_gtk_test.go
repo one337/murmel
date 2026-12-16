@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 // pixel counts when it lies at least halfway from the background to c,
 // the same way in every channel.
 func linkPixels(e *descEditor, c *gdk.RGBA) int {
-	pix, ok := rendertest.Draw(e.view)
+	pix, ok := rendertest.Draw(e.ed.View())
 	if !ok || c == nil {
 		return 0
 	}
@@ -79,22 +80,22 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 	})
 	var light *gdk.RGBA
 	waitFor(t, "the link in the link colour (light)", func() bool {
-		light = e.linkSwatch.Color()
-		return e.view.Mapped() && linkPixels(e, light) > 20
+		light = e.ed.Swatch().Color()
+		return e.ed.View().Mapped() && linkPixels(e, light) > 20
 	})
 	onMain(func() { sm.SetColorScheme(adw.ColorSchemeForceDark) })
 	time.Sleep(200 * time.Millisecond)
 	waitFor(t, "the link in the dark style's link colour", func() bool {
-		dark := e.linkSwatch.Color()
+		dark := e.ed.Swatch().Color()
 		return dark != nil && dark.String() != light.String() && linkPixels(e, dark) > 20
 	})
 
 	// A link set while the editor is shown (toolbar: Link, address, Apply)
 	// has the link colour too.
 	onMain(func() {
-		e.buffer.SetText("")
-		e.buffer.Insert(e.buffer.EndIter(), "a second text that becomes a link with many glyphs to count")
-		e.buffer.SelectRange(e.buffer.StartIter(), e.buffer.EndIter())
+		e.ed.Buffer().SetText("")
+		e.ed.Buffer().Insert(e.ed.Buffer().EndIter(), "a second text that becomes a link with many glyphs to count")
+		e.ed.Buffer().SelectRange(e.ed.Buffer().StartIter(), e.ed.Buffer().EndIter())
 		btn := findMenuButton(e.root, "Link")
 		if btn == nil {
 			t.Error("no Link button")
@@ -111,8 +112,9 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 		apply.Emit("clicked")
 	})
 	waitFor(t, "the new link in the link colour", func() bool {
-		return len(e.linkTags) == 2 && linkPixels(e, e.linkSwatch.Color()) > 20
+		return strings.Contains(e.HTML(), `href="https://example.org/second"`) && linkPixels(e, e.ed.Swatch().Color()) > 20
 	})
+
 }
 
 func findMenuButton(w gtk.Widgetter, tooltip string) *gtk.MenuButton {

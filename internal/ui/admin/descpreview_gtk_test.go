@@ -47,7 +47,7 @@ func TestGTKDescriptionPreviewIsBuiltOnce(t *testing.T) {
 			t.Error("the preview was built again after opening")
 		}
 	})
-	onMain(func() { e.buffer.InsertAtCursor(" Be kind.") })
+	onMain(func() { e.ed.Buffer().InsertAtCursor(" Be kind.") })
 	waitFor(t, "the preview to show the typed text", func() bool {
 		return strings.Contains(previewText(e.preview), "Be kind.")
 	})

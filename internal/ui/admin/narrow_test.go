@@ -247,7 +247,7 @@ func TestGTKChannelEditorWideDescription(t *testing.T) {
 	e, d := editorOn(t, 1000, PageDescription)
 	waitFor(t, "wide description page", func() bool {
 		return e.desc != nil && e.desc.layout.LayoutName() == "wide" && findType(d, "AdwInlineViewSwitcher") == nil &&
-			e.desc.view.Mapped() && len(headerButtons(d)) > 0
+			e.desc.ed.View().Mapped() && len(headerButtons(d)) > 0
 	})
 	onMain(func() {
 		text, icon := false, false
@@ -258,8 +258,8 @@ func TestGTKChannelEditorWideDescription(t *testing.T) {
 		if !text || icon {
 			t.Errorf("Cancel as text %v, as icon %v; want text only", text, icon)
 		}
-		if !e.desc.view.Mapped() || !e.desc.preview.Mapped() {
-			t.Errorf("editor shown %v, preview shown %v; want both", e.desc.view.Mapped(), e.desc.preview.Mapped())
+		if !e.desc.ed.View().Mapped() || !e.desc.preview.Mapped() {
+			t.Errorf("editor shown %v, preview shown %v; want both", e.desc.ed.View().Mapped(), e.desc.preview.Mapped())
 		}
 	})
 }

@@ -1,4 +1,13 @@
-package admin
+// Package richedit is the text editor with formatting that Murmel's
+// editors share.
+//
+// It works on a small document model: what the editor can produce.
+// Paragraphs, headings and list items hold runs of text that may be bold,
+// italic and/or a link; images stand on their own line. Existing HTML is
+// imported into it (anything else becomes plain text) and it is written
+// back as well-formed XML, which murmur requires for long or image-bearing
+// text.
+package richedit
 
 import (
 	"encoding/base64"
@@ -10,47 +19,44 @@ import (
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
-// The description editor works on a small document model: what its
-// toolbar can produce. Paragraphs, headings and list items hold runs of
-// text that may be bold, italic and/or a link; images stand on their own
-// line. Existing descriptions are imported into it (anything else becomes
-// plain text) and it is written back as well-formed XML, which murmur
-// requires for long or image-bearing text.
+// Kind is what a line is.
+type Kind uint8
 
-type lineKind uint8
-
+// The kinds of lines.
 const (
-	linePara lineKind = iota
-	lineHeading
-	lineItem
-	lineImage
+	ParaLine Kind = iota
+	HeadingLine
+	ItemLine
+	ImageLine
 )
 
-type descRun struct {
+// Run is text with one formatting.
+type Run struct {
 	Text         string
 	Bold, Italic bool
 	Link         string
 }
 
-type descLine struct {
-	Kind  lineKind
-	Runs  []descRun
-	Image []byte // lineImage: the encoded image file
+// Line is a paragraph, heading, list item or image.
+type Line struct {
+	Kind  Kind
+	Runs  []Run
+	Image []byte // ImageLine: the encoded image file
 }
 
-// parseDescription imports Mumble HTML into lines.
-func parseDescription(s string) []descLine {
+// Parse imports Mumble HTML into lines.
+func Parse(s string) []Line {
 	if strings.TrimSpace(s) == "" {
 		return nil
 	}
 	if !strings.Contains(s, "<") {
-		var lines []descLine
+		var lines []Line
 		for l := range strings.SplitSeq(html.UnescapeString(s), "\n") {
-			lines = append(lines, descLine{Runs: []descRun{{Text: l}}})
+			lines = append(lines, Line{Runs: []Run{{Text: l}}})
 		}
 		return trimLines(lines)
 	}
-	p := &descParser{}
+	p := &parser{}
 	d := xml.NewDecoder(strings.NewReader(s))
 	d.Strict = false
 	d.AutoClose = xml.HTMLAutoClose
@@ -75,9 +81,9 @@ func parseDescription(s string) []descLine {
 	return trimLines(p.lines)
 }
 
-type descParser struct {
-	lines  []descLine
-	cur    descLine
+type parser struct {
+	lines  []Line
+	cur    Line
 	bold   int
 	italic int
 	links  []string
@@ -85,14 +91,14 @@ type descParser struct {
 	space  bool // a collapsed whitespace is pending
 }
 
-func (p *descParser) link() string {
+func (p *parser) link() string {
 	if len(p.links) == 0 {
 		return ""
 	}
 	return p.links[len(p.links)-1]
 }
 
-func (p *descParser) text(s string) {
+func (p *parser) text(s string) {
 	// HTML whitespace collapsing.
 	var b strings.Builder
 	for _, r := range s {
@@ -114,7 +120,7 @@ func (p *descParser) text(s string) {
 	if b.Len() == 0 {
 		return
 	}
-	run := descRun{Text: b.String(), Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
+	run := Run{Text: b.String(), Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
 		if last.Bold == run.Bold && last.Italic == run.Italic && last.Link == run.Link {
@@ -127,15 +133,15 @@ func (p *descParser) text(s string) {
 
 // breakLine ends the current line (if it has content) and starts a
 // paragraph.
-func (p *descParser) breakLine() {
+func (p *parser) breakLine() {
 	if len(p.cur.Runs) > 0 {
 		p.lines = append(p.lines, p.cur)
 	}
-	p.cur = descLine{}
+	p.cur = Line{}
 	p.space = false
 }
 
-func (p *descParser) start(t xml.StartElement) {
+func (p *parser) start(t xml.StartElement) {
 	switch name := strings.ToLower(t.Name.Local); name {
 	case "script", "style", "head", "title":
 		p.skip++
@@ -151,27 +157,27 @@ func (p *descParser) start(t xml.StartElement) {
 		p.links = append(p.links, href)
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		p.breakLine()
-		p.cur.Kind = lineHeading
+		p.cur.Kind = HeadingLine
 	case "li":
 		p.breakLine()
-		p.cur.Kind = lineItem
+		p.cur.Kind = ItemLine
 	case "br":
 		kind := p.cur.Kind
 		p.breakLine()
-		if kind == lineItem {
-			p.cur.Kind = lineItem
+		if kind == ItemLine {
+			p.cur.Kind = ItemLine
 		}
 	case "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center", "hr":
 		p.breakLine()
 	case "img":
 		if data, ok := richtext.DecodeDataURI(attrOf(t, "src")); ok {
 			p.breakLine()
-			p.lines = append(p.lines, descLine{Kind: lineImage, Image: data})
+			p.lines = append(p.lines, Line{Kind: ImageLine, Image: data})
 		}
 	}
 }
 
-func (p *descParser) end(name string) {
+func (p *parser) end(name string) {
 	switch name {
 	case "script", "style", "head", "title":
 		if p.skip > 0 {
@@ -204,7 +210,7 @@ func attrOf(t xml.StartElement, name string) string {
 }
 
 // trimLines drops empty lines at both ends and trailing spaces in runs.
-func trimLines(lines []descLine) []descLine {
+func trimLines(lines []Line) []Line {
 	for len(lines) > 0 && lines[0].empty() {
 		lines = lines[1:]
 	}
@@ -214,8 +220,8 @@ func trimLines(lines []descLine) []descLine {
 	return lines
 }
 
-func (l descLine) empty() bool {
-	if l.Kind == lineImage {
+func (l Line) empty() bool {
+	if l.Kind == ImageLine {
 		return false
 	}
 	for _, r := range l.Runs {
@@ -226,25 +232,25 @@ func (l descLine) empty() bool {
 	return true
 }
 
-// descriptionHTML writes lines as well-formed HTML/XML.
-func descriptionHTML(lines []descLine) string {
+// HTML writes lines as well-formed HTML/XML.
+func HTML(lines []Line) string {
 	var b strings.Builder
 	inList := false
 	for _, l := range lines {
-		if l.Kind != lineItem && inList {
+		if l.Kind != ItemLine && inList {
 			b.WriteString("</ul>")
 			inList = false
 		}
 		switch l.Kind {
-		case lineImage:
+		case ImageLine:
 			mime := http.DetectContentType(l.Image)
 			if !strings.HasPrefix(mime, "image/") {
 				mime = "image/png"
 			}
 			b.WriteString(`<img src="data:` + mime + `;base64,` + base64.StdEncoding.EncodeToString(l.Image) + `"/>`)
-		case lineHeading:
+		case HeadingLine:
 			b.WriteString("<h2>" + runsHTML(l.Runs) + "</h2>")
-		case lineItem:
+		case ItemLine:
 			if !inList {
 				b.WriteString("<ul>")
 				inList = true
@@ -264,7 +270,7 @@ func descriptionHTML(lines []descLine) string {
 	return b.String()
 }
 
-func runsHTML(runs []descRun) string {
+func runsHTML(runs []Run) string {
 	var b strings.Builder
 	for _, r := range runs {
 		if r.Text == "" {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 10:11+0100\n"
+"POT-Creation-Date: 2026-12-16 15:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -484,14 +484,6 @@ msgstr ""
 #. TRANSLATORS: Button of the same question: replace the other changes with yours.
 #: internal/ui/admin/channeledit.go
 msgid "Save Anyway"
-msgstr ""
-
-#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
-msgid "Bold (Ctrl+B)"
-msgstr ""
-
-#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
-msgid "Italic (Ctrl+I)"
 msgstr ""
 
 #: internal/ui/admin/descedit.go
@@ -1294,6 +1286,14 @@ msgstr ""
 
 #: internal/ui/chat/composer.go
 msgid "Message"
+msgstr ""
+
+#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
+msgid "Bold (Ctrl+B)"
+msgstr ""
+
+#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
+msgid "Italic (Ctrl+I)"
 msgstr ""
 
 #: internal/ui/chat/composer.go
