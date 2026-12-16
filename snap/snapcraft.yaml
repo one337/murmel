@@ -17,6 +17,10 @@ apps:
     extensions: [gnome]
     common-id: io.github.one337.murmel
     desktop: usr/share/applications/io.github.one337.murmel.desktop
+    # The sound server's volume controls show this icon next to Murmel's
+    # streams; the audio library has no setting for it.
+    environment:
+      PULSE_PROP: application.icon_name=io.github.one337.murmel
     plugs:
       - network
       - audio-playback
