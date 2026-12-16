@@ -9,8 +9,8 @@ import (
 )
 
 // searchInactivity is how long Murmel keeps running after the shell's last
-// search call when the search started it without a window (milliseconds;
-// it applies only to a start by D-Bus).
+// search call when the search started it without a window (milliseconds).
+// Once the window has been open, closing it ends Murmel at once.
 const searchInactivity = 10_000
 
 // searchFrontWait is how long a chosen search result waits for the window
@@ -68,9 +68,11 @@ func (a *App) OnSearch(h SearchHandlers) { a.search = h }
 // shows the window. Without a window, as after a start by the search, the
 // window opens first.
 func (a *App) activateSearchResult(e settings.ServerEntry, ok bool) {
-	if !ok || a.search.Connect == nil {
+	if a.window == nil || !ok || a.search.Connect == nil {
 		// Without a window yet, creating it installs the search handlers.
-		a.ensureWindow()
+		if !a.ensureWindow() {
+			return
+		}
 		if !ok || a.search.Connect == nil {
 			return
 		}
@@ -111,7 +113,7 @@ func (a *App) whenFront(done func(front bool)) {
 		if front {
 			glib.SourceRemove(timer)
 		}
-		if gen == a.searchFront {
+		if gen == a.searchFront && a.window == w {
 			done(front)
 		}
 	}

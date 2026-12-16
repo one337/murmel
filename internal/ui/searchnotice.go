@@ -109,8 +109,7 @@ func (a *App) watchSearchNotice(w *Window) {
 func (a *App) registerSearchNoticeActions() {
 	show := gio.NewSimpleAction(showSwitchAction, nil)
 	show.ConnectActivate(func(*glib.Variant) {
-		a.ensureWindow()
-		if a.search.ShowSwitch != nil {
+		if a.ensureWindow() && a.search.ShowSwitch != nil {
 			a.search.ShowSwitch()
 		}
 	})

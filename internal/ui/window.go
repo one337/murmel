@@ -297,6 +297,7 @@ func newWindow(app *App) *Window {
 		}
 		app.HandlerDisconnect(removed)
 		cancel()
+		app.windowClosed()
 	})
 	w.removed = removed
 	return w

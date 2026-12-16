@@ -268,8 +268,9 @@ func messagePreview(msg string) string {
 // request is only logged.
 func (a *App) openChat(session uint32) {
 	slog.Info("open chat requested", "session", session)
-	a.ensureWindow()
-	a.window.Present()
+	if !a.ensureWindow() {
+		return
+	}
 	if a.onOpenChat != nil {
 		a.onOpenChat(session)
 	}

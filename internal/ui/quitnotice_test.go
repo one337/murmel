@@ -222,8 +222,9 @@ func TestGTKQuitWhileActiveSendsNoNotice(t *testing.T) {
 	b.Emit(bus.Disconnected{})
 	waitMain(t, "the window to see the end", func() bool { return !app.window.connected })
 	activateOther(t, app)
+	w := app.window
 	onMain(func() { app.ActivateAction("quit", nil) })
-	waitMain(t, "the window to close", func() bool { return !app.window.IsVisible() })
+	waitMain(t, "the window to close", func() bool { return !w.IsVisible() })
 	onMain(func() {
 		if n := log.count("send "); n != 0 {
 			t.Errorf("notices without a connection: %q", log.events)
@@ -324,11 +325,12 @@ func TestGTKQuitNoticeButtonQuits(t *testing.T) {
 	app, b, log := noticeShowing(t)
 	disconnects := make(chan struct{}, 4)
 	t.Cleanup(bus.Subscribe(b, func(bus.DisconnectRequested) { disconnects <- struct{}{} }))
+	w := app.window
 	onMain(func() { app.ActivateAction(quitAnywayAction, nil) })
-	waitMain(t, "the window to close", func() bool { return !app.window.IsVisible() })
+	waitMain(t, "the window to close", func() bool { return !w.IsVisible() })
 	waitMain(t, "the disconnect request", func() bool { return len(disconnects) == 1 })
 	onMain(func() {
-		if n := openDialogs(app); n != 0 {
+		if n := w.Dialogs().NItems(); n != 0 {
 			t.Errorf("%d dialogs still open", n)
 		}
 		if last := log.events[len(log.events)-1]; last != "withdraw quit" {

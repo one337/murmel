@@ -37,6 +37,9 @@ type App struct {
 	cancel context.CancelFunc
 
 	window *Window
+	// windowGone tells that the main window was closed: Murmel ends then,
+	// and a request that arrives before it has ended shows no window.
+	windowGone bool
 
 	// connectRequested opens the connect dialog, pre-filled from the request
 	// (set via OnConnect). Until then requests are only logged.
@@ -123,7 +126,9 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	})
 	app.ConnectActivate(func() { app.ensureWindow() })
 	app.ConnectOpen(func(files []gio.Filer, _ string) {
-		app.ensureWindow()
+		if !app.ensureWindow() {
+			return
+		}
 		for _, file := range files {
 			if req, ok := ParseConnectURL(file.URI()); ok {
 				app.RequestConnect(req)
@@ -216,21 +221,41 @@ func (a *App) WindowActive() bool {
 	return a.window != nil && a.window.IsActive()
 }
 
-func (a *App) ensureWindow() {
-	a.createWindow()
+// ensureWindow shows the main window, building it first if needed. It
+// reports false once the window was closed: Murmel is ending then.
+func (a *App) ensureWindow() bool {
+	if !a.createWindow() {
+		return false
+	}
 	a.window.Present()
+	return true
 }
 
 // createWindow builds the main window unless it exists, without showing it.
-func (a *App) createWindow() {
+// It reports false once the window was closed.
+func (a *App) createWindow() bool {
+	if a.windowGone {
+		return false
+	}
 	if a.window != nil {
-		return
+		return true
 	}
 	a.window = newWindow(a)
 	a.watchSearchNotice(a.window)
 	if a.windowCreated != nil {
 		a.windowCreated(a.window)
 	}
+	return true
+}
+
+// windowClosed ends Murmel once its main window is gone. Without this the
+// inactivity timeout that a start by the search needs would keep the
+// process, and with it the application's name on the session bus, for a
+// while, and a new start would reach this ending process.
+func (a *App) windowClosed() {
+	a.windowGone = true
+	a.window = nil
+	a.Quit()
 }
 
 // commandLine handles a start from the command line, in this process or
@@ -245,8 +270,7 @@ func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func
 	for _, arg := range args {
 		files = append(files, fileFor(arg))
 	}
-	if options.Contains("fullscreen") {
-		a.createWindow()
+	if options.Contains("fullscreen") && a.createWindow() {
 		a.window.Fullscreen()
 	}
 	switch {
@@ -295,8 +319,9 @@ func (a *App) registerActions() {
 	// the first thing a start does: the window opens with it.
 	connect := gio.NewSimpleAction("connect", nil)
 	connect.ConnectActivate(func(*glib.Variant) {
-		a.ensureWindow()
-		a.RequestConnect(ConnectRequest{})
+		if a.ensureWindow() {
+			a.RequestConnect(ConnectRequest{})
+		}
 	})
 	a.AddAction(connect)
 

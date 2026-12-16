@@ -29,10 +29,11 @@ func TestGTKQuitClosesOpenDialogs(t *testing.T) {
 		openDialog(app)
 		openDialog(app)
 	})
+	w := app.window
 	onMain(func() { app.ActivateAction("quit", nil) })
-	waitMain(t, "the window to close", func() bool { return !app.window.IsVisible() })
+	waitMain(t, "the window to close", func() bool { return !w.IsVisible() })
 	onMain(func() {
-		if n := openDialogs(app); n != 0 {
+		if n := w.Dialogs().NItems(); n != 0 {
 			t.Errorf("%d dialogs still open after quit", n)
 		}
 	})
@@ -89,10 +90,11 @@ func TestGTKQuitWhileConnectedAsksAboveDialog(t *testing.T) {
 		t.Fatal("no question after cancelling and quitting again")
 	}
 
+	w := app.window
 	onMain(func() { alert.Emit("response", "quit") })
-	waitMain(t, "the window to close", func() bool { return !app.window.IsVisible() })
+	waitMain(t, "the window to close", func() bool { return !w.IsVisible() })
 	onMain(func() {
-		if n := openDialogs(app); n != 0 {
+		if n := w.Dialogs().NItems(); n != 0 {
 			t.Errorf("%d dialogs still open after agreeing to quit", n)
 		}
 	})
