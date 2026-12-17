@@ -143,6 +143,9 @@ func TestGTKSearchResultAfterQuitShowsNoWindow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Held to the end: the search is exported on it, and nothing
+		// else keeps it.
+		t.Cleanup(func() { _ = conn.CloseSync(context.Background()) })
 		return conn
 	}
 	b := bus.New(nil)
