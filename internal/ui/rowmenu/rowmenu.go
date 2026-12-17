@@ -1,6 +1,7 @@
 // Package rowmenu opens the context menus of list rows the same way
 // everywhere: a right click, a long press on touch screens, and the Menu
-// key or Shift+F10 on the focused row.
+// key or Shift+F10 on the focused row. Text views with a menu of their own
+// open it the same ways (AttachText).
 package rowmenu
 
 import (
@@ -31,6 +32,58 @@ func Attach(row gtk.Widgetter, menu func(x, y float64)) {
 		menu(x, y)
 	})
 	gtk.BaseWidget(row).AddController(hold)
+}
+
+// AttachText opens a text view's own context menu in place of the one GTK
+// builds into the view, the ways GTK opens that one: a right click and, on
+// touch screens, a long press at the point of the click; the Menu key or
+// Shift+F10 at the text cursor. The gestures and the keys come before the
+// view's own (capture phase) and take the event, so the built-in menu never
+// opens. menu gets the area to point at, in the view's coordinates, and
+// whether that is where the pointer or finger is (else the text cursor).
+func AttachText(view *gtk.TextView, menu func(at gdk.Rectangle, pointer bool)) {
+	point := func(x, y float64) gdk.Rectangle { return gdk.NewRectangle(int(x), int(y), 1, 1) }
+
+	click := gtk.NewGestureClick()
+	click.SetButton(gdk.BUTTON_SECONDARY)
+	click.SetPropagationPhase(gtk.PhaseCapture)
+	c := weakref.New(click)
+	click.ConnectPressed(func(_ int, x, y float64) {
+		c.Do(func(g *gtk.GestureClick) { g.SetState(gtk.EventSequenceClaimed) })
+		menu(point(x, y), true)
+	})
+	view.AddController(click)
+
+	hold := gtk.NewGestureLongPress()
+	hold.SetTouchOnly(true)
+	hold.SetPropagationPhase(gtk.PhaseCapture)
+	h := weakref.New(hold)
+	hold.ConnectPressed(func(x, y float64) {
+		h.Do(func(g *gtk.GestureLongPress) { g.SetState(gtk.EventSequenceClaimed) })
+		menu(point(x, y), true)
+	})
+	view.AddController(hold)
+
+	keys := gtk.NewEventControllerKey()
+	keys.SetPropagationPhase(gtk.PhaseCapture)
+	v := weakref.New(view)
+	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
+		if !IsMenuKey(keyval, state) {
+			return false
+		}
+		v.Do(func(view *gtk.TextView) { menu(TextCursor(view), false) })
+		return true
+	})
+	view.AddController(keys)
+}
+
+// TextCursor is the area of the view's text cursor, in the view's
+// coordinates.
+func TextCursor(view *gtk.TextView) gdk.Rectangle {
+	b := view.Buffer()
+	loc := view.IterLocation(b.IterAtMark(b.GetInsert()))
+	x, y := view.BufferToWindowCoords(gtk.TextWindowWidget, loc.X(), loc.Y())
+	return gdk.NewRectangle(x, y, 1, max(1, loc.Height()))
 }
 
 // IsMenuKey reports whether a key press opens the context menu of the

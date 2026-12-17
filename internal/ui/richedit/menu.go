@@ -1,0 +1,164 @@
+package richedit
+
+import (
+	"context"
+
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/rowmenu"
+)
+
+// menuGroup is the prefix of the context menu's actions on the view.
+const menuGroup = "richedit"
+
+// menuAction is one entry of the editor's context menu: what it does and
+// when it is available.
+type menuAction struct {
+	name    string
+	enabled func(e *Editor) bool
+	run     func(e *Editor)
+}
+
+// menuActions are the context menu's actions. The text commands go to the
+// view's own keybinding signals, so they behave as GTK's menu entries do;
+// undo and redo use the editor's history.
+var menuActions = []menuAction{
+	{"cut", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
+		func(e *Editor) { e.view.Emit("cut-clipboard") }},
+	{"copy", func(e *Editor) bool { return e.buffer.HasSelection() },
+		func(e *Editor) { e.view.Emit("copy-clipboard") }},
+	{"paste", canPaste, func(e *Editor) { e.view.Emit("paste-clipboard") }},
+	{"paste-plain", canPaste, func(e *Editor) { e.pastePlain() }},
+	{"delete", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
+		func(e *Editor) { e.buffer.DeleteSelection(true, e.editable()) }},
+	{"select-all", func(e *Editor) bool { return e.buffer.CharCount() > 0 },
+		func(e *Editor) { e.view.Emit("select-all", true) }},
+	{"insert-emoji", func(e *Editor) bool { return e.editable() },
+		func(e *Editor) { e.view.Emit("insert-emoji") }},
+	{"undo", func(e *Editor) bool { return e.editable() && e.CanUndo() }, func(e *Editor) { e.Undo() }},
+	{"redo", func(e *Editor) bool { return e.editable() && e.CanRedo() }, func(e *Editor) { e.Redo() }},
+}
+
+func (e *Editor) editable() bool { return e.view.Editable() }
+
+// canPaste reports whether the clipboard has text to paste.
+func canPaste(e *Editor) bool {
+	return e.editable() && e.view.Clipboard().Formats().ContainGType(coreglib.TypeString)
+}
+
+// pastePlain puts the clipboard's text at the cursor, in place of the
+// selection, without bold, italic or links: as one step in the history.
+func (e *Editor) pastePlain() {
+	if !e.editable() {
+		return
+	}
+	ws := e.self
+	clip := e.view.Clipboard()
+	clip.ReadTextAsync(context.Background(), func(res gio.AsyncResulter) {
+		text, err := clip.ReadTextFinish(res)
+		if e := ws.Value(); e != nil && err == nil && text != "" && e.editable() {
+			e.insertPlain(text)
+		}
+	})
+}
+
+func (e *Editor) insertPlain(text string) {
+	e.buffer.BeginUserAction()
+	e.typing.bold, e.typing.italic = false, false
+	e.buffer.DeleteSelection(true, true)
+	from := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
+	e.buffer.InsertInteractiveAtCursor(text, true)
+	to := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
+	e.removeLinks(e.buffer.IterAtOffset(from), e.buffer.IterAtOffset(to))
+	e.buffer.EndUserAction()
+	e.syncButtons()
+	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+}
+
+// installMenu adds the context menu's actions to the view and opens the
+// menu where GTK opens its own (rowmenu.AttachText).
+func (e *Editor) installMenu() {
+	ws := e.self
+	group := gio.NewSimpleActionGroup()
+	e.menuActions = map[string]*gio.SimpleAction{}
+	for _, a := range menuActions {
+		act := gio.NewSimpleAction(a.name, nil)
+		run := a.run
+		act.ConnectActivate(func(*glib.Variant) {
+			if e := ws.Value(); e != nil {
+				run(e)
+			}
+		})
+		group.AddAction(act)
+		e.menuActions[a.name] = act
+	}
+	e.view.InsertActionGroup(menuGroup, group)
+	rowmenu.AttachText(e.view, func(at gdk.Rectangle, pointer bool) {
+		if e := ws.Value(); e != nil {
+			e.openMenu(at, pointer)
+		}
+	})
+}
+
+// menuModel is the context menu: the text commands of GTK's own menu and
+// pasting without formatting, then undo and redo; each entry with its
+// shortcut.
+func menuModel() *gio.Menu {
+	item := func(label, action, accel string) *gio.MenuItem {
+		it := gio.NewMenuItem(label, menuGroup+"."+action)
+		it.SetAttributeValue("accel", glib.NewVariantString(accel))
+		return it
+	}
+	section := func(items ...*gio.MenuItem) *gio.Menu {
+		m := gio.NewMenu()
+		for _, it := range items {
+			m.AppendItem(it)
+		}
+		return m
+	}
+	model := gio.NewMenu()
+	model.AppendSection("", section(
+		item(i18n.Tr("Cut"), "cut", "<Control>x"),
+		item(i18n.Tr("Copy"), "copy", "<Control>c"),
+		item(i18n.Tr("Paste"), "paste", "<Control>v"),
+		item(i18n.Tr("Paste Without Formatting"), "paste-plain", "<Shift><Control>v"),
+		item(i18n.Tr("Delete"), "delete", "Delete"),
+	))
+	model.AppendSection("", section(
+		item(i18n.Tr("Select All"), "select-all", "<Control>a"),
+		item(i18n.Tr("Insert Emoji"), "insert-emoji", "<Control>period"),
+	))
+	model.AppendSection("", section(
+		item(i18n.Tr("Undo"), "undo", "<Control>z"),
+		item(i18n.Tr("Redo"), "redo", "<Shift><Control>z"),
+	))
+	return model
+}
+
+// openMenu opens the context menu pointing at at. Opened by the pointer
+// outside the selection, the menu first moves the cursor there, as GTK's
+// menu does, so that pasting goes where the click was.
+func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
+	if pointer {
+		bx, by := e.view.WindowToBufferCoords(gtk.TextWindowWidget, at.X(), at.Y())
+		if it, ok := e.view.IterAtLocation(bx, by); ok {
+			start, end, sel := e.buffer.SelectionBounds()
+			if !sel || it.Compare(start) < 0 || it.Compare(end) > 0 {
+				e.buffer.PlaceCursor(it)
+			}
+		}
+	}
+	for _, a := range menuActions {
+		e.menuActions[a.name].SetEnabled(a.enabled(e))
+	}
+	pm := gtk.NewPopoverMenuFromModel(menuModel())
+	pm.SetHasArrow(false)
+	pm.SetHAlign(gtk.AlignStart)
+	pm.SetPosition(gtk.PosBottom)
+	rowmenu.PopupAt(e.view, pm, at) // made anew each time; it leaves the view when closed
+}

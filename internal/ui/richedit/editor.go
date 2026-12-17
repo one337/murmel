@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	gioglib "github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
@@ -47,6 +48,8 @@ type Editor struct {
 	// form HTML writes it.
 	hist     history
 	original string
+	// menuActions are the context menu's actions (menu.go).
+	menuActions map[string]*gio.SimpleAction
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	typing             struct{ bold, italic bool }
@@ -134,6 +137,7 @@ func New(imagePx int) *Editor {
 		return e != nil && e.onKey(keyval, state)
 	})
 	e.view.AddController(keys)
+	e.installMenu()
 	// Placeholders follow the width of the text area. A text view tells
 	// no change of its size; in a scrolled window its horizontal
 	// adjustment does (the page size is the width).
@@ -203,6 +207,11 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		}
 	case gdk.KEY_y, gdk.KEY_Y:
 		e.Redo()
+	case gdk.KEY_v, gdk.KEY_V:
+		if !shift {
+			return false // GTK's own paste
+		}
+		e.pastePlain()
 	case gdk.KEY_b, gdk.KEY_B:
 		e.boldBtn.SetActive(!e.boldBtn.Active())
 	case gdk.KEY_i, gdk.KEY_I:

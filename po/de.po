@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 17:08+0100\n"
+"POT-Creation-Date: 2026-12-17 00:53+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2283,7 +2283,7 @@ msgstr "Mehr"
 msgid "Connection forgotten"
 msgstr "Verbindung vergessen"
 
-#: internal/ui/connection/savedlist.go
+#: internal/ui/connection/savedlist.go internal/ui/richedit/menu.go
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -3040,6 +3040,7 @@ msgid "Delete Saved Passwords?"
 msgstr "Gespeicherte Passwörter löschen?"
 
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+#: internal/ui/richedit/menu.go
 msgid "Delete"
 msgstr "Löschen"
 
@@ -3826,6 +3827,34 @@ msgstr "Murmel ist noch verbunden"
 #, go-format
 msgid "Quitting ends the connection to “%s”."
 msgstr "Beenden trennt die Verbindung zu „%s“."
+
+#: internal/ui/richedit/menu.go
+msgid "Cut"
+msgstr "Ausschneiden"
+
+#: internal/ui/richedit/menu.go
+msgid "Copy"
+msgstr "Kopieren"
+
+#: internal/ui/richedit/menu.go
+msgid "Paste"
+msgstr "Einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Paste Without Formatting"
+msgstr "Einfügen ohne Formatierung"
+
+#: internal/ui/richedit/menu.go
+msgid "Select All"
+msgstr "Alles auswählen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Emoji"
+msgstr "Emoji einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Redo"
+msgstr "Wiederholen"
 
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
 #. description editor; %s is "Murmel cannot show this image format." or

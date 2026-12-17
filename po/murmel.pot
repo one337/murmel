@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 17:08+0100\n"
+"POT-Creation-Date: 2026-12-17 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2209,7 +2209,7 @@ msgstr ""
 msgid "Connection forgotten"
 msgstr ""
 
-#: internal/ui/connection/savedlist.go
+#: internal/ui/connection/savedlist.go internal/ui/richedit/menu.go
 msgid "Undo"
 msgstr ""
 
@@ -2914,6 +2914,7 @@ msgid "Delete Saved Passwords?"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+#: internal/ui/richedit/menu.go
 msgid "Delete"
 msgstr ""
 
@@ -3657,6 +3658,34 @@ msgstr ""
 #: internal/ui/quitnotice.go
 #, go-format
 msgid "Quitting ends the connection to “%s”."
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Cut"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Copy"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Paste"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Paste Without Formatting"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Select All"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Emoji"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Redo"
 msgstr ""
 
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
