@@ -2,6 +2,7 @@ package richedit
 
 import (
 	"strings"
+	"time"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -42,9 +43,10 @@ type Editor struct {
 	// is the width they have.
 	placeholders []placeholder
 	placeholderW int
-	// forgetPending is set while the text history is about to be
-	// cleared after a deletion that took an image.
-	forgetPending bool
+	// hist is the undo history; original is the text as loaded, in the
+	// form HTML writes it.
+	hist     history
+	original string
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	typing             struct{ bold, italic bool }
@@ -71,7 +73,10 @@ func New(imagePx int) *Editor {
 	}
 	e.self = weak.Make(e)
 	ws := e.self
+	e.hist.now = time.Now
 	e.buffer = gtk.NewTextBuffer(nil)
+	// The editor keeps its own history (history.go).
+	e.buffer.SetEnableUndo(false)
 	e.bold = e.newTag("bold", "weight", 700)
 	e.italic = e.newTag("italic", "style", pango.StyleItalic)
 	e.heading = e.newTag("heading", "weight", 700)
@@ -89,6 +94,7 @@ func New(imagePx int) *Editor {
 		if e == nil || e.busy {
 			return
 		}
+		e.beforeInsert(at.Offset(), text)
 		e.pending.active = true
 		e.pending.offset = at.Offset()
 		e.pending.n = len([]rune(text))
@@ -100,33 +106,29 @@ func New(imagePx int) *Editor {
 		}
 		e.notify()
 	}))
-	// GTK's undo restores a deleted image or placeholder as a bare
-	// object-replacement character: after a deletion that takes one, the
-	// text history starts afresh. That is done once the deletion and the
-	// user action around it are recorded, before further input.
 	e.buffer.ConnectDeleteRange(func(start, end *gtk.TextIter) {
-		e := ws.Value()
-		if e == nil || e.forgetPending || !e.hasImage(start, end) {
-			return
+		if e := ws.Value(); e != nil && !e.busy {
+			e.beforeDelete(start, end)
 		}
-		e.forgetPending = true
-		glib.IdleAddPriority(glib.PriorityHigh, func() {
-			if e := ws.Value(); e != nil {
-				e.forgetPending = false
-				e.buffer.BeginIrreversibleAction()
-				e.buffer.EndIrreversibleAction()
-			}
-		})
 	})
+	e.buffer.ConnectBeginUserAction(e.on(func(e *Editor) { e.hist.beginAction() }))
+	e.buffer.ConnectEndUserAction(e.on(func(e *Editor) { e.hist.endAction() }))
 	e.buffer.ConnectMarkSet(func(_ *gtk.TextIter, mark *gtk.TextMark) {
 		if e := ws.Value(); e != nil && mark.Name() == "insert" {
+			// Not the signal's iterator: typing may have changed the
+			// buffer since GTK made it (afterInsert).
+			if !e.busy {
+				e.cursorMoved(e.buffer.IterAtMark(mark).Offset())
+			}
 			e.syncButtons()
 		}
 	})
 
 	e.view = gtk.NewTextViewWithBuffer(e.buffer)
 	e.view.SetWrapMode(gtk.WrapWordChar)
+	// Before the view: its own Ctrl+Z belongs to GTK's history.
 	keys := gtk.NewEventControllerKey()
+	keys.SetPropagationPhase(gtk.PhaseCapture)
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
 		e := ws.Value()
 		return e != nil && e.onKey(keyval, state)
@@ -191,7 +193,16 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 	if state&gdk.ControlMask == 0 {
 		return false
 	}
+	shift := state&gdk.ShiftMask != 0
 	switch keyval {
+	case gdk.KEY_z, gdk.KEY_Z:
+		if shift {
+			e.Redo()
+		} else {
+			e.Undo()
+		}
+	case gdk.KEY_y, gdk.KEY_Y:
+		e.Redo()
 	case gdk.KEY_b, gdk.KEY_B:
 		e.boldBtn.SetActive(!e.boldBtn.Active())
 	case gdk.KEY_i, gdk.KEY_I:
@@ -262,6 +273,7 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 		on := b.Active()
 		setTyping(e, on)
 		if start, end, ok := e.buffer.SelectionBounds(); ok {
+			e.checkpoint()
 			if on {
 				e.buffer.ApplyTag(tag, start, end)
 			} else {
@@ -414,6 +426,7 @@ func (e *Editor) ToggleHeading() { e.toggleLines(e.heading) }
 func (e *Editor) ToggleList() { e.toggleLines(e.item) }
 
 func (e *Editor) toggleLines(tag *gtk.TextTag) {
+	e.checkpoint()
 	e.busy = true
 	defer func() { e.busy = false }()
 	start, end, ok := e.buffer.SelectionBounds()
@@ -479,8 +492,13 @@ func (e *Editor) hasImage(start, end *gtk.TextIter) bool {
 
 // --- links ---------------------------------------------------------------
 
-// newLinkTag is the underlined mark of a link to href, in the link colour.
-func (e *Editor) newLinkTag(href string) *gtk.TextTag {
+// linkTag is the underlined mark of links to href, in the link colour.
+func (e *Editor) linkTag(href string) *gtk.TextTag {
+	for _, tag := range e.linkTags {
+		if e.links[key(tag)] == href {
+			return tag
+		}
+	}
 	tag := gtk.NewTextTag("")
 	glib.BaseObject(tag).SetObjectProperty("underline", pango.UnderlineSingle)
 	if c := e.swatch.Color(); c != nil {
@@ -517,13 +535,14 @@ func (e *Editor) SelectedLink() (href string, selected bool) {
 // SetLink links the selected text to href, or removes its links for "".
 // Without a selection it does nothing.
 func (e *Editor) SetLink(href string) {
-	start, end, ok := e.buffer.SelectionBounds()
-	if !ok {
+	if !e.buffer.HasSelection() {
 		return
 	}
+	e.checkpoint()
+	start, end, _ := e.buffer.SelectionBounds()
 	e.removeLinks(start, end)
 	if href != "" {
-		e.buffer.ApplyTag(e.newLinkTag(href), start, end)
+		e.buffer.ApplyTag(e.linkTag(href), start, end)
 	}
 	e.notify()
 }
@@ -552,6 +571,11 @@ func (e *Editor) removeLinks(start, end *gtk.TextIter) {
 // InsertImageAtCursor puts the image file data on its own line at the
 // cursor; it reports false if data is no image.
 func (e *Editor) InsertImageAtCursor(data []byte) bool {
+	// The check that texture makes first, without decoding twice.
+	if !richtext.CheckImage(data, richtext.MaxImageSide) {
+		return false
+	}
+	e.checkpoint()
 	e.busy = true
 	defer func() { e.busy = false }()
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
@@ -645,10 +669,21 @@ func (e *Editor) texture(data []byte) *gdk.Texture {
 
 // --- model <-> buffer ------------------------------------------------------
 
-// Load appends lines to the buffer and marks it unmodified.
+// Load puts lines into the buffer in place of its text; the history
+// starts afresh.
 func (e *Editor) Load(lines []Line) {
 	e.busy = true
-	defer func() { e.busy = false }()
+	e.clear()
+	e.load(lines)
+	e.buffer.PlaceCursor(e.buffer.StartIter())
+	e.busy = false
+	e.hist.undo, e.hist.redo, e.hist.group = nil, nil, noGroup
+	e.original = e.HTML()
+	e.syncButtons()
+}
+
+// load appends lines to the buffer.
+func (e *Editor) load(lines []Line) {
 	for i, l := range lines {
 		if i > 0 {
 			e.buffer.Insert(e.buffer.EndIter(), "\n")
@@ -669,7 +704,7 @@ func (e *Editor) Load(lines []Line) {
 				e.buffer.ApplyTag(e.italic, start, end)
 			}
 			if r.Link != "" {
-				e.buffer.ApplyTag(e.newLinkTag(r.Link), start, end)
+				e.buffer.ApplyTag(e.linkTag(r.Link), start, end)
 			}
 		}
 		switch l.Kind {
@@ -679,7 +714,6 @@ func (e *Editor) Load(lines []Line) {
 			e.makeItem(line)
 		}
 	}
-	e.buffer.SetModified(false)
 }
 
 // Lines reads the buffer back into the document model.
@@ -741,5 +775,7 @@ func (e *Editor) Lines() []Line {
 // HTML is the edited text.
 func (e *Editor) HTML() string { return HTML(e.Lines()) }
 
-// Changed reports whether the user edited the text since Load.
-func (e *Editor) Changed() bool { return e.buffer.Modified() }
+// Changed reports whether the text differs from the one loaded, compared
+// as HTML writes them: a change taken back again is no change, and a text
+// that HTML writes in other tags than it came in is no change either.
+func (e *Editor) Changed() bool { return e.HTML() != e.original }

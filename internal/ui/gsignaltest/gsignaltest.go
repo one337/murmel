@@ -17,6 +17,11 @@ static gboolean emit_string_bool(uintptr_t obj, const char *signal, const char *
 	g_signal_emit_by_name((gpointer)obj, signal, arg, &ret);
 	return ret;
 }
+static gboolean emit_key_pressed(uintptr_t obj, guint keyval, guint keycode, guint state) {
+	gboolean ret = FALSE;
+	g_signal_emit_by_name((gpointer)obj, "key-pressed", keyval, keycode, state, &ret);
+	return ret;
+}
 */
 import "C"
 
@@ -44,6 +49,16 @@ func EmitStringBool(obj coreglib.Objector, signal, arg string) bool {
 	defer C.free(unsafe.Pointer(cs))
 	defer C.free(unsafe.Pointer(ca))
 	ok := C.emit_string_bool(C.uintptr_t(o.Native()), cs, ca) != 0
+	runtime.KeepAlive(o)
+	return ok
+}
+
+// EmitKeyPressed emits key-pressed on the key controller obj and returns
+// whether a handler took the key (gotk4's Emit fails on the answer).
+// Main loop only.
+func EmitKeyPressed(obj coreglib.Objector, keyval, keycode, state uint) bool {
+	o := coreglib.BaseObject(obj)
+	ok := C.emit_key_pressed(C.uintptr_t(o.Native()), C.guint(keyval), C.guint(keycode), C.guint(state)) != 0
 	runtime.KeepAlive(o)
 	return ok
 }

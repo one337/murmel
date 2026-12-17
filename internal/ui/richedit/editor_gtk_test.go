@@ -434,8 +434,9 @@ func TestGTKEditorKeepsImagesItCannotShow(t *testing.T) {
 	}
 }
 
-// A placeholder is deleted like a character; neither that nor deleting a
-// shown image leaves anything behind after undo.
+// A placeholder is deleted like a character; undoing that and deleting a
+// shown image brings both back as they were, with no replacement
+// character in their place.
 func TestGTKEditorDeletesImagesWithoutTrace(t *testing.T) {
 	needGTK(t)
 	img := pngFile(t)
@@ -455,12 +456,13 @@ func TestGTKEditorDeletesImagesWithoutTrace(t *testing.T) {
 	})
 	onMain(func() {}) // the main loop turns, as between two key presses
 	onMain(func() {
-		b := e.Buffer()
-		b.Undo()
-		b.Undo()
-		if text := b.Text(b.StartIter(), b.EndIter(), true); strings.Contains(text, "\uFFFC") {
-			t.Errorf("editor shows %q after undo; want no replacement character", text)
+		e.Undo()
+		e.Undo()
+		if got := e.HTML(); got != HTML(Parse(in)) {
+			t.Errorf("after undoing both deletions: %s; want %s", got, HTML(Parse(in)))
 		}
+		e.Redo()
+		e.Redo()
 		// A replacement character that comes as text (pasted from
 		// elsewhere) is no image either.
 		cursorToEnd(e)
@@ -472,7 +474,7 @@ func TestGTKEditorDeletesImagesWithoutTrace(t *testing.T) {
 		t.Errorf("typed text missing: %s", out)
 	}
 	if strings.Contains(out, "<img") || strings.Contains(out, "￼") {
-		t.Errorf("after deleting and undo: %s; want no image and no replacement character", out)
+		t.Errorf("after deleting, undoing and redoing: %s; want no image and no replacement character", out)
 	}
 	if !strings.Contains(out, "a") || !strings.Contains(out, "c") {
 		t.Errorf("text lost: %s", out)
