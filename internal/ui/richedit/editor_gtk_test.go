@@ -639,3 +639,20 @@ func TestGTKEditorHeadingOffForgetsTheLevel(t *testing.T) {
 		}
 	})
 }
+
+// A change in one place leaves the rest of a description written
+// elsewhere as it was: spaces next to a link stay outside it.
+func TestGTKEditElsewhereKeepsForeignSpacing(t *testing.T) {
+	needGTK(t)
+	first := `<p>Regeln im <a href="https://example.org/w">Wiki</a> lesen.</p>`
+	e := shown(t, first+`<p>Zweite Zeile</p>`)
+	var got string
+	onMain(func() {
+		cursorToEnd(e)
+		typeText(e, "!")
+		got = e.HTML()
+	})
+	if want := first + `<p>Zweite Zeile!</p>`; got != want {
+		t.Errorf("after an edit in the second line:\n got %s\nwant %s", got, want)
+	}
+}

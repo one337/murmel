@@ -112,22 +112,27 @@ func (p *parser) link() string {
 }
 
 func (p *parser) text(s string) {
-	// HTML whitespace collapsing.
+	// HTML whitespace collapsing. A collapsed space stays in the element
+	// it was written in: one from this text goes with it, one left over
+	// from the text before (the end of a link, say) stays there. So
+	// "<a>Wiki</a> lesen" keeps its space outside the link.
 	var b strings.Builder
+	here := false // the pending space was written in this text
 	for _, r := range s {
 		if r == ' ' || r == '\n' || r == '\t' || r == '\r' {
-			p.space = true
+			p.space, here = true, true
 			continue
 		}
 		if p.space {
-			// The collapsed space stays with the text before it.
-			if b.Len() > 0 {
+			n := len(p.cur.Runs)
+			switch {
+			case b.Len() > 0, here && n > 0:
 				b.WriteByte(' ')
-			} else if n := len(p.cur.Runs); n > 0 {
+			case n > 0:
 				p.cur.Runs[n-1].Text += " "
 			}
 		}
-		p.space = false
+		p.space, here = false, false
 		b.WriteRune(r)
 	}
 	if b.Len() == 0 {

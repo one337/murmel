@@ -20,11 +20,11 @@ func TestParse(t *testing.T) {
 	got := Parse(in)
 	want := []Line{
 		{Kind: HeadingLine, Runs: []Run{{Text: "Willkommen in der Lobby"}}},
-		// A collapsed space stays with the text before it.
-		{Runs: []Run{{Text: "Hier "}, {Text: "bitte ", Bold: true}, {Text: "die "}, {Text: "Regeln ", Italic: true},
-			{Text: "und "}, {Text: "Infos", Link: "https://example.org"}, {Text: "."}}},
+		// A collapsed space stays in the element it was written in.
+		{Runs: []Run{{Text: "Hier "}, {Text: "bitte", Bold: true}, {Text: " die "}, {Text: "Regeln", Italic: true},
+			{Text: " und "}, {Text: "Infos", Link: "https://example.org"}, {Text: "."}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "Kein Spam"}}},
-		{Kind: ItemLine, Runs: []Run{{Text: "Fragen ", Bold: true}, {Text: "an Admins"}}},
+		{Kind: ItemLine, Runs: []Run{{Text: "Fragen", Bold: true}, {Text: " an Admins"}}},
 		{Runs: []Run{{Text: "Rot ist weg"}}},
 		{Runs: []Run{{Text: "zweite Zeile"}}},
 		{Runs: []Run{{Text: "böse"}}}, // unsafe link dropped, text kept
@@ -136,5 +136,22 @@ func TestHeadingLevelsRoundTrip(t *testing.T) {
 	// A level outside 1–6 (not from HTML) is written as h2.
 	if got := HTML([]Line{{Kind: HeadingLine, Level: 9, Runs: []Run{{Text: "x"}}}}); got != "<h2>x</h2>" {
 		t.Errorf("level 9 written %s, want <h2>x</h2>", got)
+	}
+}
+
+// Spaces next to a link, bold or italic text stay where the HTML has
+// them, inside or outside the element: saving a description written
+// elsewhere does not move them.
+func TestSpacesStayInTheirElement(t *testing.T) {
+	for _, in := range []string{
+		`<p>Regeln im <a href="https://example.org/w">Wiki</a> lesen.</p>`,
+		`<p>Regeln im <a href="https://example.org/w">Wiki </a>lesen.</p>`,
+		`<p>Regeln im<a href="https://example.org/w"> Wiki</a> lesen.</p>`,
+		`<p><b>fett</b> normal <i>kursiv</i> ende</p>`,
+		`<p><b>fett </b>normal<i> kursiv</i></p>`,
+	} {
+		if got := HTML(Parse(in)); got != in {
+			t.Errorf("%s\n saved as %s", in, got)
+		}
 	}
 }
