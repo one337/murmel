@@ -385,6 +385,9 @@ if command -v xvfb-run >/dev/null 2>&1; then
   mkdir -m 700 "$GTKHOME/run"
   gtk_start=$SECONDS
   gtk_jobs=${GTK_TEST_JOBS:-$(nproc)}
+  # A screen larger than xvfb-run's 640×480: tests measure windows and
+  # menus at the widths of real screens without being cut by the screen.
+  XVFB_SCREEN="-screen 0 1920x1200x24"
   gtk_env=(env -u WAYLAND_DISPLAY -u DISPLAY
     HOME="$GTKHOME" XDG_CONFIG_HOME="$GTKHOME/config" XDG_DATA_HOME="$GTKHOME/data"
     XDG_CACHE_HOME="$GTKHOME/cache" XDG_STATE_HOME="$GTKHOME/state" XDG_RUNTIME_DIR="$GTKHOME/run"
@@ -398,7 +401,7 @@ if command -v xvfb-run >/dev/null 2>&1; then
   # same one.
   list_pids=()
   for i in "${!GTK_TEST_PKGS[@]}"; do
-    "${gtk_env[@]}" xvfb-run -n $((100 + 10 * i)) -a \
+    "${gtk_env[@]}" xvfb-run -n $((100 + 10 * i)) -a -s "$XVFB_SCREEN" \
       go test -count=1 -list '^TestGTK' "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/list-$i.out" 2>&1 &
     list_pids+=($!)
   done
@@ -433,7 +436,7 @@ if command -v xvfb-run >/dev/null 2>&1; then
       unset "part_of[$done_pid]"
       running=$((running - 1))
     fi
-    "${gtk_env[@]}" xvfb-run -n $((200 + 10 * j)) -a \
+    "${gtk_env[@]}" xvfb-run -n $((200 + 10 * j)) -a -s "$XVFB_SCREEN" \
       go test -count=1 -v -run "$re" "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/test-$i-$k.log" 2>&1 &
     part_of[$!]="${GTK_TEST_PKGS[$i]} (part $((k + 1)))"
     running=$((running + 1))

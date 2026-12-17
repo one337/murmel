@@ -306,7 +306,15 @@ func TestGTKRuleRowsFollowWidth(t *testing.T) {
 		return scroll.VAdjustment().Value() > 0 && shown()
 	})
 	resize := func(width int) {
-		onMain(func() { gtk.BaseWidget(gtk.BaseWidget(d).Root()).SetSizeRequest(width, 700) })
+		// The window's own size too: a size request alone only shrinks
+		// a window the screen keeps small.
+		onMain(func() {
+			root := gtk.BaseWidget(d).Root()
+			gtk.BaseWidget(root).SetSizeRequest(width, 700)
+			if w, ok := coreglib.BaseObject(root).Cast().(*adw.Window); ok {
+				w.SetDefaultSize(width, 700)
+			}
+		})
 	}
 	for _, c := range []struct {
 		width  int
