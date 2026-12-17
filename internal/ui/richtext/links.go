@@ -42,6 +42,10 @@ var schemes = map[string]linkKind{
 	"steam":  linkAsk,
 }
 
+// AsksFirst reports whether a click on a link to href asks before it
+// opens the link (one that starts another app).
+func AsksFirst(href string) bool { return kindOf(href) == linkAsk }
+
 func kindOf(href string) linkKind {
 	u, err := url.Parse(strings.TrimSpace(href))
 	if err != nil {

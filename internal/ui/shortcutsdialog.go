@@ -6,6 +6,7 @@ import (
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/richedit"
 )
 
 // showShortcuts presents the keyboard shortcuts overview (Main Menu →
@@ -29,10 +30,14 @@ func (a *App) showShortcuts() {
 	messages := adw.NewShortcutsSection(i18n.Tr("Messages"))
 	messages.Add(adw.NewShortcutsItem(i18n.Tr("Send the message"), "Return"))
 	messages.Add(adw.NewShortcutsItem(i18n.Tr("New line"), "<Shift>Return"))
-	messages.Add(adw.NewShortcutsItem(i18n.Tr("Bold"), "<Control>b"))
-	messages.Add(adw.NewShortcutsItem(i18n.Tr("Italic"), "<Control>i"))
-	messages.Add(adw.NewShortcutsItem(i18n.Tr("Insert emoji"), "<Control>period"))
 	d.Add(messages)
+
+	// The text fields' shortcuts, in the order of their context menu.
+	editing := adw.NewShortcutsSection(i18n.Tr("Editing Text"))
+	for _, s := range richedit.Shortcuts() {
+		editing.Add(adw.NewShortcutsItem(s.Title, s.Accel))
+	}
+	d.Add(editing)
 
 	if a.window != nil {
 		g := a.window.shortcuts

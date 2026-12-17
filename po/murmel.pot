@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:53+0100\n"
+"POT-Creation-Date: 2026-12-17 12:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -505,16 +505,12 @@ msgid "_Discard"
 msgstr ""
 
 #. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go
+#: internal/ui/admin/channeledit.go internal/ui/richedit/linkdialog.go
 msgid "_Save"
 msgstr ""
 
-#: internal/ui/admin/descedit.go
-msgid "Heading"
-msgstr ""
-
-#: internal/ui/admin/descedit.go
-msgid "Bullet list"
+#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
+msgid "Insert emoji (Ctrl+.)"
 msgstr ""
 
 #: internal/ui/admin/descedit.go
@@ -535,22 +531,6 @@ msgstr ""
 msgid ""
 "An image at the very start that is at least 480 px wide is shown as a banner "
 "across the channel header."
-msgstr ""
-
-#: internal/ui/admin/descedit.go
-msgid "Apply"
-msgstr ""
-
-#: internal/ui/admin/descedit.go
-msgid "Remove Link"
-msgstr ""
-
-#: internal/ui/admin/descedit.go
-msgid "Select the text to link first."
-msgstr ""
-
-#: internal/ui/admin/descedit.go
-msgid "Link"
 msgstr ""
 
 #: internal/ui/admin/descedit.go
@@ -636,6 +616,7 @@ msgid "Bandwidth"
 msgstr ""
 
 #: internal/ui/admin/stats.go internal/ui/connection/connectform.go
+#: internal/ui/richedit/linkdialog.go
 msgid "Address"
 msgstr ""
 
@@ -1321,10 +1302,6 @@ msgstr ""
 
 #: internal/ui/chat/composer.go
 msgid "Attach an image"
-msgstr ""
-
-#: internal/ui/chat/composer.go
-msgid "Insert emoji (Ctrl+.)"
 msgstr ""
 
 #: internal/ui/chat/composer.go
@@ -3683,6 +3660,51 @@ msgstr ""
 msgid "Quitting ends the connection to “%s”."
 msgstr ""
 
+#. TRANSLATORS: Error below the address field of the link dialog
+#. in the description editor.
+#: internal/ui/richedit/linkdialog.go
+msgid ""
+"Murmel cannot open this kind of address. Allowed: http, https, mumble, "
+"mailto, steam."
+msgstr ""
+
+#. TRANSLATORS: Below the address field of the link dialog; %s is
+#. the address as it will be inserted ("https://example.org").
+#: internal/ui/richedit/linkdialog.go
+#, go-format
+msgid "Will be inserted as %s"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Opens another app – Murmel asks before opening it."
+msgstr ""
+
+#. TRANSLATORS: Below the address field of the link dialog: the
+#. address was filled in from the clipboard.
+#: internal/ui/richedit/linkdialog.go
+msgid "From the clipboard"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Insert Link"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "_Insert"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Edit Link"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "_Cancel"
+msgstr ""
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Link Text"
+msgstr ""
+
 #: internal/ui/richedit/menu.go
 msgid "Cut"
 msgstr ""
@@ -3709,6 +3731,26 @@ msgstr ""
 
 #: internal/ui/richedit/menu.go
 msgid "Redo"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Link…"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Edit Link…"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Link"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Heading"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Bullet List"
 msgstr ""
 
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
@@ -3753,6 +3795,18 @@ msgstr ""
 #: internal/ui/richedit/placeholder.go
 #, go-format
 msgid "%s · %s · kept"
+msgstr ""
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Bold"
+msgstr ""
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Italic"
+msgstr ""
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Open the context menu"
 msgstr ""
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
@@ -3897,15 +3951,7 @@ msgid "New line"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
-msgid "Bold"
-msgstr ""
-
-#: internal/ui/shortcutsdialog.go
-msgid "Italic"
-msgstr ""
-
-#: internal/ui/shortcutsdialog.go
-msgid "Insert emoji"
+msgid "Editing Text"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go

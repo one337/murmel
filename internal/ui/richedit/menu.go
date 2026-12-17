@@ -42,6 +42,22 @@ var menuActions = []menuAction{
 		func(e *Editor) { e.view.Emit("insert-emoji") }},
 	{"undo", func(e *Editor) bool { return e.editable() && e.CanUndo() }, func(e *Editor) { e.Undo() }},
 	{"redo", func(e *Editor) bool { return e.editable() && e.CanRedo() }, func(e *Editor) { e.Redo() }},
+	// Only one of inserting and editing a link shows (hidden-when in
+	// menuModel): on a link the menu edits it.
+	{"insert-link", func(e *Editor) bool { return e.editable() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+	{"edit-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+	{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
+}
+
+// lineActions are the menu's entries with a check mark: whether the lines
+// at the cursor are headings or list items.
+var lineActions = []struct {
+	name   string
+	tag    func(e *Editor) *gtk.TextTag
+	toggle func(e *Editor)
+}{
+	{"heading", func(e *Editor) *gtk.TextTag { return e.heading }, (*Editor).ToggleHeading},
+	{"list", func(e *Editor) *gtk.TextTag { return e.item }, (*Editor).ToggleList},
 }
 
 func (e *Editor) editable() bool { return e.view.Editable() }
@@ -92,6 +108,17 @@ func (e *Editor) installMenu() {
 		act.ConnectActivate(func(*glib.Variant) {
 			if e := ws.Value(); e != nil {
 				run(e)
+			}
+		})
+		group.AddAction(act)
+		e.menuActions[a.name] = act
+	}
+	for _, a := range lineActions {
+		act := gio.NewSimpleActionStateful(a.name, nil, glib.NewVariantBoolean(false))
+		toggle := a.toggle
+		act.ConnectActivate(func(*glib.Variant) {
+			if e := ws.Value(); e != nil && e.editable() {
+				toggle(e)
 			}
 		})
 		group.AddAction(act)
@@ -151,7 +178,33 @@ func menuModel() *gio.Menu {
 		item(i18n.Tr("Undo"), "undo", "<Control>z"),
 		item(i18n.Tr("Redo"), "redo", "<Shift><Control>z"),
 	))
+	// One model for every place: entries that do not apply hide. A menu
+	// whose model changes between openings would keep the size it first
+	// had in an Adwaita window.
+	hidden := func(it *gio.MenuItem) *gio.MenuItem {
+		it.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
+		return it
+	}
+	model.AppendSection("", section(
+		hidden(item(i18n.Tr("Insert Link…"), "insert-link", "<Control>k")),
+		hidden(item(i18n.Tr("Edit Link…"), "edit-link", "<Control>k")),
+		hidden(gio.NewMenuItem(i18n.Tr("Remove Link"), menuGroup+".remove-link")),
+		item(i18n.Tr("Heading"), "heading", "<Shift><Control>h"),
+		item(i18n.Tr("Bullet List"), "list", "<Shift><Control>l"),
+	))
 	return model
+}
+
+// syncMenu sets the menu's entries for the cursor and the selection.
+func (e *Editor) syncMenu() {
+	for _, a := range menuActions {
+		e.menuActions[a.name].SetEnabled(a.enabled(e))
+	}
+	for _, a := range lineActions {
+		act := e.menuActions[a.name]
+		act.SetEnabled(e.editable())
+		act.SetState(glib.NewVariantBoolean(e.allLines(a.tag(e))))
+	}
 }
 
 // openMenu opens the context menu pointing at at. Opened by the pointer
@@ -167,9 +220,7 @@ func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
 			}
 		}
 	}
-	for _, a := range menuActions {
-		e.menuActions[a.name].SetEnabled(a.enabled(e))
-	}
+	e.syncMenu()
 	if e.menu == nil {
 		e.attachMenu()
 	}

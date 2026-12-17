@@ -2,7 +2,6 @@ package admin
 
 import (
 	"log/slog"
-	"strings"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -17,7 +16,6 @@ import (
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
-	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 const (
@@ -30,9 +28,9 @@ const (
 	previewDelayMs   = 250
 )
 
-// descEditor edits a channel description with the toolbar's formatting
-// only (see internal/ui/richedit): bold, italic, heading, bullet list,
-// link, image. A live preview renders the result as the channel header
+// descEditor edits a channel description with the formatting of
+// internal/ui/richedit: bold, italic, heading, bullet list, link, image
+// (the toolbar, the context menu and the shortcuts). A live preview renders the result as the channel header
 // will. descEditor is held by the channel editor; the closures of its
 // widgets reach it through a weak pointer (see internal/ui/weakref).
 type descEditor struct {
@@ -73,20 +71,15 @@ func newDescEditor(html string, limit int) *descEditor {
 	toolbar.AddCSSClass("toolbar")
 	toolbar.Append(e.ed.BoldButton())
 	toolbar.Append(e.ed.ItalicButton())
-	toolbar.Append(gtk.NewSeparator(gtk.OrientationVertical))
-	headingBtn := gtk.NewButton()
-	headingBtn.AddCSSClass("flat")
-	hLabel := gtk.NewLabel("")
-	hLabel.SetMarkup("<b>H</b>")
-	headingBtn.SetChild(hLabel)
-	headingBtn.SetTooltipText(i18n.Tr("Heading"))
-	headingBtn.ConnectClicked(e.on(func(e *descEditor) {
-		e.ed.ToggleHeading()
-		e.ed.View().GrabFocus()
-	}))
-	toolbar.Append(headingBtn)
-	toolbar.Append(e.button("view-list-bullet-symbolic", "view-list-symbolic", i18n.Tr("Bullet list"), func(e *descEditor) { e.ed.ToggleList() }))
-	toolbar.Append(e.linkButton())
+	// Emoji: the text view's own chooser, as in the chat: it opens at the
+	// cursor and gives the focus back to the text when it closes.
+	emojiBtn := gtk.NewButtonFromIconName("face-smile-symbolic")
+	emojiBtn.AddCSSClass("flat")
+	emojiBtn.SetTooltipText(i18n.Tr("Insert emoji (Ctrl+.)"))
+	emojiBtn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
+		[]glib.Value{*glib.NewValue(true)})
+	emojiBtn.ConnectClicked(e.on(func(e *descEditor) { e.ed.View().ActivateAction("misc.insert-emoji", nil) }))
+	toolbar.Append(emojiBtn)
 	toolbar.Append(e.button("insert-image-symbolic", "image-x-generic-symbolic", i18n.Tr("Insert image…"), (*descEditor).pickImage))
 
 	edScroll := gtk.NewScrolledWindow()
@@ -231,72 +224,6 @@ func (e *descEditor) button(icon, fallback, tooltip string, onClick func(e *desc
 
 func themedIcon(names ...string) *gtk.Image {
 	return gtk.NewImageFromGIcon(gio.NewThemedIconFromNames(names))
-}
-
-// --- links ---------------------------------------------------------------
-
-func (e *descEditor) linkButton() *gtk.MenuButton {
-	entry := gtk.NewEntry()
-	entry.SetPlaceholderText("https://")
-	entry.SetWidthChars(30)
-	apply := gtk.NewButtonWithLabel(i18n.Tr("Apply"))
-	apply.AddCSSClass("suggested-action")
-	remove := gtk.NewButtonWithLabel(i18n.Tr("Remove Link"))
-	hint := gtk.NewLabel(i18n.Tr("Select the text to link first."))
-	hint.AddCSSClass("dimmed")
-	hint.AddCSSClass("caption")
-
-	box := gtk.NewBox(gtk.OrientationVertical, 8)
-	box.SetMarginTop(6)
-	box.SetMarginBottom(6)
-	box.SetMarginStart(6)
-	box.SetMarginEnd(6)
-	row := gtk.NewBox(gtk.OrientationHorizontal, 6)
-	row.Append(entry)
-	row.Append(apply)
-	box.Append(row)
-	box.Append(remove)
-	box.Append(hint)
-
-	pop := gtk.NewPopover()
-	pop.SetChild(box)
-	btn := gtk.NewMenuButton()
-	btn.AddCSSClass("flat")
-	btn.SetChild(themedIcon("insert-link-symbolic", "emblem-symbolic-link"))
-	btn.SetTooltipText(i18n.Tr("Link"))
-	btn.SetPopover(pop)
-
-	popRef, entryRef := weakref.New(pop), weakref.New(entry)
-	pop.ConnectShow(e.on(func(e *descEditor) {
-		href, ok := e.ed.SelectedLink()
-		apply.SetSensitive(ok)
-		hint.SetVisible(!ok)
-		entry.SetText(href)
-		remove.SetVisible(href != "")
-		entry.GrabFocus()
-	}))
-	setLink := func(e *descEditor, href string) {
-		if _, ok := e.ed.SelectedLink(); !ok {
-			return
-		}
-		e.ed.SetLink(href)
-		popRef.Do(func(pop *gtk.Popover) { pop.Popdown() })
-	}
-	apply.ConnectClicked(e.on(func(e *descEditor) {
-		href := strings.TrimSpace(entry.Text())
-		if href != "" && !strings.Contains(href, ":") {
-			href = "https://" + href
-		}
-		if !richtext.SafeLink(href) {
-			entry.AddCSSClass("error")
-			return
-		}
-		setLink(e, href)
-	}))
-	entry.ConnectActivate(func() { apply.Activate() })
-	entry.ConnectChanged(func() { entryRef.Do(func(entry *gtk.Entry) { entry.RemoveCSSClass("error") }) })
-	remove.ConnectClicked(e.on(func(e *descEditor) { setLink(e, "") }))
-	return btn
 }
 
 // --- images ----------------------------------------------------------------

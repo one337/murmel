@@ -277,26 +277,26 @@ func TestGTKContextMenuEntries(t *testing.T) {
 	}
 	onMain(func() {
 		e.View().Clipboard().SetContent(nil)
-		want("unchanged, no selection", open(), "select-all", "insert-emoji")
+		want("unchanged, no selection", open(), "select-all", "insert-emoji", "insert-link")
 		selectRange(e, 0, 5)
-		want("with a selection", open(), "cut", "copy", "delete", "select-all", "insert-emoji")
+		want("with a selection", open(), "cut", "copy", "delete", "select-all", "insert-emoji", "insert-link")
 
 		choose("copy")
 	})
 	waitClipboard(t, e, "Hallo")
 	onMain(func() {
-		want("text in the clipboard", open(), "cut", "copy", "paste", "paste-plain", "delete", "select-all", "insert-emoji")
+		want("text in the clipboard", open(), "cut", "copy", "paste", "paste-plain", "delete", "select-all", "insert-emoji", "insert-link")
 		cursorToEnd(e)
 		choose("paste")
 	})
 	waitText(t, e, "Hallo WeltHallo")
 	onMain(func() {
-		want("after pasting", open(), "paste", "paste-plain", "select-all", "insert-emoji", "undo")
+		want("after pasting", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "undo")
 		choose("undo")
 		if got := bufferText(e); got != "Hallo Welt" {
 			t.Errorf("after Undo from the menu: %q", got)
 		}
-		want("after undo", open(), "paste", "paste-plain", "select-all", "insert-emoji", "redo")
+		want("after undo", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "redo")
 		choose("redo")
 		if got := bufferText(e); got != "Hallo WeltHallo" {
 			t.Errorf("after Redo from the menu: %q", got)
@@ -332,11 +332,14 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 			{"paste-plain", "<Shift><Control>v"}, {"delete", "Delete"}},
 		{{"select-all", "<Control>a"}, {"insert-emoji", "<Control>period"}},
 		{{"undo", "<Control>z"}, {"redo", "<Shift><Control>z"}},
+		{{"insert-link", "<Control>k"}, {"edit-link", "<Control>k"}, {"remove-link", ""},
+			{"heading", "<Shift><Control>h"}, {"list", "<Shift><Control>l"}},
 	}
 	onMain(func() {
 		model := menuModel()
 		if n := model.NItems(); n != len(want) {
-			t.Fatalf("%d sections, want %d", n, len(want))
+			t.Errorf("%d sections, want %d", n, len(want)) // on the main loop: no Fatal
+			return
 		}
 		for i, items := range want {
 			link := model.ItemLink(i, gio.MENU_LINK_SECTION)
@@ -351,6 +354,12 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 				if action == nil || action.String() != menuGroup+"."+w.action {
 					t.Errorf("section %d entry %d: action %v, want %s", i, j, action, w.action)
 				}
+				if w.accel == "" {
+					if accel != nil {
+						t.Errorf("%s: shortcut %v, want none", w.action, accel)
+					}
+					continue
+				}
 				if accel == nil || accel.String() != w.accel {
 					t.Errorf("%s: shortcut %v, want %s", w.action, accel, w.accel)
 					continue
@@ -362,7 +371,8 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 				}
 				// Paste without formatting, undo and redo are the editor's
 				// own shortcuts, before the view; the others the view's.
-				own := w.action == "paste-plain" || w.action == "undo" || w.action == "redo"
+				own := w.action == "paste-plain" || w.action == "undo" || w.action == "redo" ||
+					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list"
 				if got := New(100).onKey(key, mods); got != own {
 					t.Errorf("%s: the editor takes %s: %v, want %v", w.action, w.accel, got, own)
 				}
@@ -442,14 +452,15 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 // The menu shows every entry when it opens, first time and again, in a
 // libadwaita window too (where a popover keeps the size it got on opening):
 // as high as its content needs, so nothing is cut off and it does not
-// scroll.
+// scroll; also when the entries change between openings (on a link the
+// menu has one entry more) in both directions.
 func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
 	needGTK(t)
 	var e *Editor
 	var win *adw.Window
 	onMain(func() {
 		e = New(320)
-		e.Load(Parse("<p>erste Zeile</p>"))
+		e.Load(Parse(`<p>erste <a href="https://example.org/">Link</a> Zeile</p>`))
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
 		box.Append(e.View())
 		win = adw.NewWindow()
@@ -458,11 +469,20 @@ func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
 		win.Present()
 	})
 	t.Cleanup(func() { onMain(win.Destroy) })
-	for _, round := range []string{"first", "second"} {
+	var heights []int
+	for i, round := range []string{"text", "link", "text", "link", "link", "text"} {
 		var ok bool
 		onMain(func() {
 			e.View().GrabFocus()
+			off := 2 // in "erste"
+			if round == "link" {
+				off = 8 // in "Link"
+			}
+			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(off))
 			ok = pressMenuKey(e, gdk.KEY_Menu, 0)
+			if got := e.menuActions["edit-link"].Enabled(); got != (round == "link") {
+				t.Errorf("opening %d (%s): Edit Link offered %v", i+1, round, got)
+			}
 		})
 		if !ok {
 			t.Fatal("the Menu key opened nothing")
@@ -476,9 +496,16 @@ func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
 			_, need, _, _ = c.Measure(gtk.OrientationVertical, -1)
 		})
 		if height < need {
-			t.Errorf("%s opening: menu content %d px high, its entries need %d px (cut off)", round, height, need)
+			t.Errorf("opening %d (%s): menu content %d px high, its entries need %d px (cut off)", i+1, round, height, need)
 		}
+		heights = append(heights, height)
 		onMain(func() { closeMenus(e) })
+	}
+	// One entry more on the link: the menu is higher there, and as high
+	// as before each time it comes back.
+	if len(heights) == 6 && (heights[1] <= heights[0] || heights[2] != heights[0] || heights[3] != heights[1] ||
+		heights[4] != heights[1] || heights[5] != heights[0]) {
+		t.Errorf("menu heights text/link/text/link/link/text %v: want higher on the link, the same for the same place", heights)
 	}
 }
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:53+0100\n"
+"POT-Creation-Date: 2026-12-17 12:52+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -527,17 +527,13 @@ msgid "_Discard"
 msgstr "_Verwerfen"
 
 #. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go
+#: internal/ui/admin/channeledit.go internal/ui/richedit/linkdialog.go
 msgid "_Save"
 msgstr "_Speichern"
 
-#: internal/ui/admin/descedit.go
-msgid "Heading"
-msgstr "Überschrift"
-
-#: internal/ui/admin/descedit.go
-msgid "Bullet list"
-msgstr "Aufzählung"
+#: internal/ui/admin/descedit.go internal/ui/chat/composer.go
+msgid "Insert emoji (Ctrl+.)"
+msgstr "Emoji einfügen (Strg+.)"
 
 #: internal/ui/admin/descedit.go
 msgid "Insert image…"
@@ -560,22 +556,6 @@ msgid ""
 msgstr ""
 "Ein Bild ganz am Anfang, das mindestens 480 px breit ist, wird als Banner "
 "über den Kanalkopf angezeigt."
-
-#: internal/ui/admin/descedit.go
-msgid "Apply"
-msgstr "Anwenden"
-
-#: internal/ui/admin/descedit.go
-msgid "Remove Link"
-msgstr "Link entfernen"
-
-#: internal/ui/admin/descedit.go
-msgid "Select the text to link first."
-msgstr "Wähle zuerst den Text aus, der verlinkt werden soll."
-
-#: internal/ui/admin/descedit.go
-msgid "Link"
-msgstr "Link"
 
 #: internal/ui/admin/descedit.go
 msgid "Insert Image"
@@ -660,6 +640,7 @@ msgid "Bandwidth"
 msgstr "Bandbreite"
 
 #: internal/ui/admin/stats.go internal/ui/connection/connectform.go
+#: internal/ui/richedit/linkdialog.go
 msgid "Address"
 msgstr "Adresse"
 
@@ -1350,10 +1331,6 @@ msgstr "Kursiv (Strg+I)"
 #: internal/ui/chat/composer.go
 msgid "Attach an image"
 msgstr "Bild anhängen"
-
-#: internal/ui/chat/composer.go
-msgid "Insert emoji (Ctrl+.)"
-msgstr "Emoji einfügen (Strg+.)"
 
 #: internal/ui/chat/composer.go
 msgid "Remove image"
@@ -3851,6 +3828,53 @@ msgstr "Murmel ist noch verbunden"
 msgid "Quitting ends the connection to “%s”."
 msgstr "Beenden trennt die Verbindung zu „%s“."
 
+#. TRANSLATORS: Error below the address field of the link dialog
+#. in the description editor.
+#: internal/ui/richedit/linkdialog.go
+msgid ""
+"Murmel cannot open this kind of address. Allowed: http, https, mumble, "
+"mailto, steam."
+msgstr ""
+"Diese Art von Adresse kann Murmel nicht öffnen. Erlaubt: http, https, "
+"mumble, mailto, steam."
+
+#. TRANSLATORS: Below the address field of the link dialog; %s is
+#. the address as it will be inserted ("https://example.org").
+#: internal/ui/richedit/linkdialog.go
+#, go-format
+msgid "Will be inserted as %s"
+msgstr "Wird eingefügt als %s"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Opens another app – Murmel asks before opening it."
+msgstr "Öffnet eine andere App – Murmel fragt beim Öffnen nach."
+
+#. TRANSLATORS: Below the address field of the link dialog: the
+#. address was filled in from the clipboard.
+#: internal/ui/richedit/linkdialog.go
+msgid "From the clipboard"
+msgstr "Aus der Zwischenablage"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Insert Link"
+msgstr "Link einfügen"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "_Insert"
+msgstr "_Einfügen"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Edit Link"
+msgstr "Link bearbeiten"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "_Cancel"
+msgstr "_Abbrechen"
+
+#: internal/ui/richedit/linkdialog.go
+msgid "Link Text"
+msgstr "Linktext"
+
 #: internal/ui/richedit/menu.go
 msgid "Cut"
 msgstr "Ausschneiden"
@@ -3878,6 +3902,26 @@ msgstr "Emoji einfügen"
 #: internal/ui/richedit/menu.go
 msgid "Redo"
 msgstr "Wiederholen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Link…"
+msgstr "Link einfügen…"
+
+#: internal/ui/richedit/menu.go
+msgid "Edit Link…"
+msgstr "Link bearbeiten…"
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Link"
+msgstr "Link entfernen"
+
+#: internal/ui/richedit/menu.go
+msgid "Heading"
+msgstr "Überschrift"
+
+#: internal/ui/richedit/menu.go
+msgid "Bullet List"
+msgstr "Aufzählung"
 
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
 #. description editor; %s is "Murmel cannot show this image format." or
@@ -3923,6 +3967,18 @@ msgstr "Dieses Bildformat kann Murmel nicht anzeigen."
 #, go-format
 msgid "%s · %s · kept"
 msgstr "%s · %s · bleibt erhalten"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Bold"
+msgstr "Fett"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Italic"
+msgstr "Kursiv"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Open the context menu"
+msgstr "Kontextmenü öffnen"
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
 #: internal/ui/richtext/lightbox.go
@@ -4070,16 +4126,8 @@ msgid "New line"
 msgstr "Neue Zeile"
 
 #: internal/ui/shortcutsdialog.go
-msgid "Bold"
-msgstr "Fett"
-
-#: internal/ui/shortcutsdialog.go
-msgid "Italic"
-msgstr "Kursiv"
-
-#: internal/ui/shortcutsdialog.go
-msgid "Insert emoji"
-msgstr "Emoji einfügen"
+msgid "Editing Text"
+msgstr "Text bearbeiten"
 
 #: internal/ui/shortcutsdialog.go
 msgid "Not assigned – set up in Preferences → General"
@@ -4392,6 +4440,21 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Bullet list"
+#~ msgstr "Aufzählung"
+
+#~ msgid "Apply"
+#~ msgstr "Anwenden"
+
+#~ msgid "Select the text to link first."
+#~ msgstr "Wähle zuerst den Text aus, der verlinkt werden soll."
+
+#~ msgid "Link"
+#~ msgstr "Link"
+
+#~ msgid "Insert emoji"
+#~ msgstr "Emoji einfügen"
 
 #~ msgid "Discard"
 #~ msgstr "Verwerfen"

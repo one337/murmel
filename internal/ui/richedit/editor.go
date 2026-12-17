@@ -228,6 +228,25 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		e.boldBtn.SetActive(!e.boldBtn.Active())
 	case gdk.KEY_i, gdk.KEY_I:
 		e.italicBtn.SetActive(!e.italicBtn.Active())
+	case gdk.KEY_k, gdk.KEY_K:
+		if shift {
+			return false
+		}
+		e.openLinkDialog()
+	case gdk.KEY_h, gdk.KEY_H:
+		if !shift {
+			return false
+		}
+		if e.editable() {
+			e.ToggleHeading()
+		}
+	case gdk.KEY_l, gdk.KEY_L:
+		if !shift {
+			return false
+		}
+		if e.editable() {
+			e.ToggleList()
+		}
 	default:
 		return false
 	}
@@ -490,12 +509,7 @@ func (e *Editor) toggleLines(tag *gtk.TextTag) {
 		end = start
 	}
 	first, last := start.Line(), end.Line()
-	all := true
-	for l := first; l <= last; l++ {
-		if e.lineTag(l) != tag {
-			all = false
-		}
-	}
+	all := e.allLines(tag)
 	for l := first; l <= last; l++ {
 		if e.isImageLine(l) {
 			continue
@@ -511,6 +525,22 @@ func (e *Editor) toggleLines(tag *gtk.TextTag) {
 		}
 	}
 	e.notify()
+}
+
+// allLines reports whether every selected line (or the cursor's line) has
+// the line tag (heading or item).
+func (e *Editor) allLines(tag *gtk.TextTag) bool {
+	start, end, ok := e.buffer.SelectionBounds()
+	if !ok {
+		start = e.buffer.IterAtMark(e.buffer.GetInsert())
+		end = start
+	}
+	for l := start.Line(); l <= end.Line(); l++ {
+		if e.lineTag(l) != tag {
+			return false
+		}
+	}
+	return true
 }
 
 func (e *Editor) isImageLine(line int) bool {
@@ -600,6 +630,67 @@ func (e *Editor) SetLink(href string) {
 		e.buffer.ApplyTag(e.linkTag(href), start, end)
 	}
 	e.notify()
+}
+
+// onLink reports whether the selection holds a link or, without one,
+// whether the cursor touches a link.
+func (e *Editor) onLink() bool {
+	_, tag := e.linkUnder()
+	return tag != nil
+}
+
+// linkUnder is a link in the selection or, without one, the link the
+// cursor touches: the one after it, else the one before it.
+func (e *Editor) linkUnder() (string, *gtk.TextTag) {
+	start, end, ok := e.buffer.SelectionBounds()
+	if ok {
+		for it := start.Copy(); it.Compare(end) < 0; it.ForwardChar() {
+			if href, tag := e.linkAt(it); tag != nil {
+				return href, tag
+			}
+		}
+		return "", nil
+	}
+	it := e.buffer.IterAtMark(e.buffer.GetInsert())
+	if href, tag := e.linkAt(it); tag != nil {
+		return href, tag
+	}
+	if !it.StartsLine() && it.BackwardChar() {
+		return e.linkAt(it)
+	}
+	return "", nil
+}
+
+// RemoveLink takes the links off the selection or, without one, the whole
+// link the cursor touches.
+func (e *Editor) RemoveLink() {
+	_, tag := e.linkUnder()
+	if tag == nil {
+		return
+	}
+	e.checkpoint()
+	start, end, ok := e.buffer.SelectionBounds()
+	if ok {
+		e.removeLinks(start, end)
+	} else {
+		start, end = e.tagRange(tag)
+		e.buffer.RemoveTag(tag, start, end)
+	}
+	e.notify()
+}
+
+// tagRange is the stretch of tag the cursor touches.
+func (e *Editor) tagRange(tag *gtk.TextTag) (*gtk.TextIter, *gtk.TextIter) {
+	start := e.buffer.IterAtMark(e.buffer.GetInsert())
+	if !start.HasTag(tag) {
+		start.BackwardChar()
+	}
+	end := start.Copy()
+	if !start.StartsTag(tag) {
+		start.BackwardToTagToggle(tag)
+	}
+	end.ForwardToTagToggle(tag)
+	return start, end
 }
 
 func (e *Editor) linkAt(it *gtk.TextIter) (string, *gtk.TextTag) {

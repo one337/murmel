@@ -60,15 +60,15 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 	sheet := gtk.NewCSSProvider()
 	sm := adw.StyleManagerGetDefault()
 	var e *descEditor
-	var win *gtk.Window
+	var win *adw.Window
 	onMain(func() {
 		sheet.LoadFromPath("../../../data/style.css")
 		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 		sm.SetColorScheme(adw.ColorSchemeForceLight)
 		e = newDescEditor(`<p>Rules: <a href="https://example.org/rules">a site with a long link text that runs on and on, so that enough of its glyphs are drawn</a></p>`, 0)
-		win = gtk.NewWindow()
+		win = adw.NewWindow()
 		win.SetDefaultSize(700, 500)
-		win.SetChild(e.root)
+		win.SetContent(e.root)
 		win.Present()
 	})
 	t.Cleanup(func() {
@@ -90,52 +90,45 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 		return dark != nil && dark.String() != light.String() && linkPixels(e, dark) > 20
 	})
 
-	// A link set while the editor is shown (toolbar: Link, address, Apply)
-	// has the link colour too.
+	// A link set while the editor is shown (menu: Insert Link…, address,
+	// Insert) has the link colour too.
 	onMain(func() {
 		e.ed.Buffer().SetText("")
 		e.ed.Buffer().Insert(e.ed.Buffer().EndIter(), "a second text that becomes a link with many glyphs to count")
 		e.ed.Buffer().SelectRange(e.ed.Buffer().StartIter(), e.ed.Buffer().EndIter())
-		btn := findMenuButton(e.root, "Link")
-		if btn == nil {
-			t.Error("no Link button")
-			return
+		if !e.ed.View().ActivateAction("richedit.insert-link", nil) {
+			t.Error("no menu entry Insert Link")
 		}
-		btn.Popup()
-		entry := findEntry(btn.Popover())
-		apply := findButton(btn.Popover(), "Apply")
-		if entry == nil || apply == nil {
-			t.Error("no address field or Apply in the Link popover")
-			return
-		}
-		entry.SetText("https://example.org/second")
-		apply.Emit("clicked")
 	})
+	waitFor(t, "the link dialog", func() bool { return win.VisibleDialog() != nil })
+	onMain(func() {
+		d := win.VisibleDialog()
+		addr := findEntryRow(d, "Address")
+		insert := findButton(d, "_Insert")
+		if addr == nil || insert == nil {
+			t.Error("no address field or Insert in the link dialog")
+			return
+		}
+		addr.SetText("https://example.org/second")
+		insert.Emit("clicked")
+	})
+	// The selection stays after the dialog; its highlight would cover the
+	// link colour.
+	waitFor(t, "the link dialog closed", func() bool { return win.VisibleDialog() == nil })
+	onMain(func() { e.ed.Buffer().PlaceCursor(e.ed.Buffer().EndIter()) })
 	waitFor(t, "the new link in the link colour", func() bool {
 		return strings.Contains(e.HTML(), `href="https://example.org/second"`) && linkPixels(e, e.ed.Swatch().Color()) > 20
 	})
 
 }
 
-func findMenuButton(w gtk.Widgetter, tooltip string) *gtk.MenuButton {
-	if b, ok := coreglib.BaseObject(w).Cast().(*gtk.MenuButton); ok && b.TooltipText() == tooltip {
-		return b
+func findEntryRow(w gtk.Widgetter, title string) *adw.EntryRow {
+	if r, ok := coreglib.BaseObject(w).Cast().(*adw.EntryRow); ok && r.Title() == title {
+		return r
 	}
 	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
-		if b := findMenuButton(c, tooltip); b != nil {
-			return b
-		}
-	}
-	return nil
-}
-
-func findEntry(w gtk.Widgetter) *gtk.Entry {
-	if e, ok := coreglib.BaseObject(w).Cast().(*gtk.Entry); ok {
-		return e
-	}
-	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
-		if e := findEntry(c); e != nil {
-			return e
+		if r := findEntryRow(c, title); r != nil {
+			return r
 		}
 	}
 	return nil
