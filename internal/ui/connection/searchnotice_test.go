@@ -429,6 +429,13 @@ func TestGTKSearchTellsOnlyItsOwnConnection(t *testing.T) {
 	r.keepsEvents(t, 200*time.Millisecond, asks, "withdraw")
 
 	s.b.Emit(bus.DisconnectRequested{})
+	// The request reaches the controller through the bus; until then it is
+	// still connected and a search would offer to switch.
+	waitUntil(t, "the disconnect", func() bool {
+		s.ctrl.mu.Lock()
+		defer s.ctrl.mu.Unlock()
+		return s.ctrl.client == nil && s.ctrl.lastDial == nil
+	})
 	s.trust(t, m)
 	m.then(modeReject(MumbleProto.Reject_WrongServerPW))
 	onMain(func() { s.ctrl.ConnectFromSearch(e, false) })
