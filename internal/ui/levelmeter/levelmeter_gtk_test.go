@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/rendertest"
 )
 
@@ -31,6 +32,7 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	audiotest.Install()
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
 		os.Exit(audiotest.Done(m.Run()))

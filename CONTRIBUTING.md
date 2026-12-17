@@ -23,8 +23,14 @@ Run `tools/verify.sh` before a pull request; CI runs the same checks.
 ```sh
 tools/verify.sh            # gofmt, vet, build, tests, race detector,
                            # govulncheck, schema and i18n checks
-go test -mod=vendor ./...  # tests only
+# tests only, away from your desktop session:
+env -u WAYLAND_DISPLAY -u DISPLAY DBUS_SESSION_BUS_ADDRESS=disabled: \
+  GDK_BACKEND=x11 GDK_DEBUG=no-portals xvfb-run -a go test -mod=vendor ./...
 ```
+
+Test programs that link GTK stop when they could reach the desktop session
+they were started from (its display, session bus or portals): they would
+open their windows there. `tools/verify.sh` sets the environment above.
 
 - `internal/protocol/gumble` is a patched fork of
   [layeh/gumble](https://github.com/layeh/gumble); every change to it gets

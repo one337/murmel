@@ -15,6 +15,7 @@ import (
 	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/testguard"
 )
 
 // The GTK tests need GTK and a display. tools/verify.sh runs them under
@@ -28,6 +29,7 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	audiotest.Install()
 	os.Exit(audiotest.Done(runTests(m)))
 }

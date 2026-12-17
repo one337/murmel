@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/bustest"
 	"github.com/one337/murmel/internal/ui/secrets/secretstest"
 )
@@ -58,6 +59,7 @@ func TestKindOf(t *testing.T) {
 const helperEnv = "MURMEL_SECRETS_TEST_HELPER"
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	if mode := os.Getenv(helperEnv); mode != "" {
 		// A child of runHelper: its whole environment was set there.
 		os.Exit(helper(mode))
@@ -149,6 +151,8 @@ func runHelper(t *testing.T, mode string, env ...string) map[string]result {
 		"XDG_DATA_HOME=" + filepath.Join(dir, "data"),
 		"XDG_CACHE_HOME=" + filepath.Join(dir, "cache"),
 		"XDG_RUNTIME_DIR=" + dir,
+		// testguard: no portals in the child either.
+		"GDK_DEBUG=no-portals",
 	}, env...)
 	out, err := cmd.Output()
 	if err != nil {

@@ -16,6 +16,8 @@ import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/testguard"
 )
 
 // The leak tests need GTK and a display. tools/verify.sh runs them under
@@ -29,6 +31,7 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
 		os.Exit(m.Run())
 	}

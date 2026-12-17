@@ -21,6 +21,11 @@ jobs:
     env:
       GOCACHE: /github/home/.cache/go-build
       GOMODCACHE: /github/home/go/pkg/mod
+      # As tools/verify.sh sets it: test programs that link GTK refuse to
+      # run without it (internal/testguard).
+      DBUS_SESSION_BUS_ADDRESS: 'disabled:'
+      GDK_BACKEND: x11
+      GDK_DEBUG: no-portals
     steps:
       - name: Install build dependencies
         run: >-

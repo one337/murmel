@@ -8,10 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/portal/portaltest"
 )
 
-func TestMain(m *testing.M) { os.Exit(portaltest.Run(m)) }
+func TestMain(m *testing.M) {
+	testguard.Check()
+	os.Exit(portaltest.Run(m))
+}
 
 func TestUnavailableWithoutPortal(t *testing.T) {
 	problems := portaltest.GLibProblems(t)

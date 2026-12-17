@@ -11,6 +11,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/certs"
+	"github.com/one337/murmel/internal/testguard"
 )
 
 // The GTK tests need GTK and a display. tools/verify.sh runs them under
@@ -24,6 +25,7 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	if os.Getenv("MURMEL_GTK_TESTS") == "" || !gtk.InitCheck() {
 		os.Exit(m.Run())
 	}

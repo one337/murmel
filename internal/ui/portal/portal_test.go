@@ -7,11 +7,15 @@ import (
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/portal"
 	"github.com/one337/murmel/internal/ui/portal/portaltest"
 )
 
-func TestMain(m *testing.M) { os.Exit(portaltest.Run(m)) }
+func TestMain(m *testing.M) {
+	testguard.Check()
+	os.Exit(portaltest.Run(m))
+}
 
 func session(t *testing.T) *gio.DBusConnection {
 	t.Helper()

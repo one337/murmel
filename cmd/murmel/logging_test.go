@@ -11,12 +11,14 @@ import (
 	"testing"
 
 	"github.com/one337/murmel/internal/audio/audiotest"
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/secrets/secretstest"
 )
 
 // The program links libsecret and the sound libraries: no test may reach
 // the desktop's keyring or sound system.
 func TestMain(m *testing.M) {
+	testguard.Check()
 	cleanup := secretstest.Isolate()
 	audiotest.Install()
 	code := audiotest.Done(m.Run())

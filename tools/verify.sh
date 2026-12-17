@@ -8,6 +8,12 @@ cd "$(dirname "$0")/.."
 # drivers.
 export GSK_RENDERER=cairo
 
+# No step reaches the desktop session it was started from: no windows on
+# its display, no messages on its session bus, no portals. The test
+# programs that link GTK refuse to run otherwise (internal/testguard).
+unset WAYLAND_DISPLAY DISPLAY
+export DBUS_SESSION_BUS_ADDRESS=disabled: GDK_BACKEND=x11 GDK_DEBUG=no-portals
+
 failures=0
 skipped=0
 
@@ -219,8 +225,9 @@ else
 fi
 
 # internal/audio/audiotest replaces the C library's open and connect
-# functions for the whole program it is linked into: only test programs
-# may link it, never a shipped one.
+# functions for the whole program it is linked into, and
+# internal/testguard stops a program on a desktop session: only test
+# programs may link them, never a shipped one.
 step "programs: no test-only package linked"
 testonly_problems=()
 for prog in ./cmd/murmel ./cmd/murmel-cli; do
@@ -230,7 +237,7 @@ for prog in ./cmd/murmel ./cmd/murmel-cli; do
   fi
   while read -r p; do
     testonly_problems+=("$prog links $p")
-  done < <(printf '%s\n' "$deps" | grep -x 'github.com/one337/murmel/internal/audio/audiotest' || true)
+  done < <(printf '%s\n' "$deps" | grep -x -e 'github.com/one337/murmel/internal/audio/audiotest' -e 'github.com/one337/murmel/internal/testguard' || true)
 done
 if [ ${#testonly_problems[@]} -eq 0 ]; then
   pass "programs: no test-only package linked"

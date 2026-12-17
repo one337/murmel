@@ -21,6 +21,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/secrets/secretstest"
 )
@@ -36,6 +37,7 @@ var gtkReady bool
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	testguard.Check()
 	cleanup := secretstest.Isolate()
 	audiotest.Install()
 	code := runTests(m)

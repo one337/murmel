@@ -14,12 +14,14 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/testguard"
 	"github.com/one337/murmel/internal/ui/bustest"
 )
 
 // TestMain runs the tests beside the main loop, which answers the calls
 // to the exported provider.
 func TestMain(m *testing.M) {
+	testguard.Check()
 	loop := glib.NewMainLoop(nil, false)
 	code := 0
 	go func() {
