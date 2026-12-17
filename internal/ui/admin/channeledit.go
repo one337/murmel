@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/closeguard"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -79,6 +80,14 @@ type channelEditor struct {
 	// when it was changed elsewhere meanwhile.
 	checking bool
 	conflict *adw.AlertDialog
+	// discard is the question before closing with unsaved changes (see
+	// askDiscard); settled learns whether the dialog closed in the end
+	// (the window waits for it when quitting).
+	discard *adw.AlertDialog
+	settled func(closed bool)
+	// The general page's values as loaded: unsaved compares with them.
+	loadedPosition int32
+	loadedMaxUsers uint32
 
 	// Groups and Permissions pages work on one copy of the ACL.
 	work       *aclWork
@@ -200,6 +209,24 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 		}
 	})
 
+	// Closing with changes that are not saved asks first, whichever way:
+	// Cancel, Escape, closing the window or quitting (closeguard).
+	dialog.SetCanClose(false)
+	dialog.ConnectCloseAttempt(e.on(func(e *channelEditor) { e.askDiscard(nil) }))
+	ws := e.self
+	closeguard.Set(dialog, closeguard.Guard{
+		Unsaved: func() bool {
+			e := ws.Value()
+			return e != nil && e.unsaved()
+		},
+		Ask: func(done func(bool)) {
+			if e := ws.Value(); e != nil {
+				e.askDiscard(done)
+			} else {
+				done(true)
+			}
+		},
+	})
 	closeDialog := e.on(func(e *channelEditor) { e.dialog.Do(func(d *adw.Dialog) { d.Close() }) })
 	cancelBtn.ConnectClicked(closeDialog)
 	cancelIcon.ConnectClicked(closeDialog)
@@ -310,11 +337,13 @@ func (e *channelEditor) generalPage() gtk.Widgetter {
 	e.position.SetTitle(i18n.Tr("Position"))
 	e.position.SetSubtitle(i18n.Tr("Order among sibling channels: lower numbers come first"))
 	e.position.SetValue(float64(e.info.Position))
+	e.loadedPosition = int32(e.position.Value())
 
 	e.maxUsers = adw.NewSpinRowWithRange(0, maxUsersCap, 1)
 	e.maxUsers.SetTitle(i18n.Tr("Maximum Users"))
 	e.maxUsers.SetSubtitle(i18n.Tr("0 = no limit beyond the server's own"))
 	e.maxUsers.SetValue(float64(e.info.MaxUsers))
+	e.loadedMaxUsers = uint32(e.maxUsers.Value())
 
 	props := adw.NewPreferencesGroup()
 	props.Add(e.name)
@@ -437,10 +466,12 @@ func (e *channelEditor) save() {
 		e.name.AddCSSClass("error")
 		e.stack.SetVisibleChildName(PageGeneral)
 		e.name.GrabFocus()
+		e.settle(false)
 		return
 	}
 	if e.desc != nil && e.desc.Changed() && e.desc.TooLong() {
 		e.stack.SetVisibleChildName(PageDescription)
+		e.settle(false)
 		return
 	}
 	if e.writesACL() {
@@ -491,6 +522,9 @@ func (e *channelEditor) checked(now *bus.ACLFetched) {
 		case "reload":
 			e.acl = now
 			e.aclLoaded()
+			e.settle(false)
+		default:
+			e.settle(false)
 		}
 	}))
 	e.conflict = q
@@ -539,7 +573,81 @@ func (e *channelEditor) commit() {
 			})
 		}
 	}
-	e.dialog.Do(func(d *adw.Dialog) { d.Close() })
+	e.dialog.Do(func(d *adw.Dialog) { d.ForceClose() })
+	e.settle(true)
+}
+
+// unsaved reports whether closing now would lose changes: whatever
+// saving would send. The general page compares with the values as loaded,
+// so a value the server holds outside the fields' range does not count.
+func (e *channelEditor) unsaved() bool {
+	if e.name.Text() != e.info.Name || int32(e.position.Value()) != e.loadedPosition ||
+		uint32(e.maxUsers.Value()) != e.loadedMaxUsers {
+		return true
+	}
+	if e.desc != nil && e.desc.Changed() {
+		return true
+	}
+	if e.work != nil {
+		_, rewrite := e.rulesToSave()
+		return e.work.dirty || rewrite
+	}
+	return false
+}
+
+// askDiscard closes the dialog, after asking whether to save, discard or
+// keep the changes when there are some. done (may be nil) learns whether
+// the dialog closed; asking again while the question is open only takes
+// the new done.
+func (e *channelEditor) askDiscard(done func(closed bool)) {
+	if !e.unsaved() {
+		e.dialog.Do(func(d *adw.Dialog) { d.ForceClose() })
+		if done != nil {
+			done(true)
+		}
+		return
+	}
+	if done != nil {
+		e.settled = done
+	}
+	if e.discard != nil {
+		return
+	}
+	q := adw.NewAlertDialog(i18n.Tr("Save Changes?"),
+		i18n.Tr("Changes to this channel that are not saved will be lost."))
+	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
+	q.AddResponse("cancel", i18n.Tr("_Continue Editing"))
+	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
+	q.AddResponse("discard", i18n.Tr("_Discard"))
+	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
+	q.AddResponse("save", i18n.Tr("_Save"))
+	q.SetResponseAppearance("discard", adw.ResponseDestructive)
+	q.SetResponseAppearance("save", adw.ResponseSuggested)
+	q.SetDefaultResponse("cancel")
+	q.SetCloseResponse("cancel")
+	q.ConnectResponse(e.onResponse(func(e *channelEditor, response string) {
+		e.discard = nil
+		switch response {
+		case "discard":
+			e.dialog.Do(func(d *adw.Dialog) { d.ForceClose() })
+			e.settle(true)
+		case "save":
+			e.save()
+		default:
+			e.settle(false)
+		}
+	}))
+	e.discard = q
+	e.dialog.Do(func(d *adw.Dialog) { q.Present(d) })
+}
+
+// settle tells whoever waits for the question before closing (see
+// askDiscard) whether the dialog closed.
+func (e *channelEditor) settle(closed bool) {
+	if done := e.settled; done != nil {
+		e.settled = nil
+		done(closed)
+	}
 }
 
 // rulesToSave returns the channel's own rules as saving writes them, and

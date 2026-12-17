@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/closeguard"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -350,12 +351,47 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 // Open dialogs are closed first: closing the window while a dialog is open
 // would only close the topmost dialog.
 func (w *Window) quit() {
-	if w.connected && !w.quitConfirmed {
-		w.askQuit()
+	w.settleDialogs(func() {
+		if w.connected && !w.quitConfirmed {
+			w.askQuit()
+			return
+		}
+		w.closeDialogs()
+		w.Close()
+	})
+}
+
+// unsavedDialog returns the topmost open dialog with input that is not
+// saved (see closeguard), or nil.
+func (w *Window) unsavedDialog() *adw.Dialog {
+	dialogs := w.Dialogs()
+	for i := dialogs.NItems(); i > 0; i-- {
+		if d, ok := dialogs.Item(i - 1).Cast().(*adw.Dialog); ok && closeguard.Unsaved(d) {
+			return d
+		}
+	}
+	return nil
+}
+
+// settleDialogs has every open dialog with unsaved input ask what to do
+// with it, topmost first, and then runs then; a dialog that stays open
+// (the user cancelled, or saving failed) stops there and then does not
+// run. The window comes forward for the question, as for the one about
+// quitting.
+func (w *Window) settleDialogs(then func()) {
+	d := w.unsavedDialog()
+	if d == nil {
+		then()
 		return
 	}
-	w.closeDialogs()
-	w.Close()
+	if !w.IsActive() {
+		w.Present()
+	}
+	closeguard.Settle(d, func(closed bool) {
+		if closed {
+			w.settleDialogs(then)
+		}
+	})
 }
 
 // closeDialogs closes the dialogs open on the window, topmost first.

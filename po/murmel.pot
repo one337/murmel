@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 00:53+0100\n"
+"POT-Creation-Date: 2026-12-17 11:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -484,6 +484,29 @@ msgstr ""
 #. TRANSLATORS: Button of the same question: replace the other changes with yours.
 #: internal/ui/admin/channeledit.go
 msgid "Save Anyway"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Save Changes?"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Changes to this channel that are not saved will be lost."
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Continue Editing"
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Discard"
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Save"
 msgstr ""
 
 #: internal/ui/admin/descedit.go

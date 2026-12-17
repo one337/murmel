@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 00:53+0100\n"
+"POT-Creation-Date: 2026-12-17 11:53+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -507,6 +507,29 @@ msgstr "Neu laden"
 #: internal/ui/admin/channeledit.go
 msgid "Save Anyway"
 msgstr "Trotzdem speichern"
+
+#: internal/ui/admin/channeledit.go
+msgid "Save Changes?"
+msgstr "Änderungen speichern?"
+
+#: internal/ui/admin/channeledit.go
+msgid "Changes to this channel that are not saved will be lost."
+msgstr "Nicht gespeicherte Änderungen an diesem Kanal gehen verloren."
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Continue Editing"
+msgstr "_Weiter bearbeiten"
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Discard"
+msgstr "_Verwerfen"
+
+#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/channeledit.go
+msgid "_Save"
+msgstr "_Speichern"
 
 #: internal/ui/admin/descedit.go
 msgid "Heading"
@@ -4369,6 +4392,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Discard"
+#~ msgstr "Verwerfen"
 
 #~ msgid "Show more"
 #~ msgstr "Mehr anzeigen"
