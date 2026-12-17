@@ -110,3 +110,31 @@ func TestParsePlainText(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// Headings keep their level from HTML: h1 and h3–h6 are written back as
+// they came; h2, the level Murmel gives a heading, needs no mark.
+func TestHeadingLevelsRoundTrip(t *testing.T) {
+	for _, c := range []struct {
+		in    string
+		level int
+		out   string
+	}{
+		{"<h1>Eins</h1>", 1, "<h1>Eins</h1>"},
+		{"<h2>Zwei</h2>", 0, "<h2>Zwei</h2>"},
+		{"<H3>Drei</H3>", 3, "<h3>Drei</h3>"},
+		{"<h6>Sechs</h6>", 6, "<h6>Sechs</h6>"},
+	} {
+		lines := Parse(c.in)
+		if len(lines) != 1 || lines[0].Kind != HeadingLine || lines[0].Level != c.level {
+			t.Errorf("%s: read %+v, want one heading of level %d", c.in, lines, c.level)
+			continue
+		}
+		if got := HTML(lines); got != c.out {
+			t.Errorf("%s: written %s, want %s", c.in, got, c.out)
+		}
+	}
+	// A level outside 1–6 (not from HTML) is written as h2.
+	if got := HTML([]Line{{Kind: HeadingLine, Level: 9, Runs: []Run{{Text: "x"}}}}); got != "<h2>x</h2>" {
+		t.Errorf("level 9 written %s, want <h2>x</h2>", got)
+	}
+}

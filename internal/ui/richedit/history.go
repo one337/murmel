@@ -71,6 +71,7 @@ func (e *Editor) state() state {
 		switch e.lineTag(l) {
 		case e.heading:
 			line.Kind = HeadingLine
+			line.Level = e.headingLevel(l)
 		case e.item:
 			line.Kind = ItemLine
 		}

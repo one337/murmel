@@ -1,6 +1,7 @@
 package richedit
 
 import (
+	"strconv"
 	"strings"
 	"time"
 	"weak"
@@ -33,8 +34,11 @@ type Editor struct {
 	buffer *gtk.TextBuffer
 
 	bold, italic, heading, item, bulletTag *gtk.TextTag
-	links                                  map[uintptr]string // link tag → href
-	linkTags                               []*gtk.TextTag
+	// levels mark a heading's level when it is not 2 (Line.Level): they
+	// change nothing on screen, every heading looks alike.
+	levels   [7]*gtk.TextTag
+	links    map[uintptr]string // link tag → href
+	linkTags []*gtk.TextTag
 	// swatch is an invisible box whose style colour is the link colour
 	// (style.css): a text tag cannot use CSS.
 	swatch  *gtk.Box
@@ -87,6 +91,12 @@ func New(imagePx int) *Editor {
 	e.heading = e.newTag("heading", "weight", 700)
 	glib.BaseObject(e.heading).SetObjectProperty("scale", 1.3)
 	glib.BaseObject(e.heading).SetObjectProperty("pixels-above-lines", 6)
+	for l := 1; l <= 6; l++ {
+		if l != 2 {
+			e.levels[l] = gtk.NewTextTag("level" + strconv.Itoa(l))
+			e.buffer.TagTable().Add(e.levels[l])
+		}
+	}
 	e.item = e.newTag("item", "left-margin", 28)
 	glib.BaseObject(e.item).SetObjectProperty("indent", -14)
 	e.bulletTag = e.newTag("bullet", "editable", false)
@@ -389,9 +399,41 @@ func (e *Editor) lineText(line int) string {
 }
 
 func (e *Editor) applyLine(line int, tag *gtk.TextTag) {
+	level := 0
+	if tag == e.heading {
+		level = e.headingLevel(line)
+	}
 	start, end := e.lineBounds(line)
 	end.ForwardChar() // include the newline so the margin covers the line
 	e.buffer.ApplyTag(tag, start, end)
+	if level != 0 {
+		e.buffer.ApplyTag(e.levels[level], start, end)
+	}
+}
+
+// headingLevel is the level the line's heading had when read (0: h2).
+func (e *Editor) headingLevel(line int) int {
+	start, end := e.lineBounds(line)
+	for it := start.Copy(); it.Compare(end) <= 0; it.ForwardChar() {
+		for l, tag := range e.levels {
+			if tag != nil && it.HasTag(tag) {
+				return l
+			}
+		}
+		if it.Compare(end) == 0 {
+			break
+		}
+	}
+	return 0
+}
+
+// removeLevels takes the level marks off start–end.
+func (e *Editor) removeLevels(start, end *gtk.TextIter) {
+	for _, tag := range e.levels {
+		if tag != nil {
+			e.buffer.RemoveTag(tag, start, end)
+		}
+	}
 }
 
 // clearLine makes line a plain paragraph (removing a bullet).
@@ -405,6 +447,7 @@ func (e *Editor) clearLine(line int) {
 	}
 	end.ForwardChar()
 	e.buffer.RemoveTag(e.heading, start, end)
+	e.removeLevels(start, end)
 	e.buffer.RemoveTag(e.item, start, end)
 }
 
@@ -419,6 +462,7 @@ func (e *Editor) makeItem(line int) {
 	}
 	ls, le := e.lineRange(line)
 	e.buffer.RemoveTag(e.heading, ls, le)
+	e.removeLevels(ls, le)
 	e.applyLine(line, e.item)
 }
 
@@ -721,6 +765,10 @@ func (e *Editor) load(lines []Line) {
 		switch l.Kind {
 		case HeadingLine:
 			e.applyLine(line, e.heading)
+			if l.Level >= 1 && l.Level <= 6 && e.levels[l.Level] != nil {
+				ls, le := e.lineRange(line)
+				e.buffer.ApplyTag(e.levels[l.Level], ls, le)
+			}
 		case ItemLine:
 			e.makeItem(line)
 		}
@@ -736,6 +784,7 @@ func (e *Editor) Lines() []Line {
 		switch e.lineTag(l) {
 		case e.heading:
 			line.Kind = HeadingLine
+			line.Level = e.headingLevel(l)
 		case e.item:
 			line.Kind = ItemLine
 		}

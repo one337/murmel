@@ -567,3 +567,72 @@ func TestGTKPlaceholderFitsTheEditor(t *testing.T) {
 	onMain(func() { win.SetDefaultSize(500, 400) })
 	wait("wider editor", func(frame, area int) bool { return area > 320 && frame == 320 })
 }
+
+// Foreign heading levels survive editing: typing in an h1 or h3 keeps its
+// level, undo and redo keep it, a heading set in the editor is h2, and
+// turning a heading off makes a paragraph. Loading alone changes nothing.
+func TestGTKEditorKeepsHeadingLevels(t *testing.T) {
+	needGTK(t)
+	in := "<h1>Eins</h1><h3>Drei</h3><p>Absatz</p>"
+	e := shown(t, in)
+	onMain(func() {
+		if e.Changed() {
+			t.Errorf("changed after loading: %s", e.HTML())
+		}
+		b := e.Buffer()
+		end, _ := b.IterAtLine(0)
+		end.ForwardToLineEnd()
+		b.PlaceCursor(end)
+		typeText(e, " plus")
+	})
+	onMain(func() {}) // the main loop turns, as between two key presses
+	onMain(func() {
+		b := e.Buffer()
+		it, _ := b.IterAtLine(2)
+		b.PlaceCursor(it)
+		e.ToggleHeading() // the paragraph becomes a heading: h2
+		it, _ = b.IterAtLine(1)
+		b.PlaceCursor(it)
+		e.ToggleHeading() // the h3 becomes a paragraph
+	})
+	want := "<h1>Eins plus</h1><p>Drei</p><h2>Absatz</h2>"
+	onMain(func() {
+		if got := e.HTML(); got != want {
+			t.Errorf("after editing: %s\nwant %s", got, want)
+		}
+		e.Undo()
+		if got := e.HTML(); got != "<h1>Eins plus</h1><h3>Drei</h3><h2>Absatz</h2>" {
+			t.Errorf("after undoing the last step: %s (the h3 should be back)", got)
+		}
+		e.Redo()
+		if got := e.HTML(); got != want {
+			t.Errorf("after redo: %s\nwant %s", got, want)
+		}
+		// Turned on again, the former h3 is a heading Murmel sets: h2.
+		b := e.Buffer()
+		it, _ := b.IterAtLine(1)
+		b.PlaceCursor(it)
+		e.ToggleHeading()
+		if got := e.HTML(); got != "<h1>Eins plus</h1><h2>Drei</h2><h2>Absatz</h2>" {
+			t.Errorf("heading turned on again: %s, want it as h2", got)
+		}
+	})
+}
+
+// Turning a foreign heading off and on again, without undo between, gives
+// a heading Murmel sets (h2): turning it off forgets the old level.
+func TestGTKEditorHeadingOffForgetsTheLevel(t *testing.T) {
+	needGTK(t)
+	e := shown(t, "<h3>Drei</h3>")
+	onMain(func() {
+		e.Buffer().PlaceCursor(e.Buffer().StartIter())
+		e.ToggleHeading()
+		if got := e.HTML(); got != "<p>Drei</p>" {
+			t.Errorf("heading turned off: %s, want <p>Drei</p>", got)
+		}
+		e.ToggleHeading()
+		if got := e.HTML(); got != "<h2>Drei</h2>" {
+			t.Errorf("heading turned on again: %s, want <h2>Drei</h2>", got)
+		}
+	})
+}

@@ -14,6 +14,7 @@ import (
 	"encoding/xml"
 	"html"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/one337/murmel/internal/ui/richtext"
@@ -39,7 +40,11 @@ type Run struct {
 
 // Line is a paragraph, heading, list item or image.
 type Line struct {
-	Kind  Kind
+	Kind Kind
+	// Level is a heading's level as read from HTML when it is not 2 (h1,
+	// h3–h6); 0 is h2, the level Murmel gives a heading. It is written
+	// back as it was.
+	Level int
 	Runs  []Run
 	Image []byte // ImageLine: the encoded image file, nil if it could not be read
 	// Attrs are the attributes of an image read from HTML, in their
@@ -166,6 +171,9 @@ func (p *parser) start(t xml.StartElement) {
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		p.breakLine()
 		p.cur.Kind = HeadingLine
+		if level := int(name[1] - '0'); level != 2 {
+			p.cur.Level = level
+		}
 	case "li":
 		p.breakLine()
 		p.cur.Kind = ItemLine
@@ -276,7 +284,11 @@ func HTML(lines []Line) string {
 			}
 			b.WriteString(`<img src="data:` + mime + `;base64,` + base64.StdEncoding.EncodeToString(l.Image) + `"/>`)
 		case HeadingLine:
-			b.WriteString("<h2>" + runsHTML(l.Runs) + "</h2>")
+			h := "h2"
+			if l.Level >= 1 && l.Level <= 6 {
+				h = "h" + strconv.Itoa(l.Level)
+			}
+			b.WriteString("<" + h + ">" + runsHTML(l.Runs) + "</" + h + ">")
 		case ItemLine:
 			if !inList {
 				b.WriteString("<ul>")
