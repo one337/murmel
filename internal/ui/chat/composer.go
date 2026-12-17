@@ -75,6 +75,8 @@ type composer struct {
 	attachment *gtk.Box
 	thumb      *gtk.Picture
 	imageBtn   *gtk.Button
+	// imageNote says what was changed to send the attached image.
+	imageNote *gtk.Label
 }
 
 func newComposer() *composer {
@@ -165,6 +167,16 @@ func newComposer() *composer {
 	c.attachment = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	c.attachment.AddCSSClass("composer-attachment")
 	c.attachment.Append(thumbOverlay)
+	c.imageNote = gtk.NewLabel("")
+	c.imageNote.AddCSSClass("caption")
+	c.imageNote.AddCSSClass("dimmed")
+	c.imageNote.SetWrap(true)
+	c.imageNote.SetWrapMode(pango.WrapWordChar)
+	c.imageNote.SetXAlign(0)
+	c.imageNote.SetHExpand(true)
+	c.imageNote.SetMarginStart(6)
+	c.imageNote.SetVisible(false)
+	c.attachment.Append(c.imageNote)
 	c.attachment.SetVisible(false)
 
 	c.counter = gtk.NewLabel("")
@@ -283,10 +295,11 @@ func (c *composer) applyTyping(from, to int) {
 	}
 }
 
-// setImage attaches an image data: URI ("" removes it).
+// setImage attaches an image data: URI ("" removes it), without a note.
 func (c *composer) setImage(uri string) {
 	c.image = uri
 	c.attachment.SetVisible(uri != "")
+	c.setImageNote("")
 	if uri != "" {
 		if blocks := richtext.Parse(`<img src="` + uri + `">`); len(blocks) == 1 && blocks[0].Image != nil &&
 			richtext.CheckImage(blocks[0].Image, richtext.MaxImageSide) {
@@ -297,6 +310,29 @@ func (c *composer) setImage(uri string) {
 	}
 	c.update()
 	c.view.GrabFocus()
+}
+
+// setImageNote shows beside the attached image what was changed to send
+// it, for as long as it is attached; screen readers hear it once and get it
+// as part of the field's description. "" removes the note.
+func (c *composer) setImageNote(text string) {
+	c.imageNote.SetText(text)
+	c.imageNote.SetVisible(text != "")
+	c.describe()
+	if text != "" {
+		announce(c.view, text)
+	}
+}
+
+// announce asks screen readers to say msg. Without an accessibility bus
+// GTK falls back to a context that cannot announce and crashes when asked
+// to (GTK 4.24), so it is only asked where a screen reader can listen.
+func announce(w *gtk.TextView, msg string) {
+	ctx := w.AtContext()
+	if ctx == nil || coreglib.BaseObject(ctx).Type().Name() == "GtkTestATContext" {
+		return
+	}
+	w.Announce(msg, gtk.AccessibleAnnouncementPriorityMedium)
 }
 
 // showError briefly shows a problem in the counter slot.
@@ -356,11 +392,14 @@ func (c *composer) SetLocked(reason string) {
 }
 
 // describe gives screen readers the reason the field is locked, or else
-// the keys it takes.
+// the keys it takes and the note on the attached image.
 func (c *composer) describe() {
 	d := c.locked
 	if d == "" {
 		d = i18n.Tr("Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format")
+		if c.imageNote != nil && c.imageNote.Text() != "" {
+			d += "\n" + c.imageNote.Text()
+		}
 	}
 	c.view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
 		[]coreglib.Value{*coreglib.NewValue(d)})

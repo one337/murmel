@@ -1,0 +1,302 @@
+package imageprep
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"strings"
+	"testing"
+)
+
+// chatBudget is the chat's budget on a server with the default limit.
+const chatBudget = 131072 - 512
+
+// sent decodes a prepared image: its MIME type and data.
+func sent(t *testing.T, r Result) (string, []byte) {
+	t.Helper()
+	mime, b64, ok := strings.Cut(strings.TrimPrefix(r.URI, "data:"), ";base64,")
+	if !ok || !strings.HasPrefix(r.URI, "data:") {
+		t.Fatalf("not a data: URI: %.40q", r.URI)
+	}
+	data, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mime, data
+}
+
+func decodedSize(t *testing.T, data []byte) (int, int) {
+	t.Helper()
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("sent image does not decode: %v", err)
+	}
+	return cfg.Width, cfg.Height
+}
+
+func TestSmallPNGSentAsItIsWithoutMetadata(t *testing.T) {
+	plain := encodePNGBytes(t, picture(300, 200, false, true))
+	data := withPNGChunks(plain, pngChunk("tEXt", []byte("GPS\x0052.5,13.4")))
+	r, err := Prepare(data, chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	if mime != "image/png" || !bytes.Equal(out, plain) {
+		t.Fatalf("got %s of %d bytes, want the PNG itself without the text chunk (%d bytes)", mime, len(out), len(plain))
+	}
+	if r.Scaled() || r.Converted != "" || r.FirstFrame || Note(r) != "" {
+		t.Fatalf("nothing changed but %+v, note %q", r, Note(r))
+	}
+}
+
+func TestLargePNGStaysPNGAtMostMaxSize(t *testing.T) {
+	data := encodePNGBytes(t, picture(2400, 1600, false, true))
+	r, err := Prepare(data, 4<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	w, h := decodedSize(t, out)
+	if mime != "image/png" || w != 1500 || h != 1000 || r.W != 1500 || r.H != 1000 || r.FromW != 2400 || r.FromH != 1600 {
+		t.Fatalf("got %s %d×%d (result %d×%d from %d×%d), want PNG 1500×1000 from 2400×1600", mime, w, h, r.W, r.H, r.FromW, r.FromH)
+	}
+	if note := Note(r); !strings.Contains(note, "2400\u202f×\u202f1600 → 1500\u202f×\u202f1000") || r.Converted != "" {
+		t.Fatalf("note %q, converted %q", note, r.Converted)
+	}
+}
+
+func TestTransparentPNGShrinksButStaysPNG(t *testing.T) {
+	data := encodePNGBytes(t, picture(1200, 800, true, true))
+	r, err := Prepare(data, chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	img, err := png.Decode(bytes.NewReader(out))
+	if err != nil || mime != "image/png" {
+		t.Fatalf("got %s (%v), want a PNG", mime, err)
+	}
+	if _, _, _, a := img.At(img.Bounds().Dx()-1, 0).RGBA(); a == 0xffff {
+		t.Fatal("the transparent half became opaque")
+	}
+	if !r.Scaled() || len(r.URI) > chatBudget {
+		t.Fatalf("%d×%d, %d bytes", r.W, r.H, len(r.URI))
+	}
+}
+
+func TestOpaquePNGBecomesJPEGOnlyWhenHalfSizeDoesNotFit(t *testing.T) {
+	// Noise: even at half the side lengths far above the limit.
+	r, err := Prepare(encodePNGBytes(t, picture(1000, 800, true, false)), chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mime, _ := sent(t, r); mime != "image/jpeg" || r.Converted != "" {
+		t.Fatalf("got %s, converted %q; want a JPEG without a format note", mime, r.Converted)
+	}
+	// A smooth picture fits as a PNG at a smaller size: it stays a PNG.
+	smooth := encodePNGBytes(t, picture(1600, 1000, false, false))
+	r, err = Prepare(smooth, len(smooth)/8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mime, _ := sent(t, r); mime != "image/png" || !r.Scaled() {
+		t.Fatalf("got %s at %d×%d, want a smaller PNG", mime, r.W, r.H)
+	}
+}
+
+func TestJPEGSentWithoutExif(t *testing.T) {
+	plain := encodeJPEGBytes(t, picture(640, 480, false, false), 90)
+	data := withJPEGSegments(plain, exifSegment(binary.BigEndian, 1), jpegSegment(0xFE, []byte("camera")))
+	r, err := Prepare(data, chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mime, out := sent(t, r); mime != "image/jpeg" || !bytes.Equal(out, plain) {
+		t.Fatalf("got %s of %d bytes, want the JPEG itself without Exif and comment (%d bytes)", mime, len(out), len(plain))
+	}
+	if Note(r) != "" {
+		t.Fatalf("note %q", Note(r))
+	}
+}
+
+func TestTurnedJPEGIsSentUpright(t *testing.T) {
+	// Stored 400×200 with orientation 6 (turn a quarter clockwise): shown 200×400.
+	img := picture(400, 200, false, false)
+	for y := range 20 { // a red stripe on the stored top edge
+		for x := range 400 {
+			img.Set(x, y, color.NRGBA{R: 255, A: 255})
+		}
+	}
+	data := withJPEGSegments(encodeJPEGBytes(t, img, 95), exifSegment(binary.LittleEndian, 6))
+	r, err := Prepare(data, chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	if mime != "image/jpeg" || jpegOrientation(out) != 1 {
+		t.Fatalf("got %s, orientation %d", mime, jpegOrientation(out))
+	}
+	got, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := got.Bounds(); b.Dx() != 200 || b.Dy() != 400 || r.Scaled() {
+		t.Fatalf("sent %d×%d (result %d×%d from %d×%d), want 200×400 unscaled", b.Dx(), b.Dy(), r.W, r.H, r.FromW, r.FromH)
+	}
+	// Turned clockwise, the stored top edge is on the right.
+	if rr, g, _, _ := got.At(195, 200).RGBA(); rr>>8 < 200 || g>>8 > 80 {
+		t.Fatalf("right edge not red (%d, %d): the image was not turned", rr>>8, g>>8)
+	}
+}
+
+func TestJPEGTooLargeKeepsItsSizeWhenLowerQualityFits(t *testing.T) {
+	data := encodeJPEGBytes(t, picture(1200, 800, false, false), 100)
+	r, err := Prepare(data, uriLen("image/jpeg", data)*8/10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mime, out := sent(t, r); mime != "image/jpeg" || bytes.Equal(out, data) || r.Scaled() || Note(r) != "" {
+		t.Fatalf("got %s %d×%d, note %q; want a smaller JPEG of the same size without a note", mime, r.W, r.H, Note(r))
+	}
+}
+
+func TestAnimatedGIFThatFitsIsSentUnchanged(t *testing.T) {
+	data := gifBytes(t, 120, 80, 4, false)
+	r, err := Prepare(data, chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mime, out := sent(t, r); mime != "image/gif" || !bytes.Equal(out, data) || Note(r) != "" {
+		t.Fatalf("got %s of %d bytes, note %q", mime, len(out), Note(r))
+	}
+}
+
+func TestAnimatedGIFTooLargeSendsItsFirstFrame(t *testing.T) {
+	data := gifBytes(t, 400, 300, 6, true)
+	r, err := Prepare(data, len(data)/3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	if mime == "image/gif" || !r.FirstFrame {
+		t.Fatalf("got %s, first frame %v", mime, r.FirstFrame)
+	}
+	if _, err := gif.Decode(bytes.NewReader(out)); err == nil {
+		t.Fatal("sent data is still a GIF")
+	}
+	if !strings.Contains(Note(r), "first frame") {
+		t.Fatalf("note %q", Note(r))
+	}
+}
+
+func TestOtherFormatWithoutTransparencyBecomesJPEG(t *testing.T) {
+	r, err := Prepare(bmpBytes(picture(320, 240, false, false)), chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	if w, h := decodedSize(t, out); mime != "image/jpeg" || w != 320 || h != 240 {
+		t.Fatalf("got %s %d×%d", mime, w, h)
+	}
+	if r.Converted != "BMP" || r.To != "JPEG" || Note(r) != "Inserted as JPEG – not every Mumble client shows BMP" {
+		t.Fatalf("converted %q to %q, note %q", r.Converted, r.To, Note(r))
+	}
+}
+
+const svg = `<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect x="0" y="0" width="100" height="100" fill="#3584e4"/></svg>`
+
+func TestSVGIsDrawnAsPNGWithTransparency(t *testing.T) {
+	r, err := Prepare([]byte(svg), chatBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mime, out := sent(t, r)
+	img, err := png.Decode(bytes.NewReader(out))
+	if err != nil || mime != "image/png" {
+		t.Fatalf("got %s (%v)", mime, err)
+	}
+	if b := img.Bounds(); b.Dx() != 200 || b.Dy() != 100 {
+		t.Fatalf("drawn at %d×%d, want 200×100", b.Dx(), b.Dy())
+	}
+	if _, _, _, a := img.At(150, 50).RGBA(); a != 0 {
+		t.Fatal("the empty half is not transparent")
+	}
+	if r.Converted != "SVG" || r.To != "PNG" {
+		t.Fatalf("converted %q to %q", r.Converted, r.To)
+	}
+}
+
+func TestBrokenSVGSaysSaveAsPNG(t *testing.T) {
+	_, err := Prepare([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect`), chatBudget)
+	var notImage *NotImageError
+	if !errors.As(err, &notImage) || !notImage.SVG {
+		t.Fatalf("got %v, want an unreadable SVG", err)
+	}
+	if ErrorText(err) != "This SVG image can’t be read – save it as PNG first" {
+		t.Fatalf("text %q", ErrorText(err))
+	}
+}
+
+func TestHugeImagesAreRefusedBeforeDecoding(t *testing.T) {
+	// Only the header says 10000×6000; there is no image data to decode.
+	head := encodePNGBytes(t, picture(1, 1, false, false))[:33]
+	binary.BigEndian.PutUint32(head[16:], 10000)
+	binary.BigEndian.PutUint32(head[20:], 6000)
+	ihdr := head[12:29]
+	binary.BigEndian.PutUint32(head[29:], crc32.ChecksumIEEE(ihdr))
+	bmp := bmpBytes(picture(2, 2, false, false))
+	binary.LittleEndian.PutUint32(bmp[18:], 8000)
+	binary.LittleEndian.PutUint32(bmp[22:], uint32(0x100000000-8000)) // -8000: stored top-down
+	for name, data := range map[string][]byte{"PNG": head, "BMP": bmp} {
+		if _, err := Prepare(data, chatBudget); !errors.Is(err, ErrTooManyPixels) {
+			t.Errorf("%s: got %v, want ErrTooManyPixels", name, err)
+		}
+	}
+	if ErrorText(ErrTooManyPixels) == "" {
+		t.Error("no text for too many pixels")
+	}
+}
+
+func TestImpossibleBudgetFails(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"PNG with transparency": encodePNGBytes(t, picture(300, 200, true, true)),
+		"JPEG":                  encodeJPEGBytes(t, picture(300, 200, true, false), 90),
+	} {
+		if _, err := Prepare(data, 200); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: got %v, want ErrTooLarge", name, err)
+		}
+	}
+}
+
+func TestNotAnImage(t *testing.T) {
+	_, err := Prepare([]byte("just some text, not an image"), chatBudget)
+	var notImage *NotImageError
+	if !errors.As(err, &notImage) || notImage.SVG || ErrorText(err) != "" {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// TestScreenshotFitsChatLimits: a screenshot-sized picture fits the default
+// limit and a small one.
+func TestScreenshotFitsChatLimits(t *testing.T) {
+	data := encodePNGBytes(t, picture(1920, 1080, true, false))
+	for _, budget := range []int{chatBudget, 40000 - 512} {
+		r, err := Prepare(data, budget)
+		if err != nil {
+			t.Fatalf("budget %d: %v", budget, err)
+		}
+		if len(r.URI) > budget {
+			t.Fatalf("budget %d: %d bytes", budget, len(r.URI))
+		}
+		t.Logf("budget %d → %d bytes, %d×%d", budget, len(r.URI), r.W, r.H)
+	}
+}

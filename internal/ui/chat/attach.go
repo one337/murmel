@@ -16,12 +16,14 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/imageprep"
 )
 
 // Images reach the message field three ways: the file dialog, pasting
 // (files or image data) and dropping on the field or on the scrollback.
-// All take the same path: the image is scaled and compressed to fit the
-// server's limit and shown above the text; Enter sends it with the text.
+// All take the same path: the image is prepared for the server (see
+// imageprep) and shown above the text, with a note beside it when it was
+// changed; Enter sends it with the text.
 
 // acceptsImages reports whether the server takes images: HTML allowed and
 // an image limit above 0.
@@ -102,15 +104,15 @@ func (c *composer) attachTexture(t *gdk.Texture) {
 	c.attachData(gfileio.ForWidget(c.root), "", t.SaveToPNGBytes().Data(), true, "")
 }
 
-// attachData scales and compresses image data to fit the server's limit
-// (in the background) and attaches it. image: the data is an image by its
+// attachData prepares image data for the server (in the background, see
+// imageprep) and attaches it, with a note beside it on what was changed. image: the data is an image by its
 // type, so that data that cannot be decoded is an unreadable image, not
 // some other kind of file.
 func (c *composer) attachData(ctx context.Context, name string, data []byte, image bool, after string) {
 	limit := c.imageLimit
 	c.imageBtn.SetSensitive(false)
 	go func() {
-		uri, err := encodeImage(data, limit)
+		r, err := imageprep.Prepare(data, limit-imageMarkupOverhead)
 		glib.IdleAdd(func() {
 			if ctx.Err() != nil {
 				return
@@ -118,9 +120,11 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 			c.imageBtn.SetSensitive(true)
 			if err != nil {
 				slog.Info("chat: image not attached", "err", logerr.Cause(err))
-				var notImage *notImageError
+				var notImage *imageprep.NotImageError
 				switch {
-				case errors.Is(err, errImageTooLarge):
+				case imageprep.ErrorText(err) != "":
+					c.showError(imageprep.ErrorText(err))
+				case errors.Is(err, imageprep.ErrTooLarge):
 					// TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
 					c.showError(i18n.Tr("This image is too large for this server"))
 				case errors.As(err, &notImage) && image:
@@ -132,7 +136,8 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 				}
 				return
 			}
-			c.setImage(uri)
+			c.setImage(r.URI)
+			c.setImageNote(imageprep.Note(r))
 			if after != "" {
 				c.showNote(after)
 			}

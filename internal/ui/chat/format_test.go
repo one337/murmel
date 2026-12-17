@@ -1,14 +1,8 @@
 package chat
 
 import (
-	"encoding/base64"
 	"encoding/xml"
-	"image"
-	"image/color"
-	"image/png"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -63,55 +57,6 @@ func TestConversationKeys(t *testing.T) {
 	}
 	if _, ok := sessionFor(st, "n:bob"); ok {
 		t.Fatal("offline user must not resolve")
-	}
-}
-
-// testScreenshot writes a screenshot-sized PNG with gradients and noise,
-// so it neither fits the limits as-is nor compresses trivially.
-func testScreenshot(t *testing.T) string {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 1600, 1000))
-	seed := uint32(1)
-	for y := range 1000 {
-		for x := range 1600 {
-			seed = seed*1664525 + 1013904223
-			n := uint8(seed >> 27)
-			img.Set(x, y, color.RGBA{uint8(x/7) + n, uint8(y/4) + n, uint8((x+y)/12) + n, 0xff})
-		}
-	}
-	path := filepath.Join(t.TempDir(), "screenshot.png")
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	if err := png.Encode(f, img); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
-func TestEncodeImageFitsLimit(t *testing.T) {
-	data, err := os.ReadFile(testScreenshot(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, limit := range []int{defaultImageMessageLength, 40000} {
-		uri, err := encodeImage(data, limit)
-		if err != nil {
-			t.Fatalf("limit %d: %v", limit, err)
-		}
-		if len(uri)+imageMarkupOverhead > limit || !strings.HasPrefix(uri, "data:image/jpeg;base64,") {
-			t.Fatalf("limit %d: %d bytes", limit, len(uri))
-		}
-		data, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(uri, "data:image/jpeg;base64,"))
-		if len(data) < 3 || data[0] != 0xFF || data[1] != 0xD8 {
-			t.Fatalf("limit %d: not a JPEG", limit)
-		}
-		t.Logf("limit %d → %d bytes", limit, len(uri))
-	}
-	if _, err := encodeImage(data, 2000); err == nil {
-		t.Fatal("an impossible limit must fail")
 	}
 }
 

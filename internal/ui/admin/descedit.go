@@ -12,8 +12,8 @@ import (
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/logerr"
-	"github.com/one337/murmel/internal/ui/chat"
 	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/imageprep"
 	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
@@ -39,8 +39,11 @@ type descEditor struct {
 	root    *gtk.Box
 	preview *gtk.Box
 	status  *gtk.Label
-	layout  *adw.MultiLayoutView // "wide" or "narrow"
-	pvHead  []gtk.Widgetter      // the preview's title, not needed beside the switcher
+	// imageNote says what was changed to insert the last image; it stays
+	// until the next image or until the dialog closes.
+	imageNote *gtk.Label
+	layout    *adw.MultiLayoutView // "wide" or "narrow"
+	pvHead    []gtk.Widgetter      // the preview's title, not needed beside the switcher
 
 	limit       int
 	original    string
@@ -166,6 +169,12 @@ func newDescEditor(html string, limit int) *descEditor {
 	hint.SetHExpand(true)
 	foot.Append(hint)
 	foot.Append(e.status)
+	e.imageNote = gtk.NewLabel("")
+	e.imageNote.AddCSSClass("dimmed")
+	e.imageNote.AddCSSClass("caption")
+	e.imageNote.SetWrap(true)
+	e.imageNote.SetXAlign(0)
+	e.imageNote.SetVisible(false)
 
 	e.root = gtk.NewBox(gtk.OrientationVertical, 10)
 	e.root.SetMarginTop(12)
@@ -174,6 +183,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.root.SetMarginEnd(12)
 	e.root.Append(e.layout)
 	e.root.Append(foot)
+	e.root.Append(e.imageNote)
 	e.root.Append(e.ed.Swatch())
 	// Loading the description scheduled a preview like an edit; the one
 	// built here is enough.
@@ -228,8 +238,11 @@ func themedIcon(names ...string) *gtk.Image {
 
 // --- images ----------------------------------------------------------------
 
+// openImage asks for an image file. Tests replace it.
+var openImage = gfileio.OpenImage
+
 func (e *descEditor) pickImage() {
-	gfileio.OpenImage(e.root, i18n.Tr("Insert Image"), func(file *gio.File) {
+	openImage(e.root, i18n.Tr("Insert Image"), func(file *gio.File) {
 		budget := e.limit - len(e.HTML())
 		e.status.SetText(i18n.Tr("Preparing image…"))
 		ctx := gfileio.ForWidget(e.root)
@@ -240,7 +253,7 @@ func (e *descEditor) pickImage() {
 				return
 			}
 			go func() {
-				uri, err := chat.EncodeImage(data, budget)
+				r, err := imageprep.Prepare(data, budget)
 				gioglib.IdleAdd(func() {
 					if ctx.Err() != nil {
 						return
@@ -248,16 +261,42 @@ func (e *descEditor) pickImage() {
 					e.status.SetText("")
 					if err != nil {
 						slog.Info("description: image not inserted", "err", logerr.Cause(err))
-						e.status.SetText(i18n.Tr("The image does not fit into the description."))
+						if text := imageprep.ErrorText(err); text != "" {
+							e.status.SetText(text)
+						} else {
+							e.status.SetText(i18n.Tr("The image does not fit into the description."))
+						}
 						return
 					}
-					if data, ok := richtext.DecodeDataURI(uri); ok && !e.ed.InsertImageAtCursor(data) {
+					if data, ok := richtext.DecodeDataURI(r.URI); ok && !e.ed.InsertImageAtCursor(data) {
 						e.status.SetText(i18n.Tr("This image could not be read."))
+						return
 					}
+					e.setImageNote(imageprep.Note(r))
 				})
 			}()
 		})
 	})
+}
+
+// setImageNote shows below the banner hint what was changed to insert the
+// last image; screen readers hear it once and get it as the description of
+// the text field. "" removes the note.
+func (e *descEditor) setImageNote(text string) {
+	e.imageNote.SetText(text)
+	e.imageNote.SetVisible(text != "")
+	view := e.ed.View()
+	if text == "" {
+		view.ResetProperty(gtk.AccessiblePropertyDescription)
+		return
+	}
+	view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
+		[]glib.Value{*glib.NewValue(text)})
+	if ctx := view.AtContext(); ctx != nil && glib.BaseObject(ctx).Type().Name() != "GtkTestATContext" {
+		// Without an accessibility bus GTK falls back to a context that
+		// cannot announce and crashes when asked to (GTK 4.24).
+		view.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
+	}
 }
 
 // HTML is the edited description.

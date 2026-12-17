@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 12:52+0100\n"
+"POT-Creation-Date: 2026-12-17 18:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2580,6 +2580,33 @@ msgstr ""
 
 #: internal/ui/identities/importdlg.go
 msgid "The file is damaged or not a certificate."
+msgstr ""
+
+#. TRANSLATORS: Shown below an attached or inserted image that was converted. The first %s is the format sent (PNG or JPEG), the second the image's own format (WebP, SVG, …).
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid "Inserted as %s – not every Mumble client shows %s"
+msgstr ""
+
+#. TRANSLATORS: Shown below an attached or inserted image that was made smaller: the original width × height → the size sent, in pixels.
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid "Image scaled down: %d × %d → %d × %d"
+msgstr ""
+
+#. TRANSLATORS: Shown below an attached or inserted animated image that was too large for the server.
+#: internal/ui/imageprep/note.go
+msgid "Animation too large for the server – only its first frame"
+msgstr ""
+
+#. TRANSLATORS: Shown when an attached or inserted image is too large to be prepared (more than 50 megapixels).
+#: internal/ui/imageprep/note.go
+msgid "This image has too many pixels"
+msgstr ""
+
+#. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
+#: internal/ui/imageprep/note.go
+msgid "This SVG image can’t be read – save it as PNG first"
 msgstr ""
 
 #: internal/ui/levelmeter/levelmeter.go

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 12:52+0100\n"
+"POT-Creation-Date: 2026-12-17 18:10+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2693,6 +2693,33 @@ msgstr "Der private Schlüssel in der Datei gehört nicht zu ihrem Zertifikat."
 #: internal/ui/identities/importdlg.go
 msgid "The file is damaged or not a certificate."
 msgstr "Die Datei ist beschädigt oder kein Zertifikat."
+
+#. TRANSLATORS: Shown below an attached or inserted image that was converted. The first %s is the format sent (PNG or JPEG), the second the image's own format (WebP, SVG, …).
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid "Inserted as %s – not every Mumble client shows %s"
+msgstr "Als %s eingefügt – %s zeigt nicht jeder Mumble-Client"
+
+#. TRANSLATORS: Shown below an attached or inserted image that was made smaller: the original width × height → the size sent, in pixels.
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid "Image scaled down: %d × %d → %d × %d"
+msgstr "Bild verkleinert: %d × %d → %d × %d"
+
+#. TRANSLATORS: Shown below an attached or inserted animated image that was too large for the server.
+#: internal/ui/imageprep/note.go
+msgid "Animation too large for the server – only its first frame"
+msgstr "Animation zu groß für den Server – nur das erste Bild"
+
+#. TRANSLATORS: Shown when an attached or inserted image is too large to be prepared (more than 50 megapixels).
+#: internal/ui/imageprep/note.go
+msgid "This image has too many pixels"
+msgstr "Dieses Bild hat zu viele Pixel"
+
+#. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
+#: internal/ui/imageprep/note.go
+msgid "This SVG image can’t be read – save it as PNG first"
+msgstr "Dieses SVG-Bild kann nicht gelesen werden – speichere es zuerst als PNG"
 
 #: internal/ui/levelmeter/levelmeter.go
 msgid ""
