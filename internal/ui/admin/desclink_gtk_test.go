@@ -152,3 +152,100 @@ func findButton(w gtk.Widgetter, label string) *gtk.Button {
 	}
 	return nil
 }
+
+// Links follow a switch between light and dark that happens while the
+// editor is not shown (its window hidden): shown again, they are in the
+// new style's link colour, as libadwaita gives it, not the old one.
+func TestGTKDescriptionLinksFollowAStyleSwitchWhileHidden(t *testing.T) {
+	needGTK(t)
+	display := gdk.DisplayGetDefault()
+	sheet := gtk.NewCSSProvider()
+	sm := adw.StyleManagerGetDefault()
+	var e *descEditor
+	var win *gtk.Window
+	onMain(func() {
+		sheet.LoadFromPath("../../../data/style.css")
+		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+		sm.SetColorScheme(adw.ColorSchemeForceLight)
+		e = newDescEditor(`<p>Rules: <a href="https://example.org/rules">a site with a long link text that runs on and on, so that enough of its glyphs are drawn</a></p>`, 0)
+		win = gtk.NewWindow()
+		win.SetDefaultSize(700, 500)
+		win.SetChild(e.root)
+		win.Present()
+	})
+	t.Cleanup(func() {
+		onMain(func() {
+			win.Destroy()
+			gtk.StyleContextRemoveProviderForDisplay(display, sheet)
+			sm.SetColorScheme(adw.ColorSchemeDefault)
+		})
+	})
+	// The link colour libadwaita gives the current style.
+	styleLink := func() *gdk.RGBA { return adw.AccentColorToStandaloneRGBA(sm.AccentColor(), sm.Dark()) }
+	waitFor(t, "the link in the light style's link colour", func() bool {
+		return e.ed.View().Mapped() && linkPixels(e, styleLink()) > 20
+	})
+	for _, s := range []struct {
+		name   string
+		scheme adw.ColorScheme
+		dark   bool
+	}{{"dark", adw.ColorSchemeForceDark, true}, {"light", adw.ColorSchemeForceLight, false}} {
+		onMain(func() { win.SetVisible(false) })
+		waitFor(t, "the window to hide", func() bool { return !e.ed.View().Mapped() })
+		onMain(func() { sm.SetColorScheme(s.scheme) })
+		waitFor(t, "the "+s.name+" style", func() bool { return sm.Dark() == s.dark })
+		onMain(func() { win.Present() })
+		waitFor(t, "the link in the "+s.name+" style's link colour after showing again", func() bool {
+			return e.ed.View().Mapped() && linkPixels(e, styleLink()) > 20
+		})
+	}
+}
+
+// The same in a narrow window, where the editor and the preview are tabs:
+// a style switch while the Preview tab is shown, then back to Edit.
+func TestGTKDescriptionLinksFollowAStyleSwitchOnThePreviewTab(t *testing.T) {
+	needGTK(t)
+	display := gdk.DisplayGetDefault()
+	sheet := gtk.NewCSSProvider()
+	sm := adw.StyleManagerGetDefault()
+	var e *descEditor
+	var win *gtk.Window
+	var tabs *adw.ViewStack
+	onMain(func() {
+		sheet.LoadFromPath("../../../data/style.css")
+		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+		sm.SetColorScheme(adw.ColorSchemeForceLight)
+		e = newDescEditor(`<p>Rules: <a href="https://example.org/rules">a site with a long link text that runs on and on, so that enough of its glyphs are drawn</a></p>`, 0)
+		e.setNarrow(true)
+		win = gtk.NewWindow()
+		win.SetDefaultSize(360, 500)
+		win.SetChild(e.root)
+		win.Present()
+	})
+	t.Cleanup(func() {
+		onMain(func() {
+			win.Destroy()
+			gtk.StyleContextRemoveProviderForDisplay(display, sheet)
+			sm.SetColorScheme(adw.ColorSchemeDefault)
+		})
+	})
+	styleLink := func() *gdk.RGBA { return adw.AccentColorToStandaloneRGBA(sm.AccentColor(), sm.Dark()) }
+	waitFor(t, "the tabs", func() bool {
+		tabs, _ = coreglib.BaseObject(findType(e.root, "AdwViewStack")).Cast().(*adw.ViewStack)
+		return tabs != nil && e.ed.View().Mapped() && linkPixels(e, styleLink()) > 20
+	})
+	for _, s := range []struct {
+		name   string
+		scheme adw.ColorScheme
+		dark   bool
+	}{{"dark", adw.ColorSchemeForceDark, true}, {"light", adw.ColorSchemeForceLight, false}} {
+		onMain(func() { tabs.SetVisibleChildName("preview") })
+		waitFor(t, "the Preview tab", func() bool { return !e.ed.View().Mapped() })
+		onMain(func() { sm.SetColorScheme(s.scheme) })
+		waitFor(t, "the "+s.name+" style", func() bool { return sm.Dark() == s.dark })
+		onMain(func() { tabs.SetVisibleChildName("edit") })
+		waitFor(t, "the link in the "+s.name+" style's link colour back on the Edit tab", func() bool {
+			return e.ed.View().Mapped() && linkPixels(e, styleLink()) > 20
+		})
+	}
+}
