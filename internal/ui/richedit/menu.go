@@ -98,6 +98,20 @@ func (e *Editor) installMenu() {
 		e.menuActions[a.name] = act
 	}
 	e.view.InsertActionGroup(menuGroup, group)
+	// The menu is built and attached when the view is realized, not when
+	// it opens: GTK adds a menu's section separators from an idle, and a
+	// popover opened at once keeps the size it had without them (the last
+	// entry cut off). With the menu attached beforehand they are there.
+	e.view.ConnectRealize(func() {
+		if e := ws.Value(); e != nil {
+			e.attachMenu()
+		}
+	})
+	e.view.ConnectUnrealize(func() {
+		if e := ws.Value(); e != nil {
+			e.detachMenu()
+		}
+	})
 	rowmenu.AttachText(e.view, func(at gdk.Rectangle, pointer bool) {
 		if e := ws.Value(); e != nil {
 			e.openMenu(at, pointer)
@@ -156,9 +170,34 @@ func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
 	for _, a := range menuActions {
 		e.menuActions[a.name].SetEnabled(a.enabled(e))
 	}
+	if e.menu == nil {
+		e.attachMenu()
+	}
+	e.menu.SetPointingTo(&at)
+	e.menu.Popup()
+}
+
+// attachMenu builds the context menu and attaches it to the view, where it
+// stays until the view is unrealized.
+func (e *Editor) attachMenu() {
+	if e.menu != nil {
+		return
+	}
 	pm := gtk.NewPopoverMenuFromModel(menuModel())
 	pm.SetHasArrow(false)
 	pm.SetHAlign(gtk.AlignStart)
 	pm.SetPosition(gtk.PosBottom)
-	rowmenu.PopupAt(e.view, pm, at) // made anew each time; it leaves the view when closed
+	pm.SetParent(e.view)
+	e.menu = pm
+}
+
+// detachMenu takes the menu off the view: a widget must not be freed with
+// a child it did not add itself.
+func (e *Editor) detachMenu() {
+	if e.menu == nil {
+		return
+	}
+	e.menu.Popdown()
+	e.menu.Unparent()
+	e.menu = nil
 }

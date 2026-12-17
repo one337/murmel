@@ -48,8 +48,10 @@ type Editor struct {
 	// form HTML writes it.
 	hist     history
 	original string
-	// menuActions are the context menu's actions (menu.go).
+	// menuActions are the context menu's actions (menu.go); menu is the
+	// menu itself while the view is realized.
 	menuActions map[string]*gio.SimpleAction
+	menu        *gtk.PopoverMenu
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	typing             struct{ bold, italic bool }

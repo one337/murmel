@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
@@ -436,4 +437,99 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 	})
 	onMain(func() {})
 	waitText(t, e, "fettfett link lifett linknk")
+}
+
+// The menu shows every entry when it opens, first time and again, in a
+// libadwaita window too (where a popover keeps the size it got on opening):
+// as high as its content needs, so nothing is cut off and it does not
+// scroll.
+func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
+	needGTK(t)
+	var e *Editor
+	var win *adw.Window
+	onMain(func() {
+		e = New(320)
+		e.Load(Parse("<p>erste Zeile</p>"))
+		box := gtk.NewBox(gtk.OrientationVertical, 0)
+		box.Append(e.View())
+		win = adw.NewWindow()
+		win.SetDefaultSize(400, 300)
+		win.SetContent(box)
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(win.Destroy) })
+	for _, round := range []string{"first", "second"} {
+		var ok bool
+		onMain(func() {
+			e.View().GrabFocus()
+			ok = pressMenuKey(e, gdk.KEY_Menu, 0)
+		})
+		if !ok {
+			t.Fatal("the Menu key opened nothing")
+		}
+		menuShown(t, e)
+		frameAfter(openMenuOf(e))
+		var height, need int
+		onMain(func() {
+			c := gtk.BaseWidget(openPopovers(e)[0].Child())
+			height = c.Height()
+			_, need, _, _ = c.Measure(gtk.OrientationVertical, -1)
+		})
+		if height < need {
+			t.Errorf("%s opening: menu content %d px high, its entries need %d px (cut off)", round, height, need)
+		}
+		onMain(func() { closeMenus(e) })
+	}
+}
+
+// openMenuOf is the open menu on the view (menuShown checked there is one).
+func openMenuOf(e *Editor) gtk.Widgetter {
+	var w gtk.Widgetter
+	onMain(func() { w = openPopovers(e)[0] })
+	return w
+}
+
+// frameAfter waits until w has drawn a frame after this call, so that its
+// size reflects everything queued before it.
+func frameAfter(w gtk.Widgetter) {
+	done := make(chan struct{})
+	onMain(func() {
+		gtk.BaseWidget(w).AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
+			close(done)
+			return false
+		})
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+	}
+	onMain(func() {})
+}
+
+// The menu hangs on the view only while the view is realized: when the
+// view's window goes, the menu leaves the view, so the view is not freed
+// with a child it did not add.
+func TestGTKContextMenuLeavesWithTheWindow(t *testing.T) {
+	needGTK(t)
+	var e *Editor
+	var win *gtk.Window
+	var menu *gtk.PopoverMenu
+	onMain(func() {
+		e = New(320)
+		win = gtk.NewWindow()
+		win.SetChild(e.View())
+		win.Present()
+	})
+	onMain(func() {
+		menu = e.menu
+		if menu == nil || menu.Parent() == nil {
+			t.Error("no menu on the realized view")
+		}
+		win.Destroy()
+	})
+	onMain(func() {
+		if menu != nil && menu.Parent() != nil {
+			t.Error("the menu still hangs on the view after its window went")
+		}
+	})
 }
