@@ -208,7 +208,7 @@ type certList struct {
 	identities []certs.IdentityMeta
 	combo      *adw.ComboRow
 	comboGroup *adw.PreferencesGroup // its description notes unreadable certificates
-	group      *adw.PreferencesGroup
+	list       *gtk.ListBox
 	rows       []gtk.Widgetter
 	syncing    bool
 }
@@ -236,10 +236,44 @@ func (c *certList) defaultGroup() *adw.PreferencesGroup {
 }
 
 func (c *certList) listGroup() *adw.PreferencesGroup {
-	c.group = adw.NewPreferencesGroup()
-	c.group.SetTitle(i18n.Tr("Certificates"))
-	c.group.SetDescription(i18n.Tr("Servers recognize registered accounts by their certificate. Keep a backup of the ones you use."))
+	group := adw.NewPreferencesGroup()
+	group.SetTitle(i18n.Tr("Certificates"))
+	group.SetDescription(i18n.Tr("Servers recognize registered accounts by their certificate. Keep a backup of the ones you use."))
 
+	// Wide, the buttons stand beside the text; narrow, below it.
+	beside, below := c.listButtons(), c.listButtons()
+	beside.SetVAlign(gtk.AlignCenter)
+	below.SetHomogeneous(true)
+	below.SetMarginBottom(12)
+	below.SetVisible(false)
+	c.pw.Do(func(pw *adw.PreferencesDialog) {
+		narrow := adw.NewBreakpoint(adw.NewBreakpointConditionLength(adw.BreakpointConditionMaxWidth, narrowWidth, adw.LengthUnitSp))
+		narrow.AddSetter(beside, "visible", false)
+		narrow.AddSetter(below, "visible", true)
+		pw.AddBreakpoint(narrow)
+		// Breakpoints need a minimum size; the narrowest window fits it.
+		pw.SetSizeRequest(minWidth, minHeight)
+	})
+	group.SetHeaderSuffix(beside)
+	group.Add(below)
+
+	c.list = gtk.NewListBox()
+	c.list.SetSelectionMode(gtk.SelectionNone)
+	c.list.AddCSSClass("boxed-list")
+	c.list.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(i18n.Tr("Certificates"))})
+	group.Add(c.list)
+	return group
+}
+
+// The preferences count as narrow up to narrowWidth.
+const (
+	narrowWidth = 500
+	minWidth    = 320
+	minHeight   = 200
+)
+
+// listButtons are the buttons that create and import a certificate.
+func (c *certList) listButtons() *gtk.Box {
 	create := gtk.NewButtonWithLabel(i18n.Tr("Create…"))
 	create.SetTooltipText(i18n.Tr("Create a new certificate"))
 	ws := c.self
@@ -275,11 +309,9 @@ func (c *certList) listGroup() *adw.PreferencesGroup {
 		})
 	}))
 	buttons := gtk.NewBox(gtk.OrientationHorizontal, 6)
-	buttons.SetVAlign(gtk.AlignCenter)
 	buttons.Append(create)
 	buttons.Append(imp)
-	c.group.SetHeaderSuffix(buttons)
-	return c.group
+	return buttons
 }
 
 // refresh re-reads the identity store into the combo and the list.
@@ -312,7 +344,7 @@ func (c *certList) refresh() {
 	}
 
 	for _, r := range c.rows {
-		c.group.Remove(r)
+		c.list.Remove(r)
 	}
 	c.rows = nil
 	if err != nil {
@@ -353,7 +385,7 @@ func (c *certList) toast(text string) {
 }
 
 func (c *certList) add(w gtk.Widgetter) {
-	c.group.Add(w)
+	c.list.Append(w)
 	c.rows = append(c.rows, w)
 }
 
