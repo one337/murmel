@@ -52,7 +52,7 @@ func linkHint(typed string, fromClipboard bool) (string, bool) {
 		return "", false
 	case !richtext.SafeLink(href):
 		// TRANSLATORS: Error below the address field of the link dialog
-		// in the description editor.
+		// in the text fields.
 		return i18n.Tr("Murmel cannot open this kind of address. Allowed: http, https, mumble, mailto, steam."), true
 	case href != strings.TrimSpace(typed):
 		// TRANSLATORS: Below the address field of the link dialog; %s is
@@ -78,7 +78,7 @@ type linkTarget struct {
 // selected and no link at the cursor, its text) and sets it: on the
 // selection, on the link at the cursor, or as new text at the cursor.
 func (e *Editor) openLinkDialog() {
-	if !e.editable() {
+	if !e.formats() {
 		return
 	}
 	href, tag := e.linkUnder()

@@ -65,6 +65,11 @@ type Editor struct {
 	}
 	busy    bool // the editor itself is changing the buffer
 	changed func()
+	// plain: the text takes no formatting (SetFormatting).
+	plain bool
+	// pastes tells whether the clipboard holds something other than text
+	// that the owner takes on a paste (SetPastes).
+	pastes func(*gdk.ContentFormats) bool
 }
 
 // placeholder is a placeholder in the text and the height it asks for.
@@ -236,9 +241,13 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		}
 		e.pastePlain()
 	case gdk.KEY_b, gdk.KEY_B:
-		e.boldBtn.SetActive(!e.boldBtn.Active())
+		if e.formats() {
+			e.boldBtn.SetActive(!e.boldBtn.Active())
+		}
 	case gdk.KEY_i, gdk.KEY_I:
-		e.italicBtn.SetActive(!e.italicBtn.Active())
+		if e.formats() {
+			e.italicBtn.SetActive(!e.italicBtn.Active())
+		}
 	case gdk.KEY_k, gdk.KEY_K:
 		if shift {
 			return false
@@ -248,14 +257,14 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		if !shift {
 			return false
 		}
-		if e.editable() {
+		if e.formats() {
 			e.ToggleHeading()
 		}
 	case gdk.KEY_l, gdk.KEY_L:
 		if !shift {
 			return false
 		}
-		if e.editable() {
+		if e.formats() {
 			e.ToggleList()
 		}
 	default:
@@ -283,6 +292,18 @@ func (e *Editor) ItalicButton() *gtk.ToggleButton { return e.italicBtn }
 // OnChange sets what runs after every change of the text or its
 // formatting.
 func (e *Editor) OnChange(f func()) { e.changed = f }
+
+// SetFormatting allows or refuses formatting (allowed at first): without
+// it the shortcuts do nothing and the menu offers none. The owner hides
+// the bold and italic buttons.
+func (e *Editor) SetFormatting(on bool) { e.plain = !on }
+
+// formats reports whether the user can format the text.
+func (e *Editor) formats() bool { return e.editable() && !e.plain }
+
+// SetPastes sets what tells whether the owner takes a clipboard with these
+// formats on a paste (images, files); text is always taken.
+func (e *Editor) SetPastes(f func(*gdk.ContentFormats) bool) { e.pastes = f }
 
 func (e *Editor) notify() {
 	if e.changed != nil {
@@ -330,6 +351,7 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 			} else {
 				e.buffer.RemoveTag(tag, start, end)
 			}
+			e.notify()
 		}
 		e.view.GrabFocus()
 	}))

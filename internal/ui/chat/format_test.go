@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/ui/richedit"
 )
 
 func TestSpansToHTML(t *testing.T) {
@@ -32,13 +33,56 @@ func TestSpansToHTML(t *testing.T) {
 	}
 }
 
-func TestTrimSpans(t *testing.T) {
-	got := trimSpans([]span{{text: "  \n"}, {text: " hi ", bold: true}, {text: "\n "}})
-	if len(got) != 1 || got[0].text != "hi" || !got[0].bold {
+func TestMessageHTML(t *testing.T) {
+	para := func(runs ...richedit.Run) richedit.Line { return richedit.Line{Runs: runs} }
+	text := func(s string) richedit.Run { return richedit.Run{Text: s} }
+	item := func(s string) richedit.Line {
+		return richedit.Line{Kind: richedit.ItemLine, Runs: []richedit.Run{text(s)}}
+	}
+	head := func(s string) richedit.Line {
+		return richedit.Line{Kind: richedit.HeadingLine, Runs: []richedit.Run{text(s)}}
+	}
+	for _, tt := range []struct {
+		name  string
+		lines []richedit.Line
+		want  string
+		plain string
+	}{
+		{"lines", []richedit.Line{para(text("a < b")), para(text("c"))}, "a &lt; b<br/>c", "a < b\nc"},
+		{"empty line", []richedit.Line{para(text("a")), para(), para(text("b"))}, "a<br/><br/>b", "a\n\nb"},
+		{"bold over lines", []richedit.Line{para(richedit.Run{Text: "a", Bold: true}), para(richedit.Run{Text: "b", Bold: true})},
+			"<b>a<br/>b</b>", "a\nb"},
+		{"list", []richedit.Line{para(text("bring:")), item("cake"), item("tea & milk"), para(text("bye"))},
+			"bring:<ul><li>cake</li><li>tea &amp; milk</li></ul>bye", "bring:\n• cake\n• tea & milk\nbye"},
+		{"empty lines around a list", []richedit.Line{para(text("a")), para(), item("b"), para(), para(text("c"))},
+			"a<br/><br/><ul><li>b</li></ul><br/>c", "a\n\n• b\n\nc"},
+		{"empty line between lists", []richedit.Line{item("a"), para(), item("b")},
+			"<ul><li>a</li></ul><br/><ul><li>b</li></ul>", "• a\n\n• b"},
+		{"heading", []richedit.Line{head("News"), para(text("text"))}, "<h2>News</h2>text", "News\ntext"},
+		{"links", []richedit.Line{para(text("see "), richedit.Run{Text: "the <wiki>", Link: "https://example.org/?a=1&b=2", Bold: true}),
+			item("https://example.org/x")},
+			`see <b><a href="https://example.org/?a=1&amp;b=2">the &lt;wiki&gt;</a></b><ul><li><a href="https://example.org/x">https://example.org/x</a></li></ul>`,
+			"see the <wiki>\n• https://example.org/x"},
+		{"an address as a link's text is not linked twice", []richedit.Line{para(richedit.Run{Text: "https://example.org/a", Link: "https://example.org/b"})},
+			`<a href="https://example.org/b">https://example.org/a</a>`, "https://example.org/a"},
+	} {
+		if got := messageHTML(tt.lines); got != tt.want {
+			t.Errorf("%s:\n got %s\nwant %s", tt.name, got, tt.want)
+		}
+		if got := messageText(tt.lines); got != tt.plain {
+			t.Errorf("%s: text %q, want %q", tt.name, got, tt.plain)
+		}
+	}
+}
+
+func TestTrimMessage(t *testing.T) {
+	blank := richedit.Line{Runs: []richedit.Run{{Text: " \t"}}}
+	got := trimMessage([]richedit.Line{{}, blank, {Runs: []richedit.Run{{Text: " "}, {Text: " hi ", Bold: true}, {Text: " "}}}, blank, {}})
+	if len(got) != 1 || len(got[0].Runs) != 1 || got[0].Runs[0] != (richedit.Run{Text: "hi", Bold: true}) {
 		t.Fatalf("got %+v", got)
 	}
-	if len(trimSpans([]span{{text: " \n "}})) != 0 {
-		t.Fatal("whitespace-only must trim to nothing")
+	if got := trimMessage([]richedit.Line{blank, {}, blank}); len(got) != 0 {
+		t.Fatalf("white space only left %+v", got)
 	}
 }
 

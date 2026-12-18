@@ -15,7 +15,7 @@ import (
 
 const (
 	scaledNote = "Image scaled down: 2400\u202f×\u202f1600 → 1500\u202f×\u202f1000"
-	keysText   = "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+	keysText   = "Enter sends. Shift+Enter starts a new line, or a new item in a list; press it twice to end the list."
 )
 
 // pasteLargeImage pastes a 2400×1600 image file, which is scaled down.

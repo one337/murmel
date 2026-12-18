@@ -33,7 +33,10 @@ var menuActions = []menuAction{
 		func(e *Editor) { e.view.Emit("cut-clipboard") }},
 	{"copy", func(e *Editor) bool { return e.buffer.HasSelection() },
 		func(e *Editor) { e.view.Emit("copy-clipboard") }},
-	{"paste", canPaste, func(e *Editor) { e.view.Emit("paste-clipboard") }},
+	{"paste", func(e *Editor) bool {
+		return canPaste(e) || e.editable() && e.pastes != nil && e.pastes(e.view.Clipboard().Formats())
+	},
+		func(e *Editor) { e.view.Emit("paste-clipboard") }},
 	{"paste-plain", canPaste, func(e *Editor) { e.pastePlain() }},
 	{"delete", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
 		func(e *Editor) { e.buffer.DeleteSelection(true, e.editable()) }},
@@ -45,8 +48,8 @@ var menuActions = []menuAction{
 	{"redo", func(e *Editor) bool { return e.editable() && e.CanRedo() }, func(e *Editor) { e.Redo() }},
 	// Only one of inserting and editing a link shows (hidden-when in
 	// menuModel): on a link the menu edits it.
-	{"insert-link", func(e *Editor) bool { return e.editable() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
-	{"edit-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+	{"insert-link", func(e *Editor) bool { return e.formats() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+	{"edit-link", func(e *Editor) bool { return e.formats() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
 	{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
 }
 
@@ -118,7 +121,7 @@ func (e *Editor) installMenu() {
 		act := gio.NewSimpleActionStateful(a.name, nil, glib.NewVariantBoolean(false))
 		toggle := a.toggle
 		act.ConnectActivate(func(*glib.Variant) {
-			if e := ws.Value(); e != nil && e.editable() {
+			if e := ws.Value(); e != nil && e.formats() {
 				toggle(e)
 			}
 		})
@@ -198,7 +201,7 @@ func (e *Editor) syncMenu() {
 	}
 	for _, a := range lineActions {
 		act := e.menuActions[a.name]
-		act.SetEnabled(e.editable())
+		act.SetEnabled(e.formats())
 		act.SetState(glib.NewVariantBoolean(e.allLines(a.tag(e))))
 	}
 }

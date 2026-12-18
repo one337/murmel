@@ -1314,22 +1314,8 @@ msgstr[0] "%d neue Nachricht"
 msgstr[1] "%d neue Nachrichten"
 
 #: internal/ui/chat/composer.go
-msgid "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
-msgstr ""
-"Nachricht – Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, "
-"Strg+B / Strg+I formatieren"
-
-#: internal/ui/chat/composer.go
 msgid "Message"
 msgstr "Nachricht"
-
-#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
-msgid "Bold (Ctrl+B)"
-msgstr "Fett (Strg+B)"
-
-#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
-msgid "Italic (Ctrl+I)"
-msgstr "Kursiv (Strg+I)"
 
 #: internal/ui/chat/composer.go
 msgid "Attach an image"
@@ -1349,10 +1335,12 @@ msgid "Send message"
 msgstr "Nachricht senden"
 
 #: internal/ui/chat/composer.go
-msgid "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+msgid ""
+"Enter sends. Shift+Enter starts a new line, or a new item in a list; press "
+"it twice to end the list."
 msgstr ""
-"Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, Strg+B / Strg+I "
-"formatieren"
+"Eingabetaste sendet. Umschalt+Eingabe beginnt eine neue Zeile, in einer "
+"Liste einen neuen Punkt; zweimal hintereinander beendet die Liste."
 
 #: internal/ui/chat/composer.go
 msgid "[image]"
@@ -3894,8 +3882,16 @@ msgstr "Murmel ist noch verbunden"
 msgid "Quitting ends the connection to “%s”."
 msgstr "Beenden trennt die Verbindung zu „%s“."
 
+#: internal/ui/richedit/editor.go
+msgid "Bold (Ctrl+B)"
+msgstr "Fett (Strg+B)"
+
+#: internal/ui/richedit/editor.go
+msgid "Italic (Ctrl+I)"
+msgstr "Kursiv (Strg+I)"
+
 #. TRANSLATORS: Error below the address field of the link dialog
-#. in the description editor.
+#. in the text fields.
 #: internal/ui/richedit/linkdialog.go
 msgid ""
 "Murmel cannot open this kind of address. Allowed: http, https, mumble, "
@@ -4579,6 +4575,17 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid ""
+#~ "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+#~ msgstr ""
+#~ "Nachricht – Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, "
+#~ "Strg+B / Strg+I formatieren"
+
+#~ msgid "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+#~ msgstr ""
+#~ "Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, Strg+B / "
+#~ "Strg+I formatieren"
 
 #~ msgid "Messages"
 #~ msgstr "Nachrichten"

@@ -342,8 +342,8 @@ func TestGTKPrivateChatLockedWhileTheRecipientIsOffline(t *testing.T) {
 	waitLock(t, "recipient back", conv, "")
 }
 
-// The field has a short name of its own for screen readers, not its
-// tooltip, in every state.
+// The field has a short name of its own for screen readers, in every
+// state.
 func TestGTKMessageFieldHasAName(t *testing.T) {
 	needGTK(t)
 	v, b, _, _ := lockWindow(t, 600, perms(textAllowed), perms(textAllowed))

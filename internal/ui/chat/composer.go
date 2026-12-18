@@ -12,6 +12,7 @@ import (
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/imagerefusal"
+	"github.com/one337/murmel/internal/ui/richedit"
 )
 
 // Sender sends chat messages. The connection controller implements it over the live gumble
@@ -39,30 +40,20 @@ const counterShowFraction = 0.8
 
 // composer is the message field: a full-width rounded frame with the text
 // on top and a toolbar below — formatting on the left, send on the right.
-// Enter sends, Shift+Enter inserts a line, Ctrl+B / Ctrl+I toggle bold and
-// italic. The message is sent as Mumble HTML (<b>, <i>, <br>).
+// Enter sends, Shift+Enter inserts a line. The text is the editor all of
+// Murmel's formatted texts share (internal/ui/richedit), with its context
+// menu, shortcuts and undo history; the message is sent as Mumble HTML
+// (format.go).
 type composer struct {
 	root    *gtk.Box
 	frame   *gtk.Box
 	hint    *gtk.Label
+	ed      *richedit.Editor
 	view    *gtk.TextView
 	buffer  *gtk.TextBuffer
 	counter *gtk.Label
 	sendBtn *gtk.Button
 	toolbar *gtk.Box
-
-	boldTag, italicTag *gtk.TextTag
-	boldBtn, italicBtn *gtk.ToggleButton
-	// typing is the formatting applied to newly typed text.
-	typing struct{ bold, italic bool }
-	// pending is the insertion awaiting the typing formatting (inserted
-	// text only exists in the buffer once "changed" fires).
-	pending struct {
-		active bool
-		offset int
-		n      int
-	}
-	syncing bool
 
 	maxLen     int
 	imageLimit int
@@ -89,37 +80,18 @@ type composer struct {
 func newComposer() *composer {
 	c := &composer{maxLen: defaultMaxMessageLength, imageLimit: defaultImageMessageLength, htmlAllowed: true}
 
-	c.buffer = gtk.NewTextBuffer(nil)
-	c.boldTag = gtk.NewTextTag("bold")
-	coreglib.BaseObject(c.boldTag).SetObjectProperty("weight", 700)
-	c.italicTag = gtk.NewTextTag("italic")
-	coreglib.BaseObject(c.italicTag).SetObjectProperty("style", pango.StyleItalic)
-	c.buffer.TagTable().Add(c.boldTag)
-	c.buffer.TagTable().Add(c.italicTag)
-	c.buffer.ConnectInsertText(func(at *gtk.TextIter, text string, _ int) {
-		c.pending.active = true
-		c.pending.offset = at.Offset()
-		c.pending.n = len([]rune(text))
-	})
-	c.buffer.ConnectChanged(func() {
-		if c.pending.active {
-			c.pending.active = false
-			c.applyTyping(c.pending.offset, c.pending.offset+c.pending.n)
-		}
-		c.update()
-	})
-
-	c.view = gtk.NewTextViewWithBuffer(c.buffer)
-	c.view.SetWrapMode(gtk.WrapWordChar)
+	// Images do not stand in the text: they are attached above it.
+	c.ed = richedit.New(0)
+	c.view, c.buffer = c.ed.View(), c.ed.Buffer()
+	c.ed.OnChange(c.update)
+	c.ed.SetPastes(func(f *gdk.ContentFormats) bool { return offersFiles(f) || offersImage(f) })
 	c.view.SetAcceptsTab(false)
 	c.view.SetTopMargin(10)
 	c.view.SetBottomMargin(4)
 	c.view.SetLeftMargin(12)
 	c.view.SetRightMargin(12)
 	c.view.AddCSSClass("composer-view")
-	c.view.SetTooltipText(i18n.Tr("Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"))
-	// Screen readers get a short name and the keys as the description
-	// (without a name of its own, GTK names the field after its tooltip).
+	// Screen readers get a short name and the keys as the description.
 	c.view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
 		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Message"))})
 	c.describe()
@@ -136,11 +108,6 @@ func newComposer() *composer {
 	scroll.SetPropagateNaturalHeight(true)
 	scroll.SetMaxContentHeight(composerMaxHeightPx)
 	scroll.SetHExpand(true)
-
-	c.boldBtn = c.formatToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), c.boldTag, func(on bool) { c.typing.bold = on })
-	c.italicBtn = c.formatToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), c.italicTag, func(on bool) { c.typing.italic = on })
-	c.boldBtn.AddCSSClass("flat")
-	c.italicBtn.AddCSSClass("flat")
 
 	c.imageBtn = gtk.NewButtonFromIconName("insert-image-symbolic")
 	c.imageBtn.AddCSSClass("flat")
@@ -217,8 +184,8 @@ func newComposer() *composer {
 	spacer.SetHExpand(true)
 	c.toolbar = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	c.toolbar.AddCSSClass("composer-toolbar")
-	c.toolbar.Append(c.boldBtn)
-	c.toolbar.Append(c.italicBtn)
+	c.toolbar.Append(c.ed.BoldButton())
+	c.toolbar.Append(c.ed.ItalicButton())
 	c.toolbar.Append(emojiBtn)
 	c.toolbar.Append(c.imageBtn)
 	c.toolbar.Append(spacer)
@@ -247,6 +214,7 @@ func newComposer() *composer {
 	c.root = gtk.NewBox(gtk.OrientationVertical, 0)
 	c.root.Append(c.hint)
 	c.root.Append(c.frame)
+	c.root.Append(c.ed.Swatch())
 
 	// Clicking anywhere in the frame focuses the text.
 	click := gtk.NewGestureClick()
@@ -255,61 +223,13 @@ func newComposer() *composer {
 	return c
 }
 
-// onKey handles the keys of the message field: Enter sends, Ctrl+B and
-// Ctrl+I toggle the formatting.
+// onKey sends on Enter; the other keys are the editor's.
 func (c *composer) onKey(keyval uint, state gdk.ModifierType) bool {
-	switch {
-	case (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&gdk.ShiftMask == 0:
+	if (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&gdk.ShiftMask == 0 {
 		c.Submit()
-		return true
-	case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_b || keyval == gdk.KEY_B):
-		c.boldBtn.SetActive(!c.boldBtn.Active())
-		return true
-	case state&gdk.ControlMask != 0 && (keyval == gdk.KEY_i || keyval == gdk.KEY_I):
-		c.italicBtn.SetActive(!c.italicBtn.Active())
 		return true
 	}
 	return false
-}
-
-// formatToggle builds a bold/italic toggle: with a selection it formats
-// the selection, without one it sets the formatting for what is typed next.
-func (c *composer) formatToggle(icon, tooltip string, tag *gtk.TextTag, setTyping func(bool)) *gtk.ToggleButton {
-	btn := gtk.NewToggleButton()
-	btn.SetIconName(icon)
-	btn.SetTooltipText(tooltip)
-	btn.ConnectToggled(func() {
-		if c.syncing {
-			return
-		}
-		on := btn.Active()
-		setTyping(on)
-		if start, end, ok := c.buffer.SelectionBounds(); ok {
-			if on {
-				c.buffer.ApplyTag(tag, start, end)
-			} else {
-				c.buffer.RemoveTag(tag, start, end)
-			}
-		}
-		c.view.GrabFocus()
-	})
-	return btn
-}
-
-// applyTyping formats the just inserted characters [from, to).
-func (c *composer) applyTyping(from, to int) {
-	start := c.buffer.IterAtOffset(from)
-	end := c.buffer.IterAtOffset(to)
-	if c.typing.bold {
-		c.buffer.ApplyTag(c.boldTag, start, end)
-	} else {
-		c.buffer.RemoveTag(c.boldTag, start, end)
-	}
-	if c.typing.italic {
-		c.buffer.ApplyTag(c.italicTag, start, end)
-	} else {
-		c.buffer.RemoveTag(c.italicTag, start, end)
-	}
 }
 
 // setImage attaches an image data: URI with its preview ("" and nil
@@ -380,8 +300,9 @@ func (c *composer) SetImageLimit(n int) {
 // SetHTMLAllowed hides formatting and images on servers without HTML.
 func (c *composer) SetHTMLAllowed(on bool) {
 	c.htmlAllowed = on
-	c.boldBtn.SetVisible(on)
-	c.italicBtn.SetVisible(on)
+	c.ed.SetFormatting(on)
+	c.ed.BoldButton().SetVisible(on)
+	c.ed.ItalicButton().SetVisible(on)
 	c.imageBtn.SetVisible(on && c.imageLimit > 0)
 }
 
@@ -411,7 +332,7 @@ func (c *composer) SetLocked(reason string) {
 func (c *composer) describe() {
 	d := c.locked
 	if d == "" {
-		d = i18n.Tr("Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format")
+		d = i18n.Tr("Enter sends. Shift+Enter starts a new line, or a new item in a list; press it twice to end the list.")
 		if c.imageNote != nil && c.imageNote.Text() != "" {
 			d += "\n" + c.imageNote.Text()
 		}
@@ -440,7 +361,7 @@ func (c *composer) Submit() {
 		return
 	}
 	c.send(html, plain)
-	c.buffer.SetText("")
+	c.ed.Load(nil) // the history goes with it: undo does not bring a sent message back
 	c.refusal.Hide()
 	c.setImage("", nil)
 }
@@ -459,32 +380,8 @@ func (c *composer) sendable(html, plain string) bool {
 
 // message returns the field as Mumble HTML and as plain text.
 func (c *composer) message() (html, plain string) {
-	var spans []span
-	it := c.buffer.StartIter()
-	cur := span{}
-	var text []rune
-	flush := func() {
-		if len(text) > 0 {
-			cur.text = string(text)
-			spans = append(spans, cur)
-			text = text[:0]
-		}
-	}
-	for !it.IsEnd() {
-		b, i := it.HasTag(c.boldTag), it.HasTag(c.italicTag)
-		if b != cur.bold || i != cur.italic {
-			flush()
-			cur = span{bold: b, italic: i}
-		}
-		text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
-		it.ForwardChar()
-	}
-	flush()
-	spans = trimSpans(spans)
-	for _, s := range spans {
-		plain += s.text
-	}
-	html = spansToHTML(spans)
+	lines := trimMessage(c.ed.Lines())
+	html, plain = messageHTML(lines), messageText(lines)
 	if c.image != "" {
 		if html != "" {
 			html += "<br/>"

@@ -1288,19 +1288,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: internal/ui/chat/composer.go
-msgid "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
-msgstr ""
-
-#: internal/ui/chat/composer.go
 msgid "Message"
-msgstr ""
-
-#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
-msgid "Bold (Ctrl+B)"
-msgstr ""
-
-#: internal/ui/chat/composer.go internal/ui/richedit/editor.go
-msgid "Italic (Ctrl+I)"
 msgstr ""
 
 #: internal/ui/chat/composer.go
@@ -1321,7 +1309,9 @@ msgid "Send message"
 msgstr ""
 
 #: internal/ui/chat/composer.go
-msgid "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+msgid ""
+"Enter sends. Shift+Enter starts a new line, or a new item in a list; press "
+"it twice to end the list."
 msgstr ""
 
 #: internal/ui/chat/composer.go
@@ -3718,8 +3708,16 @@ msgstr ""
 msgid "Quitting ends the connection to “%s”."
 msgstr ""
 
+#: internal/ui/richedit/editor.go
+msgid "Bold (Ctrl+B)"
+msgstr ""
+
+#: internal/ui/richedit/editor.go
+msgid "Italic (Ctrl+I)"
+msgstr ""
+
 #. TRANSLATORS: Error below the address field of the link dialog
-#. in the description editor.
+#. in the text fields.
 #: internal/ui/richedit/linkdialog.go
 msgid ""
 "Murmel cannot open this kind of address. Allowed: http, https, mumble, "

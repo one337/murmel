@@ -1,9 +1,12 @@
 package chat
 
 import (
+	"cmp"
 	"html"
+	"strconv"
 	"strings"
 
+	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -11,13 +14,86 @@ import (
 type span struct {
 	text         string
 	bold, italic bool
+	// link is the address the text links to, "" for none.
+	link string
+}
+
+// messageHTML writes the lines of the message field as a message.
+// Paragraphs are lines of text, not <p>: that is what clients send, and
+// shorter, as servers limit the length with the tags. Only headings and
+// lists are elements of their own. Images do not occur in the field.
+func messageHTML(lines []richedit.Line) string {
+	var b strings.Builder
+	for i := 0; i < len(lines); {
+		switch lines[i].Kind {
+		case richedit.HeadingLine:
+			h := "h" + strconv.Itoa(cmp.Or(lines[i].Level, 2))
+			b.WriteString("<" + h + ">" + spansToHTML(runSpans(nil, lines[i].Runs)) + "</" + h + ">")
+			i++
+		case richedit.ItemLine:
+			b.WriteString("<ul>")
+			for ; i < len(lines) && lines[i].Kind == richedit.ItemLine; i++ {
+				b.WriteString("<li>" + spansToHTML(runSpans(nil, lines[i].Runs)) + "</li>")
+			}
+			b.WriteString("</ul>")
+		default:
+			var spans []span
+			first := i
+			for ; i < len(lines) && lines[i].Kind != richedit.HeadingLine && lines[i].Kind != richedit.ItemLine; i++ {
+				if i > first {
+					spans = append(spans, lineBreak(spans))
+				}
+				spans = runSpans(spans, lines[i].Runs)
+			}
+			// A line break right before a heading or list only ends the
+			// line: an empty line there takes one more.
+			if i < len(lines) && len(lines[i-1].Runs) == 0 {
+				spans = append(spans, lineBreak(spans))
+			}
+			b.WriteString(spansToHTML(spans))
+		}
+	}
+	return b.String()
+}
+
+// lineBreak is a line break in the formatting of the text before it.
+func lineBreak(before []span) span {
+	s := span{text: "\n"}
+	if n := len(before); n > 0 {
+		s.bold, s.italic = before[n-1].bold, before[n-1].italic
+	}
+	return s
+}
+
+func runSpans(spans []span, runs []richedit.Run) []span {
+	for _, r := range runs {
+		spans = append(spans, span{text: r.Text, bold: r.Bold, italic: r.Italic, link: r.Link})
+	}
+	return spans
+}
+
+// messageText is the message without formatting.
+func messageText(lines []richedit.Line) string {
+	var b strings.Builder
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		if l.Kind == richedit.ItemLine {
+			b.WriteString("• ")
+		}
+		for _, r := range l.Runs {
+			b.WriteString(r.Text)
+		}
+	}
+	return b.String()
 }
 
 // spansToHTML serializes composer spans into the HTML subset Mumble
 // clients render: escaped text, <b>/<i> for formatting, <br/> for line
-// breaks, <a> around addresses. Adjacent spans with the same formatting merge. The output is
-// well-formed XML: servers parse long messages (images) as XML and drop
-// them when that fails.
+// breaks, <a> around links and addresses. Adjacent spans with the same
+// formatting merge. The output is well-formed XML: servers parse long
+// messages (images) as XML and drop them when that fails.
 func spansToHTML(spans []span) string {
 	var b strings.Builder
 	open := span{}
@@ -44,6 +120,10 @@ func spansToHTML(spans []span) string {
 			}
 			open = span{bold: s.bold, italic: s.italic}
 		}
+		if s.link != "" {
+			b.WriteString(`<a href="` + html.EscapeString(s.link) + `">` + html.EscapeString(s.text) + `</a>`)
+			continue
+		}
 		lines := strings.Split(s.text, "\n")
 		for i, line := range lines {
 			if i > 0 {
@@ -69,24 +149,34 @@ func writeLine(b *strings.Builder, line string) {
 	b.WriteString(html.EscapeString(line[at:]))
 }
 
-// trimSpans removes leading and trailing whitespace across the spans.
-func trimSpans(spans []span) []span {
-	for len(spans) > 0 {
-		t := strings.TrimLeft(spans[0].text, " \t\n")
-		if t != "" {
-			spans[0].text = t
+// trimMessage drops white space and empty lines at both ends of the
+// message. It changes the lines' runs.
+func trimMessage(lines []richedit.Line) []richedit.Line {
+	for len(lines) > 0 {
+		l := &lines[0]
+		for len(l.Runs) > 0 {
+			if l.Runs[0].Text = strings.TrimLeft(l.Runs[0].Text, " \t\n"); l.Runs[0].Text != "" {
+				break
+			}
+			l.Runs = l.Runs[1:]
+		}
+		if len(l.Runs) > 0 {
 			break
 		}
-		spans = spans[1:]
+		lines = lines[1:]
 	}
-	for len(spans) > 0 {
-		last := len(spans) - 1
-		t := strings.TrimRight(spans[last].text, " \t\n")
-		if t != "" {
-			spans[last].text = t
+	for len(lines) > 0 {
+		l := &lines[len(lines)-1]
+		for n := len(l.Runs); n > 0; n = len(l.Runs) {
+			if l.Runs[n-1].Text = strings.TrimRight(l.Runs[n-1].Text, " \t\n"); l.Runs[n-1].Text != "" {
+				break
+			}
+			l.Runs = l.Runs[:n-1]
+		}
+		if len(l.Runs) > 0 {
 			break
 		}
-		spans = spans[:last]
+		lines = lines[:len(lines)-1]
 	}
-	return spans
+	return lines
 }
