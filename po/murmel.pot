@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 10:32+0100\n"
+"POT-Creation-Date: 2026-12-18 11:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -734,6 +734,11 @@ msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Remove avatar"
+msgstr ""
+
+#. TRANSLATORS: Heading of the row below an avatar; below it stands why the chosen image was not taken.
+#: internal/ui/avatarpick/avatarpick.go
+msgid "Avatar not changed"
 msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go

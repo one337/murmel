@@ -1,6 +1,6 @@
 // Package imagerefusal is the row that tells why an image was not attached
-// to a message or inserted into a description, and what to do about it. It
-// stays until the user closes it or the editor hides it.
+// to a message, inserted into a description or taken as an avatar, and what
+// to do about it. It stays until the user closes it or its owner hides it.
 package imagerefusal
 
 import (
@@ -69,6 +69,19 @@ func (r *Row) Widget() *gtk.Box { return r.root }
 func (r *Row) Show(why string) {
 	r.text.SetText(why)
 	r.root.SetVisible(true)
+}
+
+// Announce asks screen readers to say text, from w. Without an
+// accessibility bus GTK falls back to a context that cannot announce and
+// crashes when asked to (GTK 4.24), so it is only asked where a screen
+// reader can listen.
+func Announce(w gtk.Widgetter, text string) {
+	base := gtk.BaseWidget(w)
+	ctx := base.AtContext()
+	if ctx == nil || coreglib.BaseObject(ctx).Type().Name() == "GtkTestATContext" {
+		return
+	}
+	base.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
 }
 
 // Hide hides the row.

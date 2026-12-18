@@ -2,23 +2,23 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"errors"
 	"image/png"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/ui/gsignaltest"
-	"github.com/one337/murmel/internal/ui/imageformat"
 )
 
 // testFiles writes files for the tests: two images, a PDF and a file
@@ -285,31 +285,121 @@ func dropTargets(t *testing.T, conv *conversation) []*gtk.DropTarget {
 }
 
 // The message field and the scrollback take dropped image data in the
-// formats Murmel opens, in the capture phase (before the text view).
+// capture phase (before the text view).
 func TestGTKDroppedImageDataTargets(t *testing.T) {
 	needGTK(t)
 	v, _ := attachChat(t)
-	// The targets keep their formats when the Go values are collected.
-	for range 3 {
-		runtime.GC()
-		onMain(func() {})
-	}
 	onMain(func() {
 		for _, w := range []gtk.Widgetter{v.channel.composer.frame, v.channel.scroll} {
-			var found []*gtk.DropTargetAsync
+			n := 0
 			ctrls := gtk.BaseWidget(w).ObserveControllers()
 			for i := uint(0); i < ctrls.NItems(); i++ {
 				if d, ok := ctrls.Item(i).Cast().(*gtk.DropTargetAsync); ok && d.PropagationPhase() == gtk.PhaseCapture {
-					found = append(found, d)
+					n++
 				}
 			}
-			if len(found) != 1 {
-				t.Errorf("%T: %d targets for image data in the capture phase, want 1", w, len(found))
-				continue
+			if n != 1 {
+				t.Errorf("%T: %d targets for image data in the capture phase, want 1", w, n)
 			}
-			if got, want := found[0].Formats().MIMETypes(), imageformat.MIMETypes(); !slices.Equal(got, want) {
-				t.Errorf("%T takes %q, want %q", w, got, want)
+		}
+	})
+}
+
+// A drag is taken as image data whatever its format, but not when it
+// offers files, or text beside a picture Murmel does not open.
+func TestDragsTakenAsImageData(t *testing.T) {
+	for _, c := range []struct {
+		mimes []string
+		want  bool
+	}{
+		{[]string{"image/png"}, true},
+		{[]string{"image/tiff"}, true},
+		{[]string{"image/x-wmf"}, true},
+		{[]string{"image/png", "text/plain"}, true},
+		{[]string{"image/tiff", "text/plain"}, false},
+		{[]string{"image/png", "text/uri-list"}, false},
+		{[]string{"text/plain"}, false},
+		{nil, false},
+	} {
+		if got := takesImageData(gdk.NewContentFormats(c.mimes)); got != c.want {
+			t.Errorf("%q: %v, want %v", c.mimes, got, c.want)
+		}
+	}
+}
+
+// fakeDrop is a drag let go over the field that offers data as mimes; data
+// nil: reading it fails.
+type fakeDrop struct {
+	mimes    []string
+	data     []byte
+	read     []string // the types asked for
+	finished []gdk.DragAction
+}
+
+func (d *fakeDrop) Formats() *gdk.ContentFormats { return gdk.NewContentFormats(d.mimes) }
+func (d *fakeDrop) Finish(a gdk.DragAction)      { d.finished = append(d.finished, a) }
+func (d *fakeDrop) ReadAsync(_ context.Context, mimes []string, _ int, done gio.AsyncReadyCallback) {
+	d.read = mimes
+	glib.IdleAdd(func() { done(nil) })
+}
+
+func (d *fakeDrop) ReadFinish(gio.AsyncResulter) (string, gio.InputStreamer, error) {
+	if d.data == nil {
+		return "", nil, errors.New("gone")
+	}
+	return d.read[0], gio.NewMemoryInputStreamFromBytes(glib.NewBytes(d.data)), nil
+}
+
+// Dropped image data is attached; in a format Murmel does not open it is
+// not even read, and the row says why, as when reading it fails.
+func TestGTKDroppedImageData(t *testing.T) {
+	needGTK(t)
+	for _, test := range []struct {
+		name string
+		d    fakeDrop
+		off  bool
+		want string // the refusal, "" when attached
+		read bool
+	}{
+		{"PNG", fakeDrop{mimes: []string{"image/tiff", "image/png"}, data: pngData(t, 30, 20)}, false, "", true},
+		{"other format", fakeDrop{mimes: []string{"image/tiff"}, data: []byte("II*")}, false, unsupportedWhy, false},
+		{"huge", fakeDrop{mimes: []string{"image/png"}, data: hugePNG(t)}, false, hugeWhy, true},
+		{"unreadable", fakeDrop{mimes: []string{"image/png"}}, false, unreadable, true},
+		{"no images here", fakeDrop{mimes: []string{"image/png"}, data: pngData(t, 30, 20)}, true, "This server does not accept images", false},
+	} {
+		_, c := attachChat(t)
+		d := &test.d
+		onMain(func() {
+			if test.off {
+				c.SetImageLimit(0)
 			}
+			if !c.onImageDrop(d) {
+				t.Errorf("%s: the drop was not taken", test.name)
+			}
+		})
+		if test.want == "" {
+			waitAttached(t, c)
+		} else {
+			waitRefusal(t, c, test.want)
+		}
+		ended := gdk.DragAction(0)
+		if test.read && d.data != nil {
+			ended = gdk.ActionCopy
+		}
+		onMain(func() {
+			if (len(d.read) > 0) != test.read || len(d.finished) != 1 || d.finished[0] != ended {
+				t.Errorf("%s: read as %q, finished %v; want read %v, finished once with %v", test.name, d.read, d.finished, test.read, ended)
+			}
+			if test.want != "" && c.image != "" {
+				t.Errorf("%s: attached", test.name)
+			}
+		})
+	}
+	_, c := attachChat(t)
+	onMain(func() {
+		c.SetLocked("offline")
+		if d := (&fakeDrop{mimes: []string{"image/png"}}); c.onImageDrop(d) || len(d.finished) != 0 {
+			t.Error("a locked field took the drop")
 		}
 	})
 }

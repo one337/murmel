@@ -184,7 +184,7 @@ func identityPage(st settings.Settings, m *certs.Manager, pw *adw.PreferencesDia
 	avatarRow.SetData(avatars.Load(avatarpick.DefaultKey))
 	avatarGroup := adw.NewPreferencesGroup()
 	avatarGroup.SetTitle(i18n.Tr("Avatar"))
-	avatarGroup.Add(avatarRow)
+	avatarRow.AddTo(avatarGroup)
 	page.Add(avatarGroup)
 
 	c := &certList{st: st, m: m, pw: weakref.New(pw)}

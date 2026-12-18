@@ -50,12 +50,21 @@ func (e *TooManyPixelsError) Error() string {
 }
 
 // UnsupportedError is an image in a format Murmel does not open here (see
-// imageformat).
-type UnsupportedError struct{ Format string }
+// imageformat), or one whose decoder failed (Err): for the formats Murmel
+// does not check itself, a missing codec and a damaged file look the same.
+type UnsupportedError struct {
+	Format string
+	Err    error
+}
 
 func (e *UnsupportedError) Error() string {
+	if e.Err != nil {
+		return e.Format + " image not decoded: " + e.Err.Error()
+	}
 	return "images in the format " + e.Format + " are not opened here"
 }
+
+func (e *UnsupportedError) Unwrap() error { return e.Err }
 
 // accepted reports whether a format is opened here. Tests replace it.
 var accepted = imageformat.Accepted
@@ -147,8 +156,12 @@ func decodeChecked(data []byte, name string) (*gdkpixbuf.Pixbuf, error) {
 	pix, err := decode(data)
 	if err != nil {
 		var notImage *NotImageError
-		if errors.As(err, &notImage) {
-			notImage.SVG = name == "SVG"
+		switch {
+		case !errors.As(err, &notImage):
+		case name == "SVG":
+			notImage.SVG = true
+		case headers[name] == nil:
+			return nil, &UnsupportedError{Format: name, Err: notImage.Err}
 		}
 		return nil, err
 	}

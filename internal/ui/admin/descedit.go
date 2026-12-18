@@ -304,7 +304,7 @@ func (e *descEditor) setImageNote(text string) {
 	e.imageNote.SetVisible(text != "")
 	e.describe()
 	if text != "" {
-		e.announce(text)
+		imagerefusal.Announce(e.ed.View(), text)
 	}
 }
 
@@ -314,7 +314,7 @@ func (e *descEditor) setImageNote(text string) {
 func (e *descEditor) refuse(why string) {
 	e.refusal.Show(why)
 	e.describe()
-	e.announce(e.refusal.Text())
+	imagerefusal.Announce(e.ed.View(), e.refusal.Text())
 }
 
 // describe gives screen readers the note on the last image and why one was
@@ -333,16 +333,6 @@ func (e *descEditor) describe() {
 	}
 	view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
 		[]glib.Value{*glib.NewValue(strings.Join(lines, "\n"))})
-}
-
-// announce asks screen readers to say text. Without an accessibility bus
-// GTK falls back to a context that cannot announce and crashes when asked
-// to (GTK 4.24).
-func (e *descEditor) announce(text string) {
-	view := e.ed.View()
-	if ctx := view.AtContext(); ctx != nil && glib.BaseObject(ctx).Type().Name() != "GtkTestATContext" {
-		view.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
-	}
 }
 
 // HTML is the edited description.

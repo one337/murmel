@@ -340,19 +340,8 @@ func (c *composer) setImageNote(text string) {
 	c.imageNote.SetVisible(text != "")
 	c.describe()
 	if text != "" {
-		announce(c.view, text)
+		imagerefusal.Announce(c.view, text)
 	}
-}
-
-// announce asks screen readers to say msg. Without an accessibility bus
-// GTK falls back to a context that cannot announce and crashes when asked
-// to (GTK 4.24), so it is only asked where a screen reader can listen.
-func announce(w *gtk.TextView, msg string) {
-	ctx := w.AtContext()
-	if ctx == nil || coreglib.BaseObject(ctx).Type().Name() == "GtkTestATContext" {
-		return
-	}
-	w.Announce(msg, gtk.AccessibleAnnouncementPriorityMedium)
 }
 
 // refuse says above the text why an image was not attached, until the user
@@ -362,7 +351,7 @@ func announce(w *gtk.TextView, msg string) {
 func (c *composer) refuse(why string) {
 	c.refusal.Show(why)
 	c.describe()
-	announce(c.view, c.refusal.Text())
+	imagerefusal.Announce(c.view, c.refusal.Text())
 }
 
 // showNote shows a note in the counter slot for 5 s; a later one gets its

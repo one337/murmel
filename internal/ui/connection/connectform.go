@@ -212,7 +212,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.user.ConnectChanged(with(func(f *connectForm) { f.avatarRow.SetName(f.user.Text()) }))
 
 	f.account.Add(f.user)
-	f.account.Add(f.avatarRow)
+	f.avatarRow.AddTo(f.account)
 	f.account.Add(f.identityRow)
 	f.account.Add(f.saveRow)
 

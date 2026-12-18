@@ -269,6 +269,45 @@ func imageTypes(f *gdk.ContentFormats) []string {
 	return out
 }
 
+// An imageDrop is a drag that was let go over the field.
+type imageDrop interface {
+	imageSource
+	Formats() *gdk.ContentFormats
+	Finish(action gdk.DragAction)
+}
+
+// onImageDrop attaches dropped image data, or says why not.
+func (c *composer) onImageDrop(d imageDrop) bool {
+	if !c.view.Editable() {
+		return false
+	}
+	mimes := imageTypes(d.Formats())
+	switch {
+	case !c.acceptsImages():
+		d.Finish(0)
+		c.refuse(noImagesText())
+	case len(mimes) == 0:
+		d.Finish(0)
+		c.refuse(imageprep.UnsupportedText())
+	default:
+		c.attachFrom(d, mimes, func(ok bool) {
+			if ok {
+				d.Finish(gdk.ActionCopy)
+			} else {
+				d.Finish(0)
+			}
+		})
+	}
+	return true
+}
+
+// takesImageData reports whether a drag is taken as image data: not when it
+// offers files, and not when it offers text beside a picture in a format
+// Murmel does not open.
+func takesImageData(f *gdk.ContentFormats) bool {
+	return offersImage(f) && !offersFiles(f) && (len(imageTypes(f)) > 0 || !offersText(f))
+}
+
 // offersText reports whether a clipboard offers text.
 func offersText(f *gdk.ContentFormats) bool {
 	return f.ContainGType(coreglib.TypeString) || f.ContainMIMEType("text/plain;charset=utf-8") || f.ContainMIMEType("text/plain")
@@ -283,34 +322,14 @@ func (c *composer) addDropTargets(w *gtk.Widget) {
 	files.ConnectDrop(func(v *coreglib.Value, _, _ float64) bool { return c.onDrop(v) })
 	w.AddController(files)
 
-	// SetFormats keeps a reference of its own; the constructor would take
-	// over the one the Go value releases.
+	// Image data of any format is taken, to say why when it is not opened.
 	images := gtk.NewDropTargetAsync(nil, gdk.ActionCopy)
-	images.SetFormats(gdk.NewContentFormats(imageformat.MIMETypes()))
 	images.SetPropagationPhase(gtk.PhaseCapture)
 	images.ConnectAccept(func(drop gdk.Dropper) bool {
 		f := gdk.BaseDrop(drop).Formats()
-		return c.view.Editable() && !offersFiles(f) && len(imageTypes(f)) > 0
+		return c.view.Editable() && takesImageData(f)
 	})
-	images.ConnectDrop(func(drop gdk.Dropper, _, _ float64) bool {
-		d := gdk.BaseDrop(drop)
-		if !c.view.Editable() {
-			return false
-		}
-		if !c.acceptsImages() {
-			d.Finish(0)
-			c.refuse(noImagesText())
-			return true
-		}
-		c.attachFrom(d, imageTypes(d.Formats()), func(ok bool) {
-			if ok {
-				d.Finish(gdk.ActionCopy)
-			} else {
-				d.Finish(0)
-			}
-		})
-		return true
-	})
+	images.ConnectDrop(func(drop gdk.Dropper, _, _ float64) bool { return c.onImageDrop(gdk.BaseDrop(drop)) })
 	w.AddController(images)
 }
 

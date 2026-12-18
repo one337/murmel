@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
@@ -25,6 +26,7 @@ import (
 	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/imageprep"
+	"github.com/one337/murmel/internal/ui/imagerefusal"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -103,6 +105,8 @@ func Process(data []byte) ([]byte, error) {
 type Row struct {
 	*adw.ActionRow
 	s *rowState
+	// refused, right below the row, says why an image was not taken.
+	refused *adw.PreferencesRow
 }
 
 // rowState is the state behind a Row. The row's signal closures capture
@@ -115,6 +119,10 @@ type rowState struct {
 	fallback []byte // shown dimmed when no own avatar is set
 	unset    string // subtitle without an own avatar
 	onChange func([]byte)
+
+	pick    weakref.Ref[*gtk.Button]
+	refused weakref.Ref[*adw.PreferencesRow]
+	refusal *imagerefusal.Row
 }
 
 // NewRow builds the row. name sets the preview's initials; unset is the
@@ -143,7 +151,26 @@ func NewRow(title, name, unset string, onChange func([]byte)) *Row {
 		remove:   weakref.New(remove),
 		unset:    unset,
 		onChange: onChange,
+		pick:     weakref.New(pick),
 	}
+	refused := adw.NewPreferencesRow()
+	refused.SetActivatable(false)
+	refused.SetFocusable(false)
+	refused.SetVisible(false)
+	s.refused = weakref.New(refused)
+	refusedRef, pickRef, rowRef := s.refused, s.pick, s.row
+	// TRANSLATORS: Heading of the row below an avatar; below it stands why the chosen image was not taken.
+	s.refusal = imagerefusal.New(i18n.Tr("Avatar not changed"), func() {
+		refusedRef.Do(func(r *adw.PreferencesRow) { r.SetVisible(false) })
+		describeBySubtitle(rowRef, pickRef)
+		pickRef.Do(func(b *gtk.Button) { b.GrabFocus() })
+	})
+	box := s.refusal.Widget()
+	box.SetMarginTop(6)
+	box.SetMarginBottom(6)
+	box.SetMarginStart(6)
+	box.SetMarginEnd(6)
+	refused.SetChild(box)
 	pick.ConnectClicked(s.choose)
 	remove.ConnectClicked(func() { s.set(nil, true) })
 	row.AddSuffix(pick)
@@ -152,7 +179,14 @@ func NewRow(title, name, unset string, onChange func([]byte)) *Row {
 	row.SetActivatable(true)
 	row.SetActivatableWidget(pick)
 	s.set(nil, false)
-	return &Row{ActionRow: row, s: s}
+	return &Row{ActionRow: row, s: s, refused: refused}
+}
+
+// AddTo adds the row to group, with the row below it that says why a chosen
+// image was not taken.
+func (r *Row) AddTo(group *adw.PreferencesGroup) {
+	group.Add(r.ActionRow)
+	group.Add(r.refused)
 }
 
 // SetName updates the initials shown without an image.
@@ -168,7 +202,10 @@ func (r *Row) SetFallback(data []byte) {
 }
 
 // SetData shows data without reporting a change (loading a saved one).
-func (r *Row) SetData(data []byte) { r.s.set(data, false) }
+func (r *Row) SetData(data []byte) {
+	r.s.hideRefusal()
+	r.s.set(data, false)
+}
 
 // Data is the chosen avatar (nil = none).
 func (r *Row) Data() []byte { return r.s.data }
@@ -179,6 +216,42 @@ func (s *rowState) set(data []byte, changed bool) {
 	if changed && s.onChange != nil {
 		s.onChange(data)
 	}
+}
+
+// refuse says below the row why the chosen image was not taken, until the
+// user closes it or chooses another one; the avatar stays as it is. Screen
+// readers hear it once and get it as the description of the button.
+func (s *rowState) refuse(why string) {
+	s.refusal.Show(why)
+	s.refused.Do(func(r *adw.PreferencesRow) { r.SetVisible(true) })
+	s.pick.Do(func(b *gtk.Button) {
+		text := s.refusal.Text()
+		// The row describes its button by its subtitle, which comes first.
+		b.ResetRelation(gtk.AccessibleRelationDescribedBy)
+		b.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(text)})
+		imagerefusal.Announce(b, text)
+	})
+}
+
+func (s *rowState) hideRefusal() {
+	if s.refusal.Text() == "" {
+		return
+	}
+	s.refusal.Hide()
+	s.refused.Do(func(r *adw.PreferencesRow) { r.SetVisible(false) })
+	describeBySubtitle(s.row, s.pick)
+}
+
+// describeBySubtitle has the row describe its button by its subtitle again.
+func describeBySubtitle(row weakref.Ref[*adw.ActionRow], pick weakref.Ref[*gtk.Button]) {
+	r, ok := row.Get()
+	b, ok2 := pick.Get()
+	if !ok || !ok2 {
+		return
+	}
+	b.ResetProperty(gtk.AccessiblePropertyDescription)
+	r.SetActivatableWidget(nil)
+	r.SetActivatableWidget(b)
 }
 
 func (s *rowState) refresh() {
@@ -230,7 +303,7 @@ func (s *rowState) choose() {
 				if text == "" {
 					text = gfileio.Message(err)
 				}
-				s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(text) })
+				s.refuse(text)
 				return
 			}
 			go func() {
@@ -245,9 +318,10 @@ func (s *rowState) choose() {
 						if text == "" {
 							text = imageprep.UnreadableText()
 						}
-						s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(text) })
+						s.refuse(text)
 						return
 					}
+					s.hideRefusal()
 					s.set(data, true)
 				})
 			}()

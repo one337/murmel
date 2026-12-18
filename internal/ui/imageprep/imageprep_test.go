@@ -424,3 +424,30 @@ func TestDecodeTurnsJPEG(t *testing.T) {
 		t.Errorf("decoded as %d×%d, want 20×40", pix.Width(), pix.Height())
 	}
 }
+
+// Where a format's decoder is needed to tell anything, a failure is no
+// proof of a damaged file: it may be a missing codec (HEVC for HEIF). The
+// text then asks for a PNG instead.
+func TestUndecodableSandboxedFormatIsNotCalledDamaged(t *testing.T) {
+	acceptAll(t)
+	for name, data := range map[string]string{
+		"HEIF": "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1", "AVIF": "\x00\x00\x00\x18ftypavif\x00\x00\x00\x00avifmif1", "TIFF": "II*\x00\x08\x00\x00\x00",
+	} {
+		_, err := Prepare([]byte(data), chatBudget)
+		var unsupported *UnsupportedError
+		if !errors.As(err, &unsupported) || unsupported.Format != name || unsupported.Err == nil {
+			t.Errorf("%s: got %v, want UnsupportedError with the decoder's", name, err)
+		}
+		if got := ErrorText(err, "a.heic"); got != unsupportedText {
+			t.Errorf("%s: text %q, want %q", name, got, unsupportedText)
+		}
+	}
+	broken := encodePNGBytes(t, picture(1700, 20, false, false)) // wider than sent: must be decoded
+	_, err := Prepare(broken[:len(broken)/2], chatBudget)
+	_, decodeErr := Decode(broken[:len(broken)/2])
+	for _, err := range []error{err, decodeErr} {
+		if ErrorText(err, "a.png") != UnreadableText() {
+			t.Errorf("half a PNG: %v, text %q", err, ErrorText(err, "a.png"))
+		}
+	}
+}
