@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 12:40+0100\n"
+"POT-Creation-Date: 2026-12-18 16:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1645,7 +1645,7 @@ msgstr ""
 #. TRANSLATORS: Folder for the images of a private conversation; %s is the person.
 #: internal/ui/chat/saveimages.go
 #, go-format
-msgid "Private – %s"
+msgid "Private - %s"
 msgstr ""
 
 #: internal/ui/chat/view.go
@@ -1757,7 +1757,7 @@ msgid "Optional"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
-msgid "Optional — otherwise your default avatar is used"
+msgid "Optional - otherwise your default avatar is used"
 msgstr ""
 
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
@@ -2368,7 +2368,7 @@ msgstr ""
 #: internal/ui/identities/create.go
 msgid ""
 "A certificate is your identity on Mumble servers: registered accounts are "
-"recognized by it. Keep a backup — if it is lost, so is the registration. The "
+"recognized by it. Keep a backup - if it is lost, so is the registration. The "
 "email address is stored in the certificate and visible to the servers you "
 "connect to."
 msgstr ""
@@ -2583,7 +2583,7 @@ msgstr ""
 #. TRANSLATORS: Shown below an attached or inserted image that was converted. The first %s is the format sent (PNG or JPEG), the second the image's own format (WebP, SVG, …).
 #: internal/ui/imageprep/note.go
 #, go-format
-msgid "Inserted as %s – not every Mumble client shows %s"
+msgid "Inserted as %s - not every Mumble client shows %s"
 msgstr ""
 
 #. TRANSLATORS: Shown below an attached or inserted image that was made smaller: the original width × height → the size sent, in pixels.
@@ -2594,7 +2594,7 @@ msgstr ""
 
 #. TRANSLATORS: Shown below an attached or inserted animated image that was too large for the server.
 #: internal/ui/imageprep/note.go
-msgid "Animation too large for the server – only its first frame"
+msgid "Animation too large for the server - only its first frame"
 msgstr ""
 
 #. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the file is larger than the %d megabytes read at all.
@@ -2613,7 +2613,7 @@ msgstr ""
 
 #. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
 #: internal/ui/imageprep/note.go
-msgid "This SVG image can’t be read – save it as PNG first"
+msgid "This SVG image can’t be read - save it as PNG first"
 msgstr ""
 
 #. TRANSLATORS: Shown below “Image not attached” or “Image not inserted” when an image cannot be decoded.
@@ -2845,7 +2845,7 @@ msgstr ""
 #. TRANSLATORS: Below "Folder"; %s is the folder.
 #: internal/ui/prefs/chatimages.go
 #, go-format
-msgid "%s – Murmel cannot save images here"
+msgid "%s - Murmel cannot save images here"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
@@ -3129,7 +3129,7 @@ msgid "Default avatar"
 msgstr ""
 
 #: internal/ui/prefs/window.go
-msgid "Optional — sent to servers for connections without their own avatar"
+msgid "Optional - sent to servers for connections without their own avatar"
 msgstr ""
 
 #: internal/ui/prefs/window.go
@@ -3732,7 +3732,7 @@ msgid "Will be inserted as %s"
 msgstr ""
 
 #: internal/ui/richedit/linkdialog.go
-msgid "Opens another app – Murmel asks before opening it."
+msgid "Opens another app - Murmel asks before opening it."
 msgstr ""
 
 #. TRANSLATORS: Below the address field of the link dialog: the
@@ -4084,7 +4084,7 @@ msgid "Save the image"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
-msgid "Not assigned – set up in Preferences → General"
+msgid "Not assigned - set up in Preferences → General"
 msgstr ""
 
 #. TRANSLATORS: Name of the draggable edge between the channel

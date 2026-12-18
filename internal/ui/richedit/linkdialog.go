@@ -59,7 +59,7 @@ func linkHint(typed string, fromClipboard bool) (string, bool) {
 		// the address as it will be inserted ("https://example.org").
 		return fmt.Sprintf(i18n.Tr("Will be inserted as %s"), href), false
 	case richtext.AsksFirst(href):
-		return i18n.Tr("Opens another app – Murmel asks before opening it."), false
+		return i18n.Tr("Opens another app - Murmel asks before opening it."), false
 	case fromClipboard:
 		// TRANSLATORS: Below the address field of the link dialog: the
 		// address was filled in from the clipboard.

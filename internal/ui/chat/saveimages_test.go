@@ -307,7 +307,7 @@ func TestGTKChatImagesAreSaved(t *testing.T) {
 		got = append(got, parts[0]+"/"+parts[1]+"/"+strings.Fields(parts[3])[2])
 	}
 	slices.Sort(got)
-	want := []string{"Friends/Private – anna/anna.png", "Friends/Private – anna/me.png", "Friends/Quiet/anna.png", "Friends/Quiet/me.png"}
+	want := []string{"Friends/Private - anna/anna.png", "Friends/Private - anna/me.png", "Friends/Quiet/anna.png", "Friends/Quiet/me.png"}
 	if !slices.Equal(got, want) {
 		t.Errorf("saved %q\nwant  %q", got, want)
 	}

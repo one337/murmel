@@ -175,7 +175,7 @@ func identityPage(st settings.Settings, m *certs.Manager, pw *adw.PreferencesDia
 
 	// Default avatar: sent on every connection that has no own avatar.
 	avatars := avatarpick.NewStore(filepath.Join(m.DataDir(), "avatars"))
-	avatarRow := avatarpick.NewRow(i18n.Tr("Default avatar"), "", i18n.Tr("Optional — sent to servers for connections without their own avatar"),
+	avatarRow := avatarpick.NewRow(i18n.Tr("Default avatar"), "", i18n.Tr("Optional - sent to servers for connections without their own avatar"),
 		func(data []byte) {
 			if err := avatars.Save(avatarpick.DefaultKey, data); err != nil {
 				slog.Info("prefs: default avatar not saved", "err", err)

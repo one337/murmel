@@ -159,7 +159,7 @@ func (w chatImageRows) sync(st settings.Settings) {
 			}
 			if err != nil {
 				// TRANSLATORS: Below "Folder"; %s is the folder.
-				w.showFolder(fmt.Sprintf(i18n.Tr("%s – Murmel cannot save images here"), shown), true)
+				w.showFolder(fmt.Sprintf(i18n.Tr("%s - Murmel cannot save images here"), shown), true)
 				return
 			}
 			w.showFolder(shown, false)

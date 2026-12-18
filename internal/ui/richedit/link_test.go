@@ -41,7 +41,7 @@ func TestLinkAddress(t *testing.T) {
 // links that start another app, the clipboard as source; else nothing.
 func TestLinkHint(t *testing.T) {
 	bad := i18n.Tr("Murmel cannot open this kind of address. Allowed: http, https, mumble, mailto, steam.")
-	asks := i18n.Tr("Opens another app – Murmel asks before opening it.")
+	asks := i18n.Tr("Opens another app - Murmel asks before opening it.")
 	clip := i18n.Tr("From the clipboard")
 	for _, c := range []struct {
 		typed   string

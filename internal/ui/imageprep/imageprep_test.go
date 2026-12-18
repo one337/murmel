@@ -207,7 +207,7 @@ func TestOtherFormatWithoutTransparencyBecomesJPEG(t *testing.T) {
 	if w, h := decodedSize(t, out); mime != "image/jpeg" || w != 320 || h != 240 {
 		t.Fatalf("got %s %d×%d", mime, w, h)
 	}
-	if r.Converted != "BMP" || r.To != "JPEG" || Note(r) != "Inserted as JPEG – not every Mumble client shows BMP" {
+	if r.Converted != "BMP" || r.To != "JPEG" || Note(r) != "Inserted as JPEG - not every Mumble client shows BMP" {
 		t.Fatalf("converted %q to %q, note %q", r.Converted, r.To, Note(r))
 	}
 }
@@ -244,7 +244,7 @@ func TestBrokenSVGSaysSaveAsPNG(t *testing.T) {
 	if !errors.As(err, &notImage) || !notImage.SVG {
 		t.Fatalf("got %v, want an unreadable SVG", err)
 	}
-	if ErrorText(err, "") != "This SVG image can’t be read – save it as PNG first" {
+	if ErrorText(err, "") != "This SVG image can’t be read - save it as PNG first" {
 		t.Fatalf("text %q", ErrorText(err, ""))
 	}
 }

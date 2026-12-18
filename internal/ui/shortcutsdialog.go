@@ -94,7 +94,7 @@ func (a *App) showShortcuts() {
 				accel := strings.Join(keys[s.ID], " ")
 				item := adw.NewShortcutsItem(s.Description, accel)
 				if accel == "" {
-					item.SetSubtitle(i18n.Tr("Not assigned – set up in Preferences → General"))
+					item.SetSubtitle(i18n.Tr("Not assigned - set up in Preferences → General"))
 				}
 				global.Add(item)
 			}

@@ -30,7 +30,7 @@ func ShowCreate(parent gtk.Widgetter, m *certs.Manager, name string, done func(c
 	emailRow.SetInputPurpose(gtk.InputPurposeEmail)
 
 	group := adw.NewPreferencesGroup()
-	group.SetDescription(i18n.Tr("A certificate is your identity on Mumble servers: registered accounts are recognized by it. Keep a backup — if it is lost, so is the registration. The email address is stored in the certificate and visible to the servers you connect to."))
+	group.SetDescription(i18n.Tr("A certificate is your identity on Mumble servers: registered accounts are recognized by it. Keep a backup - if it is lost, so is the registration. The email address is stored in the certificate and visible to the servers you connect to."))
 	group.Add(nameRow)
 	group.Add(emailRow)
 

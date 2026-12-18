@@ -20,7 +20,7 @@ func Note(r Result) string {
 	var lines []string
 	if r.Converted != "" {
 		// TRANSLATORS: Shown below an attached or inserted image that was converted. The first %s is the format sent (PNG or JPEG), the second the image's own format (WebP, SVG, …).
-		lines = append(lines, fmt.Sprintf(i18n.Tr("Inserted as %s – not every Mumble client shows %s"), r.To, r.Converted))
+		lines = append(lines, fmt.Sprintf(i18n.Tr("Inserted as %s - not every Mumble client shows %s"), r.To, r.Converted))
 	}
 	if r.Scaled() {
 		// TRANSLATORS: Shown below an attached or inserted image that was made smaller: the original width × height → the size sent, in pixels.
@@ -28,7 +28,7 @@ func Note(r Result) string {
 	}
 	if r.FirstFrame {
 		// TRANSLATORS: Shown below an attached or inserted animated image that was too large for the server.
-		lines = append(lines, i18n.Tr("Animation too large for the server – only its first frame"))
+		lines = append(lines, i18n.Tr("Animation too large for the server - only its first frame"))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -50,7 +50,7 @@ func ErrorText(err error, name string) string {
 			tooMany.W, tooMany.H, MaxWidth, MaxHeight)
 	case errors.As(err, &notImage) && notImage.SVG:
 		// TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
-		return i18n.Tr("This SVG image can’t be read – save it as PNG first")
+		return i18n.Tr("This SVG image can’t be read - save it as PNG first")
 	case errors.As(err, &unsupported), errors.As(err, &notImage) && otherFormat(name):
 		return UnsupportedText()
 	case errors.As(err, &notImage):

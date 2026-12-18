@@ -262,7 +262,7 @@ func messagePlace(st bus.State, ev bus.TextMessage) []string {
 // privatePlace names the folder of a private conversation.
 func privatePlace(name string) []string {
 	// TRANSLATORS: Folder for the images of a private conversation; %s is the person.
-	return []string{fmt.Sprintf(i18n.Tr("Private – %s"), name)}
+	return []string{fmt.Sprintf(i18n.Tr("Private - %s"), name)}
 }
 
 // saveImages keeps the images of a message as files, if the user wants

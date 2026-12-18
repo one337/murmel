@@ -1673,8 +1673,8 @@ msgstr "Nachricht nicht zugestellt: %s"
 #. TRANSLATORS: Folder for the images of a private conversation; %s is the person.
 #: internal/ui/chat/saveimages.go
 #, go-format
-msgid "Private – %s"
-msgstr "Privat – %s"
+msgid "Private - %s"
+msgstr "Privat - %s"
 
 #: internal/ui/chat/view.go
 msgid "Channel"
@@ -1789,8 +1789,8 @@ msgid "Optional"
 msgstr "Optional"
 
 #: internal/ui/connection/connectform.go
-msgid "Optional — otherwise your default avatar is used"
-msgstr "Optional – sonst wird dein Standard-Avatar verwendet"
+msgid "Optional - otherwise your default avatar is used"
+msgstr "Optional - sonst wird dein Standard-Avatar verwendet"
 
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 msgid "Avatar"
@@ -2444,12 +2444,12 @@ msgstr "E-Mail (optional)"
 #: internal/ui/identities/create.go
 msgid ""
 "A certificate is your identity on Mumble servers: registered accounts are "
-"recognized by it. Keep a backup — if it is lost, so is the registration. The "
+"recognized by it. Keep a backup - if it is lost, so is the registration. The "
 "email address is stored in the certificate and visible to the servers you "
 "connect to."
 msgstr ""
 "Ein Zertifikat ist deine Identität auf Mumble-Servern: Registrierte Konten "
-"werden daran erkannt. Bewahre eine Sicherung auf – geht es verloren, ist "
+"werden daran erkannt. Bewahre eine Sicherung auf - geht es verloren, ist "
 "auch die Registrierung weg. Die E-Mail-Adresse steht im Zertifikat und ist "
 "für die Server sichtbar, mit denen du dich verbindest."
 
@@ -2679,7 +2679,7 @@ msgid ""
 "method."
 msgstr ""
 "Murmel kann das Zertifikat in dieser Datei nicht lesen. Exportiere es erneut "
-"aus dem Programm, aus dem es stammt – ohne Passwort oder mit einem aktuellen "
+"aus dem Programm, aus dem es stammt - ohne Passwort oder mit einem aktuellen "
 "Verschlüsselungsverfahren."
 
 #: internal/ui/identities/importdlg.go
@@ -2693,8 +2693,8 @@ msgstr "Die Datei ist beschädigt oder kein Zertifikat."
 #. TRANSLATORS: Shown below an attached or inserted image that was converted. The first %s is the format sent (PNG or JPEG), the second the image's own format (WebP, SVG, …).
 #: internal/ui/imageprep/note.go
 #, go-format
-msgid "Inserted as %s – not every Mumble client shows %s"
-msgstr "Als %s eingefügt – %s zeigt nicht jeder Mumble-Client"
+msgid "Inserted as %s - not every Mumble client shows %s"
+msgstr "Als %s eingefügt - %s zeigt nicht jeder Mumble-Client"
 
 #. TRANSLATORS: Shown below an attached or inserted image that was made smaller: the original width × height → the size sent, in pixels.
 #: internal/ui/imageprep/note.go
@@ -2704,8 +2704,8 @@ msgstr "Bild verkleinert: %d × %d → %d × %d"
 
 #. TRANSLATORS: Shown below an attached or inserted animated image that was too large for the server.
 #: internal/ui/imageprep/note.go
-msgid "Animation too large for the server – only its first frame"
-msgstr "Animation zu groß für den Server – nur das erste Bild"
+msgid "Animation too large for the server - only its first frame"
+msgstr "Animation zu groß für den Server - nur das erste Bild"
 
 #. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the file is larger than the %d megabytes read at all.
 #: internal/ui/imageprep/note.go
@@ -2726,9 +2726,9 @@ msgstr ""
 
 #. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
 #: internal/ui/imageprep/note.go
-msgid "This SVG image can’t be read – save it as PNG first"
+msgid "This SVG image can’t be read - save it as PNG first"
 msgstr ""
-"Dieses SVG-Bild kann nicht gelesen werden – speichere es zuerst als PNG"
+"Dieses SVG-Bild kann nicht gelesen werden - speichere es zuerst als PNG"
 
 #. TRANSLATORS: Shown below “Image not attached” or “Image not inserted” when an image cannot be decoded.
 #: internal/ui/imageprep/note.go
@@ -2968,8 +2968,8 @@ msgstr "Nicht gewählt"
 #. TRANSLATORS: Below "Folder"; %s is the folder.
 #: internal/ui/prefs/chatimages.go
 #, go-format
-msgid "%s – Murmel cannot save images here"
-msgstr "%s – Murmel kann hier keine Bilder speichern"
+msgid "%s - Murmel cannot save images here"
+msgstr "%s - Murmel kann hier keine Bilder speichern"
 
 #: internal/ui/prefs/passwords.go
 msgid "Passwords"
@@ -3267,9 +3267,9 @@ msgid "Default avatar"
 msgstr "Standard-Avatar"
 
 #: internal/ui/prefs/window.go
-msgid "Optional — sent to servers for connections without their own avatar"
+msgid "Optional - sent to servers for connections without their own avatar"
 msgstr ""
-"Optional – wird bei Verbindungen ohne eigenen Avatar an Server gesendet"
+"Optional - wird bei Verbindungen ohne eigenen Avatar an Server gesendet"
 
 #: internal/ui/prefs/window.go
 msgid "Default identity"
@@ -3908,8 +3908,8 @@ msgid "Will be inserted as %s"
 msgstr "Wird eingefügt als %s"
 
 #: internal/ui/richedit/linkdialog.go
-msgid "Opens another app – Murmel asks before opening it."
-msgstr "Öffnet eine andere App – Murmel fragt beim Öffnen nach."
+msgid "Opens another app - Murmel asks before opening it."
+msgstr "Öffnet eine andere App - Murmel fragt beim Öffnen nach."
 
 #. TRANSLATORS: Below the address field of the link dialog: the
 #. address was filled in from the clipboard.
@@ -4265,8 +4265,8 @@ msgid "Save the image"
 msgstr "Bild speichern"
 
 #: internal/ui/shortcutsdialog.go
-msgid "Not assigned – set up in Preferences → General"
-msgstr "Nicht belegt – in den Einstellungen unter Allgemein einrichten"
+msgid "Not assigned - set up in Preferences → General"
+msgstr "Nicht belegt - in den Einstellungen unter Allgemein einrichten"
 
 #. TRANSLATORS: Name of the draggable edge between the channel
 #. list and the chat, for screen readers.

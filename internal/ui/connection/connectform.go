@@ -200,7 +200,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.defaultAvatar = f.avatars.Load(avatarpick.DefaultKey)
 	unset := i18n.Tr("Optional")
 	if f.defaultAvatar != nil {
-		unset = i18n.Tr("Optional — otherwise your default avatar is used")
+		unset = i18n.Tr("Optional - otherwise your default avatar is used")
 	}
 	f.avatarRow = avatarpick.NewRow(i18n.Tr("Avatar"), req.Username, unset, func([]byte) {
 		with(func(f *connectForm) { f.avatarChanged = true })()
