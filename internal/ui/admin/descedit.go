@@ -2,6 +2,7 @@ package admin
 
 import (
 	"log/slog"
+	"strings"
 	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -14,6 +15,7 @@ import (
 	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/imageprep"
+	"github.com/one337/murmel/internal/ui/imagerefusal"
 	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
@@ -42,8 +44,10 @@ type descEditor struct {
 	// imageNote says what was changed to insert the last image; it stays
 	// until the next image or until the dialog closes.
 	imageNote *gtk.Label
-	layout    *adw.MultiLayoutView // "wide" or "narrow"
-	pvHead    []gtk.Widgetter      // the preview's title, not needed beside the switcher
+	// refusal says why an image was not inserted.
+	refusal *imagerefusal.Row
+	layout  *adw.MultiLayoutView // "wide" or "narrow"
+	pvHead  []gtk.Widgetter      // the preview's title, not needed beside the switcher
 
 	limit       int
 	original    string
@@ -176,6 +180,12 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.imageNote.SetXAlign(0)
 	e.imageNote.SetVisible(false)
 
+	// TRANSLATORS: Heading of the row below the description; below it stands why.
+	e.refusal = imagerefusal.New(i18n.Tr("Image not inserted"), e.on(func(e *descEditor) {
+		e.describe()
+		e.ed.View().GrabFocus()
+	}))
+
 	e.root = gtk.NewBox(gtk.OrientationVertical, 10)
 	e.root.SetMarginTop(12)
 	e.root.SetMarginBottom(12)
@@ -184,6 +194,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.root.Append(e.layout)
 	e.root.Append(foot)
 	e.root.Append(e.imageNote)
+	e.root.Append(e.refusal.Widget())
 	e.root.Append(e.ed.Swatch())
 	// Loading the description scheduled a preview like an edit; the one
 	// built here is enough.
@@ -249,7 +260,12 @@ func (e *descEditor) pickImage() {
 		gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
 			if err != nil {
 				slog.Info("description: image not read", "err", logerr.Cause(err))
-				e.status.SetText(gfileio.Message(err))
+				e.status.SetText("")
+				if text := imageprep.ErrorText(err); text != "" {
+					e.refuse(text)
+				} else {
+					e.refuse(gfileio.Message(err))
+				}
 				return
 			}
 			go func() {
@@ -262,16 +278,17 @@ func (e *descEditor) pickImage() {
 					if err != nil {
 						slog.Info("description: image not inserted", "err", logerr.Cause(err))
 						if text := imageprep.ErrorText(err); text != "" {
-							e.status.SetText(text)
+							e.refuse(text)
 						} else {
-							e.status.SetText(i18n.Tr("The image does not fit into the description."))
+							e.refuse(i18n.Tr("The image does not fit into the description."))
 						}
 						return
 					}
 					if data, ok := richtext.DecodeDataURI(r.URI); ok && !e.ed.InsertImageAtCursor(data) {
-						e.status.SetText(i18n.Tr("This image could not be read."))
+						e.refuse(imageprep.UnreadableText())
 						return
 					}
+					e.refusal.Hide()
 					e.setImageNote(imageprep.Note(r))
 				})
 			}()
@@ -280,21 +297,50 @@ func (e *descEditor) pickImage() {
 }
 
 // setImageNote shows below the banner hint what was changed to insert the
-// last image; screen readers hear it once and get it as the description of
-// the text field. "" removes the note.
+// last image; screen readers hear it once and get it as part of the
+// description of the text field. "" removes the note.
 func (e *descEditor) setImageNote(text string) {
 	e.imageNote.SetText(text)
 	e.imageNote.SetVisible(text != "")
+	e.describe()
+	if text != "" {
+		e.announce(text)
+	}
+}
+
+// refuse says below the banner hint why an image was not inserted, until
+// the user closes it or inserts another; screen readers hear it once and
+// get it as part of the description of the text field.
+func (e *descEditor) refuse(why string) {
+	e.refusal.Show(why)
+	e.describe()
+	e.announce(e.refusal.Text())
+}
+
+// describe gives screen readers the note on the last image and why one was
+// not inserted as the description of the text field.
+func (e *descEditor) describe() {
+	var lines []string
+	for _, s := range []string{e.imageNote.Text(), e.refusal.Text()} {
+		if s != "" {
+			lines = append(lines, s)
+		}
+	}
 	view := e.ed.View()
-	if text == "" {
+	if len(lines) == 0 {
 		view.ResetProperty(gtk.AccessiblePropertyDescription)
 		return
 	}
 	view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
-		[]glib.Value{*glib.NewValue(text)})
+		[]glib.Value{*glib.NewValue(strings.Join(lines, "\n"))})
+}
+
+// announce asks screen readers to say text. Without an accessibility bus
+// GTK falls back to a context that cannot announce and crashes when asked
+// to (GTK 4.24).
+func (e *descEditor) announce(text string) {
+	view := e.ed.View()
 	if ctx := view.AtContext(); ctx != nil && glib.BaseObject(ctx).Type().Name() != "GtkTestATContext" {
-		// Without an accessibility bus GTK falls back to a context that
-		// cannot announce and crashes when asked to (GTK 4.24).
 		view.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
 	}
 }

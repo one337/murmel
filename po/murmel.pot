@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 18:10+0100\n"
+"POT-Creation-Date: 2026-12-18 09:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -281,6 +281,7 @@ msgid "Save"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
+#: internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr ""
 
@@ -533,6 +534,11 @@ msgid ""
 "across the channel header."
 msgstr ""
 
+#. TRANSLATORS: Heading of the row below the description; below it stands why.
+#: internal/ui/admin/descedit.go
+msgid "Image not inserted"
+msgstr ""
+
 #: internal/ui/admin/descedit.go
 msgid "Insert Image"
 msgstr ""
@@ -543,10 +549,6 @@ msgstr ""
 
 #: internal/ui/admin/descedit.go
 msgid "The image does not fit into the description."
-msgstr ""
-
-#: internal/ui/admin/descedit.go internal/ui/avatarpick/avatarpick.go
-msgid "This image could not be read."
 msgstr ""
 
 #: internal/ui/admin/descedit.go
@@ -740,6 +742,10 @@ msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose Avatar"
+msgstr ""
+
+#: internal/ui/avatarpick/avatarpick.go
+msgid "This image could not be read."
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
@@ -1248,27 +1254,22 @@ msgstr ""
 msgid "Only the first image was attached"
 msgstr ""
 
-#. TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
+#. TRANSLATORS: Shown below “Image not attached” when an image cannot be made small enough for the server's limit.
 #: internal/ui/chat/attach.go
 msgid "This image is too large for this server"
 msgstr ""
 
-#. TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
+#. TRANSLATORS: Shown below “Image not attached” when a pasted, dropped or chosen file is not an image.
 #: internal/ui/chat/attach.go
 msgid "Only images can be attached"
 msgstr ""
 
-#. TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
+#. TRANSLATORS: Shown below “Image not attached” when an image is pasted or dropped on a server that takes no images.
 #: internal/ui/chat/attach.go
 msgid "This server does not accept images"
 msgstr ""
 
-#. TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
-#: internal/ui/chat/attach.go
-msgid "This image can’t be read"
-msgstr ""
-
-#. TRANSLATORS: Shown under the message field when a chosen, pasted or dropped file cannot be read.
+#. TRANSLATORS: Shown below “Image not attached” when a chosen, pasted or dropped file cannot be read.
 #: internal/ui/chat/attach.go
 msgid "The file can’t be read"
 msgstr ""
@@ -1306,6 +1307,11 @@ msgstr ""
 
 #: internal/ui/chat/composer.go
 msgid "Remove image"
+msgstr ""
+
+#. TRANSLATORS: Heading of the row above the message field; below it stands why.
+#: internal/ui/chat/composer.go
+msgid "Image not attached"
 msgstr ""
 
 #: internal/ui/chat/composer.go
@@ -2599,14 +2605,30 @@ msgstr ""
 msgid "Animation too large for the server – only its first frame"
 msgstr ""
 
-#. TRANSLATORS: Shown when an attached or inserted image is too large to be prepared (more than 50 megapixels).
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the file is larger than the %d megabytes read at all.
 #: internal/ui/imageprep/note.go
-msgid "This image has too many pixels"
+#, go-format
+msgid "The file is too large (over %d MB). Save the image smaller or as JPEG."
+msgstr ""
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the image's width × height, then the largest size that is needed, in pixels.
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid ""
+"The image is too large (%d × %d pixels). Scale it down first, to %d × %d "
+"pixels max."
 msgstr ""
 
 #. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
 #: internal/ui/imageprep/note.go
 msgid "This SVG image can’t be read – save it as PNG first"
+msgstr ""
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted” when an image cannot be decoded.
+#: internal/ui/imageprep/note.go
+msgid ""
+"The file may be damaged. Open the image in an image editor and save it as "
+"PNG."
 msgstr ""
 
 #: internal/ui/levelmeter/levelmeter.go

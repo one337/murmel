@@ -293,6 +293,21 @@ button.rich-image-button {
 image.composer-thumb {
   border-radius: 6px;
 }
+/* Why an image was not attached or inserted. */
+.composer-refusal {
+  padding: 0 8px;
+}
+.composer-refusal > .image-refusal {
+  margin-top: 8px;
+}
+.image-refusal {
+  padding: 6px 0 6px 10px;
+  border-radius: 8px;
+  background-color: alpha(var(--warning-bg-color), 0.18);
+}
+.image-refusal > image {
+  color: var(--warning-color);
+}
 
 /* Channel description under the channel chat's header, in the header's
    colour (a header without its separator line shows the window colour):

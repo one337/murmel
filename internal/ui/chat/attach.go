@@ -39,7 +39,7 @@ func (c *composer) pickImage() {
 // says so when there were more.
 func (c *composer) attachFiles(files []*gio.File) {
 	if !c.acceptsImages() {
-		c.showError(noImagesText())
+		c.refuse(noImagesText())
 		return
 	}
 	var pick *gio.File
@@ -50,7 +50,7 @@ func (c *composer) attachFiles(files []*gio.File) {
 		}
 	}
 	if pick == nil {
-		c.showError(notImageText())
+		c.refuse(notImageText())
 		return
 	}
 	after := ""
@@ -89,7 +89,7 @@ func (c *composer) attachFile(file *gio.File, after string) {
 		if err != nil {
 			c.imageBtn.SetSensitive(true)
 			slog.Info("chat: image not read", "err", logerr.Cause(err))
-			c.showError(readErrorText(err))
+			c.refuse(readErrorText(err))
 			return
 		}
 		c.attachData(ctx, name, data, namedImage(name), after)
@@ -99,7 +99,7 @@ func (c *composer) attachFile(file *gio.File, after string) {
 // attachTexture attaches image data (pasted or dropped).
 func (c *composer) attachTexture(t *gdk.Texture) {
 	if !c.acceptsImages() {
-		c.showError(noImagesText())
+		c.refuse(noImagesText())
 		return
 	}
 	c.attachData(gfileio.ForWidget(c.root), "", t.SaveToPNGBytes().Data(), true, "")
@@ -131,20 +131,19 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 				slog.Info("chat: image not attached", "err", logerr.Cause(err))
 				var notImage *imageprep.NotImageError
 				switch {
+				case errors.As(err, &notImage) && !notImage.SVG && !image:
+					c.refuse(notImageText())
 				case imageprep.ErrorText(err) != "":
-					c.showError(imageprep.ErrorText(err))
+					c.refuse(imageprep.ErrorText(err))
 				case errors.Is(err, imageprep.ErrTooLarge):
-					// TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
-					c.showError(i18n.Tr("This image is too large for this server"))
-				case errors.As(err, &notImage) && image:
-					c.showError(unreadableImageText())
-				case errors.As(err, &notImage):
-					c.showError(notImageText())
+					// TRANSLATORS: Shown below “Image not attached” when an image cannot be made small enough for the server's limit.
+					c.refuse(i18n.Tr("This image is too large for this server"))
 				default:
-					c.showError(unreadableImageText())
+					c.refuse(imageprep.UnreadableText())
 				}
 				return
 			}
+			c.refusal.Hide()
 			c.setImage(r.URI, thumb)
 			c.setImageNote(imageprep.Note(r))
 			if after != "" {
@@ -197,7 +196,7 @@ func (c *composer) onPaste() {
 			}
 			if err != nil || t == nil {
 				slog.Info("chat: pasted image not read", "err", logerr.Cause(err))
-				c.showError(unreadableImageText())
+				c.refuse(imageprep.UnreadableText())
 				return
 			}
 			c.attachTexture(gdk.BaseTexture(t))
@@ -282,26 +281,21 @@ func localFiles(list []*gio.File) []*gio.File {
 }
 
 func notImageText() string {
-	// TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
+	// TRANSLATORS: Shown below “Image not attached” when a pasted, dropped or chosen file is not an image.
 	return i18n.Tr("Only images can be attached")
 }
 
 func noImagesText() string {
-	// TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
+	// TRANSLATORS: Shown below “Image not attached” when an image is pasted or dropped on a server that takes no images.
 	return i18n.Tr("This server does not accept images")
-}
-
-func unreadableImageText() string {
-	// TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
-	return i18n.Tr("This image can’t be read")
 }
 
 // readErrorText is a short note for a file that could not be read; the
 // details (path, the system's text) go to the log only.
 func readErrorText(err error) string {
-	if errors.Is(err, gfileio.ErrTooLarge) {
-		return gfileio.Message(err)
+	if text := imageprep.ErrorText(err); text != "" {
+		return text
 	}
-	// TRANSLATORS: Shown under the message field when a chosen, pasted or dropped file cannot be read.
+	// TRANSLATORS: Shown below “Image not attached” when a chosen, pasted or dropped file cannot be read.
 	return i18n.Tr("The file can’t be read")
 }

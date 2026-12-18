@@ -256,13 +256,20 @@ func TestHugeImagesAreRefusedBeforeDecoding(t *testing.T) {
 	bmp := bmpBytes(picture(2, 2, false, false))
 	binary.LittleEndian.PutUint32(bmp[18:], 8000)
 	binary.LittleEndian.PutUint32(bmp[22:], uint32(0x100000000-8000)) // -8000: stored top-down
-	for name, data := range map[string][]byte{"PNG": head, "BMP": bmp} {
-		if _, err := Prepare(data, chatBudget); !errors.Is(err, ErrTooManyPixels) {
-			t.Errorf("%s: got %v, want ErrTooManyPixels", name, err)
+	for _, c := range []struct {
+		name, size string
+		data       []byte
+	}{{"PNG", "10000\u202f×\u202f6000", head}, {"BMP", "8000\u202f×\u202f8000", bmp}} {
+		_, err := Prepare(c.data, chatBudget)
+		var tooMany *TooManyPixelsError
+		if !errors.As(err, &tooMany) {
+			t.Errorf("%s: got %v, want TooManyPixelsError", c.name, err)
+			continue
 		}
-	}
-	if ErrorText(ErrTooManyPixels) == "" {
-		t.Error("no text for too many pixels")
+		want := "The image is too large (" + c.size + " pixels). Scale it down first, to 1600\u202f×\u202f1000 pixels max."
+		if got := ErrorText(err); got != want {
+			t.Errorf("%s: text %q, want %q", c.name, got, want)
+		}
 	}
 }
 
@@ -280,8 +287,11 @@ func TestImpossibleBudgetFails(t *testing.T) {
 func TestNotAnImage(t *testing.T) {
 	_, err := Prepare([]byte("just some text, not an image"), chatBudget)
 	var notImage *NotImageError
-	if !errors.As(err, &notImage) || notImage.SVG || ErrorText(err) != "" {
+	if !errors.As(err, &notImage) || notImage.SVG {
 		t.Fatalf("got %v", err)
+	}
+	if got := ErrorText(err); got != "The file may be damaged. Open the image in an image editor and save it as PNG." {
+		t.Fatalf("text %q", got)
 	}
 }
 

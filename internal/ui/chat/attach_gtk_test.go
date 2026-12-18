@@ -83,6 +83,25 @@ func waitNote(t *testing.T, c *composer, text string) {
 	t.Fatalf("timed out waiting for the note %q: shown %v %q", text, visible, shown)
 }
 
+const (
+	refusalHeading = "Image not attached"
+	unreadable     = "The file may be damaged. Open the image in an image editor and save it as PNG."
+)
+
+// refusalText is why an image was not attached, as the row above the text
+// says ("" when hidden).
+func refusalText(c *composer) string {
+	var s string
+	onMain(func() { s = c.refusal.Text() })
+	return strings.TrimPrefix(s, refusalHeading+"\n")
+}
+
+// waitRefusal waits until the row above the text says why.
+func waitRefusal(t *testing.T, c *composer, why string) {
+	t.Helper()
+	waitUntil(t, "the refusal "+why, func() bool { return c.refusal.Text() == refusalHeading+"\n"+why })
+}
+
 // waitAttached waits until an image is attached and shown above the text.
 func waitAttached(t *testing.T, c *composer) {
 	t.Helper()
@@ -171,12 +190,12 @@ func TestGTKPastedFileThatIsNoImage(t *testing.T) {
 	_, c := attachChat(t)
 	_, _, pdf, noext := testFiles(t)
 	for _, p := range []string{pdf, noext} {
-		onMain(func() { c.update() })
+		onMain(func() { c.refusal.Hide() })
 		paste(c, uriList(p))
-		waitNote(t, c, "Only images can be attached")
+		waitRefusal(t, c, "Only images can be attached")
 		onMain(func() {
-			if c.image != "" || !c.counter.HasCSSClass("error") {
-				t.Errorf("%s: attached %v, shown as an error %v", filepath.Base(p), c.image != "", c.counter.HasCSSClass("error"))
+			if c.image != "" || c.counter.Visible() {
+				t.Errorf("%s: attached %v, note %v", filepath.Base(p), c.image != "", c.counter.Visible())
 			}
 		})
 		if s := fieldText(c); s != "" {
@@ -214,10 +233,10 @@ func TestGTKPastedImageOnAServerWithoutImages(t *testing.T) {
 		png1, _, _, _ := testFiles(t)
 		onMain(func() { off(c) })
 		paste(c, uriList(png1))
-		waitNote(t, c, "This server does not accept images")
-		onMain(func() { c.update() })
+		waitRefusal(t, c, "This server does not accept images")
+		onMain(func() { c.refusal.Hide() })
 		paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))))
-		waitNote(t, c, "This server does not accept images")
+		waitRefusal(t, c, "This server does not accept images")
 		onMain(func() {
 			if c.image != "" {
 				t.Error("an image was attached")
@@ -273,7 +292,7 @@ func TestGTKDroppedFiles(t *testing.T) {
 		png1, png2, pdf, _ := testFiles(t)
 		var ok bool
 		onMain(func() { ok = gsignaltest.EmitDropFiles(target, []string{fileURI(pdf)}) })
-		waitNote(t, c, "Only images can be attached")
+		waitRefusal(t, c, "Only images can be attached")
 		onMain(func() { ok = ok && gsignaltest.EmitDropFiles(target, []string{fileURI(png1), fileURI(png2)}) })
 		waitAttached(t, c)
 		waitNote(t, c, "Only the first image was attached")
@@ -323,9 +342,7 @@ func TestGTKDroppedImageDataLinksAndLock(t *testing.T) {
 func TestGTKANewerNoteKeepsItsTime(t *testing.T) {
 	needGTK(t)
 	_, c := attachChat(t)
-	_, _, pdf, _ := testFiles(t)
-	paste(c, uriList(pdf))
-	waitNote(t, c, "Only images can be attached")
+	onMain(func() { c.showNote("earlier") })
 	time.Sleep(3 * time.Second)
 	onMain(func() { c.showNote("later") })
 	time.Sleep(2500 * time.Millisecond) // the first note's 5 s are over
@@ -347,20 +364,20 @@ func TestGTKPastedImageThatCannotBeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	paste(c, uriList(broken))
-	waitNote(t, c, "This image can’t be read")
-	onMain(func() { c.update() })
+	waitRefusal(t, c, unreadable)
+	onMain(func() { c.refusal.Hide() })
 	paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes([]byte("not really a picture"))))
-	waitNote(t, c, "This image can’t be read")
+	waitRefusal(t, c, unreadable)
 	onMain(func() {
-		if c.image != "" || !c.counter.HasCSSClass("error") {
-			t.Errorf("attached %v, shown as an error %v", c.image != "", c.counter.HasCSSClass("error"))
+		if c.image != "" {
+			t.Error("attached")
 		}
 	})
 }
 
-// A file that cannot be read gets a short note without its path or the
-// system's text; a long note wraps, and the window still fits 360 px.
-func TestGTKUnreadableFileNoteIsShortAndWraps(t *testing.T) {
+// A file that cannot be read is refused without its path or the system's
+// text; a long text wraps, and the window still fits 360 px.
+func TestGTKUnreadableFileRefusalIsShortAndWraps(t *testing.T) {
 	needGTK(t)
 	v, _, _, win := lockWindow(t, 360, perms(textAllowed), perms(textAllowed))
 	c := v.channel.composer
@@ -369,26 +386,26 @@ func TestGTKUnreadableFileNoteIsShortAndWraps(t *testing.T) {
 	before := slog.Default()
 	onMain(func() { slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil))) })
 	paste(c, uriList(missing))
-	waitNote(t, c, "The file can’t be read")
+	waitRefusal(t, c, "The file can’t be read")
 	onMain(func() { slog.SetDefault(before) })
 	// The log tells what went wrong, but names no file either.
 	if got := log.String(); !strings.Contains(got, "image not read") || strings.Contains(got, "picture") || strings.Contains(got, "folder-name") {
 		t.Errorf("the log says %q", got)
 	}
-	// The longest note there is, to see it wrap.
-	onMain(func() { c.showError("This image is too large for this server") })
-	waitUntil(t, "the note laid out", func() bool { return c.counter.Width() > 0 })
-	var minW, winW, lines, noteW int
+	// The longest text there is, to see it wrap.
+	onMain(func() { c.refuse(hugeWhy) })
+	why := func() *gtk.Label { return labelWithText(c.refusal.Widget(), hugeWhy) }
+	waitUntil(t, "the text laid out", func() bool { return why() != nil && why().Width() > 0 })
+	settleFrames()
 	onMain(func() {
-		minW, _, _, _ = gtk.BaseWidget(win).Measure(gtk.OrientationHorizontal, -1)
-		winW, noteW, lines = win.Width(), c.counter.Width(), c.counter.Layout().LineCount()
+		minW, _, _, _ := gtk.BaseWidget(win).Measure(gtk.OrientationHorizontal, -1)
+		if rowW := c.refusal.Widget().Width(); minW > 360 || win.Width() > 360 || rowW > win.Width() {
+			t.Errorf("window needs %d px (now %d px), row %d px; want at most 360", minW, win.Width(), rowW)
+		}
+		if lines := why().Layout().LineCount(); lines < 2 {
+			t.Errorf("the long text has %d line(s) at 360 px, want it wrapped", lines)
+		}
 	})
-	if minW > 360 || winW > 360 || noteW > winW {
-		t.Errorf("window needs %d px (now %d px), note %d px; want at most 360", minW, winW, noteW)
-	}
-	if lines < 2 {
-		t.Errorf("the long note has %d line(s) at 360 px, want it wrapped", lines)
-	}
 }
 
 // An image that cannot be made small enough for the server's limit says
@@ -398,5 +415,5 @@ func TestGTKImageTooLargeForTheServer(t *testing.T) {
 	_, c := attachChat(t)
 	onMain(func() { c.SetImageLimit(600) })
 	paste(c, gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))))
-	waitNote(t, c, "This image is too large for this server")
+	waitRefusal(t, c, "This image is too large for this server")
 }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 18:10+0100\n"
+"POT-Creation-Date: 2026-12-18 09:46+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -295,6 +295,7 @@ msgid "Save"
 msgstr "Speichern"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
+#: internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr "Schließen"
 
@@ -557,6 +558,11 @@ msgstr ""
 "Ein Bild ganz am Anfang, das mindestens 480 px breit ist, wird als Banner "
 "über den Kanalkopf angezeigt."
 
+#. TRANSLATORS: Heading of the row below the description; below it stands why.
+#: internal/ui/admin/descedit.go
+msgid "Image not inserted"
+msgstr "Bild nicht eingefügt"
+
 #: internal/ui/admin/descedit.go
 msgid "Insert Image"
 msgstr "Bild einfügen"
@@ -568,10 +574,6 @@ msgstr "Bild wird vorbereitet …"
 #: internal/ui/admin/descedit.go
 msgid "The image does not fit into the description."
 msgstr "Das Bild passt nicht mehr in die Beschreibung."
-
-#: internal/ui/admin/descedit.go internal/ui/avatarpick/avatarpick.go
-msgid "This image could not be read."
-msgstr "Dieses Bild konnte nicht gelesen werden."
 
 #: internal/ui/admin/descedit.go
 msgid "No description"
@@ -767,6 +769,10 @@ msgstr "Wird anderen neben deinem Namen angezeigt"
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose Avatar"
 msgstr "Avatar auswählen"
+
+#: internal/ui/avatarpick/avatarpick.go
+msgid "This image could not be read."
+msgstr "Dieses Bild konnte nicht gelesen werden."
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name; also the status icon's tooltip, there
@@ -1274,27 +1280,22 @@ msgstr "Bild anhängen"
 msgid "Only the first image was attached"
 msgstr "Nur das erste Bild wurde angehängt"
 
-#. TRANSLATORS: Shown under the message field when an image cannot be made small enough for the server's limit.
+#. TRANSLATORS: Shown below “Image not attached” when an image cannot be made small enough for the server's limit.
 #: internal/ui/chat/attach.go
 msgid "This image is too large for this server"
 msgstr "Dieses Bild ist zu groß für diesen Server"
 
-#. TRANSLATORS: Shown under the message field when a pasted, dropped or chosen file is not an image.
+#. TRANSLATORS: Shown below “Image not attached” when a pasted, dropped or chosen file is not an image.
 #: internal/ui/chat/attach.go
 msgid "Only images can be attached"
 msgstr "Nur Bilder können angehängt werden"
 
-#. TRANSLATORS: Shown under the message field when an image is pasted or dropped on a server that takes no images.
+#. TRANSLATORS: Shown below “Image not attached” when an image is pasted or dropped on a server that takes no images.
 #: internal/ui/chat/attach.go
 msgid "This server does not accept images"
 msgstr "Dieser Server nimmt keine Bilder an"
 
-#. TRANSLATORS: Shown under the message field when an image file or pasted image cannot be decoded.
-#: internal/ui/chat/attach.go
-msgid "This image can’t be read"
-msgstr "Dieses Bild kann nicht gelesen werden"
-
-#. TRANSLATORS: Shown under the message field when a chosen, pasted or dropped file cannot be read.
+#. TRANSLATORS: Shown below “Image not attached” when a chosen, pasted or dropped file cannot be read.
 #: internal/ui/chat/attach.go
 msgid "The file can’t be read"
 msgstr "Die Datei kann nicht gelesen werden"
@@ -1335,6 +1336,11 @@ msgstr "Bild anhängen"
 #: internal/ui/chat/composer.go
 msgid "Remove image"
 msgstr "Bild entfernen"
+
+#. TRANSLATORS: Heading of the row above the message field; below it stands why.
+#: internal/ui/chat/composer.go
+msgid "Image not attached"
+msgstr "Bild nicht angehängt"
 
 #: internal/ui/chat/composer.go
 msgid "Send message"
@@ -2711,15 +2717,36 @@ msgstr "Bild verkleinert: %d × %d → %d × %d"
 msgid "Animation too large for the server – only its first frame"
 msgstr "Animation zu groß für den Server – nur das erste Bild"
 
-#. TRANSLATORS: Shown when an attached or inserted image is too large to be prepared (more than 50 megapixels).
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the file is larger than the %d megabytes read at all.
 #: internal/ui/imageprep/note.go
-msgid "This image has too many pixels"
-msgstr "Dieses Bild hat zu viele Pixel"
+#, go-format
+msgid "The file is too large (over %d MB). Save the image smaller or as JPEG."
+msgstr "Die Datei ist zu groß (über %d MB). Speichere das Bild kleiner oder als JPEG."
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the image's width × height, then the largest size that is needed, in pixels.
+#: internal/ui/imageprep/note.go
+#, go-format
+msgid ""
+"The image is too large (%d × %d pixels). Scale it down first, to %d × %d "
+"pixels max."
+msgstr ""
+"Das Bild ist zu groß (%d × %d Pixel). Verkleinere es zuerst auf höchstens "
+"%d × %d Pixel."
 
 #. TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
 #: internal/ui/imageprep/note.go
 msgid "This SVG image can’t be read – save it as PNG first"
-msgstr "Dieses SVG-Bild kann nicht gelesen werden – speichere es zuerst als PNG"
+msgstr ""
+"Dieses SVG-Bild kann nicht gelesen werden – speichere es zuerst als PNG"
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted” when an image cannot be decoded.
+#: internal/ui/imageprep/note.go
+msgid ""
+"The file may be damaged. Open the image in an image editor and save it as "
+"PNG."
+msgstr ""
+"Die Datei ist vielleicht beschädigt. Öffne das Bild in einem Bildprogramm "
+"und speichere es als PNG."
 
 #: internal/ui/levelmeter/levelmeter.go
 msgid ""
@@ -4467,6 +4494,12 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "This image can’t be read"
+#~ msgstr "Dieses Bild kann nicht gelesen werden"
+
+#~ msgid "This image has too many pixels"
+#~ msgstr "Dieses Bild hat zu viele Pixel"
 
 #~ msgid "Bullet list"
 #~ msgstr "Aufzählung"

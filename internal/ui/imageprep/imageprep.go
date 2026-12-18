@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"image"
 	"image/gif"
 	"image/jpeg"
@@ -37,12 +38,15 @@ const (
 // about 200 MB in memory).
 const maxPixels = 50_000_000
 
-var (
-	// ErrTooLarge: the image cannot be made small enough for the limit.
-	ErrTooLarge = errors.New("the image cannot be made small enough for this server")
-	// ErrTooManyPixels: the image is too large to be decoded.
-	ErrTooManyPixels = errors.New("the image has too many pixels")
-)
+// ErrTooLarge: the image cannot be made small enough for the limit.
+var ErrTooLarge = errors.New("the image cannot be made small enough for this server")
+
+// TooManyPixelsError: the W×H image is too large to be decoded.
+type TooManyPixelsError struct{ W, H int }
+
+func (e *TooManyPixelsError) Error() string {
+	return fmt.Sprintf("the image has too many pixels: %d×%d", e.W, e.H)
+}
 
 // NotImageError is data that cannot be decoded as an image; its text is
 // the decoder's. SVG: the data is an SVG drawing.
@@ -330,7 +334,7 @@ func checkPixels(w, h int) error {
 		return &NotImageError{Err: errors.New("the image has no size")}
 	}
 	if int64(w)*int64(h) > maxPixels {
-		return ErrTooManyPixels
+		return &TooManyPixelsError{W: w, H: h}
 	}
 	return nil
 }

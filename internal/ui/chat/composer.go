@@ -11,6 +11,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/imagerefusal"
 )
 
 // Sender sends chat messages. The connection controller implements it over the live gumble
@@ -81,6 +82,8 @@ type composer struct {
 	imageBtn   *gtk.Button
 	// imageNote says what was changed to send the attached image.
 	imageNote *gtk.Label
+	// refusal says why an image was not attached.
+	refusal *imagerefusal.Row
 }
 
 func newComposer() *composer {
@@ -183,6 +186,15 @@ func newComposer() *composer {
 	c.attachment.Append(removeBtn)
 	c.attachment.SetVisible(false)
 
+	// TRANSLATORS: Heading of the row above the message field; below it stands why.
+	c.refusal = imagerefusal.New(i18n.Tr("Image not attached"), func() {
+		c.describe()
+		c.view.GrabFocus()
+	})
+	refusalBox := gtk.NewBox(gtk.OrientationVertical, 0)
+	refusalBox.AddCSSClass("composer-refusal")
+	refusalBox.Append(c.refusal.Widget())
+
 	c.counter = gtk.NewLabel("")
 	// A note wraps instead of making the window wider.
 	c.counter.SetWrap(true)
@@ -216,6 +228,7 @@ func newComposer() *composer {
 	c.frame = gtk.NewBox(gtk.OrientationVertical, 0)
 	c.frame.AddCSSClass("composer-frame")
 	c.frame.Append(c.attachment)
+	c.frame.Append(refusalBox)
 	c.frame.Append(scroll)
 	c.frame.Append(c.toolbar)
 	c.frame.AddController(c.newDropTarget())
@@ -342,16 +355,21 @@ func announce(w *gtk.TextView, msg string) {
 	w.Announce(msg, gtk.AccessibleAnnouncementPriorityMedium)
 }
 
-// showError briefly shows a problem in the counter slot.
-func (c *composer) showError(text string) { c.showMessage(text, true) }
+// refuse says above the text why an image was not attached, until the user
+// closes it, attaches another image or sends; an image attached before
+// stays. Screen readers hear it once and get it as part of the field's
+// description.
+func (c *composer) refuse(why string) {
+	c.refusal.Show(why)
+	c.describe()
+	announce(c.view, c.refusal.Text())
+}
 
-// showNote briefly shows a note in the counter slot.
-func (c *composer) showNote(text string) { c.showMessage(text, false) }
-
-// showMessage shows text for 5 s; a later message gets its own 5 s.
-func (c *composer) showMessage(text string, isError bool) {
+// showNote shows a note in the counter slot for 5 s; a later one gets its
+// own 5 s.
+func (c *composer) showNote(text string) {
 	c.counter.SetText(text)
-	setClass(c.counter, "error", isError)
+	c.counter.RemoveCSSClass("error")
 	c.counter.SetVisible(true)
 	c.shown++
 	shown := c.shown
@@ -399,13 +417,17 @@ func (c *composer) SetLocked(reason string) {
 }
 
 // describe gives screen readers the reason the field is locked, or else
-// the keys it takes and the note on the attached image.
+// the keys it takes, the note on the attached image and why another was not
+// attached.
 func (c *composer) describe() {
 	d := c.locked
 	if d == "" {
 		d = i18n.Tr("Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format")
 		if c.imageNote != nil && c.imageNote.Text() != "" {
 			d += "\n" + c.imageNote.Text()
+		}
+		if c.refusal != nil && c.refusal.Text() != "" {
+			d += "\n" + c.refusal.Text()
 		}
 	}
 	c.view.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
@@ -430,6 +452,7 @@ func (c *composer) Submit() {
 	}
 	c.send(html, plain)
 	c.buffer.SetText("")
+	c.refusal.Hide()
 	c.setImage("", nil)
 }
 
