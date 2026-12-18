@@ -228,6 +228,7 @@ func TestQuickChangesAreWrittenOnce(t *testing.T) {
 	if n := writes.Load(); n != 1 {
 		t.Fatalf("%d writes, want 1", n)
 	}
+	s.Flush() // counted at its start: wait until the write is done
 	if got := NewStore(NewMemory(), dir).UserVolumes(); got["a"] != 2 {
 		t.Fatalf("saved volume = %v, want 2", got["a"])
 	}
@@ -252,6 +253,7 @@ func TestSteadyChangesAreWrittenOnceAfterTheLast(t *testing.T) {
 	if n := writes.Load(); n != 1 {
 		t.Fatalf("%d writes, want 1", n)
 	}
+	s.Flush() // counted at its start: wait until the write is done
 	if got := NewStore(NewMemory(), dir).UserVolumes(); got["a"] != 1 {
 		t.Fatalf("saved volume = %v, want 1", got["a"])
 	}
