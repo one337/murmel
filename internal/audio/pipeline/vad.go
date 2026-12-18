@@ -194,7 +194,7 @@ func (v *VAD) Sample(frame []int16) Decision {
 			if v.aboveRun >= v.openDelayFrames() {
 				// The Start frame is not added to the pre-roll: the
 				// consumer sends PreRoll() and then this frame, so adding
-				// it would transmit it twice — an audible click at every
+				// it would transmit it twice - an audible click at every
 				// speech onset.
 				v.state = 2
 				v.hangover = 0
@@ -277,7 +277,7 @@ func (v *VAD) PreRoll() [][]int16 {
 
 // SetOpenThresholdDB switches the VAD to an absolute threshold: frames
 // at or above db (dBFS RMS) open an episode, regardless of the noise
-// floor. This is what the user's threshold slider sets — the line drawn
+// floor. This is what the user's threshold slider sets - the line drawn
 // on the level meter is exactly where transmission starts.
 func (v *VAD) SetOpenThresholdDB(db float64) {
 	v.absolute = true

@@ -37,7 +37,7 @@ type FileInfo struct {
 	Count  int
 	// Damaged lists copies of unreadable files that were set aside.
 	Damaged []string
-	// Offered: the file can be turned on or off here – without a keyring
+	// Offered: the file can be turned on or off here - without a keyring
 	// (UseFile, StopUsingFile) or with one (ChooseFile, ChooseKeyring).
 	Offered bool
 	// Fixed: passwords are kept in the file whether or not there is a

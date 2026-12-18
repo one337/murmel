@@ -61,8 +61,8 @@ func TestSystemDoesNotTryAMicrophoneNotAllowed(t *testing.T) {
 	}
 }
 
-// When snapctl gives no answer – missing, another failure, or no answer
-// in time – the microphone is tried rather than called not allowed.
+// When snapctl gives no answer - missing, another failure, or no answer
+// in time - the microphone is tried rather than called not allowed.
 func TestCaptureAllowedWithoutAnAnswer(t *testing.T) {
 	t.Setenv("SNAP_NAME", "murmel")
 	t.Setenv("PATH", t.TempDir()) // no snapctl at all

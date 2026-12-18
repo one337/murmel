@@ -1,6 +1,6 @@
 // Package device implements the pipeline Source and Sink contracts on
 // top of malgo (Go bindings for miniaudio): a capture and a playback
-// stream (not one duplex stream — miniaudio's PulseAudio duplex mode
+// stream (not one duplex stream - miniaudio's PulseAudio duplex mode
 // stalls under PipeWire), mono 48 kHz PCM16, 480-frame (10 ms) periods,
 // LowLatency performance profile. Callback buffer sizes are whatever the
 // backend delivers; the callback re-chunks them into 10 ms periods.
@@ -9,7 +9,7 @@
 //
 // PulseAudio's protocol is the only one, which PipeWire serves too
 // (pipewire-pulse). Without a sound server or its client library, Open and
-// GetDevices fail with clean Go errors — never a panic or cgo abort. A
+// GetDevices fail with clean Go errors - never a panic or cgo abort. A
 // sound server that hangs holds them up for half a minute per question:
 // never call them on the main loop.
 //

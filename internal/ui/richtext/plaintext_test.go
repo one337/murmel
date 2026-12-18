@@ -46,7 +46,7 @@ func TestPlainTextStripsTagsAndEntities(t *testing.T) {
 }
 
 // TestPlainTextDropsImageOnlyMessage: a message that is ONLY an <img> must
-// sanitize to the empty string — there is no text left to render and no URL
+// sanitize to the empty string - there is no text left to render and no URL
 // is ever handed to a widget.
 func TestPlainTextDropsImageOnlyMessage(t *testing.T) {
 	got := PlainText(`<img src="http://localhost/x.png" width="1" height="1">`)
@@ -74,7 +74,7 @@ func TestPlainTextDecodesEntitiesToInertText(t *testing.T) {
 	if got := PlainText("&lt;b&gt;"); got != "<b>" {
 		t.Fatalf("PlainText(\"&lt;b&gt;\") = %q, want %q", got, "<b>")
 	}
-	// Raw tags never survive as tags — only their inner text does.
+	// Raw tags never survive as tags - only their inner text does.
 	inputs := []string{
 		"<b>", "</b>", "<img src=x>", "<<b>nested</b>>",
 		"<foo bar='<b>'>text</foo>",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install-translations.sh — compile the translations listed in po/LINGUAS.
+# install-translations.sh - compile the translations listed in po/LINGUAS.
 #
 # Usage: tools/install-translations.sh [destdir]
 #

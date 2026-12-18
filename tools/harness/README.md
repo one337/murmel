@@ -45,10 +45,10 @@ via `MUMBLE_CUSTOM_CONFIG_FILE` (while set, the image ignores all
 
 Verified gotchas (murmur 1.5 / mumble-server image):
 
-- There is **no `servername` ini key** — the name clients see is
+- There is **no `servername` ini key** - the name clients see is
   `registerName` (the root channel name). The harness sets
   `registerName=MurmelQA`.
-- There is **no `superuser_password` ini key** — the SuperUser password is set
+- There is **no `superuser_password` ini key** - the SuperUser password is set
   via the `MUMBLE_SUPERUSER_PASSWORD` environment variable; the image
   entrypoint runs `mumble-server -supw <value>` on every container start.
 - `opusthreshold=0` makes the server use Opus for every voice transmission.
@@ -66,7 +66,7 @@ docker compose -f tools/harness/compose.yaml up -d
 # 2. Wait for the healthcheck to pass (~3-5s; cert generation on first start)
 docker inspect --format '{{.State.Health.Status}}' murmel-murmur   # → healthy
 
-# 3. Bootstrap channels (idempotent — safe to re-run, never duplicates)
+# 3. Bootstrap channels (idempotent - safe to re-run, never duplicates)
 go run ./setupbot   # from tools/harness/bots/
 
 # 4. Probe / test
@@ -107,7 +107,7 @@ UDP-pings the server via `gumble.Ping` and prints:
 ```
 
 Exit codes: `0` success · `2` failure (timeout/unreachable) with a JSON
-`{"ok": false, "error": "..."}` object — no panic, no hang.
+`{"ok": false, "error": "..."}` object - no panic, no hang.
 
 ### setupbot
 
@@ -167,7 +167,7 @@ Summary JSON (exit `0` only if all expectations were met, else `1`):
 ### Voice codec note
 
 The bots register Opus via `layeh.com/gumble/opus`, which uses `layeh.com/gopus`
-(cgo with an **embedded Opus 1.1.2** source tree — no system libopus needed).
+(cgo with an **embedded Opus 1.1.2** source tree - no system libopus needed).
 Verified to build on this machine (gcc + cgo, no `libopus-devel` installed).
 If a future toolchain breaks the cgo build, degrade the bots to text-only by
 dropping the blank opus import and document it here loudly.
@@ -213,7 +213,7 @@ ImageMagick `import`, kills the process group, and checks the PNG is > 10 KB.
   `WAYLAND_DISPLAY` (on Wayland hosts the inherited
   `WAYLAND_DISPLAY` made GTK apps attach to the host compositor instead of
   the Xvfb screen, producing 263-byte blank screenshots). No window manager
-  is needed — GTK4/libadwaita draw their own decorations.
+  is needed - GTK4/libadwaita draw their own decorations.
 
 > [!NOTE]
 > The first cgo build of gotk4 takes several minutes ([docs/building.md](../../docs/building.md#build-and-install)):
@@ -227,7 +227,7 @@ against the **system** libopus via cgo. Building or testing
 `internal/audio/opus` (and everything importing it) requires:
 
 ```bash
-pkg-config --exists opus   # verify — prints nothing when satisfied
+pkg-config --exists opus   # verify - prints nothing when satisfied
 # Fedora:     sudo dnf install opus-devel
 # Debian/Ubuntu: sudo apt install libopus-dev
 ```

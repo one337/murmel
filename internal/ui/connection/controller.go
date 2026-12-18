@@ -660,7 +660,7 @@ func (c *Controller) startDial(p *dialParams) {
 
 // switchAttempt ends whatever runs (a reconnect wait, a dial with its
 // prompts, a connection) and announces the new attempt: Disconnected for
-// a connection the user interface shows, then ConnectionStarting — in
+// a connection the user interface shows, then ConnectionStarting - in
 // this order, so clearing away the old server cannot wipe out the start
 // of the new one.
 func (c *Controller) switchAttempt(p *dialParams) attempt {
@@ -770,7 +770,7 @@ type earlyEnd struct {
 
 func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bus.Bus, stopFwd func(), addr string, sent selfState) {
 	if !c.current(a) {
-		// Superseded while dialing: leave again without a trace — no
+		// Superseded while dialing: leave again without a trace - no
 		// password or saved connection is stored, no voice starts.
 		slog.Info("superseded connection closed", "addr", addr)
 		stopFwd()
@@ -906,7 +906,7 @@ func (c *Controller) onDialError(err error, p *dialParams, a attempt) {
 
 	class := classifyDialError(err)
 	if class == classNone {
-		return // TOFU declined — silent, the dialog explained it
+		return // TOFU declined - silent, the dialog explained it
 	}
 
 	// Emit a ConnectError so the status bar and window state machine update.
@@ -1063,9 +1063,9 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 	c.searchAsks(p.addr, p.username)
 }
 
-// promptPassword asks for the password the server wants — the user's
+// promptPassword asks for the password the server wants - the user's
 // password (e.g. SuperUser, or an account registered with a password
-// instead of a certificate) or the server password — and retries. With
+// instead of a certificate) or the server password - and retries. With
 // "Remember password" the password goes to the keyring once the server
 // accepts it.
 func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool) {
@@ -2101,7 +2101,7 @@ func (c *Controller) makeVerifyCallback(a attempt) certs.VerifyCallback {
 	return func(result certs.VerifyResult, stored, presented certs.ServerEntry) error {
 		switch result {
 		case certs.VerifyMatch:
-			return nil // already pinned — proceed silently
+			return nil // already pinned - proceed silently
 		case certs.VerifyNew:
 			trusted := c.blockForTOFUDialog(a, nil, presented)
 			if !trusted {

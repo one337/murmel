@@ -27,8 +27,8 @@ var (
 // desktopSettings keeps the GSettings fallback (and its signal) alive.
 var desktopSettings *gio.Settings
 
-// watchDesktop reads the clock format through the Settings portal — the
-// same for Flatpak, Snap and a host install — off the main loop, and
+// watchDesktop reads the clock format through the Settings portal - the
+// same for Flatpak, Snap and a host install - off the main loop, and
 // follows its SettingChanged signal. Without a portal that knows the key
 // it uses GSettings when the GNOME schema is installed; otherwise the
 // format stays unknown and the locale decides.

@@ -55,7 +55,7 @@ func newStore() *store {
 
 // apply folds one event into the state. Connected carries the full initial
 // channel/user tree because the fork suppresses channel/user events until the
-// initial sync completes — the bridge seeds the tree from the client's maps
+// initial sync completes - the bridge seeds the tree from the client's maps
 // when OnConnect fires. Disconnected drops the tree: the server state is gone.
 // Unknown/derived-only events (VoiceActivity, LatencyStats, TextMessage,
 // PermissionDenied) carry no world-state and are ignored.

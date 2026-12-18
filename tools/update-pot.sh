@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# update-pot.sh — regenerate the translation template from the i18n.Tr() calls
+# update-pot.sh - regenerate the translation template from the i18n.Tr() calls
 # in internal/ui, the desktop file and the metainfo.
 #
 # Usage: tools/update-pot.sh [output]   (default: po/murmel.pot)

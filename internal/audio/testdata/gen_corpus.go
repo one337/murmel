@@ -18,7 +18,7 @@
 //	                fast-typing section at 60 ms
 //	music           4-tone chord (220/277.18/329.63/440 Hz) with ±0.5%
 //	                frequency vibrato only (constant amplitude), fading in
-//	                over 1.2 s to RMS 60 (+6 dB over the noise floor —
+//	                over 1.2 s to RMS 60 (+6 dB over the noise floor -
 //	                below the +10 dB open margin) and out over 1.3 s
 //
 // Run: go run gen_corpus.go  (from internal/audio/testdata)

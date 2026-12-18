@@ -86,7 +86,7 @@ type App struct {
 }
 
 // NewApp builds the application shell around the process settings and the
-// event bus. The bus may still be client-less (bus.New(nil)) — the shell
+// event bus. The bus may still be client-less (bus.New(nil)) - the shell
 // then renders its empty state and reacts to no events. audio lists and
 // opens the sound devices: the microphone level, the device choices and
 // the event sounds.
@@ -157,13 +157,13 @@ func NewApp(st settings.Settings, b *bus.Bus, audio device.Opener) *App {
 	return app
 }
 
-// OnConnect installs the handler invoked for every connect request — both
+// OnConnect installs the handler invoked for every connect request - both
 // the empty-state Connect button and mumble:// URLs from the command line
 // or a second instance. The connection controller points this at its dialog.
 func (a *App) OnConnect(f func(req ConnectRequest)) { a.connectRequested = f }
 
 // OnOpenChat installs the handler invoked when a conversation should be
-// shown — activating a PM notification. main.go points this at the chat view.
+// shown - activating a PM notification. main.go points this at the chat view.
 func (a *App) OnOpenChat(f func(session uint32)) { a.onOpenChat = f }
 
 // SoundPlayer returns the player for event sounds (preferences preview).
@@ -285,8 +285,8 @@ func (a *App) commandLine(args []string, options *glib.VariantDict, fileFor func
 
 // OnWindowCreated installs the handler that wires the subsystems (channel
 // tree, chat, connection controller) into the main window. It runs exactly
-// once, when the window is created — whether the app was started normally
-// (activate) or by a mumble:// link (open, where activate never fires) —
+// once, when the window is created - whether the app was started normally
+// (activate) or by a mumble:// link (open, where activate never fires) -
 // so repeated activations never wire anything twice.
 func (a *App) OnWindowCreated(f func(win *Window)) { a.windowCreated = f }
 

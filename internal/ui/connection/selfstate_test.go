@@ -577,7 +577,7 @@ func (s *session) choose(t *testing.T, c *murmurConn, st choice) {
 
 // check verifies the state on a new connection: the server sees it, the
 // own user in the window's state shows it, and voice flows only while
-// open — a muted or deafened user sends not a single voice packet.
+// open - a muted or deafened user sends not a single voice packet.
 func (s *session) check(t *testing.T, c *murmurConn, st choice) {
 	t.Helper()
 	waitUntil(t, "the new connection to sync", func() bool {

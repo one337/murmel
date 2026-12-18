@@ -39,7 +39,7 @@ const thumbSize = 48
 const counterShowFraction = 0.8
 
 // composer is the message field: a full-width rounded frame with the text
-// on top and a toolbar below — formatting on the left, send on the right.
+// on top and a toolbar below - formatting on the left, send on the right.
 // Enter sends, Shift+Enter inserts a line. The text is the editor all of
 // Murmel's formatted texts share (internal/ui/richedit), with its context
 // menu, shortcuts and undo history; the message is sent as Mumble HTML

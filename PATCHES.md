@@ -21,7 +21,7 @@ log, are the record.
 
 ---
 
-## P0 — Vendoring: import layeh/gumble d1df60a verbatim
+## P0 - Vendoring: import layeh/gumble d1df60a verbatim
 
 - **Commit**: `chore(vendor): import layeh/gumble d1df60a verbatim`
 - **What**: copy of `gumble`, `gumble/MumbleProto`, `gumble/varint`,
@@ -29,7 +29,7 @@ log, are the record.
   upstream `LICENSE` (MPL-2.0). The only textual change is the mechanical
   import-path rewrite (`layeh.com/gumble/gumble` →
   `io.github/murmel/internal/protocol/gumble`, same for `gumbleutil`), done
-  with sed; verified via `diff -r` — zero non-import lines changed.
+  with sed; verified via `diff -r` - zero non-import lines changed.
 - **Why**: Murmel needs a maintained protocol core we can patch (see P1–P5)
   without dragging upstream's cgo extras (`gopus`, `go-openal`) into the main
   module.
@@ -37,10 +37,10 @@ log, are the record.
 
 ---
 
-## P1 — Replace gopus codec registration with an explicit registration
+## P1 - Replace gopus codec registration with an explicit registration
 
 - **What**: upstream's Opus registration lived in the separate
-  `layeh.com/gumble/opus` subpackage — an `init()` registering a gopus-backed
+  `layeh.com/gumble/opus` subpackage - an `init()` registering a gopus-backed
   generator (unmaintained cgo, embedded Opus 1.1.2). That subpackage was not
   vendored. Replacement: `internal/protocol/gumble/audiocodec_opus.go` adds
   `RegisterMurmelOpusCodec()`, an explicit (no init side effect) registration
@@ -59,7 +59,7 @@ log, are the record.
 
 ---
 
-## P2 — Fix handleUserStats FromClient/FromServer copy-paste bug
+## P2 - Fix handleUserStats FromClient/FromServer copy-paste bug
 
 - **Commit**: `fix(protocol): correct FromServer stat guards in handleUserStats (P2)`
 - **What**: in `handleUserStats` (upstream `handlers.go:1124-1137`), the
@@ -75,12 +75,12 @@ log, are the record.
 
 ---
 
-## P3 — Decode incoming audio off the TCP read loop
+## P3 - Decode incoming audio off the TCP read loop
 
 - **Commit**: `fix(protocol): decode incoming audio off the TCP read loop (P3)`
 - **What**: upstream `handleUDPTunnel` decoded every incoming Opus frame
   synchronously and delivered it to `AudioListener`s over unbuffered
-  channels — all on the network read goroutine, so a slow decode (or a
+  channels - all on the network read goroutine, so a slow decode (or a
   listener that stalled its `AudioStreamEvent.C` channel) froze every
   protocol message including pings (upstream issue #38, documented at
   `gumble/event.go:10-12`). This patch splits the handler: `handleUDPTunnel`
@@ -95,7 +95,7 @@ log, are the record.
   dropped instead of blocking the read loop; `Client.AudioDropped()` counts
   the drops. The codec is resolved on the read loop at enqueue time because
   `c.audioCodec` is written by `handleCodecVersion` on that goroutine. The
-  P1 registration is unaffected — the registry still routes to
+  P1 registration is unaffected - the registry still routes to
   `internal/audio/opus` via `RegisterMurmelOpusCodec`.
 - **Why**: voice decode (cgo libopus) and consumer back-pressure must never
   stall control-channel processing; this is the precondition for the GTK app
@@ -104,17 +104,17 @@ log, are the record.
 
 ---
 
-## P4 — Wire positional audio through AudioBuffer.writeAudio
+## P4 - Wire positional audio through AudioBuffer.writeAudio
 
 - **Commit**: `fix(protocol): wire positional audio through writeAudio (P4)`
 - **What**: upstream `AudioBuffer.writeAudio` (upstream `audio.go:71`) had
   a `// TODO: re-enable positional audio` and always passed `nil, nil, nil`
   to `Conn.WriteAudio`, even though the latter (upstream `conn.go:65`) has
-  full positional support — three little-endian float32s appended after the
+  full positional support - three little-endian float32s appended after the
   Opus payload. This patch threads `X, Y, Z *float32` through `writeAudio`
   into `Conn.WriteAudio` and adds `Client.AudioOutgoingPositional(X, Y, Z)`,
   which behaves exactly like `AudioOutgoing` (which becomes
-  `AudioOutgoingPositional(nil, nil, nil)` — wire format unchanged) but
+  `AudioOutgoingPositional(nil, nil, nil)` - wire format unchanged) but
   attaches the captured coordinates to every packet of the stream. Incoming
   positional parsing was already correct (now in `dispatchAudio`); receive
   side exposes it via `AudioPacket.HasPosition/X/Y/Z`.
@@ -125,7 +125,7 @@ log, are the record.
 
 ---
 
-## P5 — Close per-user audio streams and decoders on disconnect
+## P5 - Close per-user audio streams and decoders on disconnect
 
 - **Commit**: `fix(protocol): close per-user audio streams and decoders on disconnect (P5)`
 - **What**: upstream never tore down a user's incoming-audio state when that
@@ -134,8 +134,8 @@ log, are the record.
   and the map entry leaks), and `user.decoder` (upstream TODO "de-reference
   after stream is done" at `handlers.go:106`) kept the cgo Opus decoder
   alive. `handleUserRemove` now enqueues a `gone` audio job; the dispatch
-  goroutine — sole owner of stream-channel sends since P3, so closing there
-  cannot race an in-flight send — closes the user's channels and clears the
+  goroutine - sole owner of stream-channel sends since P3, so closing there
+  cannot race an in-flight send - closes the user's channels and clears the
   decoder (`closeUserAudio`). Enqueue is non-blocking on the full queue;
   the dispatch goroutine's exit sweep (run when `readRoutine` closes the
   audio queue at connection teardown) closes any still-open streams, so no
@@ -148,7 +148,7 @@ log, are the record.
 
 ---
 
-## P6 — Guard varint Encode against MinInt64 overflow recursion
+## P6 - Guard varint Encode against MinInt64 overflow recursion
 
 - **Commit**: `fix(protocol): guard varint Encode against MinInt64 overflow recursion (P6)`
 - **What**: upstream `varint.Encode` (upstream `gumble/varint/write.go`) handles
@@ -158,7 +158,7 @@ log, are the record.
   walking one byte deeper per call until it ran off the end of the caller's
   buffer and panicked with index-out-of-range (with a 10-byte buffer, after
   consuming it). The guard emits the magnitude 2^63 directly in the 64-bit
-  form: `0xF8 0xF4 0x80 00 00 00 00 00 00 00` — exactly `MaxVarintLen` bytes,
+  form: `0xF8 0xF4 0x80 00 00 00 00 00 00 00` - exactly `MaxVarintLen` bytes,
   terminating. `Decode` needed no change: the 64-bit form's unsigned payload
   2^63 wraps to `MinInt64`, and the recursion's negation `-MinInt64` wraps
   back to `MinInt64`, so the encoding roundtrips (pinned by
@@ -177,11 +177,11 @@ log, are the record.
 
 ---
 
-## P7 — Implement CryptSetup handling (key exchange + both resync directions)
+## P7 - Implement CryptSetup handling (key exchange + both resync directions)
 
 - **Commit**: `feat(protocol): implement CryptSetup key exchange + resync handling (P7)`
 - **What**: upstream `handleCryptSetup` (upstream `handlers.go:898-900`) returned
-  `errUnimplementedHandler` — CryptSetup messages were silently dropped (the
+  `errUnimplementedHandler` - CryptSetup messages were silently dropped (the
   read loop ignores handler errors), so the OCB2 key material the server
   sends after authentication was thrown away and native UDP voice was
   impossible. The new `cryptsetup.go` implements the full official-client
@@ -194,7 +194,7 @@ log, are the record.
   nothing locally. `requestCryptResync()` sends the empty CryptSetup that
   Murmur answers with `{server_nonce: its encrypt IV}`. Key material lives
   in a new mutex-guarded `Client.crypt` (`lockedCrypt`) over
-  `internal/protocol/crypt` — the rolling nonces are touched from the
+  `internal/protocol/crypt` - the rolling nonces are touched from the
   read loop, the UDP loops and voice writers concurrently, and
   `crypt.CryptState` is not concurrency-safe.
 - **Why**: precondition for native UDP voice (P8); also stops silently
@@ -203,10 +203,10 @@ log, are the record.
 
 ---
 
-## P8 — Native UDP voice transport (CryptSetup-driven, with TCP-tunnel fallback)
+## P8 - Native UDP voice transport (CryptSetup-driven, with TCP-tunnel fallback)
 
 - **Commit**: `feat(protocol): native UDP voice with CryptSetup + resync + TCP fallback (P8)`
-- **What**: upstream gumble never speaks UDP — all voice is tunneled through TCP
+- **What**: upstream gumble never speaks UDP - all voice is tunneled through TCP
   UDPTunnel messages, and its `ping.go` only implements the *unencrypted*
   pre-1.2 crypto-ping. This patch adds `udp.go`: a per-`Client` transport
   (created by `DialWithDialer` when the new `Config.UDPVoice` is set) that
@@ -219,7 +219,7 @@ log, are the record.
   varint timestamp) at a ~1 s cadence; the first decrypted datagram
   activates it, after which outgoing voice routes over UDP; no decryptable
   packet within 3 s of start (handshake window) or 5 s while active
-  (good window — official client disconnects there, we degrade) →
+  (good window - official client disconnects there, we degrade) →
   fallback to the TCP tunnel (and back, see P55); socket write errors fall back
   immediately. Voice is never dropped by the switch: `sendVoicePacket`
   reports false and the caller re-sends the same standalone packet bytes
@@ -228,12 +228,12 @@ log, are the record.
   one per 5 s). To make both transports carry byte-identical packets,
   `Conn.WriteAudio`'s framing moved into `buildVoicePacket` (the exact
   bytes the framing golden tests pin), and the UDPTunnel receive handler was
-  split into `handleVoicePacket` — the same parse the UDP receive loop
+  split into `handleVoicePacket` - the same parse the UDP receive loop
   feeds decrypted datagrams into. Exposed: `Client.VoiceTransport()`
   ("udp"/"tcp", shown in the connection info) and `Client.UDPVoiceStats()`
   (pings/voice/resync/fallback counters, written to the log and printed by
   murmel-cli).
-- **Why**: UDP is Mumble's primary voice path — TCP-tunneling every 10 ms
+- **Why**: UDP is Mumble's primary voice path - TCP-tunneling every 10 ms
   frame adds head-of-line latency and collapses under minor loss; native
   UDP with automatic fallback gives the GNOME client official-client
   transport parity.
@@ -249,7 +249,7 @@ log, are the record.
   496/500 buffers).
 - **Upstream**: https://github.com/layeh/gumble/blob/d1df60a3cc14e2d47e2b46d0d887dc79c2ff64c9/gumble/ping.go (unencrypted ping only; no CryptState integration, no voice transport)
 
-## P9 — Nil-guard Channel.Permission for client-less channels
+## P9 - Nil-guard Channel.Permission for client-less channels
 
 **What**: `Channel.Permission()` returns `nil` when the channel has no
 attached client instead of dereferencing `c.client.permissions` and
@@ -262,22 +262,22 @@ tooling) have no client back-reference and crashed with SIGSEGV
 `channel.client`, so behavior there is unchanged.
 
 **Upstream**: layeh/gumble `gumble/channel.go` (same latent panic);
-not reported upstream — dormant since 2019.
+not reported upstream - dormant since 2019.
 
-## P10 — Return from Dial when the connection closes before sync
+## P10 - Return from Dial when the connection closes before sync
 
 **What**: `DialWithDialer` also selects on `client.end` while waiting for
 `ServerSync`/`Reject`, returning an error when the read loop exits first.
 
 **Why**: Without a dialer deadline (Murmel dials without one because the
 TOFU trust dialog runs inside the TLS handshake) a server that closed the
-connection before syncing left Dial — and the connect flow — blocked
+connection before syncing left Dial - and the connect flow - blocked
 forever with no error shown.
 
 **Upstream**: layeh/gumble `gumble/client.go` (same select without an end
 case); not reported upstream.
 
-## P11 — Announce protocol version 1.4.0 and release "Murmel"
+## P11 - Announce protocol version 1.4.0 and release "Murmel"
 
 **What**: `ClientVersion` is 1.4.0 (was 1.3.0); the Version packet's
 release string is "Murmel" (was "gumble").
@@ -293,7 +293,7 @@ format with servers since 1.5.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`ClientVersion = 1<<16 | 3<<8 | 0`).
 
-## P12 — Expose server version, bandwidth limit and server-side crypt stats
+## P12 - Expose server version, bandwidth limit and server-side crypt stats
 
 **What**: `Client.ServerVersion()`, `Client.MaxBandwidth()` and
 `Client.ServerCryptStats()` (the good/late/lost counters the server
@@ -306,7 +306,7 @@ users requires knowing what the server received and decrypted.
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleVersion` is a
 no-op; `handlePing` reads only the timestamp).
 
-## P13 — Size the encoder byte budget by packet length and bitrate
+## P13 - Size the encoder byte budget by packet length and bitrate
 
 **What**: `AudioBuffer.writeAudio` asks `Client.audioDataBytes` for the
 budget: `Config.AudioDataBytes` per 10 ms frame in the buffer, or, once
@@ -321,7 +321,7 @@ byte budget was a fixed 40 bytes per buffer, which capped Opus at
 
 **Upstream**: layeh/gumble `gumble/audio.go` (`dataBytes := client.Config.AudioDataBytes`).
 
-## P14 — Keep the root channel permissions from ServerSync
+## P14 - Keep the root channel permissions from ServerSync
 
 **What**: `handleServerSync` stores `ServerSync.permissions` as the
 permissions of the root channel (ID 0), the same way a PermissionQuery
@@ -333,7 +333,7 @@ the ban list and registered users) until it queried the root channel.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleServerSync` ignores `Permissions`).
 
-## P15 — Deliver ACLs that come without user names
+## P15 - Deliver ACLs that come without user names
 
 **What**: `handleACL` fires the ACL event at once when the ACL references
 no users. Otherwise it still waits for the QueryUsers message with their
@@ -342,12 +342,12 @@ as any other message arrives instead.
 
 **Why**: The server follows an ACL with QueryUsers only when it has names
 to send. Upstream always waited for it, so an ACL without (resolvable)
-user references — the root channel's default ACL, for one — never
+user references - the root channel's default ACL, for one - never
 reached the application, and the channel editor kept loading.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleACL` stores `tmpACL`, `handleQueryUsers` fires the event).
 
-## P16 — Dial that gives up before logging in
+## P16 - Dial that gives up before logging in
 
 **What**: New `DialContext(ctx, dialer, addr, config, tlsConfig)`;
 `DialWithDialer` calls it with `context.Background()`. The TCP connect
@@ -362,7 +362,7 @@ registered account the server would drop the newer session as a ghost.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer` uses `tls.DialWithDialer` and has no way to cancel).
 
-## P17 — Pass on every kind of refusal
+## P17 - Pass on every kind of refusal
 
 **What**: `handlePermissionDenied` no longer drops refusals of type H9K.
 New `PermissionDeniedType` constants: `PermissionDeniedH9K`,
@@ -376,7 +376,7 @@ for every type the server can send.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handlePermissionDenied` rejects H9K as an invalid message) and `gumble/event.go` (no listener-limit types).
 
-## P18 — Drop helpers the application does not use
+## P18 - Drop helpers the application does not use
 
 **What**: Removed `gumbleutil.ChannelPath` and `gumbleutil.Main` (the
 command line bot helper). `parsePingPacket` (added with P8) moved into
@@ -387,7 +387,7 @@ without a limit and would hang on a server that sends a channel loop.
 
 **Upstream**: layeh/gumble `gumbleutil/channel.go` and `gumbleutil/main.go`.
 
-## P19 — Import paths follow the new module path
+## P19 - Import paths follow the new module path
 
 **What**: The module is now `github.com/one337/murmel`; every import of
 the fork reads `github.com/one337/murmel/internal/protocol/...` instead of
@@ -397,7 +397,7 @@ the path from P0. No other line changed.
 
 **Upstream**: none, the import paths are the fork's own.
 
-## P20 — Drop the plain-text helper
+## P20 - Drop the plain-text helper
 
 **What**: Removed `gumbleutil.PlainText` (`gumbleutil/textmessage.go`).
 
@@ -407,7 +407,7 @@ fallback; the helper had no caller left.
 
 **Upstream**: layeh/gumble `gumbleutil/textmessage.go`.
 
-## P21 — Mumble messages from google.golang.org/protobuf
+## P21 - Mumble messages from google.golang.org/protobuf
 
 **What**: `protoc-gen-go` v1.36.12 now produces
 `MumbleProto/Mumble.pb.go`, and the fork uses `google.golang.org/protobuf`
@@ -425,7 +425,7 @@ messages without notice.
 **Upstream**: layeh/gumble `gumble/MumbleProto/Mumble.pb.go` and
 `generate_main.go`.
 
-## P22 — Counters use the sync/atomic types
+## P22 - Counters use the sync/atomic types
 
 **What**: `Client.tcpPingAvg`, `Client.tcpPingVar`, `Client.audioDropped`
 and `udpTransport.connWritesFailed` are `atomic.Uint32` fields instead of
@@ -439,7 +439,7 @@ plain read of a field that is written concurrently no longer compiles.
 (`tcpPingAvg`, `tcpPingVar`); `audioDropped` comes from P3,
 `connWritesFailed` from P8.
 
-## P23 — Count ping replies atomically
+## P23 - Count ping replies atomically
 
 **What**: `Client.tcpPacketsReceived` is an `atomic.Uint32`. `handlePing`
 uses the value its increment returns, and `pingRoutine` copies the count
@@ -452,7 +452,7 @@ detector reported this as a data race.
 
 **Upstream**: layeh/gumble `gumble/client.go` and `gumble/handlers.go`.
 
-## P24 — Drop the unread UDP write counter
+## P24 - Drop the unread UDP write counter
 
 **What**: Removed `udpTransport.connWritesFailed`.
 
@@ -461,7 +461,7 @@ the failed write already switches voice back to the TCP tunnel.
 
 **Upstream**: none, the counter came with P8.
 
-## P25 — Drop an unused error and fix a parameter name
+## P25 - Drop an unused error and fix a parameter name
 
 **What**: Removed the error variable `errNoCodec`. The parameter of
 `User.SetSuppressed` is spelled `suppressed`.
@@ -471,7 +471,7 @@ the failed write already switches voice back to the TCP tunnel.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` and `gumble/user.go`.
 
-## P26 — Simplify three expressions staticcheck reports
+## P26 - Simplify three expressions staticcheck reports
 
 **What**: `ClientVersion` is written `1<<16 | 4<<8` with the version as a
 comment. `varint.Encode` writes the 64-bit form for every remaining value,
@@ -485,7 +485,7 @@ effect; `return 0` was unreachable, as every non-negative `int64` fits the
 **Upstream**: layeh/gumble `gumble/client.go`, `gumble/ping.go` and
 `gumble/varint/write.go`.
 
-## P27 — Discard ignored errors explicitly
+## P27 - Discard ignored errors explicitly
 
 **What**: Calls whose error gumble ignores (closing the connection after
 a failure, read deadlines, the ping packet, the result of a message
@@ -498,7 +498,7 @@ continues.
 **Upstream**: layeh/gumble `gumble/client.go`, `gumble/conn.go`,
 `gumble/handlers.go` and `gumble/ping.go`.
 
-## P28 — Mark the test dials without certificate checks
+## P28 - Mark the test dials without certificate checks
 
 **What**: The two dials in `dial_test.go` that skip certificate
 verification carry a `//nolint:gosec` comment naming the reason.
@@ -508,7 +508,7 @@ server with a throwaway certificate.
 
 **Upstream**: none, `dial_test.go` is Murmel's.
 
-## P29 — Read only the 13 size bits of a voice frame
+## P29 - Read only the 13 size bits of a voice frame
 
 **What**: `handleVoicePacket` takes the frame size as `length & 0x1FFF`
 instead of clearing only the last-frame bit, and still drops a packet whose
@@ -524,7 +524,7 @@ the same 13 bits.
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleUDPTunnel`); since
 P3 the frame is sliced in `audio_dispatch.go`.
 
-## P30 — Report the end of the connection attempt once
+## P30 - Report the end of the connection attempt once
 
 **What**: `handleServerSync` and `handleReject` hand the outcome of the
 connection attempt to `DialContext` through `finishConnect`, which acts
@@ -542,7 +542,7 @@ the read loop for good.
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleServerSync`,
 `handleReject`) and `gumble/client.go` (`DialWithDialer`).
 
-## P31 — Send the own mute and deafen state right after authenticating
+## P31 - Send the own mute and deafen state right after authenticating
 
 **What**: `Config` has `SelfMuted` and `SelfDeafened`. When either is set,
 `DialContext` sends a `UserState` with both right after `Authenticate`,
@@ -557,7 +557,7 @@ the server handles it once the authentication is done.
 **Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`) and
 `gumble/config.go`.
 
-## P32 — Create the context action map with the client
+## P32 - Create the context action map with the client
 
 **What**: `newClient` creates `ContextActions` together with `Users` and
 `Channels`. `connect_test.go` adds and removes a context action;
@@ -568,7 +568,7 @@ map, and the panic in the read loop ended the program.
 
 **Upstream**: layeh/gumble `gumble/client.go` (`DialWithDialer`).
 
-## P33 — Drop a UserState that names an unknown channel or user
+## P33 - Drop a UserState that names an unknown channel or user
 
 **What**: `handleUserState` checks the channel, the actor and, for a new
 user, the root channel before it changes anything, and releases the state
@@ -583,7 +583,7 @@ channel, and an unknown actor left a half-created user behind.
 
 **Upstream**: layeh/gumble `gumble/handlers.go` (`handleUserState`).
 
-## P34 — Release every lock with defer
+## P34 - Release every lock with defer
 
 **What**: Each place that takes `Client.volatile`, the UDP transport's
 mutex or the ping ID lock releases it with `defer` right after taking it;
@@ -598,7 +598,7 @@ every lock in the package. The listener loops (`listeners.go`,
 **Upstream**: layeh/gumble `gumble/handlers.go`, `gumble/ping.go`; the UDP
 transport is Murmel's own.
 
-## P35 — End the connection, not the program, on a panic
+## P35 - End the connection, not the program, on a panic
 
 **What**: `recover.go` catches a panic in a message handler or in a
 listener it calls (`handleMessage`, read loop), in audio decoding or an
@@ -620,7 +620,7 @@ now only costs that connection.
 `gumbleutil/listenerfunc.go`; the audio dispatch goroutine and the UDP
 transport are Murmel's own.
 
-## P36 — Messages from the schema of Mumble 1.6
+## P36 - Messages from the schema of Mumble 1.6
 
 **What**: `MumbleProto/Mumble.pb.go` is generated from `Mumble.proto` of
 Mumble 1.6.870 (commit `854c0d86`) instead of commit `5a4f5297` (2020);
@@ -644,7 +644,7 @@ the client already used.
 `generate_main.go`, `gumble/client.go`, `gumble/handlers.go`,
 `gumble/event.go`.
 
-## P37 — Keep track of who listens to which channel
+## P37 - Keep track of who listens to which channel
 
 **What**: `User.ListeningChannels` returns the channels a user listens to
 without being in them (channel listeners). `handleUserState` applies
@@ -661,7 +661,7 @@ channel; the application shows it.
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`
 (`handleUserState`, `handleChannelRemove`), `gumble/event.go`.
 
-## P38 — Stop listening to channels
+## P38 - Stop listening to channels
 
 **What**: `User.StopListening` sends one `UserState` with
 `listening_channel_remove` for the given channels (none: nothing is
@@ -674,7 +674,7 @@ does not drop some of them).
 
 **Upstream**: layeh/gumble `gumble/user.go`.
 
-## P39 — Name the rejection of a server that takes no new connections
+## P39 - Name the rejection of a server that takes no new connections
 
 **What**: `RejectNoNewConnections` names the rejection type that servers
 since Mumble 1.5 send while they take no new connections (for example in
@@ -685,7 +685,7 @@ tries again, as for a full server.
 
 **Upstream**: layeh/gumble `gumble/reject.go`.
 
-## P40 — Listen in on a channel
+## P40 - Listen in on a channel
 
 **What**: `User.Listen` sends a `UserState` with `listening_channel_add`
 for the given channel; it is meant for the client's own user.
@@ -696,7 +696,7 @@ and greys the entry out where the server denies the permission.
 
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/permission.go`.
 
-## P41 — Name the permission to reset user content
+## P41 - Name the permission to reset user content
 
 **What**: `PermissionResetUserContent` names Mumble's Reset User Content
 permission (0x100000, root channel only).
@@ -705,7 +705,7 @@ permission (0x100000, root channel only).
 
 **Upstream**: layeh/gumble `gumble/permission.go`.
 
-## P42 — End UDP receiving before the audio queue closes
+## P42 - End UDP receiving before the audio queue closes
 
 **What**: At the end of a connection `readRoutine` closes the UDP
 transport before the audio queue, and `udpTransport.close` returns only
@@ -719,7 +719,7 @@ TCP and reported a faulty datagram on a connection that was ending anyway.
 **Upstream**: layeh/gumble `gumble/client.go` (`readRoutine`); the UDP
 transport is Murmel's own.
 
-## P43 — The UDP message schema of Mumble 1.5
+## P43 - The UDP message schema of Mumble 1.5
 
 **What**: `protoc-gen-go` v1.36.12 produces `MumbleUDP/MumbleUDP.pb.go`
 from `MumbleUDP.proto` of Mumble 1.6.870 (commit `854c0d86`, unchanged
@@ -733,7 +733,7 @@ messages to clients that announce 1.5 or newer.
 
 **Upstream**: none; layeh/gumble knows only the older format.
 
-## P44 — Read versions in the format of Mumble 1.5
+## P44 - Read versions in the format of Mumble 1.5
 
 **What**: `Version` and `ServerVersion` keep `version_v2` as `V2` next to
 the legacy `Version` field; `Full` returns `V2`, or the legacy value
@@ -748,7 +748,7 @@ read as 1.6.255 (for example in the user information of another user).
 **Upstream**: layeh/gumble `gumble/version.go`, `gumble/handlers.go`
 (`parseVersion`); `ServerVersion` is the fork's own (P12).
 
-## P45 — Voice and UDP pings in the format of Mumble 1.5
+## P45 - Voice and UDP pings in the format of Mumble 1.5
 
 **What**: The client announces 1.5.0 in both fields of its Version
 message (`ClientVersion`, `ClientVersionV2`). Once the server announced
@@ -770,7 +770,7 @@ servers convert voice between the formats for each receiver.
 `gumble/handlers.go` (`handleUDPTunnel`), `gumble/audio.go`; the UDP
 transport (`udp.go`) is the fork's own.
 
-## P46 — Ping saved servers in the format of their version
+## P46 - Ping saved servers in the format of their version
 
 **What**: `PingVersion` pings as the connection dialog of the official
 client does: every ping asks for the server's details; a server whose
@@ -785,7 +785,7 @@ on to the next ping, so servers since 1.5 are pinged in their own format.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
 
-## P47 — Volume of a channel one listens to
+## P47 - Volume of a channel one listens to
 
 **What**: `User.SetListeningVolume` sends a `UserState` with
 `listening_volume_adjustment` (channel and factor) for the client's own
@@ -802,7 +802,7 @@ from the menu of one's own listener row and shows the server's value.
 **Upstream**: layeh/gumble `gumble/user.go`, `gumble/handlers.go`,
 `gumble/event.go`.
 
-## P48 — Ping to a closed port fails at once
+## P48 - Ping to a closed port fails at once
 
 **What**: `PingVersion` ends with the error of a packet it cannot send,
 for the first ping and for every resend, instead of dropping it and
@@ -816,7 +816,7 @@ the ping wait for the whole timeout instead of reporting the closed port.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
 
-## P49 — A ping ends with its context
+## P49 - A ping ends with its context
 
 **What**: `PingVersion` takes a context and ends as soon as it ends, with
 the context's error. `Ping` keeps its signature and pings without one.
@@ -827,7 +827,7 @@ not answer.
 
 **Upstream**: layeh/gumble `gumble/ping.go`.
 
-## P50 — Whether a channel restricts entering
+## P50 - Whether a channel restricts entering
 
 **What**: A `ChannelState` sets `Channel.EnterRestricted` (one of the
 channel's own rules denies entering, e.g. a password) and
@@ -843,7 +843,7 @@ server refuses.
 **Upstream**: layeh/gumble `gumble/channel.go`, `gumble/handlers.go`,
 `gumble/event.go`.
 
-## P51 — A rejection wins over the connection closing
+## P51 - A rejection wins over the connection closing
 
 **What**: When the read loop has ended while `DialContext` waits, a
 `Reject` read just before the connection closed is returned instead of
@@ -859,7 +859,7 @@ connects again instead of taking over a client that is gone.
 
 **Upstream**: layeh/gumble has no end case (see P10); not affected.
 
-## P52 — Number voice packets in frames of 10 ms
+## P52 - Number voice packets in frames of 10 ms
 
 **What**: The number of an outgoing voice packet advances by the 10 ms
 frames the packet before it holds, not by one.
@@ -871,7 +871,7 @@ voices sounded chopped.
 **Upstream**: layeh/gumble `gumble/client.go` sends packets of 10 ms by
 default, for which both counts agree.
 
-## P53 — Received voice with its packet number, undecoded on request
+## P53 - Received voice with its packet number, undecoded on request
 
 **What**: An `AudioPacket` carries the packet's Opus data, its number, the
 end-of-stream mark and the time it arrived. A listener that implements
@@ -885,7 +885,7 @@ order nor replace lost ones. The application's receive buffer
 
 **Upstream**: layeh/gumble `gumble/audio.go`, `gumble/handlers.go`.
 
-## P54 — The server is told when voice leaves UDP
+## P54 - The server is told when voice leaves UDP
 
 **What**: When the UDP transport falls back, the client sends a ping
 through the TCP UDPTunnel.
@@ -899,7 +899,7 @@ noticing.
 
 **Upstream**: layeh/gumble has no UDP transport (see P8); not affected.
 
-## P55 — Voice returns to UDP
+## P55 - Voice returns to UDP
 
 **What**: After a fallback the UDP transport keeps its socket and goes on
 pinging, once a second. When three pings in a row came back, outgoing voice

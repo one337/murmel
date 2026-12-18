@@ -57,7 +57,7 @@ func loadClip(t *testing.T, name string) []int16 {
 
 // runVAD feeds a clip through a fresh VAD and returns per-frame
 // decisions and transmitted-voice flags (Start/Continue decisions plus
-// the pre-roll frames a Start flushes — the audio actually transmitted).
+// the pre-roll frames a Start flushes - the audio actually transmitted).
 func runVAD(pcm []int16) (decisions []Decision, transmitted []bool) {
 	v := NewVAD(VADConfig{})
 	nFrames := (len(pcm) + FrameSize - 1) / FrameSize

@@ -49,7 +49,7 @@ func (c Config) Enabled() bool { return c.Noise != NoiseOff || c.HighPass || c.E
 
 // Processor is one processing chain with state across frames. Process
 // (capture) and ProcessReverse (playback reference) may run on different
-// goroutines — the WebRTC module synchronizes them internally — but each
+// goroutines - the WebRTC module synchronizes them internally - but each
 // direction must be fed from one goroutine at a time.
 type Processor struct {
 	mu sync.RWMutex // guards p against Close; RLock for every call
@@ -100,7 +100,7 @@ func (pr *Processor) Process(frame []int16) error {
 	return nil
 }
 
-// ProcessReverse feeds one 10 ms frame of the audio being played back —
+// ProcessReverse feeds one 10 ms frame of the audio being played back -
 // the echo cancellation reference. frame is not modified.
 func (pr *Processor) ProcessReverse(frame []int16) error {
 	if len(frame) != pipeline.FrameSize {

@@ -35,8 +35,8 @@ const (
 // statusBar is the voice strip pinned below the main content: self-mute
 // and self-deafen toggles, each with a dropdown for device selection, the
 // voice input meter (a button opening the activation threshold), and
-// (right-aligned) the connection status dot — green when
-// connected, red otherwise — whose tooltip shows the connection details.
+// (right-aligned) the connection status dot - green when
+// connected, red otherwise - whose tooltip shows the connection details.
 // Audio widgets are fed by bus.InputLevel; the status dot by bus events
 // routed through Window.
 type statusBar struct {

@@ -74,8 +74,8 @@ func (c *Conn) WriteAudio(format, target byte, sequence int64, final bool, data 
 
 // buildVoicePacket frames one Opus voice packet: header byte
 // (codec << 5 | target), varint sequence, varint length with the 0x2000
-// terminator bit for the final frame, the payload, and — when X is non-nil
-// — three little-endian float32 position fields. The result is a standalone
+// terminator bit for the final frame, the payload, and - when X is non-nil -
+// three little-endian float32 position fields. The result is a standalone
 // packet: the body of a TCP UDPTunnel message and, byte-for-byte, the
 // (pre-encryption) payload of a native UDP voice datagram (golden
 // contract; used by both transports).

@@ -202,7 +202,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 }
 
 // rowCSSClass maps row kinds to built-in style classes: errors carry the
-// destructive color, notices the dim style. Message rows stay unclassed —
+// destructive color, notices the dim style. Message rows stay unclassed -
 // the sender's accent style class provides the only color.
 func rowCSSClass(k rowKind) string {
 	switch k {

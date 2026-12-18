@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# testbuild.sh — build the current tree as a Flatpak and install it for
+# testbuild.sh - build the current tree as a Flatpak and install it for
 # the current user as the branch "master", next to a release install
 # ("stable"). The About dialog shows the development version
 # (tools/version.sh, e.g. 0.4.0-dev+1.g59710ea).

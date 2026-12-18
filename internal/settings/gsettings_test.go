@@ -13,7 +13,7 @@ import (
 // ensureGSettings makes the Murmel schema resolvable for this test. It
 // honors a pre-set GSETTINGS_SCHEMA_DIR; otherwise it compiles the schema
 // from data/ into a temp dir. gio caches the default schema source at the
-// first lookup, so the env var must be finalized BEFORE any gio call —
+// first lookup, so the env var must be finalized BEFORE any gio call -
 // hence the plain os.Getenv check first, and the skip when a user-provided
 // dir does not actually contain the compiled schema.
 func ensureGSettings(t *testing.T) *GSettings {

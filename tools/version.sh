@@ -1,5 +1,5 @@
 #!/bin/sh
-# version.sh — print the version Murmel shows in its About dialog.
+# version.sh - print the version Murmel shows in its About dialog.
 #
 #   0.3.7                    on the release tag v0.3.7 (clean tree)
 #   0.3.7-dev+5.g0782834     5 commits after it; ".dirty" with uncommitted

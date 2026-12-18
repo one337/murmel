@@ -125,7 +125,7 @@ func contextConfig(name []byte) malgo.ContextConfig {
 func cString(s string) []byte { return append([]byte(s), 0) }
 
 // Open initializes and starts the duplex stream. It fails with a clean
-// error (wrapped, non-fatal) when no audio backend is available — e.g.
+// error (wrapped, non-fatal) when no audio backend is available - e.g.
 // headless CI containers without a sound server.
 func Open(cfg Config) (*Device, error) {
 	d := &Device{
@@ -166,7 +166,7 @@ func Open(cfg Config) (*Device, error) {
 		d.playDev = playDev
 	}
 	// malgo Start() pulls the first playback period synchronously, so the
-	// rings must exist before Start — they do; d was built complete.
+	// rings must exist before Start - they do; d was built complete.
 	if d.capDev != nil {
 		if err := d.capDev.Start(); err != nil {
 			_ = d.release()
@@ -285,7 +285,7 @@ func (d *Device) release() error {
 }
 
 // stopped is the malgo stop callback (lifecycle path, not the data
-// path): planned stops — Close sets closing first — pass silently;
+// path): planned stops - Close sets closing first - pass silently;
 // unplanned ones unblock Read and surface ErrDeviceGone. The channel
 // send is non-blocking (buffered, cap 1).
 func (d *Device) stopped() {

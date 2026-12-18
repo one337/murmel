@@ -25,9 +25,9 @@ import (
 )
 
 // lockedCrypt is a mutex-guarded crypt.CryptState. The rolling OCB2 nonces
-// make the state mutable from several goroutines at once — the TCP read
+// make the state mutable from several goroutines at once - the TCP read
 // loop (handleCryptSetup), the UDP receive loop (Decrypt), and the voice /
-// ping writers (Encrypt) — so every access must hold mu. crypt.CryptState
+// ping writers (Encrypt) - so every access must hold mu. crypt.CryptState
 // itself is not concurrency-safe.
 type lockedCrypt struct {
 	mu sync.Mutex

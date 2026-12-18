@@ -88,9 +88,9 @@ func (c *Client) handleUDPTunnel(buffer []byte) error {
 	return c.handleVoicePacket(buffer)
 }
 
-// handleVoicePacket parses one standalone voice packet — the body of a TCP
+// handleVoicePacket parses one standalone voice packet - the body of a TCP
 // UDPTunnel message, or a decrypted native-UDP datagram, which carry the
-// same bytes — in the format the server sends (protobufUDP) and queues it
+// same bytes - in the format the server sends (protobufUDP) and queues it
 // for the audio dispatch goroutine.
 func (c *Client) handleVoicePacket(buffer []byte) error {
 	if c.protobufUDP() {
@@ -203,7 +203,7 @@ func (c *Client) handlePing(buffer []byte) error {
 	received := c.tcpPacketsReceived.Add(1)
 
 	// Murmel patch (P12): the server's ping reply carries its view of our
-	// UDP crypt stream — how many of our datagrams it decrypted.
+	// UDP crypt stream - how many of our datagrams it decrypted.
 	if packet.Good != nil {
 		c.serverCrypt.good.Store(packet.GetGood())
 		c.serverCrypt.late.Store(packet.GetLate())
@@ -540,8 +540,8 @@ func (c *Client) handleUserRemove(buffer []byte) error {
 	}
 
 	// P5: release the user's audio streams and decoder. Enqueued onto the
-	// audio queue so the dispatch goroutine — the sole owner of stream
-	// channel sends — performs the close; ordering after any still-queued
+	// audio queue so the dispatch goroutine - the sole owner of stream
+	// channel sends - performs the close; ordering after any still-queued
 	// audio from that user is preserved. Non-blocking: on a full queue the
 	// job is dropped and the disconnect sweep in audioDispatchRoutine
 	// closes the streams instead.

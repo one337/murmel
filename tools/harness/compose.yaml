@@ -1,4 +1,4 @@
-# Murmel QA harness — pinned Murmur 1.5 server
+# Murmel QA harness - pinned Murmur 1.5 server
 #
 # Run order (see README.md):
 #   docker compose -f tools/harness/compose.yaml up -d
@@ -11,7 +11,7 @@
 #   digest: sha256:2373aaf071dfcea95b0d45bc2ddf6c10318674a313a7e4816e826e9ba4bca942
 #
 # SuperUser password: murmelqa (fixed QA value, set via MUMBLE_SUPERUSER_PASSWORD;
-# the image entrypoint passes it to `mumble-server -supw` on every container start —
+# the image entrypoint passes it to `mumble-server -supw` on every container start -
 # murmur.ini has no superuser_password key).
 
 services:
@@ -26,10 +26,10 @@ services:
     environment:
       # Hand-written ini mounted below; while set, all MUMBLE_CONFIG_* vars are ignored.
       MUMBLE_CUSTOM_CONFIG_FILE: /etc/mumble/murmel.ini
-      # Not an ini key — the entrypoint runs `mumble-server -supw <value>` before starting.
+      # Not an ini key - the entrypoint runs `mumble-server -supw <value>` before starting.
       MUMBLE_SUPERUSER_PASSWORD: murmelqa
     volumes:
-      # ",z" relabels the host file for container access — REQUIRED on
+      # ",z" relabels the host file for container access - REQUIRED on
       # SELinux-enforcing hosts (Fedora), otherwise the mount gets EACCES.
       - ./murmur.ini:/etc/mumble/murmel.ini:ro,z
       - murmur-data:/data

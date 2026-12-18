@@ -37,7 +37,7 @@ func deliverCryptSetup(t *testing.T, client *Client, msg *MumbleProto.CryptSetup
 
 // TestCryptSetupFullKeyExchangeInstallsKeyMaterial pins the initial exchange:
 // {key, client_nonce, server_nonce} installs key material exactly as
-// MainWindow::msgCryptSetup does — SetKey(key, client_nonce, server_nonce) —
+// MainWindow::msgCryptSetup does - SetKey(key, client_nonce, server_nonce) -
 // making the state valid (client_nonce encrypts, server_nonce decrypts).
 func TestCryptSetupFullKeyExchangeInstallsKeyMaterial(t *testing.T) {
 	client, _ := framingConn(t)
@@ -146,7 +146,7 @@ func TestCryptSetupServerNonceResyncRecoversDecryptStream(t *testing.T) {
 // resync (Murmur Server::doSync): the server sends an empty CryptSetup when
 // ITS decrypt of our packets fails (it cannot tell us a nonce to use, since
 // our stream is the authoritative one). Like the official client's else
-// branch, we answer with our current encrypt IV so the server can realign —
+// branch, we answer with our current encrypt IV so the server can realign -
 // without touching our own state. A client_nonce-only message takes the same
 // path (upstream treats both as "no key, no server_nonce").
 func TestCryptSetupServerInitiatedResyncRepliesEncryptIV(t *testing.T) {

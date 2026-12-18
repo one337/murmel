@@ -6,7 +6,7 @@
 // mount points (Window.Sidebar, Window.Chat); the connect dialog is
 // attached via App.OnConnect.
 //
-// Threading: every widget call happens on the GLib main loop — either in
+// Threading: every widget call happens on the GLib main loop - either in
 // signal handlers, in action handlers, or in bus event handlers (the bus
 // dispatches via glib.IdleAdd by construction). Nothing in this package
 // touches GTK from other goroutines.

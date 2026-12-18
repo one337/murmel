@@ -8,7 +8,7 @@ import (
 )
 
 // newBridgeBus wires a bus (synchronous idleAdd) to a hand-built fork client
-// whose Channels/Users/Self maps the tests populate directly — no network.
+// whose Channels/Users/Self maps the tests populate directly - no network.
 func newBridgeBus(t *testing.T) (*Bus, *gumbleBridge, *gumble.Client) {
 	t.Helper()
 	b := testBus(syncIdleAdd)
@@ -333,7 +333,7 @@ func TestBridgeServerConfig(t *testing.T) {
 
 // TestBridgeAttachLifecycle covers New()'s wiring path: a client with a
 // Config gets the bridge attached (Close detaches it), detach is idempotent,
-// and the fork's unexported fire path is not reachable from here — delivery
+// and the fork's unexported fire path is not reachable from here - delivery
 // itself is covered by the direct bridge.OnX tests above.
 func TestBridgeAttachLifecycle(t *testing.T) {
 	client := &gumble.Client{Config: gumble.NewConfig()}

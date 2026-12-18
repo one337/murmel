@@ -280,7 +280,7 @@ func TestPLCOnEmptyInput(t *testing.T) {
 		r := rms(pcm)
 		t.Logf("PLC frame %d: RMS %.1f", i, r)
 		if r < 300 {
-			t.Errorf("PLC frame %d: RMS %.1f — decoder went silent, expected concealment audio", i, r)
+			t.Errorf("PLC frame %d: RMS %.1f - decoder went silent, expected concealment audio", i, r)
 		}
 	}
 
@@ -301,7 +301,7 @@ func TestPLCOnEmptyInput(t *testing.T) {
 		lastPost = r
 	}
 	if firstPost < 1000 {
-		t.Errorf("first frame after loss: RMS %.1f — silent", firstPost)
+		t.Errorf("first frame after loss: RMS %.1f - silent", firstPost)
 	}
 	if lastPost <= 2*firstPost {
 		t.Errorf("no recovery ramp: first %.1f, last %.1f", firstPost, lastPost)
@@ -328,7 +328,7 @@ func TestDecodeFECFallback(t *testing.T) {
 	}
 	// fec=false must behave like Decode; fec=true with no in-band FEC data in
 	// the packets falls back to concealment inside libopus (documented hraban
-	// behavior) — either way: no panic, full frame of samples.
+	// behavior) - either way: no panic, full frame of samples.
 	pcm, err := dec.DecodeFEC(nil, FrameSize, true)
 	if err != nil {
 		t.Fatalf("DecodeFEC(nil, fec): %v", err)
@@ -388,7 +388,7 @@ func TestCorruptInput(t *testing.T) {
 	// output, and nothing panics or hangs.
 	t.Logf("corrupt input: %d errors, %d accidental valid decodes", errors, decoded)
 	if errors < 75 {
-		t.Errorf("only %d/100 garbage packets rejected — decoder too lenient", errors)
+		t.Errorf("only %d/100 garbage packets rejected - decoder too lenient", errors)
 	}
 
 	// Crafted-invalid packets (code-3 frame count run lengths) must error.

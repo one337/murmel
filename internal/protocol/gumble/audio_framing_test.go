@@ -19,12 +19,12 @@ import (
 // Mumble.proto "UDPTunnel" in mumble-voip/mumble):
 //
 //	TCP: [uint16 BE type=1 UDPTunnel][uint32 BE length][voice packet]
-//	voice packet:  (codec << 5) | target   — Opus = codec 4, target 0 normal,
+//	voice packet:  (codec << 5) | target   - Opus = codec 4, target 0 normal,
 //	                                             1..30 whisper ids, 31 loopback
-//	               varint sequence          — wraps at 2^31-1 (32-bit counter)
-//	               varint length | 0x2000   — bit 13 set = terminator frame
+//	               varint sequence          - wraps at 2^31-1 (32-bit counter)
+//	               varint length | 0x2000   - bit 13 set = terminator frame
 //	               <length> Opus payload bytes
-//	               [3x float32 LE X,Y,Z]    — only for positional streams
+//	               [3x float32 LE X,Y,Z]    - only for positional streams
 //
 // The voice packet body must parse standalone: the UDP transport sends the
 // same bytes as the datagram payload, without the 6-byte TCP message header.
@@ -42,7 +42,7 @@ type udpVoicePacket struct {
 
 // parseUDPVoicePacket parses a complete standalone voice packet. It fails if
 // bytes remain after the positional data (or if a truncated varint or a
-// position block of the wrong size is found) — a datagram must be consumed
+// position block of the wrong size is found) - a datagram must be consumed
 // exactly.
 func parseUDPVoicePacket(b []byte) (udpVoicePacket, error) {
 	var p udpVoicePacket
@@ -94,7 +94,7 @@ type rawPacket struct {
 // framingConn returns a Client whose Conn writes to a net.Pipe drained by a
 // reader goroutine started before the client is handed out. net.Pipe is
 // synchronous: every Write blocks until a reader consumes it, so a test that
-// calls WriteAudio and only afterwards reads from the pipe deadlocks — the
+// calls WriteAudio and only afterwards reads from the pipe deadlocks - the
 // reader-first pattern from the positional dispatch tests is mandatory here
 // too. Written packets come back byte-exact through the returned channel.
 //
@@ -409,7 +409,7 @@ func TestWriteAudioPositionalGatedOnX(t *testing.T) {
 }
 
 // TestWriteAudioTCPTunnelUDPParity locks the UDP transport's contract: the UDPTunnel
-// body must be a complete, standalone voice packet — the same bytes a UDP
+// body must be a complete, standalone voice packet - the same bytes a UDP
 // socket will later send as the (plaintext) datagram payload. The declared
 // TCP length must equal the body length, and parsing the body standalone
 // must consume it exactly with all fields intact.

@@ -4577,9 +4577,9 @@ msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
 
 #~ msgid ""
-#~ "Message — Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
+#~ "Message - Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"
 #~ msgstr ""
-#~ "Nachricht – Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, "
+#~ "Nachricht - Eingabetaste sendet, Umschalt+Eingabe fügt eine Zeile ein, "
 #~ "Strg+B / Strg+I formatieren"
 
 #~ msgid "Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"

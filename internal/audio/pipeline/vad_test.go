@@ -336,7 +336,7 @@ func TestThresholdMapping(t *testing.T) {
 
 // TestVADPreRollExcludesStartFrame guards against the onset click: the
 // engine sends PreRoll() and then the Start frame, so the pre-roll must
-// end with the frame before it — consecutive audio, no repetition.
+// end with the frame before it - consecutive audio, no repetition.
 func TestVADPreRollExcludesStartFrame(t *testing.T) {
 	v := NewVAD(VADConfig{})
 	rng := rand.New(rand.NewSource(7))

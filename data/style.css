@@ -1,4 +1,4 @@
-/* Murmel application stylesheet — loaded automatically by AdwApplication
+/* Murmel application stylesheet - loaded automatically by AdwApplication
  * from the GResource base path (/io/github/one337/murmel/style.css). */
 
 /* What marks oneself (one's own channel, or the closed channel it is
@@ -96,7 +96,7 @@ menubutton.voice-meter-button > button:checked .voice-meter:not(.transmitting):n
   box-shadow: inset 0 0 0 1px alpha(var(--error-bg-color), 0.65);
 }
 
-/* Chat composer: one rounded field across the full width — the text on
+/* Chat composer: one rounded field across the full width - the text on
    top, a toolbar (formatting left, send right) inside the same frame. */
 /* The area around the composer in the chat's colour, like the messages. */
 .composer-bar {
@@ -424,7 +424,7 @@ navigation-split-view.split-wide > .content-pane:dir(rtl) {
   border-right: 1px solid var(--border-color);
 }
 
-/* Channel tree: the own voice is detected while muted — the crossed-out
+/* Channel tree: the own voice is detected while muted - the crossed-out
    microphone lights up yellow like the voice meter (nothing is sent). */
 image.muted-speaking {
   color: var(--warning-color);

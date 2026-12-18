@@ -138,7 +138,7 @@ func TestGTKStorageSwitchWithKeyring(t *testing.T) {
 
 // Without a keyring, turning the switch on creates the file and sets
 // "file"; turning it off deletes it after saying that nothing is saved
-// then, and sets "auto" – also when Murmel started with "file".
+// then, and sets "auto" - also when Murmel started with "file".
 func TestGTKStorageSwitchWithoutKeyring(t *testing.T) {
 	needGTK(t)
 	c := newStorageCase(t, false, "auto", false)

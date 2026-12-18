@@ -9,7 +9,7 @@ import (
 // audioDispatchQueueSize bounds how many raw incoming audio packets may wait
 // for the decode goroutine. At the default 10 ms packet interval this is
 // ~2.5 s of audio; when the queue is full, incoming voice packets are
-// dropped (voice is lossy — dropping beats stalling the TCP read loop).
+// dropped (voice is lossy - dropping beats stalling the TCP read loop).
 const audioDispatchQueueSize = 256
 
 // audioJob is one unit of work for the per-connection audio dispatch
@@ -39,7 +39,7 @@ type audioJob struct {
 // audioDispatchRoutine decodes queued incoming audio packets and dispatches
 // them to the registered AudioListeners. Running this work off
 // Client.readRoutine keeps Opus decoding (and slow listeners) from blocking
-// TCP control-channel reads — gumble listener callbacks used to run on, and
+// TCP control-channel reads - gumble listener callbacks used to run on, and
 // stall, the network read loop (upstream issue #38).
 func (c *Client) audioDispatchRoutine() {
 	failed := false
@@ -68,7 +68,7 @@ func (c *Client) audioDispatchRoutine() {
 // decoder (cgo state) is dropped so it can be garbage collected.
 //
 // Must only run on the audio dispatch goroutine, which owns every stream
-// channel send — closing here cannot race an in-flight send.
+// channel send - closing here cannot race an in-flight send.
 func (c *Client) closeUserAudio(user *User) {
 	// Decoder first: it is cleared before the channel closes so a
 	// listener observing the closed stream also observes decoder == nil.

@@ -5,10 +5,10 @@
 // while the pipeline capture stage consumes it; the pipeline sink produces
 // into a second ring while the malgo playback callback consumes it. All
 // storage is pre-allocated at construction; the hot path is memcpy plus
-// atomic word reads/writes only — no locks, no allocations, no syscalls.
+// atomic word reads/writes only - no locks, no allocations, no syscalls.
 //
 // Overflow policy is split by producer type. Push is for real-time
-// producers (device callbacks): it may drop frames but never waits —
+// producers (device callbacks): it may drop frames but never waits -
 // on a full ring it reclaims the oldest un-read slot (drop-oldest),
 // unless the consumer is mid-copy of exactly that slot, in which case
 // the new frame is dropped instead. TryPush is for lossless producers
@@ -35,9 +35,9 @@ type Ring struct {
 // Per-slot state, keyed by generation g (a slot j serves generations
 // g ≡ j mod n). Sequence values:
 //
-//	2*g        EMPTY for gen g     — producer may write frame g into slot j
-//	2*g+1      FULL for gen g      — consumer may claim, producer may steal
-//	2*(g+n)+1  CLAIMED gen g       — consumer is copying; protected from steal
+//	2*g        EMPTY for gen g     - producer may write frame g into slot j
+//	2*g+1      FULL for gen g      - consumer may claim, producer may steal
+//	2*(g+n)+1  CLAIMED gen g       - consumer is copying; protected from steal
 //
 // After the consumer finishes its copy it stores 2*(g+n), releasing the
 // slot for generation g+n. When the producer steals (drop-oldest) it
@@ -48,7 +48,7 @@ type Ring struct {
 // store, so the -race detector sees no torn sharing.
 
 // New returns a ring holding numFrames frames of frameBytes bytes each.
-// Panics on non-positive dimensions — callers fix ring sizes at compile
+// Panics on non-positive dimensions - callers fix ring sizes at compile
 // time; this is a programmer-error guard, not a runtime path.
 func New(frameBytes, numFrames int) *Ring {
 	if frameBytes <= 0 || numFrames <= 0 {
@@ -146,7 +146,7 @@ func (r *Ring) Pop(dst []byte) bool {
 
 // Len returns the number of frames currently available. It may lag a
 // concurrent Pop by one frame for the duration of the copy; diagnostics
-// only — never use it for synchronization.
+// only - never use it for synchronization.
 func (r *Ring) Len() int {
 	t := r.tail.Load()
 	h := r.head.Load()

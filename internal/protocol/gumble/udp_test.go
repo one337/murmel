@@ -21,7 +21,7 @@ import (
 
 // fakeMurmurUDP is a loopback stand-in for Murmur's UDP endpoint. It owns
 // the server-side CryptState (encrypts with server_nonce, decrypts with
-// client_nonce — the mirror of cryptSetupMaterial's client installation)
+// client_nonce - the mirror of cryptSetupMaterial's client installation)
 // and, while replyPings is set, echoes every decryptable ping so the
 // client transport activates. Decrypted Opus datagrams are published on
 // voice for byte-identity checks.
@@ -305,7 +305,7 @@ func TestUDPPingPacketCodec(t *testing.T) {
 // undecryptable datagrams (crypt.ResyncThreshold consecutive failures)
 // make the transport request a nonce resync via an empty CryptSetup on
 // the TCP control channel; the server's {server_nonce} answer realigns
-// the decrypt stream and the very next server packet decrypts again —
+// the decrypt stream and the very next server packet decrypts again -
 // the plan's "stream recovers in ≤ 2 packets after resync".
 func TestUDPCryptResync(t *testing.T) {
 	client, wire, fake := udpVoiceClient(t, true)
@@ -363,8 +363,8 @@ func TestUDPCryptResync(t *testing.T) {
 	waitPingsReceived(t, client, afterRecovery+1)
 }
 
-// TestUDPFallback blackholes the UDP socket — a bound sink that reads and
-// discards, the loopback equivalent of a firewall drop without ICMP — and
+// TestUDPFallback blackholes the UDP socket - a bound sink that reads and
+// discards, the loopback equivalent of a firewall drop without ICMP - and
 // asserts the production-timing contract: no decryptable datagram within
 // the 3 s handshake window → fallback (well inside the plan's
 // 5 s bound), after which voice packets take the TCP UDPTunnel with the
@@ -449,7 +449,7 @@ func TestUDPFallback(t *testing.T) {
 // TestUDPVoiceDatagramMatchesTCPTunnel pins the framing contract on the wire:
 // while UDP is active, the same writeAudioPacket input produces the exact
 // same standalone packet bytes inside the encrypted datagram as the TCP
-// UDPTunnel body carries after fallback — one framing function, two
+// UDPTunnel body carries after fallback - one framing function, two
 // transports, byte-identical output.
 func TestUDPVoiceDatagramMatchesTCPTunnel(t *testing.T) {
 	client, wire, fake := udpVoiceClient(t, true)

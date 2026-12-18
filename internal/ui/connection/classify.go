@@ -74,7 +74,7 @@ func classifyDialError(err error) errorClass {
 	}
 
 	// The fork reports synchronization timeouts and truncated handshakes
-	// ("server closed connection") as plain errors — both mean the server
+	// ("server closed connection") as plain errors - both mean the server
 	// could not be reached usefully.
 	msg := err.Error()
 	if strings.Contains(msg, "synchronization timeout") ||

@@ -62,7 +62,7 @@ type summary struct {
 }
 
 // collector gathers events from gumble listeners. Handlers run on the network
-// read loop, so they only take a mutex and append — no blocking, no I/O.
+// read loop, so they only take a mutex and append - no blocking, no I/O.
 type collector struct {
 	mu             sync.Mutex
 	decodedPackets int

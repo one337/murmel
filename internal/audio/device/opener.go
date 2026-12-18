@@ -22,8 +22,8 @@ const snapctlTimeout = 2 * time.Second
 // snapctl tells. It asks each time (the user may allow it meanwhile).
 //
 // Only snapctl's clear "not connected" (exit code 1) keeps the microphone
-// closed. When snapctl gives no answer – it is missing, fails otherwise or
-// takes longer than snapctlTimeout – the microphone is tried: opening is
+// closed. When snapctl gives no answer - it is missing, fails otherwise or
+// takes longer than snapctlTimeout - the microphone is tried: opening is
 // how a real lack of access shows, and a broken snapctl must not silence
 // a microphone that works.
 func CaptureAllowed() bool {

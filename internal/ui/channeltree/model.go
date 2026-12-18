@@ -42,7 +42,7 @@ type entry struct {
 // treeModel is the widget's ordered view over the bus world state. It is
 // maintained incrementally from bus events (never rebuilt from a full
 // snapshot except on connect/disconnect) and walked to produce the flat row
-// order for the wide list. Pure data — no GTK — so the ordering and
+// order for the wide list. Pure data - no GTK - so the ordering and
 // incremental-apply logic is unit-testable without a display.
 type treeModel struct {
 	channels map[uint32]*channelNode

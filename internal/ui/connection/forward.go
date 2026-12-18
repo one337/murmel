@@ -6,9 +6,9 @@ import (
 
 // forwardBus re-emits every event type the gumble bridge can produce from
 // src into dst, preserving order (both buses dispatch via FIFO idle
-// sources). pass — when non-nil — is asked for every event (on the main
+// sources). pass - when non-nil - is asked for every event (on the main
 // loop) and drops it by returning false: the controller passes only the
-// events of the current connection attempt. onDisconnected — when non-nil —
+// events of the current connection attempt. onDisconnected - when non-nil -
 // runs on the main loop after a Disconnected event, with that event, letting
 // the controller tear exactly this connection's bus down. The returned stop function
 // unsubscribes all forwarders.

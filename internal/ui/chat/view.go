@@ -459,7 +459,7 @@ func (v *View) openDM(key convKey, name string) {
 }
 
 // send delivers a message from conversation c (session 0 = the local
-// user's channel) and mirrors it locally — Mumble does not echo own
+// user's channel) and mirrors it locally - Mumble does not echo own
 // messages back.
 func (v *View) send(c *conversation, session uint32, html, plain string) {
 	if v.sender == nil {

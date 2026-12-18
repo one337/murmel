@@ -8,7 +8,7 @@ import (
 	"github.com/one337/murmel/internal/audio/pipeline"
 )
 
-// The stream format is the pipeline voice format by construction — the
+// The stream format is the pipeline voice format by construction - the
 // constants alias the pipeline's, so capture output can flow into the encode
 // stage and decode output into playback with no conversion anywhere.
 // There is no resampling in this system: 48 kHz end to end.
@@ -21,7 +21,7 @@ const (
 // Ring depths in whole periods. The capture ring only has to absorb
 // scheduler jitter on the capture goroutine; the playback ring also
 // absorbs bursts from the decode stage, so it is twice as deep. Both
-// drop oldest on overflow — voice is delay-sensitive, stale frames are
+// drop oldest on overflow - voice is delay-sensitive, stale frames are
 // worthless.
 const (
 	captureSlots  = 8  // 80 ms
@@ -40,7 +40,7 @@ var soundServer = []malgo.Backend{malgo.BackendPulseaudio}
 // stream: duplex, 48 kHz, S16, mono capture and playback, one 10 ms
 // period per callback with two periods of buffering, low-latency
 // profile. Nil device IDs select the system defaults; explicit IDs are
-// copied into C memory by malgo (256 bytes per Open — an accepted,
+// copied into C memory by malgo (256 bytes per Open - an accepted,
 // documented leak; device re-init is rare).
 func duplexConfig(captureID, playbackID *malgo.DeviceID) malgo.DeviceConfig {
 	cfg := malgo.DefaultDeviceConfig(malgo.Duplex)

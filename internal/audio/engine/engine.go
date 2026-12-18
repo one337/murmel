@@ -35,7 +35,7 @@ import (
 )
 
 // levelEveryFrames is the InputLevel cadence: one event per 3 frames
-// (30 ms), about 33 per second — smooth for the meter, light on the bus.
+// (30 ms), about 33 per second - smooth for the meter, light on the bus.
 const levelEveryFrames = 3
 
 // IO is the audio endpoint an Engine captures from and plays to.
@@ -109,7 +109,7 @@ const defaultDevicesEvery = 2 * time.Second
 // requests a 256-sample graph quantum (40 ms still rounds down to 256),
 // and some USB headsets (measured: EPOS GSA 70) cannot run at that: the
 // ALSA device xruns into a permanent "broken pipe" state that silences
-// every application on it until the device is reopened — a larger buffer
+// every application on it until the device is reopened - a larger buffer
 // afterwards no longer helps. 50 ms requests 600 samples, i.e. a 512
 // quantum (~10.7 ms per period), which those devices handle.
 var playbackPeriods = []time.Duration{
@@ -1085,7 +1085,7 @@ type playbackStats interface {
 // stallWatch flags an output device whose callback stopped pulling audio:
 // frames are written (and dropped on the full ring) while the device
 // reports no underruns either, i.e. it consumes nothing at all. A device
-// must look stuck for stallWindows consecutive windows — a freshly opened
+// must look stuck for stallWindows consecutive windows - a freshly opened
 // stream may take a moment to start. It fires once per stall.
 type stallWatch struct {
 	at               time.Time

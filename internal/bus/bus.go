@@ -48,7 +48,7 @@ type Bus struct {
 
 // New creates a Bus and, if client is non-nil, attaches the bridge listener
 // to the client's configuration via the public gumble API. A nil client
-// yields a working bus with no gumble bridge — tests and pre-connection UI
+// yields a working bus with no gumble bridge - tests and pre-connection UI
 // drive it via Emit.
 func New(client *gumble.Client) *Bus {
 	b := newBus(dispatchMainLoop, slog.Default())
@@ -188,7 +188,7 @@ func (b *Bus) Close() {
 // subscription is one registered handler. mu linearizes handler invocation
 // against removal: dispatch runs the handler only while holding mu, and
 // removal marks the subscription dead under mu. Hence once Unsubscribe
-// returns, the handler is neither running nor invoked again — even when
+// returns, the handler is neither running nor invoked again - even when
 // Unsubscribe is called from a non-main-loop goroutine mid-dispatch.
 type subscription struct {
 	id       uint64
@@ -273,7 +273,7 @@ func Subscribe[T Event](b *Bus, handler func(T)) (unsubscribe func()) {
 	return sync.OnceFunc(func() { b.reg.remove(t, sub.id) })
 }
 
-// SubscribeCtx is Subscribe with automatic unsubscription when ctx is done —
+// SubscribeCtx is Subscribe with automatic unsubscription when ctx is done -
 // the context-per-widget lifecycle pattern: tie ctx to the widget's lifetime
 // and cancellation tears the handler down without an explicit call. The
 // returned function detaches from ctx and unsubscribes; it is idempotent.

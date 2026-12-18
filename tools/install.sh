@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — build Murmel and install it with its desktop integration.
+# install.sh - build Murmel and install it with its desktop integration.
 #
 # Usage:
 #   tools/install.sh [--prefix DIR] [--destdir DIR] [--no-build]

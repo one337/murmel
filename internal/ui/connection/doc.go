@@ -5,7 +5,7 @@
 // The Controller owns every gumble.Dial: dialing happens on its own
 // goroutine. Before dialing, a per-connection event bus is attached to the
 // gumble config (bus.NewForConfig) and forwarded into the application-wide
-// bus the UI subscribed to at startup — gumble fires OnConnect from inside
+// bus the UI subscribed to at startup - gumble fires OnConnect from inside
 // Dial, so attaching afterwards would lose it. All UI state changes travel
 // exclusively through bus events dispatched on the GLib main loop.
 //

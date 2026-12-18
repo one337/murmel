@@ -357,7 +357,7 @@ func TestSubscribeUnsubscribeStrict(t *testing.T) {
 
 // TestUnsubscribeLinearizedWithDispatch proves the strict guarantee: while a
 // handler is mid-dispatch, Unsubscribe blocks until the handler returns, and
-// afterwards no further invocation happens — even though dispatch runs on a
+// afterwards no further invocation happens - even though dispatch runs on a
 // different goroutine than Unsubscribe.
 func TestUnsubscribeLinearizedWithDispatch(t *testing.T) {
 	handlerEntered := make(chan struct{}, 1)

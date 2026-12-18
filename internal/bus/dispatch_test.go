@@ -12,8 +12,8 @@ import (
 
 // These tests drive the real glib.IdleAdd path, installed with SetMainLoop
 // exactly as package ui does. They iterate the default main context from
-// the test goroutine, which is what makes idle sources — and therefore
-// handlers — run on "the main loop" here.
+// the test goroutine, which is what makes idle sources - and therefore
+// handlers - run on "the main loop" here.
 
 func init() {
 	SetMainLoop(func(f func() bool) { glib.IdleAdd(f) })
@@ -119,7 +119,7 @@ func TestDispatchFlood(t *testing.T) {
 	t.Logf("p99 send-block = %v, max = %v, delivered = %d", p99, sorted[len(sorted)-1], delivered.Load())
 
 	if !onMainLoop.Load() {
-		t.Fatal("handler did not run while the iterating thread owned the default main context — dispatch is not main-loop bound")
+		t.Fatal("handler did not run while the iterating thread owned the default main context - dispatch is not main-loop bound")
 	}
 }
 

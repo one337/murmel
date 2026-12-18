@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# xvfb-run-ui.sh — run a UI binary on a headless X server and screenshot it.
+# xvfb-run-ui.sh - run a UI binary on a headless X server and screenshot it.
 #
 # Usage:
 #   xvfb-run-ui.sh <binary> <screenshot.png> [lifetime_seconds]
@@ -36,12 +36,12 @@ case "$lifetime" in
 esac
 
 if ! command -v Xvfb >/dev/null 2>&1; then
-	echo "ERROR: Xvfb is not installed — headless UI tests cannot run." >&2
+	echo "ERROR: Xvfb is not installed - headless UI tests cannot run." >&2
 	echo "       Install it with: sudo dnf install xorg-server-xvfb" >&2
 	exit 3
 fi
 if ! command -v import >/dev/null 2>&1; then
-	echo "ERROR: ImageMagick 'import' is not installed — screenshots cannot be taken." >&2
+	echo "ERROR: ImageMagick 'import' is not installed - screenshots cannot be taken." >&2
 	echo "       Install it with: sudo dnf install ImageMagick" >&2
 	exit 3
 fi
@@ -103,4 +103,4 @@ if [ "$size" -le 10240 ]; then
 	echo "xvfb-run-ui.sh: screenshot $png is only $size bytes (expected > 10240)" >&2
 	exit 1
 fi
-echo "xvfb-run-ui.sh: OK — $png ($size bytes)"
+echo "xvfb-run-ui.sh: OK - $png ($size bytes)"

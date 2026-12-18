@@ -20,8 +20,8 @@ import (
 //
 // Documented deviations of this vendored implementation from the official
 // client (behavior pinned as-is; both are self-consistent on the wire and
-// none of the fields Mumble actually puts in varints — sequence, length,
-// session — is ever negative or > 2^31 on this client's paths):
+// none of the fields Mumble actually puts in varints - sequence, length,
+// session - is ever negative or > 2^31 on this client's paths):
 //
 //   - values in [2^31, 2^32) use the 9-byte 64-bit form instead of the
 //     official 5-byte 32-bit form (gumble compares against MaxInt32, the
@@ -52,17 +52,17 @@ func TestEncodeEdgeTable(t *testing.T) {
 		{"max 32-bit form / MaxInt32", math.MaxInt32, []byte{0xF0, 0x7F, 0xFF, 0xFF, 0xFF}},
 		// 2^31: first value beyond int32; this implementation switches to
 		// the 64-bit form here (official client would keep the 32-bit form
-		// up to 2^32-1 — see file comment).
+		// up to 2^32-1 - see file comment).
 		{"2^31 via 64-bit form", 1 << 31, []byte{0xF4, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00}},
 		{"~2^32 boundary", 1 << 32, []byte{0xF4, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00}},
 		{"MaxInt64", math.MaxInt64, []byte{0xF4, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}},
-		// Negative short form — byte-identical to the official client.
+		// Negative short form - byte-identical to the official client.
 		{"minus one", -1, []byte{0xFC}},
 		{"minus two", -2, []byte{0xFD}},
 		{"minus three", -3, []byte{0xFE}},
 		{"minus four", -4, []byte{0xFF}},
 		// Negative recursive form (official client emits ~value, i.e. one
-		// less — see file comment; pinned as-is).
+		// less - see file comment; pinned as-is).
 		{"minus five", -5, []byte{0xF8, 0x05}},
 		{"minus 127", -127, []byte{0xF8, 0x7F}},
 		{"minus 128", -128, []byte{0xF8, 0x80, 0x80}},
@@ -145,7 +145,7 @@ func TestDecodeEdgeTable(t *testing.T) {
 
 // TestDecodeRejectsTruncated pins the rejection contract: every multi-byte
 // form reports (0, 0) unless the full declared width is present. This is the
-// only rejection path — every possible first byte belongs to some form, so
+// only rejection path - every possible first byte belongs to some form, so
 // there is no "invalid prefix" case, and no 64-bit magnitude is too large
 // (those wrap instead, see TestDecodeEdgeTable).
 func TestDecodeRejectsTruncated(t *testing.T) {

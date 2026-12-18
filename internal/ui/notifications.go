@@ -54,7 +54,7 @@ type notifier struct {
 	// open-chat action argument, "" for none) as the default action.
 	sendNotification func(id, title, body, target string)
 	// windowActive reports whether the main window has focus; nil window
-	// counts as unfocused — a hidden app may not miss a PM.
+	// counts as unfocused - a hidden app may not miss a PM.
 	windowActive func() bool
 
 	// wasDropped is true between an error-disconnect and the next
@@ -127,7 +127,7 @@ func (n *notifier) onConnectionStarting(ev bus.ConnectionStarting) {
 	}
 }
 
-// onConnected clears the drop marker and — after a drop — announces the
+// onConnected clears the drop marker and - after a drop - announces the
 // restored connection.
 func (n *notifier) onConnected(bus.Connected) {
 	dropped := n.wasDropped
@@ -213,7 +213,7 @@ func (n *notifier) channelLabel(format string, id uint32) string {
 }
 
 // sendViaGio is the production sendNotification: a gio.Notification
-// (Flatpak-portal compatible — no libnotify) with, for PMs, a default
+// (Flatpak-portal compatible - no libnotify) with, for PMs, a default
 // action that focuses the window and opens the chat. It carries no icon:
 // the desktop shows the app's own, and an icon by name would be missing
 // where the desktop does not have it (a Snap).
@@ -239,7 +239,7 @@ func (n *notifier) sendViaGio(id, title, body, target string) {
 
 // isPrivateMessage reports whether the message targets the local user
 // directly (a PM): the recipient session list contains self. A session of 0
-// never matches — sessions start at 1, so an unsynced store cannot produce
+// never matches - sessions start at 1, so an unsynced store cannot produce
 // false positives.
 func isPrivateMessage(ev bus.TextMessage, self uint32) bool {
 	if self == 0 {

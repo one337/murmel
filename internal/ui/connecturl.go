@@ -27,7 +27,7 @@ type ConnectRequest struct {
 
 // ParseConnectURL parses a mumble:// or mumbles:// connect URL. It returns
 // ok=false for every other scheme, for unparsable input, and for URLs
-// without a host — callers then simply ignore the argument.
+// without a host - callers then simply ignore the argument.
 func ParseConnectURL(raw string) (req ConnectRequest, ok bool) {
 	u, err := url.Parse(raw)
 	if err != nil {

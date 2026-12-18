@@ -92,7 +92,7 @@ type Client struct {
 	crypt lockedCrypt
 
 	// udpVoice is the native UDP voice transport, created once by
-	// DialWithDialer when Config.UDPVoice is set (nil otherwise — voice
+	// DialWithDialer when Config.UDPVoice is set (nil otherwise - voice
 	// always takes the TCP tunnel). It starts its handshake once key
 	// material arrives via CryptSetup.
 	udpVoice *udpTransport

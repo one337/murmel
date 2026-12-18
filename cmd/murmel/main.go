@@ -1,7 +1,7 @@
 // Command murmel launches the Murmel GTK4/Libadwaita client.
 //
-// main wires the process-wide pieces — settings, certificates, the event bus,
-// the application shell, and the connection controller — then hands control
+// main wires the process-wide pieces - settings, certificates, the event bus,
+// the application shell, and the connection controller - then hands control
 // to the GTK main loop. All GTK work happens on that loop; connection and
 // audio work happen on goroutines and marshal back via glib.IdleAdd.
 package main

@@ -53,7 +53,7 @@ func (r *audioRecorder) packet(i int) *AudioPacket {
 
 // newDispatchTestClient builds a manually wired Client (no network) with the
 // project Opus codec registered, a single user, and an attached audio
-// recorder — the minimum needed to drive handleUDPTunnel end to end.
+// recorder - the minimum needed to drive handleUDPTunnel end to end.
 func newDispatchTestClient(t *testing.T) (client *Client, user *User, rec *audioRecorder) {
 	t.Helper()
 
@@ -128,8 +128,8 @@ func waitFor(t *testing.T, cond func() bool) {
 
 // TestHandleUDPTunnelQueuesAudio verifies that handleUDPTunnel only queues
 // the raw packet (no decode, no listener callbacks on the read loop) and
-// that the dispatch goroutine then decodes it and delivers it — with
-// positional data intact — to the attached audio listener.
+// that the dispatch goroutine then decodes it and delivers it - with
+// positional data intact - to the attached audio listener.
 func TestHandleUDPTunnelQueuesAudio(t *testing.T) {
 	client, user, rec := newDispatchTestClient(t)
 

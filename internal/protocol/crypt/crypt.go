@@ -7,7 +7,7 @@
 //	https://github.com/mumble-voip/mumble/blob/master/src/crypto/CryptState.h
 //	https://github.com/mumble-voip/mumble/blob/master/src/tests/TestCrypt/TestCrypt.cpp
 //
-// Mumble uses OCB2 (Rogaway) with AES-128 — NOT OCB3/RFC 7253; the two
+// Mumble uses OCB2 (Rogaway) with AES-128 - NOT OCB3/RFC 7253; the two
 // constructions are wire-incompatible.
 //
 // Encrypted UDP packet layout (CryptStateOCB2::encrypt):
@@ -18,7 +18,7 @@
 //
 // CryptSetup wiring (MainWindow::msgCryptSetup / Murmur Messages.cpp): the
 // server sends {key, client_nonce, server_nonce}; the client installs it as
-// SetKey(key, clientNonce, serverNonce) — client_nonce is the IV for packets
+// SetKey(key, clientNonce, serverNonce) - client_nonce is the IV for packets
 // TO the server, server_nonce the IV for packets FROM the server.
 package crypt
 
@@ -38,7 +38,7 @@ const (
 	// ResyncThreshold is the number of consecutive failed decrypts after
 	// which ResyncNeeded reports true. The official client instead triggers
 	// on wall-clock time (no good packet for 5 s, at most one request per
-	// 5 s — ServerHandler.cpp); a failure count is equivalent for the pure
+	// 5 s - ServerHandler.cpp); a failure count is equivalent for the pure
 	// state machine and deterministic in tests. The UDP transport may layer the official
 	// timing on top.
 	ResyncThreshold = 8
@@ -115,7 +115,7 @@ func (cs *CryptState) GenerateKey() error {
 // SetKey installs a full set of key material, mirroring
 // CryptStateOCB2::setKey(rkey, eiv, div). For a CryptSetup message from the
 // server the client passes SetKey(msg.Key, msg.ClientNonce, msg.ServerNonce).
-// It returns false — changing nothing — on wrong lengths.
+// It returns false - changing nothing - on wrong lengths.
 func (cs *CryptState) SetKey(rawKey, encryptIV, decryptIV []byte) bool {
 	if len(rawKey) != KeySize || len(encryptIV) != IVSize || len(decryptIV) != IVSize {
 		return false
@@ -369,9 +369,9 @@ func (cs *CryptState) GenResync() {
 //
 //   - key, clientNonce and serverNonce all present: full re-key via SetKey
 //     (client role: SetResync(msg.Key, msg.ClientNonce, msg.ServerNonce)).
-//   - serverNonce only: nonce resync — the answer to a client-initiated
+//   - serverNonce only: nonce resync - the answer to a client-initiated
 //     request; counts one resync and installs the nonce as decrypt IV.
-//   - clientNonce only: nonce resync in the other direction — a server that
+//   - clientNonce only: nonce resync in the other direction - a server that
 //     failed to decrypt OUR packets sends an empty CryptSetup, we answer
 //     with our current encrypt IV (EncryptIV()), and the server applies it
 //     via SetResync(nil, nonce, nil). Provided for symmetry so tests and a

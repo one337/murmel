@@ -13,11 +13,11 @@ import (
 const i18nDomain = "murmel"
 
 // localeDirs are probed in priority order:
-//  1. $MURMEL_LOCALEDIR — development (tools/install-translations.sh <dir>)
-//  2. <prefix>/share/locale next to the program's <prefix>/bin — any
+//  1. $MURMEL_LOCALEDIR - development (tools/install-translations.sh <dir>)
+//  2. <prefix>/share/locale next to the program's <prefix>/bin - any
 //     install prefix: Flatpak (/app), packages (/usr), install.sh
 //     (/usr/local, ~/.local), Nix store paths, the snap ($SNAP/usr)
-//  3. /app/share/locale and /usr/share/locale — fallback for a program
+//  3. /app/share/locale and /usr/share/locale - fallback for a program
 //     in an unusual place
 func localeDirs() []string {
 	exe, err := os.Executable()

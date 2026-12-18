@@ -3,8 +3,8 @@
 // handling) and decrypts to a standalone packet, byte-identical to the
 // UDPTunnel body framed for TCP. Its format follows the server's version
 // (protobufUDP): with servers since Mumble 1.5 a header byte names the
-// MumbleUDP message that follows — audio = 0, ping = 1; with older servers
-// the header byte carries the message type in its top three bits — ping =
+// MumbleUDP message that follows - audio = 0, ping = 1; with older servers
+// the header byte carries the message type in its top three bits - ping =
 // 1 (header byte 0x20) or Opus voice = 4 (0x80) (MumbleProtocol.h
 // UDPMessageType, LegacyUDPMessageType; pinned by the framing golden tests).
 //
@@ -12,8 +12,8 @@
 // key material, the transport probes with encrypted pings; the first
 // successfully decrypted datagram activates it and outgoing voice routes
 // here instead of the TCP tunnel. If no decryptable packet arrives within
-// udpHandshakeWindow of start — or within udpGoodWindow while active (the
-// official client disconnects there; we degrade instead) — voice falls back
+// udpHandshakeWindow of start - or within udpGoodWindow while active (the
+// official client disconnects there; we degrade instead) - voice falls back
 // to the TCP UDPTunnel, in both directions: the server is told
 // (requestTunnel). The pings go on, and once udpReturnPings of them in a row
 // came back, outgoing voice takes UDP again; the server follows with the
@@ -120,7 +120,7 @@ func newUDPTransport(client *Client, conn net.Conn) *udpTransport {
 
 // cryptReady starts handshake probing. Called from the TCP read loop (via
 // handleCryptSetup) once key material is installed; a re-key does not
-// restart anything — the running transport simply encrypts with the new
+// restart anything - the running transport simply encrypts with the new
 // state.
 func (t *udpTransport) cryptReady() {
 	t.startOnce.Do(func() {
@@ -155,8 +155,8 @@ func (t *udpTransport) statsSnapshot() UDPVoiceStats {
 }
 
 // sendVoicePacket encrypts and sends one framed voice packet over UDP. It
-// reports false when the transport did not take the packet — inactive,
-// fallen back, or the write just failed — in which case the caller
+// reports false when the transport did not take the packet - inactive,
+// fallen back, or the write just failed - in which case the caller
 // must send the packet through the TCP tunnel instead; voice is never
 // dropped by transport switching.
 func (t *udpTransport) sendVoicePacket(packet []byte) bool {

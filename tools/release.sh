@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release.sh — cut a Murmel release and publish it into web/.
+# release.sh - cut a Murmel release and publish it into web/.
 #
 # Usage:
 #   tools/release.sh <version>     release x.y.z: bump, commit, signed tag, build,
@@ -214,7 +214,7 @@ write_descriptors() {
 Title=Murmel
 Url=${WEB_URL}repo/
 Homepage=${WEB_URL}
-Comment=Murmel – a Mumble voice chat client for GNOME
+Comment=Murmel - a Mumble voice chat client for GNOME
 Description=Releases of Murmel, a Mumble voice chat client for GNOME.
 DefaultBranch=$BRANCH
 GPGKey=$key_b64
