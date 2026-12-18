@@ -115,11 +115,9 @@ func New(imagePx int) *Editor {
 		e.pending.n = len([]rune(text))
 	})
 	e.buffer.ConnectChanged(e.on(func(e *Editor) {
-		if e.pending.active && !e.busy {
-			e.pending.active = false
-			e.afterInsert(e.pending.offset, e.pending.n)
+		if !e.pending.active || e.busy {
+			e.notify() // else once the text is formatted, see below
 		}
-		e.notify()
 	}))
 	e.buffer.ConnectDeleteRange(func(start, end *gtk.TextIter) {
 		if e := ws.Value(); e != nil && !e.busy {
@@ -141,6 +139,19 @@ func New(imagePx int) *Editor {
 
 	e.view = gtk.NewTextViewWithBuffer(e.buffer)
 	e.view.SetWrapMode(gtk.WrapWordChar)
+	// Formatting the inserted text changes the buffer again, so it waits
+	// until the view, connected before, has told screen readers of the
+	// insertion. at is GTK's own iterator: whoever inserts goes on with it
+	// (a paste of several pieces), so it must point behind the text again.
+	glib.BaseObject(e.buffer).ConnectAfter("insert-text", func(at *gtk.TextIter, _ string, _ int) {
+		e := ws.Value()
+		if e == nil || !e.pending.active || e.busy {
+			return
+		}
+		e.pending.active = false
+		at.Assign(e.afterInsert(e.pending.offset, e.pending.n))
+		e.notify()
+	})
 	// Before the view: its own Ctrl+Z belongs to GTK's history.
 	keys := gtk.NewEventControllerKey()
 	keys.SetPropagationPhase(gtk.PhaseCapture)
@@ -343,12 +354,16 @@ func (e *Editor) syncButtons() {
 
 // afterInsert formats typed text like its surroundings: the pending
 // bold/italic, the line's heading/list tag, and a new list item after
-// Enter in a list (Enter on an empty item ends the list).
-func (e *Editor) afterInsert(offset, n int) {
+// Enter in a list (Enter on an empty item ends the list: the item itself
+// becomes a paragraph). It returns where the inserted text ends now.
+func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
 	e.busy = true
 	defer func() { e.busy = false }()
 	start := e.buffer.IterAtOffset(offset)
 	end := e.buffer.IterAtOffset(offset + n)
+	// Right gravity: behind the bullet of an item made there.
+	mark := e.buffer.CreateMark("", end, false)
+	defer e.buffer.DeleteMark(mark)
 	for _, f := range []struct {
 		tag *gtk.TextTag
 		on  bool
@@ -366,16 +381,16 @@ func (e *Editor) afterInsert(offset, n int) {
 		e.applyLine(firstLine, kind)
 	}
 	if !strings.Contains(text, "\n") {
-		return
+		return e.buffer.IterAtMark(mark)
 	}
 	lastLine := e.buffer.IterAtOffset(offset + n).Line()
 	switch kind {
 	case e.item:
-		if e.lineText(firstLine) == "" {
-			// Enter on an empty item: the list ends.
+		if text == "\n" && e.lineText(firstLine) == "" && e.lineText(lastLine) == "" {
+			// Enter on an empty item: the list ends, without a new line.
+			e.buffer.Delete(e.buffer.IterAtOffset(offset), e.buffer.IterAtOffset(offset+n))
 			e.clearLine(firstLine)
-			e.clearLine(lastLine)
-			return
+			return e.buffer.IterAtMark(mark)
 		}
 		for l := firstLine + 1; l <= lastLine; l++ {
 			e.makeItem(l)
@@ -385,6 +400,7 @@ func (e *Editor) afterInsert(offset, n int) {
 			e.clearLine(l)
 		}
 	}
+	return e.buffer.IterAtMark(mark)
 }
 
 // lineBounds returns the start and end (before the newline) of line.

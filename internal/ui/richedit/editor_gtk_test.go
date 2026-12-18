@@ -162,7 +162,8 @@ func TestGTKEditorLoadsAndWritesBack(t *testing.T) {
 }
 
 // Enter in a list starts the next item; Enter on an empty item ends the
-// list (the empty line stays as a paragraph).
+// list: the item itself becomes the next paragraph, without an empty line
+// in between; as one step to undo.
 func TestGTKEditorEnterInAList(t *testing.T) {
 	needGTK(t)
 	e := shown(t, "<ul><li>eins</li></ul>")
@@ -177,13 +178,23 @@ func TestGTKEditorEnterInAList(t *testing.T) {
 	})
 	onMain(func() {
 		typeText(e, "\n")
+		if got, want := bufferText(e), "• eins\n• zwei\n• "; got != want {
+			t.Errorf("after one Enter: %q, want %q", got, want)
+		}
 		typeText(e, "\n")
+		if got, want := bufferText(e), "• eins\n• zwei\n"; got != want {
+			t.Errorf("after Enter on the empty item: %q, want %q", got, want)
+		}
+		e.Undo()
+		if got, want := bufferText(e), "• eins\n• zwei\n• "; got != want {
+			t.Errorf("after undo: %q, want %q", got, want)
+		}
+		e.Redo()
 		typeText(e, "danach")
 	})
 	wantLines(t, "after Enter on the empty item", lines(t, e), []Line{
 		{Kind: ItemLine, Runs: []Run{{Text: "eins"}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "zwei"}}},
-		{},
 		{Runs: []Run{{Text: "danach"}}},
 	})
 	onMain(func() {
@@ -191,6 +202,56 @@ func TestGTKEditorEnterInAList(t *testing.T) {
 			t.Error("not Changed after typing")
 		}
 	})
+}
+
+// Enter on an empty item between others ends the list there: the items
+// after it stay a list.
+func TestGTKEditorEnterOnAnEmptyItemBetweenOthers(t *testing.T) {
+	needGTK(t)
+	e := shown(t, "<ul><li>eins</li><li>zwei</li></ul>")
+	onMain(func() {
+		e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(len([]rune("• eins"))))
+		typeText(e, "\n")
+		typeText(e, "\n")
+		typeText(e, "Mitte")
+	})
+	wantLines(t, "after ending the list in the middle", lines(t, e), []Line{
+		{Kind: ItemLine, Runs: []Run{{Text: "eins"}}},
+		{Runs: []Run{{Text: "Mitte"}}},
+		{Kind: ItemLine, Runs: []Run{{Text: "zwei"}}},
+	})
+}
+
+// Text put in keeps its iterator: GTK's own handlers and whoever inserts
+// several pieces go on with it, also where the editor adds a bullet.
+// GTK warns about one that went stale.
+func TestGTKEditorInsertKeepsTheIterator(t *testing.T) {
+	needGTK(t)
+	e := shown(t, "<ul><li>eins</li></ul>")
+	warnings := catchWarnings(t)
+	onMain(func() {
+		b := e.Buffer()
+		it := b.EndIter()
+		b.BeginUserAction()
+		for _, piece := range []string{"\n", "zwei", "\nd", "rei"} {
+			b.Insert(it, piece)
+		}
+		b.EndUserAction()
+		if !it.IsEnd() {
+			t.Errorf("after the pieces the iterator is at %d of %d", it.Offset(), b.CharCount())
+		}
+		cursorToEnd(e)
+		typeText(e, "\n")
+		typeText(e, "\n")
+	})
+	wantLines(t, "after the pieces", lines(t, e), []Line{
+		{Kind: ItemLine, Runs: []Run{{Text: "eins"}}},
+		{Kind: ItemLine, Runs: []Run{{Text: "zwei"}}},
+		{Kind: ItemLine, Runs: []Run{{Text: "drei"}}},
+	})
+	if w := warnings(); len(w) > 0 {
+		t.Errorf("GTK warned: %q", w)
+	}
 }
 
 // The heading and list commands switch the cursor's line, and back; the
