@@ -2,7 +2,8 @@
 // person running them. A test program that links GTK, GIO or libadwaita
 // calls Check first in its TestMain: it stops when the environment would
 // let GTK open windows on the running desktop, talk to its session bus or
-// to its portals. tools/verify.sh sets an environment that passes.
+// to its portals. tools/verify.sh sets an environment that passes. It also
+// gives every test GTK's own input method, whatever the person uses.
 package testguard
 
 import (
@@ -13,8 +14,14 @@ import (
 )
 
 // Check stops the test program when its environment reaches the desktop
-// session (see Problems).
+// session (see Problems). Before GTK starts it selects GTK's built-in input
+// method: the desktop's (IBus, for example) can keep every text view alive
+// that was ever shown, which hides what happens when one is freed.
 func Check() {
+	if err := os.Setenv("GTK_IM_MODULE", "gtk-im-context-simple"); err != nil {
+		fmt.Fprintf(os.Stderr, "testguard: %v\n", err)
+		os.Exit(2)
+	}
 	problems := Problems(os.Getenv)
 	if len(problems) == 0 {
 		return

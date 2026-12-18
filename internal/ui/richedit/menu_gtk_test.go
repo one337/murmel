@@ -1,9 +1,11 @@
 package richedit
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -559,4 +561,86 @@ func TestGTKContextMenuLeavesWithTheWindow(t *testing.T) {
 			t.Error("the menu still hangs on the view after its window went")
 		}
 	})
+}
+
+// menusOn are the popover menus attached to the view, open or not.
+func menusOn(v *gtk.TextView) []*gtk.PopoverMenu {
+	var out []*gtk.PopoverMenu
+	for c := v.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if m, ok := c.(*gtk.PopoverMenu); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// The menu leaves the view with the window also when nothing holds the
+// editor any more: GTK would never finish freeing the view otherwise.
+func TestGTKContextMenuLeavesWithoutTheEditor(t *testing.T) {
+	needGTK(t)
+	var ref weak.Pointer[Editor]
+	var view *gtk.TextView
+	var win *gtk.Window
+	onMain(func() {
+		e := New(320)
+		ref, view = weak.Make(e), e.View()
+		win = gtk.NewWindow()
+		win.SetChild(view)
+		win.Present()
+	})
+	deadline := time.Now().Add(30 * time.Second)
+	for ref.Value() != nil {
+		if time.Now().After(deadline) {
+			t.Fatal("after 30 s the editor is still held")
+		}
+		runtime.GC()
+		time.Sleep(10 * time.Millisecond)
+		onMain(func() {})
+	}
+	onMain(func() {
+		if n := len(menusOn(view)); n != 1 {
+			t.Errorf("%d menus on the realized view, want 1", n)
+		}
+		win.Destroy()
+		for _, m := range menusOn(view) {
+			t.Error("the menu still hangs on the view after its window went")
+			m.Unparent() // else the view's end never returns
+		}
+	})
+}
+
+// A view that is not realized has no menu and opens none; shown in another
+// window it has its one menu again.
+func TestGTKContextMenuOnlyWhileRealized(t *testing.T) {
+	needGTK(t)
+	var e *Editor
+	var first, second *gtk.Window
+	onMain(func() {
+		e = New(320)
+		pressMenuKey(e, gdk.KEY_Menu, 0)
+		if n := len(menusOn(e.View())); n != 0 {
+			t.Errorf("never shown: %d menus on the view after the Menu key, want none", n)
+		}
+		first, second = gtk.NewWindow(), gtk.NewWindow()
+		first.SetChild(e.View())
+		first.Present()
+	})
+	t.Cleanup(func() { onMain(func() { first.Destroy(); second.Destroy() }) })
+	onMain(func() {
+		first.SetChild(nil)
+		pressMenuKey(e, gdk.KEY_Menu, 0)
+		if n := len(menusOn(e.View())); n != 0 {
+			t.Errorf("taken out of its window: %d menus on the view after the Menu key, want none", n)
+		}
+		second.SetChild(e.View())
+		second.Present()
+	})
+	onMain(func() {
+		if n := len(menusOn(e.View())); n != 1 {
+			t.Errorf("in another window: %d menus on the view, want 1", n)
+		}
+		pressMenuKey(e, gdk.KEY_Menu, 0)
+	})
+	menuShown(t, e)
+	onMain(func() { closeMenus(e) })
 }

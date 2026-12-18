@@ -333,14 +333,15 @@ func TestGTKEditorInsertsImages(t *testing.T) {
 	})
 }
 
-// The editor is freed once its owner drops it: the closures of its
-// buffer, view and buttons hold it only weakly.
+// The editor and its view are freed once its owner drops it: the closures
+// of its buffer, view and buttons hold it only weakly.
 func TestGTKEditorIsFreed(t *testing.T) {
 	needGTK(t)
 	var ref weak.Pointer[Editor]
-	var winFreed atomic.Bool
+	var winFreed, viewFreed atomic.Bool
 	onMain(func() {
 		e := New(320)
+		coreglib.WeakRefObject(e.View(), func() { viewFreed.Store(true) })
 		e.Load(Parse(`<h2>T</h2><ul><li>a</li></ul><p><a href="https://example.org">l</a></p>`))
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
 		box.Append(e.BoldButton())
@@ -359,11 +360,12 @@ func TestGTKEditorIsFreed(t *testing.T) {
 		runtime.GC()
 		time.Sleep(20 * time.Millisecond)
 		onMain(func() {})
-		if ref.Value() == nil && winFreed.Load() {
+		if ref.Value() == nil && winFreed.Load() && viewFreed.Load() {
 			return
 		}
 		if time.Since(start) >= 30*time.Second {
-			t.Fatalf("after 30 s: editor still held %v, window freed %v", ref.Value() != nil, winFreed.Load())
+			t.Fatalf("after 30 s: editor still held %v, window freed %v, view freed %v",
+				ref.Value() != nil, winFreed.Load(), viewFreed.Load())
 		}
 	}
 }

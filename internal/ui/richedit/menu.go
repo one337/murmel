@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/rowmenu"
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // menuGroup is the prefix of the context menu's actions on the view.
@@ -134,11 +135,6 @@ func (e *Editor) installMenu() {
 			e.attachMenu()
 		}
 	})
-	e.view.ConnectUnrealize(func() {
-		if e := ws.Value(); e != nil {
-			e.detachMenu()
-		}
-	})
 	rowmenu.AttachText(e.view, func(at gdk.Rectangle, pointer bool) {
 		if e := ws.Value(); e != nil {
 			e.openMenu(at, pointer)
@@ -211,6 +207,9 @@ func (e *Editor) syncMenu() {
 // outside the selection, the menu first moves the cursor there, as GTK's
 // menu does, so that pasting goes where the click was.
 func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
+	if e.menu == nil {
+		return // not realized: nothing to open a menu on
+	}
 	if pointer {
 		bx, by := e.view.WindowToBufferCoords(gtk.TextWindowWidget, at.X(), at.Y())
 		if it, ok := e.view.IterAtLocation(bx, by); ok {
@@ -221,15 +220,14 @@ func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
 		}
 	}
 	e.syncMenu()
-	if e.menu == nil {
-		e.attachMenu()
-	}
 	e.menu.SetPointingTo(&at)
 	e.menu.Popup()
 }
 
 // attachMenu builds the context menu and attaches it to the view, where it
-// stays until the view is unrealized.
+// stays until the view is unrealized. It leaves the view then whether or
+// not the editor still exists: GTK never finishes freeing a text view with
+// a child it did not add itself.
 func (e *Editor) attachMenu() {
 	if e.menu != nil {
 		return
@@ -240,15 +238,17 @@ func (e *Editor) attachMenu() {
 	pm.SetPosition(gtk.PosBottom)
 	pm.SetParent(e.view)
 	e.menu = pm
-}
 
-// detachMenu takes the menu off the view: a widget must not be freed with
-// a child it did not add itself.
-func (e *Editor) detachMenu() {
-	if e.menu == nil {
-		return
-	}
-	e.menu.Popdown()
-	e.menu.Unparent()
-	e.menu = nil
+	ws, menu, view := e.self, weakref.New(pm), weakref.New(e.view)
+	var unrealized coreglib.SignalHandle
+	unrealized = e.view.ConnectUnrealize(func() {
+		menu.Do(func(m *gtk.PopoverMenu) {
+			m.Popdown()
+			m.Unparent()
+		})
+		if e := ws.Value(); e != nil {
+			e.menu = nil
+		}
+		view.Do(func(v *gtk.TextView) { v.HandlerDisconnect(unrealized) })
+	})
 }

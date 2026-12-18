@@ -189,6 +189,19 @@ func TestEveryTestProgramWithGTKChecks(t *testing.T) {
 	}
 }
 
+// Check selects GTK's own input method, also when the desktop uses another.
+func TestCheckSelectsGTKsInputMethod(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "disabled:")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	t.Setenv("GDK_DEBUG", "no-portals")
+	t.Setenv("GTK_IM_MODULE", "ibus")
+	Check()
+	if got := os.Getenv("GTK_IM_MODULE"); got != "gtk-im-context-simple" {
+		t.Errorf("GTK_IM_MODULE is %q, want gtk-im-context-simple", got)
+	}
+}
+
 // moduleRoot is the folder of go.mod and the module path.
 func moduleRoot(t *testing.T) (string, string) {
 	t.Helper()
