@@ -9,6 +9,64 @@ import (
 	"github.com/one337/murmel/internal/ui/richedit"
 )
 
+// shortcutSection is a section of the shortcuts window. A shortcut with
+// several keys has them separated by spaces.
+type shortcutSection struct {
+	title string
+	items []richedit.Shortcut
+}
+
+// shortcutSections are Murmel's own shortcuts by where they work; every
+// key a part of the window handles itself belongs here.
+func shortcutSections() []shortcutSection {
+	return []shortcutSection{
+		{i18n.Tr("General"), []richedit.Shortcut{
+			{Title: i18n.Tr("Show keyboard shortcuts"), Accel: "<Control>question"},
+			{Title: i18n.Tr("Open the main menu"), Accel: "F10"},
+			{Title: i18n.Tr("Open the Server Manager"), Accel: "<Control>n"},
+			{Title: i18n.Tr("Preferences"), Accel: "<Control>comma"},
+			{Title: i18n.Tr("Fullscreen"), Accel: "F11"},
+			{Title: i18n.Tr("Move between the channel list and the message field"), Accel: "F6"},
+			{Title: i18n.Tr("Move to the sidebar's edge and back, to change its width"), Accel: "F8"},
+			{Title: i18n.Tr("Quit"), Accel: "<Control>q"},
+		}},
+		{i18n.Tr("Channel List"), []richedit.Shortcut{
+			{Title: i18n.Tr("Join the channel or open the conversation"), Accel: "Return"},
+			{Title: i18n.Tr("Open the conversation"), Accel: "space"},
+			{Title: i18n.Tr("Expand the channel, then go inside"), Accel: "Right"},
+			{Title: i18n.Tr("Collapse the channel, then go one level up"), Accel: "Left"},
+			{Title: i18n.Tr("Open the context menu"), Accel: "Menu <Shift>F10"},
+		}},
+		// TRANSLATORS: Section of the shortcuts window: the keys after
+		// "Move…" was chosen in a user's context menu.
+		{i18n.Tr("Moving a User"), []richedit.Shortcut{
+			{Title: i18n.Tr("Pick the channel"), Accel: "Up Down"},
+			{Title: i18n.Tr("First or last channel"), Accel: "Home End"},
+			// TRANSLATORS: Keys Page Up and Page Down in the channel list.
+			{Title: i18n.Tr("One page up or down"), Accel: "Page_Up Page_Down"},
+			{Title: i18n.Tr("Expand or collapse the channel"), Accel: "Right Left"},
+			{Title: i18n.Tr("Move to this channel"), Accel: "Return"},
+			{Title: i18n.Tr("Cancel"), Accel: "Escape"},
+		}},
+		{i18n.Tr("Message List"), []richedit.Shortcut{
+			{Title: i18n.Tr("Previous or next message"), Accel: "Up Down"},
+			{Title: i18n.Tr("Go into the message's text"), Accel: "Return"},
+			{Title: i18n.Tr("Back to the message, then to the message field"), Accel: "Escape"},
+		}},
+		{i18n.Tr("Message Field"), []richedit.Shortcut{
+			{Title: i18n.Tr("Send the message"), Accel: "Return"},
+			{Title: i18n.Tr("New line"), Accel: "<Shift>Return"},
+		}},
+		// The text fields' shortcuts, in the order of their context menu.
+		{i18n.Tr("Editing Text"), richedit.Shortcuts()},
+		// TRANSLATORS: Section of the shortcuts window: an image of the
+		// chat opened over the window.
+		{i18n.Tr("Image View"), []richedit.Shortcut{
+			{Title: i18n.Tr("Save the image"), Accel: "<Control>s"},
+		}},
+	}
+}
+
 // showShortcuts presents the keyboard shortcuts overview (Main Menu →
 // Keyboard Shortcuts, Ctrl+?): the app's own shortcuts, which are fixed,
 // and the global ones with the keys the desktop assigned (changed in
@@ -16,28 +74,13 @@ import (
 func (a *App) showShortcuts() {
 	d := adw.NewShortcutsDialog()
 
-	general := adw.NewShortcutsSection(i18n.Tr("General"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Show keyboard shortcuts"), "<Control>question"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Open the main menu"), "F10"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Open the Server Manager"), "<Control>n"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Preferences"), "<Control>comma"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Fullscreen"), "F11"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Move between the channel list and the message field"), "F6"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Move to the sidebar's edge and back, to change its width"), "F8"))
-	general.Add(adw.NewShortcutsItem(i18n.Tr("Quit"), "<Control>q"))
-	d.Add(general)
-
-	messages := adw.NewShortcutsSection(i18n.Tr("Messages"))
-	messages.Add(adw.NewShortcutsItem(i18n.Tr("Send the message"), "Return"))
-	messages.Add(adw.NewShortcutsItem(i18n.Tr("New line"), "<Shift>Return"))
-	d.Add(messages)
-
-	// The text fields' shortcuts, in the order of their context menu.
-	editing := adw.NewShortcutsSection(i18n.Tr("Editing Text"))
-	for _, s := range richedit.Shortcuts() {
-		editing.Add(adw.NewShortcutsItem(s.Title, s.Accel))
+	for _, sec := range shortcutSections() {
+		section := adw.NewShortcutsSection(sec.title)
+		for _, s := range sec.items {
+			section.Add(adw.NewShortcutsItem(s.Title, s.Accel))
+		}
+		d.Add(section)
 	}
-	d.Add(editing)
 
 	if a.window != nil {
 		g := a.window.shortcuts

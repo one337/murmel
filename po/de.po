@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 11:36+0100\n"
+"POT-Creation-Date: 2026-12-18 12:40+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -280,7 +280,8 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 #: internal/ui/connection/search.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/richtext/links.go internal/ui/shortcutsdialog.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -4041,7 +4042,7 @@ msgstr "Fett"
 msgid "Italic"
 msgstr "Kursiv"
 
-#: internal/ui/richedit/shortcuts.go
+#: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
 
@@ -4179,8 +4180,71 @@ msgid "Quit"
 msgstr "Beenden"
 
 #: internal/ui/shortcutsdialog.go
-msgid "Messages"
-msgstr "Nachrichten"
+msgid "Channel List"
+msgstr "Kanalliste"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Join the channel or open the conversation"
+msgstr "Kanal betreten oder Unterhaltung öffnen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Open the conversation"
+msgstr "Unterhaltung öffnen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Expand the channel, then go inside"
+msgstr "Kanal aufklappen, dann hineingehen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Collapse the channel, then go one level up"
+msgstr "Kanal zuklappen, dann eine Ebene höher"
+
+#. TRANSLATORS: Section of the shortcuts window: the keys after
+#. "Move…" was chosen in a user's context menu.
+#: internal/ui/shortcutsdialog.go
+msgid "Moving a User"
+msgstr "Benutzer verschieben"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Pick the channel"
+msgstr "Kanal wählen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "First or last channel"
+msgstr "Erster oder letzter Kanal"
+
+#. TRANSLATORS: Keys Page Up and Page Down in the channel list.
+#: internal/ui/shortcutsdialog.go
+msgid "One page up or down"
+msgstr "Eine Seite nach oben oder unten"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Expand or collapse the channel"
+msgstr "Kanal auf- oder zuklappen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Move to this channel"
+msgstr "In diesen Kanal verschieben"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Message List"
+msgstr "Nachrichtenliste"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Previous or next message"
+msgstr "Vorherige oder nächste Nachricht"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Go into the message's text"
+msgstr "In den Text der Nachricht gehen"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Back to the message, then to the message field"
+msgstr "Zurück zur Nachricht, dann zum Nachrichtenfeld"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Message Field"
+msgstr "Nachrichtenfeld"
 
 #: internal/ui/shortcutsdialog.go
 msgid "Send the message"
@@ -4193,6 +4257,16 @@ msgstr "Neue Zeile"
 #: internal/ui/shortcutsdialog.go
 msgid "Editing Text"
 msgstr "Text bearbeiten"
+
+#. TRANSLATORS: Section of the shortcuts window: an image of the
+#. chat opened over the window.
+#: internal/ui/shortcutsdialog.go
+msgid "Image View"
+msgstr "Bildansicht"
+
+#: internal/ui/shortcutsdialog.go
+msgid "Save the image"
+msgstr "Bild speichern"
 
 #: internal/ui/shortcutsdialog.go
 msgid "Not assigned – set up in Preferences → General"
@@ -4505,6 +4579,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Messages"
+#~ msgstr "Nachrichten"
 
 #~ msgid "This image could not be read."
 #~ msgstr "Dieses Bild konnte nicht gelesen werden."

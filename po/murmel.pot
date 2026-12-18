@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 11:36+0100\n"
+"POT-Creation-Date: 2026-12-18 12:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -266,7 +266,8 @@ msgstr ""
 #: internal/ui/connection/search.go internal/ui/identities/create.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/startpage.go internal/ui/window.go
+#: internal/ui/richtext/links.go internal/ui/shortcutsdialog.go
+#: internal/ui/startpage.go internal/ui/window.go
 msgid "Cancel"
 msgstr ""
 
@@ -3862,7 +3863,7 @@ msgstr ""
 msgid "Italic"
 msgstr ""
 
-#: internal/ui/richedit/shortcuts.go
+#: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
 msgstr ""
 
@@ -3996,7 +3997,70 @@ msgid "Quit"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
-msgid "Messages"
+msgid "Channel List"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Join the channel or open the conversation"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Open the conversation"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Expand the channel, then go inside"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Collapse the channel, then go one level up"
+msgstr ""
+
+#. TRANSLATORS: Section of the shortcuts window: the keys after
+#. "Move…" was chosen in a user's context menu.
+#: internal/ui/shortcutsdialog.go
+msgid "Moving a User"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Pick the channel"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "First or last channel"
+msgstr ""
+
+#. TRANSLATORS: Keys Page Up and Page Down in the channel list.
+#: internal/ui/shortcutsdialog.go
+msgid "One page up or down"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Expand or collapse the channel"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Move to this channel"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Message List"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Previous or next message"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Go into the message's text"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Back to the message, then to the message field"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Message Field"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
@@ -4009,6 +4073,16 @@ msgstr ""
 
 #: internal/ui/shortcutsdialog.go
 msgid "Editing Text"
+msgstr ""
+
+#. TRANSLATORS: Section of the shortcuts window: an image of the
+#. chat opened over the window.
+#: internal/ui/shortcutsdialog.go
+msgid "Image View"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
+msgid "Save the image"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
