@@ -832,12 +832,10 @@ func TestGTKPasswordFileSwitchWaitsForTheAnswer(t *testing.T) {
 		}
 	})
 	answer(true)
-	until(t, "the switch not on after the file is in use", func() bool {
-		return f.Exists() && rows.fileSwitch.State() && rows.fileSwitch.Active()
+	// The setting follows on the main loop, after the switch.
+	until(t, "the switch not on or the setting not file after the file is in use", func() bool {
+		return f.Exists() && rows.fileSwitch.State() && rows.fileSwitch.Active() && st.PasswordStorage() == "file"
 	})
-	if st.PasswordStorage() != "file" {
-		t.Errorf("setting %q, want file", st.PasswordStorage())
-	}
 	onMain(func() { dialog.ForceClose() })
 }
 
