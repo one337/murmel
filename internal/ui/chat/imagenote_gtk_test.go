@@ -55,7 +55,7 @@ func TestGTKImageNoteStaysWhileTheImageIsAttached(t *testing.T) {
 	if got := imageNote(c); got != scaledNote {
 		t.Fatalf("after 5.5 s the note is %q, want it still there", got)
 	}
-	onMain(func() { c.setImage("") }) // the remove button's handler
+	onMain(func() { c.setImage("", nil) }) // the remove button's handler
 	if got := imageNote(c); got != "" {
 		t.Fatalf("note %q left after the image was removed", got)
 	}
@@ -116,6 +116,6 @@ func TestGTKImageNoteDescribesTheFieldOverATSPI(t *testing.T) {
 	waitDesc(keysText)
 	pasteLargeImage(t, c)
 	waitDesc(keysText + "\n" + scaledNote)
-	onMain(func() { c.setImage("") })
+	onMain(func() { c.setImage("", nil) })
 	waitDesc(keysText)
 }

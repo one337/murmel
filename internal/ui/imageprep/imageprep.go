@@ -56,8 +56,9 @@ func (e *NotImageError) Unwrap() error { return e.Err }
 
 // Result is a prepared image and what was changed to send it.
 type Result struct {
-	// URI is the image as a data: URI.
-	URI string
+	// URI is the image as a data: URI, Data the same image file.
+	URI  string
+	Data []byte
 	// FromW×FromH is the original size, W×H the size sent.
 	FromW, FromH, W, H int
 	// Converted names the original format ("WebP", "SVG", …) when the
@@ -96,7 +97,7 @@ func preparePNG(data []byte, budget int) (Result, error) {
 	r := Result{FromW: cfg.Width, FromH: cfg.Height, W: cfg.Width, H: cfg.Height}
 	if within(cfg.Width, cfg.Height) {
 		if stripped, ok := stripPNG(data); ok && uriLen("image/png", stripped) <= budget {
-			r.URI = uri("image/png", stripped)
+			r.URI, r.Data = uri("image/png", stripped), stripped
 			return r, nil
 		}
 	}
@@ -123,7 +124,7 @@ func prepareJPEG(data []byte, budget int) (Result, error) {
 	r := Result{FromW: w, FromH: h, W: w, H: h}
 	if orientation == 1 && within(w, h) {
 		if stripped, ok := stripJPEG(data); ok && uriLen("image/jpeg", stripped) <= budget {
-			r.URI = uri("image/jpeg", stripped)
+			r.URI, r.Data = uri("image/jpeg", stripped), stripped
 			return r, nil
 		}
 	}
@@ -144,7 +145,7 @@ func prepareGIF(data []byte, budget int) (Result, error) {
 	}
 	r := Result{FromW: cfg.Width, FromH: cfg.Height, W: cfg.Width, H: cfg.Height}
 	if within(cfg.Width, cfg.Height) && uriLen("image/gif", data) <= budget {
-		r.URI = uri("image/gif", data)
+		r.URI, r.Data = uri("image/gif", data), data
 		return r, nil
 	}
 	// Too large: the first image, as a PNG (GIF transparency stays).
@@ -215,7 +216,7 @@ func encodePNG(pix *gdkpixbuf.Pixbuf, r Result, budget int) (Result, error) {
 		}
 		if uriLen("image/png", data) <= budget {
 			r.W, r.H = w, h
-			r.URI = uri("image/png", data)
+			r.URI, r.Data = uri("image/png", data), data
 			if r.Converted != "" {
 				r.To = "PNG"
 			}
@@ -245,7 +246,7 @@ func encodeJPEG(pix *gdkpixbuf.Pixbuf, r Result, budget int) (Result, error) {
 			}
 			if uriLen("image/jpeg", data) <= budget {
 				r.W, r.H = w, h
-				r.URI = uri("image/jpeg", data)
+				r.URI, r.Data = uri("image/jpeg", data), data
 				if r.Converted != "" {
 					r.To = "JPEG"
 				}
@@ -308,6 +309,18 @@ func decodeNamed(data []byte) (*gdkpixbuf.Pixbuf, string, error) {
 		name = strings.ToUpper(f.Name())
 	}
 	return pix.ApplyEmbeddedOrientation(), name, nil
+}
+
+// Thumbnail is a side×side preview of image file data: its middle square,
+// scaled to that size.
+func Thumbnail(data []byte, side int) (*gdkpixbuf.Pixbuf, error) {
+	pix, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	w, h := pix.Width(), pix.Height()
+	s := min(w, h)
+	return pix.NewSubpixbuf((w-s)/2, (h-s)/2, s, s).ScaleSimple(side, side, gdkpixbuf.InterpHyper), nil
 }
 
 func within(w, h int) bool { return w <= MaxWidth && h <= MaxHeight }

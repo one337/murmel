@@ -5,12 +5,12 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
-	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // Sender sends chat messages. The connection controller implements it over the live gumble
@@ -27,6 +27,10 @@ const defaultMaxMessageLength = 5000
 
 // composerMaxHeightPx caps the composer's growth before it scrolls.
 const composerMaxHeightPx = 160
+
+// thumbSize is the side of the square preview of an attached image, in
+// pixels of the layout.
+const thumbSize = 48
 
 // counterShowFraction: the length counter appears once a message uses this
 // share of the server's limit.
@@ -73,7 +77,7 @@ type composer struct {
 
 	image      string
 	attachment *gtk.Box
-	thumb      *gtk.Picture
+	thumb      *gtk.Image
 	imageBtn   *gtk.Button
 	// imageNote says what was changed to send the attached image.
 	imageNote *gtk.Label
@@ -149,24 +153,23 @@ func newComposer() *composer {
 		[]coreglib.Value{*coreglib.NewValue(true)})
 	emojiBtn.ConnectClicked(func() { c.view.ActivateAction("misc.insert-emoji", nil) })
 
-	// Attachment preview: thumbnail and a remove button above the text.
-	c.thumb = gtk.NewPicture()
-	c.thumb.SetContentFit(gtk.ContentFitCover)
-	c.thumb.SetSizeRequest(64, 64)
+	// Attachment preview above the text: a thumbnail (a fixed size, whatever
+	// the image's own), the note beside it and a remove button at the end.
+	c.thumb = gtk.NewImage()
+	c.thumb.SetPixelSize(thumbSize)
+	c.thumb.SetVAlign(gtk.AlignCenter)
+	c.thumb.SetOverflow(gtk.OverflowHidden)
 	c.thumb.AddCSSClass("composer-thumb")
 	removeBtn := gtk.NewButtonFromIconName("window-close-symbolic")
-	removeBtn.AddCSSClass("circular")
-	removeBtn.AddCSSClass("osd")
+	removeBtn.AddCSSClass("flat")
 	removeBtn.SetTooltipText(i18n.Tr("Remove image"))
+	removeBtn.SetHExpand(true)
 	removeBtn.SetHAlign(gtk.AlignEnd)
-	removeBtn.SetVAlign(gtk.AlignStart)
-	removeBtn.ConnectClicked(func() { c.setImage("") })
-	thumbOverlay := gtk.NewOverlay()
-	thumbOverlay.SetChild(c.thumb)
-	thumbOverlay.AddOverlay(removeBtn)
+	removeBtn.SetVAlign(gtk.AlignCenter)
+	removeBtn.ConnectClicked(func() { c.setImage("", nil) })
 	c.attachment = gtk.NewBox(gtk.OrientationHorizontal, 6)
 	c.attachment.AddCSSClass("composer-attachment")
-	c.attachment.Append(thumbOverlay)
+	c.attachment.Append(c.thumb)
 	c.imageNote = gtk.NewLabel("")
 	c.imageNote.AddCSSClass("caption")
 	c.imageNote.AddCSSClass("dimmed")
@@ -177,6 +180,7 @@ func newComposer() *composer {
 	c.imageNote.SetMarginStart(6)
 	c.imageNote.SetVisible(false)
 	c.attachment.Append(c.imageNote)
+	c.attachment.Append(removeBtn)
 	c.attachment.SetVisible(false)
 
 	c.counter = gtk.NewLabel("")
@@ -295,18 +299,21 @@ func (c *composer) applyTyping(from, to int) {
 	}
 }
 
-// setImage attaches an image data: URI ("" removes it), without a note.
-func (c *composer) setImage(uri string) {
+// setImage attaches an image data: URI with its preview ("" and nil
+// remove it), without a note.
+func (c *composer) setImage(uri string, thumb *gdkpixbuf.Pixbuf) {
 	c.image = uri
 	c.attachment.SetVisible(uri != "")
 	c.setImageNote("")
-	if uri != "" {
-		if blocks := richtext.Parse(`<img src="` + uri + `">`); len(blocks) == 1 && blocks[0].Image != nil &&
-			richtext.CheckImage(blocks[0].Image, richtext.MaxImageSide) {
-			if tex, err := gdk.NewTextureFromBytes(glib.NewBytes(blocks[0].Image)); err == nil {
-				c.thumb.SetPaintable(tex)
-			}
+	if thumb != nil {
+		format := gdk.MemoryR8G8B8
+		if thumb.HasAlpha() {
+			format = gdk.MemoryR8G8B8A8
 		}
+		c.thumb.SetFromPaintable(gdk.NewMemoryTexture(thumb.Width(), thumb.Height(), format,
+			thumb.ReadPixelBytes(), uint(thumb.Rowstride())))
+	} else {
+		c.thumb.Clear()
 	}
 	c.update()
 	c.view.GrabFocus()
@@ -423,7 +430,7 @@ func (c *composer) Submit() {
 	}
 	c.send(html, plain)
 	c.buffer.SetText("")
-	c.setImage("")
+	c.setImage("", nil)
 }
 
 // sendable reports whether the message has content and fits the limit

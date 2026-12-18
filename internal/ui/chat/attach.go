@@ -9,6 +9,7 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -110,9 +111,17 @@ func (c *composer) attachTexture(t *gdk.Texture) {
 // some other kind of file.
 func (c *composer) attachData(ctx context.Context, name string, data []byte, image bool, after string) {
 	limit := c.imageLimit
+	thumbSide := thumbSize * c.root.ScaleFactor()
 	c.imageBtn.SetSensitive(false)
 	go func() {
 		r, err := imageprep.Prepare(data, limit-imageMarkupOverhead)
+		var thumb *gdkpixbuf.Pixbuf
+		if err == nil {
+			var thumbErr error
+			if thumb, thumbErr = imageprep.Thumbnail(r.Data, thumbSide); thumbErr != nil {
+				slog.Info("chat: no preview of the image", "err", logerr.Cause(thumbErr))
+			}
+		}
 		glib.IdleAdd(func() {
 			if ctx.Err() != nil {
 				return
@@ -136,7 +145,7 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 				}
 				return
 			}
-			c.setImage(r.URI)
+			c.setImage(r.URI, thumb)
 			c.setImageNote(imageprep.Note(r))
 			if after != "" {
 				c.showNote(after)

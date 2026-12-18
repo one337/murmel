@@ -300,3 +300,39 @@ func TestScreenshotFitsChatLimits(t *testing.T) {
 		t.Logf("budget %d → %d bytes, %d×%d", budget, len(r.URI), r.W, r.H)
 	}
 }
+
+// A thumbnail is the image's middle square at the size asked for, also of
+// a narrow strip and of an image smaller than that.
+func TestThumbnailIsTheMiddleSquare(t *testing.T) {
+	red, green := color.NRGBA{R: 255, A: 255}, color.NRGBA{G: 255, A: 255}
+	for _, size := range [][2]int{{300, 100}, {100, 300}, {100, 100}, {1500, 3}, {6, 2}} {
+		w, h := size[0], size[1]
+		s := min(w, h)
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				c := red
+				if x >= (w-s)/2 && x < (w-s)/2+s && y >= (h-s)/2 && y < (h-s)/2+s {
+					c = green
+				}
+				img.SetNRGBA(x, y, c)
+			}
+		}
+		pix, err := Thumbnail(encodePNGBytes(t, img), 48)
+		if err != nil {
+			t.Fatalf("%d×%d: %v", w, h, err)
+		}
+		if pix.Width() != 48 || pix.Height() != 48 {
+			t.Errorf("%d×%d: the thumbnail is %d×%d, want 48×48", w, h, pix.Width(), pix.Height())
+		}
+		px, stride, n := pix.ReadPixelBytes().Data(), pix.Rowstride(), pix.NChannels()
+		for _, at := range [][2]int{{0, 0}, {47, 0}, {24, 24}, {0, 47}, {47, 47}} {
+			if p := px[at[1]*stride+at[0]*n:]; p[0] > 8 || p[1] < 247 {
+				t.Errorf("%d×%d: pixel %v is %v, want the green middle", w, h, at, p[:3])
+			}
+		}
+	}
+	if _, err := Thumbnail([]byte("no picture"), 48); err == nil {
+		t.Error("a thumbnail of data that is no image")
+	}
+}

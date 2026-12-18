@@ -2,6 +2,8 @@ package chat
 
 import (
 	"bytes"
+	"encoding/base64"
+	"image/png"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -85,6 +87,21 @@ func waitNote(t *testing.T, c *composer, text string) {
 func waitAttached(t *testing.T, c *composer) {
 	t.Helper()
 	waitUntil(t, "the attached image", func() bool { return c.image != "" && c.attachment.Visible() })
+}
+
+// attachedSize is the size of the attached image (a PNG) in pixels.
+func attachedSize(t *testing.T, c *composer) (w, h int) {
+	t.Helper()
+	data, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(c.image, "data:image/png;base64,"))
+	if err != nil {
+		t.Error(err)
+		return 0, 0
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Error(err)
+	}
+	return cfg.Width, cfg.Height
 }
 
 // attachChat is a chat window and the channel chat's message field.
@@ -180,8 +197,8 @@ func TestGTKPastedFilesAttachTheFirstImage(t *testing.T) {
 		if c.counter.HasCSSClass("error") {
 			t.Error("the note is shown as an error")
 		}
-		if w := c.thumb.Paintable(); w == nil || w.IntrinsicWidth() >= w.IntrinsicHeight() {
-			t.Error("the preview is not the first image (30×40)")
+		if w, h := attachedSize(t, c); w != 30 || h != 40 {
+			t.Errorf("a %d×%d image is attached, want the first one (30×40)", w, h)
 		}
 	})
 }
@@ -286,7 +303,7 @@ func TestGTKDroppedImageDataLinksAndLock(t *testing.T) {
 	})
 	waitAttached(t, c)
 	onMain(func() {
-		c.setImage("")
+		c.setImage("", nil)
 		gsignaltest.EmitDropFiles(target, []string{"https://example.org/x"})
 	})
 	if s := fieldText(c); s != "https://example.org/x" {
