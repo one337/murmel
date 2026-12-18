@@ -246,7 +246,7 @@ func TestGTKPreferencesClosedBeforeTheAnswer(t *testing.T) {
 	system := audiotest.NewStuck(audiotest.Opener{})
 	t.Cleanup(system.Answer)
 	win := testWindow(t)
-	var w leakWatch
+	w := leakWatch{log: &buf}
 	for range 3 {
 		onMain(func() {
 			pw := New(settings.NewMemory(), mgr, fixedPasswords{}, nil, system, b, nil)
@@ -260,7 +260,10 @@ func TestGTKPreferencesClosedBeforeTheAnswer(t *testing.T) {
 	system.Answer()
 	time.Sleep(100 * time.Millisecond)
 	onMain(func() {})
-	for _, bad := range []string{"cannot be resurrected", "CRITICAL", "still has children left"} {
+	if late := w.lateSignals(); len(late) > 0 {
+		t.Errorf("signals reached released Go handlers:\n%s", strings.Join(late, "\n"))
+	}
+	for _, bad := range []string{"CRITICAL", "still has children left"} {
 		if strings.Contains(buf.String(), bad) {
 			t.Errorf("GTK complains:\n%s", buf.String())
 		}

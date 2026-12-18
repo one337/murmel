@@ -84,13 +84,26 @@ func onMain(f func()) {
 // leakWatch counts the watched GObjects finalized and holds the watched
 // Go structs weakly.
 type leakWatch struct {
-	objects   int
+	objects int
+	// log, when set, is what the log package writes to; watched says from
+	// where in it an object's address (as gotk4 logs it) means the object.
+	log       *syncBuffer
+	watched   map[string]int
 	finalized atomic.Int32
 	structs   []func() bool // reports whether a struct is still alive
 }
 
 func (w *leakWatch) object(o coreglib.Objector) {
 	w.objects++
+	if w.log != nil {
+		if w.watched == nil {
+			w.watched = map[string]int{}
+		}
+		address := fmt.Sprintf("%#x", coreglib.BaseObject(o).Native())
+		if _, again := w.watched[address]; !again {
+			w.watched[address] = len(w.log.String())
+		}
+	}
 	coreglib.WeakRefObject(o, func() { w.finalized.Add(1) })
 }
 
@@ -250,7 +263,7 @@ func TestGTKClosedPreferencesGoQuietly(t *testing.T) {
 	b := bus.New(nil)
 	win := testWindow(t)
 
-	var w leakWatch
+	w := leakWatch{log: &buf}
 	for range 5 {
 		var pw *Window
 		onMain(func() {
@@ -261,9 +274,27 @@ func TestGTKClosedPreferencesGoQuietly(t *testing.T) {
 		pw = nil
 	}
 	w.check(t, "preferences")
-	if n := strings.Count(buf.String(), "cannot be resurrected"); n > 0 {
-		t.Fatalf("%d signals reached released Go handlers:\n%s", n, buf.String())
+	if late := w.lateSignals(); len(late) > 0 {
+		t.Fatalf("%d signals reached released Go handlers:\n%s", len(late), strings.Join(late, "\n"))
 	}
+}
+
+// lateSignals are the lines of the log that tell of a signal of one of the
+// watched objects that reached released Go handlers. Other tests' dialogs
+// that were never closed are freed at any time and log the same; a watched
+// object can even have the address of one freed just before, so a line
+// counts only after the object was watched.
+func (w *leakWatch) lateSignals() []string {
+	var out []string
+	log := w.log.String()
+	for address, from := range w.watched {
+		for line := range strings.SplitSeq(log[from:], "\n") {
+			if strings.Contains(line, "object "+address+" cannot be resurrected") {
+				out = append(out, line)
+			}
+		}
+	}
+	return out
 }
 
 // syncBuffer is a bytes.Buffer safe for the log package's concurrent use.
