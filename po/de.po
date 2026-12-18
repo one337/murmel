@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 09:46+0100\n"
+"POT-Creation-Date: 2026-12-18 10:32+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -769,10 +769,6 @@ msgstr "Wird anderen neben deinem Namen angezeigt"
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose Avatar"
 msgstr "Avatar auswählen"
-
-#: internal/ui/avatarpick/avatarpick.go
-msgid "This image could not be read."
-msgstr "Dieses Bild konnte nicht gelesen werden."
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after a user's name; also the status icon's tooltip, there
@@ -2721,7 +2717,8 @@ msgstr "Animation zu groß für den Server – nur das erste Bild"
 #: internal/ui/imageprep/note.go
 #, go-format
 msgid "The file is too large (over %d MB). Save the image smaller or as JPEG."
-msgstr "Die Datei ist zu groß (über %d MB). Speichere das Bild kleiner oder als JPEG."
+msgstr ""
+"Die Datei ist zu groß (über %d MB). Speichere das Bild kleiner oder als JPEG."
 
 #. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”: the image's width × height, then the largest size that is needed, in pixels.
 #: internal/ui/imageprep/note.go
@@ -2747,6 +2744,13 @@ msgid ""
 msgstr ""
 "Die Datei ist vielleicht beschädigt. Öffne das Bild in einem Bildprogramm "
 "und speichere es als PNG."
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”, and for an avatar, when the image is in a format Murmel does not open.
+#: internal/ui/imageprep/note.go
+msgid ""
+"Murmel can’t send this format. Open the image in an image editor and save it "
+"as PNG."
+msgstr "Dieses Format kann Murmel nicht senden. Öffne das Bild in einem Bildprogramm und speichere es als PNG."
 
 #: internal/ui/levelmeter/levelmeter.go
 msgid ""
@@ -4494,6 +4498,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "This image could not be read."
+#~ msgstr "Dieses Bild konnte nicht gelesen werden."
 
 #~ msgid "This image can’t be read"
 #~ msgstr "Dieses Bild kann nicht gelesen werden"

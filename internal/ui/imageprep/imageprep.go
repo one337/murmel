@@ -17,14 +17,15 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"strconv"
-	"strings"
 
 	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"golang.org/x/image/webp"
 
+	"github.com/one337/murmel/internal/ui/imageformat"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -47,6 +48,17 @@ type TooManyPixelsError struct{ W, H int }
 func (e *TooManyPixelsError) Error() string {
 	return fmt.Sprintf("the image has too many pixels: %d×%d", e.W, e.H)
 }
+
+// UnsupportedError is an image in a format Murmel does not open here (see
+// imageformat).
+type UnsupportedError struct{ Format string }
+
+func (e *UnsupportedError) Error() string {
+	return "images in the format " + e.Format + " are not opened here"
+}
+
+// accepted reports whether a format is opened here. Tests replace it.
+var accepted = imageformat.Accepted
 
 // NotImageError is data that cannot be decoded as an image; its text is
 // the decoder's. SVG: the data is an SVG drawing.
@@ -79,25 +91,74 @@ func (r Result) Scaled() bool { return r.W != r.FromW || r.H != r.FromH }
 // Prepare returns the image file data as a data: URI of at most budget
 // bytes (see the package comment).
 func Prepare(data []byte, budget int) (Result, error) {
-	switch {
-	case bytes.HasPrefix(data, pngSignature):
-		return preparePNG(data, budget)
-	case bytes.HasPrefix(data, []byte("\xff\xd8\xff")):
-		return prepareJPEG(data, budget)
-	case bytes.HasPrefix(data, []byte("GIF87a")), bytes.HasPrefix(data, []byte("GIF89a")):
-		return prepareGIF(data, budget)
-	}
-	return prepareOther(data, budget)
-}
-
-func preparePNG(data []byte, budget int) (Result, error) {
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	name, cfg, err := check(data)
 	if err != nil {
-		return Result{}, &NotImageError{Err: err}
-	}
-	if err := checkPixels(cfg.Width, cfg.Height); err != nil {
 		return Result{}, err
 	}
+	switch name {
+	case "PNG":
+		return preparePNG(data, cfg, budget)
+	case "JPEG":
+		return prepareJPEG(data, cfg, budget)
+	case "GIF":
+		return prepareGIF(data, cfg, budget)
+	}
+	return prepareOther(data, name, budget)
+}
+
+// Decode decodes image file data, turned as its stored orientation says,
+// after the same checks as Prepare.
+func Decode(data []byte) (*gdkpixbuf.Pixbuf, error) {
+	name, _, err := check(data)
+	if err != nil {
+		return nil, err
+	}
+	return decodeChecked(data, name)
+}
+
+// check names the format of image file data and refuses, before anything is
+// decoded, formats that are not opened here and images with too many
+// pixels. Formats that are decoded in a sandbox of their own tell their
+// size only once decoded (see decodeChecked); for them the size is zero.
+func check(data []byte) (name string, cfg image.Config, err error) {
+	name = imageformat.Name(data)
+	if name == "" {
+		return "", cfg, &NotImageError{Err: errors.New("not an image Murmel knows")}
+	}
+	if !accepted(name) {
+		return "", cfg, &UnsupportedError{Format: name}
+	}
+	if readHeader := headers[name]; readHeader != nil {
+		if cfg, err = readHeader(bytes.NewReader(data)); err != nil {
+			return "", cfg, &NotImageError{Err: err}
+		}
+		err = checkPixels(cfg.Width, cfg.Height)
+	}
+	return name, cfg, err
+}
+
+// headers read an image's size without decoding it.
+var headers = map[string]func(io.Reader) (image.Config, error){
+	"PNG": png.DecodeConfig, "JPEG": jpeg.DecodeConfig, "GIF": gif.DecodeConfig, "WebP": webp.DecodeConfig, "BMP": bmpConfig,
+}
+
+// decodeChecked decodes data that check has passed as a name image.
+func decodeChecked(data []byte, name string) (*gdkpixbuf.Pixbuf, error) {
+	pix, err := decode(data)
+	if err != nil {
+		var notImage *NotImageError
+		if errors.As(err, &notImage) {
+			notImage.SVG = name == "SVG"
+		}
+		return nil, err
+	}
+	if err := checkPixels(pix.Width(), pix.Height()); err != nil {
+		return nil, err
+	}
+	return pix, nil
+}
+
+func preparePNG(data []byte, cfg image.Config, budget int) (Result, error) {
 	r := Result{FromW: cfg.Width, FromH: cfg.Height, W: cfg.Width, H: cfg.Height}
 	if within(cfg.Width, cfg.Height) {
 		if stripped, ok := stripPNG(data); ok && uriLen("image/png", stripped) <= budget {
@@ -112,14 +173,7 @@ func preparePNG(data []byte, budget int) (Result, error) {
 	return encodePNG(pix, r, budget)
 }
 
-func prepareJPEG(data []byte, budget int) (Result, error) {
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return Result{}, &NotImageError{Err: err}
-	}
-	if err := checkPixels(cfg.Width, cfg.Height); err != nil {
-		return Result{}, err
-	}
+func prepareJPEG(data []byte, cfg image.Config, budget int) (Result, error) {
 	orientation := jpegOrientation(data)
 	w, h := cfg.Width, cfg.Height
 	if orientation >= 5 { // turned by a quarter: the stored sides swap
@@ -139,14 +193,7 @@ func prepareJPEG(data []byte, budget int) (Result, error) {
 	return encodeJPEG(pix, r, budget)
 }
 
-func prepareGIF(data []byte, budget int) (Result, error) {
-	cfg, err := gif.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return Result{}, &NotImageError{Err: err}
-	}
-	if err := checkPixels(cfg.Width, cfg.Height); err != nil {
-		return Result{}, err
-	}
+func prepareGIF(data []byte, cfg image.Config, budget int) (Result, error) {
 	r := Result{FromW: cfg.Width, FromH: cfg.Height, W: cfg.Width, H: cfg.Height}
 	if within(cfg.Width, cfg.Height) && uriLen("image/gif", data) <= budget {
 		r.URI, r.Data = uri("image/gif", data), data
@@ -163,32 +210,10 @@ func prepareGIF(data []byte, budget int) (Result, error) {
 
 // prepareOther converts a format that not every client shows: with
 // transparency to PNG, without to JPEG.
-func prepareOther(data []byte, budget int) (Result, error) {
-	name := formatName(data)
-	if cfg, ok := headerConfig(data); ok {
-		if err := checkPixels(cfg.Width, cfg.Height); err != nil {
-			return Result{}, err
-		}
-	}
-	var pix *gdkpixbuf.Pixbuf
-	var err error
-	if name != "" {
-		pix, err = decode(data)
-	} else {
-		pix, name, err = decodeNamed(data)
-	}
+func prepareOther(data []byte, name string, budget int) (Result, error) {
+	pix, err := decodeChecked(data, name)
 	if err != nil {
-		var notImage *NotImageError
-		if errors.As(err, &notImage) {
-			notImage.SVG = name == "SVG"
-		}
 		return Result{}, err
-	}
-	if err := checkPixels(pix.Width(), pix.Height()); err != nil {
-		return Result{}, err
-	}
-	if name == "" {
-		name = "?"
 	}
 	r := Result{FromW: pix.Width(), FromH: pix.Height(), Converted: name}
 	if pix.HasAlpha() {
@@ -293,28 +318,6 @@ func decode(data []byte) (*gdkpixbuf.Pixbuf, error) {
 	return pix.ApplyEmbeddedOrientation(), nil
 }
 
-// decodeNamed is decode for a format Murmel does not name itself: the name
-// is the one of GdkPixbuf's loader.
-func decodeNamed(data []byte) (*gdkpixbuf.Pixbuf, string, error) {
-	loader := gdkpixbuf.NewPixbufLoader()
-	if err := loader.Write(data); err != nil {
-		_ = loader.Close()
-		return nil, "", &NotImageError{Err: err}
-	}
-	if err := loader.Close(); err != nil {
-		return nil, "", &NotImageError{Err: err}
-	}
-	pix := loader.Pixbuf()
-	if pix == nil {
-		return nil, "", &NotImageError{Err: errors.New("no image")}
-	}
-	name := ""
-	if f := loader.Format(); f != nil {
-		name = strings.ToUpper(f.Name())
-	}
-	return pix.ApplyEmbeddedOrientation(), name, nil
-}
-
 // Thumbnail is a side×side preview of image file data: its middle square,
 // scaled to that size.
 func Thumbnail(data []byte, side int) (*gdkpixbuf.Pixbuf, error) {
@@ -339,24 +342,20 @@ func checkPixels(w, h int) error {
 	return nil
 }
 
-// headerConfig reads the size from the header of a WebP or BMP image, so
-// that a huge one is refused before it is decoded; other formats are
-// checked once decoded.
-func headerConfig(data []byte) (image.Config, bool) {
-	switch formatName(data) {
-	case "WebP":
-		cfg, err := webp.DecodeConfig(bytes.NewReader(data))
-		return cfg, err == nil
-	case "BMP":
-		// BITMAPINFOHEADER and later: width and height (negative: stored
-		// top-down) as 32-bit numbers at bytes 18 and 22.
-		if len(data) < 26 || binary.LittleEndian.Uint32(data[14:]) < 40 {
-			return image.Config{}, false
-		}
-		w, h := side(data[18:]), side(data[22:])
-		return image.Config{Width: int(min(w, maxPixels+1)), Height: int(min(h, maxPixels+1))}, true
+// bmpConfig reads the size of a BMP image from its header.
+func bmpConfig(r io.Reader) (image.Config, error) {
+	var b [26]byte
+	if _, err := io.ReadFull(r, b[:]); err != nil {
+		return image.Config{}, err
 	}
-	return image.Config{}, false
+	switch size := binary.LittleEndian.Uint32(b[14:]); {
+	case size == 12: // BITMAPCOREHEADER: 16-bit sides
+		return image.Config{Width: int(binary.LittleEndian.Uint16(b[18:])), Height: int(binary.LittleEndian.Uint16(b[20:]))}, nil
+	case size >= 40: // BITMAPINFOHEADER and later (a negative height: stored top-down)
+		w, h := side(b[18:]), side(b[22:])
+		return image.Config{Width: int(min(w, maxPixels+1)), Height: int(min(h, maxPixels+1))}, nil
+	}
+	return image.Config{}, errors.New("unknown BMP header")
 }
 
 // side is the length of a BMP side stored as a signed 32-bit number
@@ -367,46 +366,6 @@ func side(b []byte) int64 {
 		n = 1<<32 - n
 	}
 	return n
-}
-
-// formatName names the format of image data for the user ("" if unknown).
-func formatName(data []byte) string {
-	switch {
-	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
-		return "WebP"
-	case bytes.HasPrefix(data, []byte("BM")):
-		return "BMP"
-	case bytes.HasPrefix(data, []byte("II*\x00")), bytes.HasPrefix(data, []byte("MM\x00*")):
-		return "TIFF"
-	case bytes.HasPrefix(data, []byte("\xff\x0a")), bytes.HasPrefix(data, []byte("\x00\x00\x00\x0cJXL \r\n\x87\n")):
-		return "JPEG XL"
-	case bytes.HasPrefix(data, []byte("qoif")):
-		return "QOI"
-	case bytes.HasPrefix(data, []byte("\x00\x00\x01\x00")):
-		return "ICO"
-	case len(data) >= 12 && string(data[4:8]) == "ftyp":
-		switch string(data[8:12]) {
-		case "avif", "avis":
-			return "AVIF"
-		case "heic", "heix", "heim", "heis", "hevc", "mif1", "msf1":
-			return "HEIF"
-		}
-	case isSVG(data):
-		return "SVG"
-	}
-	return ""
-}
-
-// isSVG reports whether data looks like an SVG drawing (possibly after an
-// XML declaration and comments).
-func isSVG(data []byte) bool {
-	head := data[:min(len(data), 4096)]
-	if len(head) >= 2 && head[0] == 0x1f && head[1] == 0x8b { // gzip: .svgz
-		return false
-	}
-	s := strings.TrimSpace(strings.TrimPrefix(string(head), "\ufeff"))
-	return (strings.HasPrefix(s, "<?xml") || strings.HasPrefix(s, "<svg") || strings.HasPrefix(s, "<!")) &&
-		strings.Contains(s, "<svg")
 }
 
 func uri(mime string, data []byte) string {

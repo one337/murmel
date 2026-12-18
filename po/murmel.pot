@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 09:46+0100\n"
+"POT-Creation-Date: 2026-12-18 10:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -742,10 +742,6 @@ msgstr ""
 
 #: internal/ui/avatarpick/avatarpick.go
 msgid "Choose Avatar"
-msgstr ""
-
-#: internal/ui/avatarpick/avatarpick.go
-msgid "This image could not be read."
 msgstr ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
@@ -2629,6 +2625,13 @@ msgstr ""
 msgid ""
 "The file may be damaged. Open the image in an image editor and save it as "
 "PNG."
+msgstr ""
+
+#. TRANSLATORS: Shown below “Image not attached” or “Image not inserted”, and for an avatar, when the image is in a format Murmel does not open.
+#: internal/ui/imageprep/note.go
+msgid ""
+"Murmel can’t send this format. Open the image in an image editor and save it "
+"as PNG."
 msgstr ""
 
 #: internal/ui/levelmeter/levelmeter.go

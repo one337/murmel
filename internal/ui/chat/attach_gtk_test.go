@@ -7,16 +7,18 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/ui/gsignaltest"
+	"github.com/one337/murmel/internal/ui/imageformat"
 )
 
 // testFiles writes files for the tests: two images, a PDF and a file
@@ -282,6 +284,36 @@ func dropTargets(t *testing.T, conv *conversation) []*gtk.DropTarget {
 	return out
 }
 
+// The message field and the scrollback take dropped image data in the
+// formats Murmel opens, in the capture phase (before the text view).
+func TestGTKDroppedImageDataTargets(t *testing.T) {
+	needGTK(t)
+	v, _ := attachChat(t)
+	// The targets keep their formats when the Go values are collected.
+	for range 3 {
+		runtime.GC()
+		onMain(func() {})
+	}
+	onMain(func() {
+		for _, w := range []gtk.Widgetter{v.channel.composer.frame, v.channel.scroll} {
+			var found []*gtk.DropTargetAsync
+			ctrls := gtk.BaseWidget(w).ObserveControllers()
+			for i := uint(0); i < ctrls.NItems(); i++ {
+				if d, ok := ctrls.Item(i).Cast().(*gtk.DropTargetAsync); ok && d.PropagationPhase() == gtk.PhaseCapture {
+					found = append(found, d)
+				}
+			}
+			if len(found) != 1 {
+				t.Errorf("%T: %d targets for image data in the capture phase, want 1", w, len(found))
+				continue
+			}
+			if got, want := found[0].Formats().MIMETypes(), imageformat.MIMETypes(); !slices.Equal(got, want) {
+				t.Errorf("%T takes %q, want %q", w, got, want)
+			}
+		}
+	})
+}
+
 // Files dropped on the message field or the scrollback take the same path
 // as pasted ones.
 func TestGTKDroppedFiles(t *testing.T) {
@@ -305,26 +337,12 @@ func TestGTKDroppedFiles(t *testing.T) {
 	}
 }
 
-// Dropped image data is attached; a dropped link stays text; a locked
-// field takes no drop.
-func TestGTKDroppedImageDataLinksAndLock(t *testing.T) {
+// A dropped link stays text; a locked field takes no drop.
+func TestGTKDroppedLinksAndLock(t *testing.T) {
 	needGTK(t)
 	v, c := attachChat(t)
 	target := dropTargets(t, v.channel)[0]
-	onMain(func() {
-		tex, err := gdk.NewTextureFromBytes(glib.NewBytes(pngData(t, 20, 20)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !gsignaltest.EmitDrop(target, coreglib.NewValue(tex)) {
-			t.Error("image data refused")
-		}
-	})
-	waitAttached(t, c)
-	onMain(func() {
-		c.setImage("", nil)
-		gsignaltest.EmitDropFiles(target, []string{"https://example.org/x"})
-	})
+	onMain(func() { gsignaltest.EmitDropFiles(target, []string{"https://example.org/x"}) })
 	if s := fieldText(c); s != "https://example.org/x" {
 		t.Errorf("dropped link: field %q", s)
 	}

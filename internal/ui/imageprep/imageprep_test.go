@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -215,6 +216,7 @@ const svg = `<?xml version="1.0"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect x="0" y="0" width="100" height="100" fill="#3584e4"/></svg>`
 
 func TestSVGIsDrawnAsPNGWithTransparency(t *testing.T) {
+	acceptAll(t)
 	r, err := Prepare([]byte(svg), chatBudget)
 	if err != nil {
 		t.Fatal(err)
@@ -236,13 +238,14 @@ func TestSVGIsDrawnAsPNGWithTransparency(t *testing.T) {
 }
 
 func TestBrokenSVGSaysSaveAsPNG(t *testing.T) {
+	acceptAll(t)
 	_, err := Prepare([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect`), chatBudget)
 	var notImage *NotImageError
 	if !errors.As(err, &notImage) || !notImage.SVG {
 		t.Fatalf("got %v, want an unreadable SVG", err)
 	}
-	if ErrorText(err) != "This SVG image can’t be read – save it as PNG first" {
-		t.Fatalf("text %q", ErrorText(err))
+	if ErrorText(err, "") != "This SVG image can’t be read – save it as PNG first" {
+		t.Fatalf("text %q", ErrorText(err, ""))
 	}
 }
 
@@ -256,18 +259,25 @@ func TestHugeImagesAreRefusedBeforeDecoding(t *testing.T) {
 	bmp := bmpBytes(picture(2, 2, false, false))
 	binary.LittleEndian.PutUint32(bmp[18:], 8000)
 	binary.LittleEndian.PutUint32(bmp[22:], uint32(0x100000000-8000)) // -8000: stored top-down
+	oldBMP := append([]byte("BM"), make([]byte, 24)...)               // BITMAPCOREHEADER, 16-bit sides
+	oldBMP[14] = 12
+	binary.LittleEndian.PutUint16(oldBMP[18:], 60000)
+	binary.LittleEndian.PutUint16(oldBMP[20:], 1000)
 	for _, c := range []struct {
 		name, size string
 		data       []byte
-	}{{"PNG", "10000\u202f×\u202f6000", head}, {"BMP", "8000\u202f×\u202f8000", bmp}} {
+	}{{"PNG", "10000\u202f×\u202f6000", head}, {"BMP", "8000\u202f×\u202f8000", bmp}, {"old BMP", "60000\u202f×\u202f1000", oldBMP}} {
 		_, err := Prepare(c.data, chatBudget)
+		if _, decodeErr := Decode(c.data); fmt.Sprint(decodeErr) != fmt.Sprint(err) {
+			t.Errorf("%s: Decode says %v, Prepare %v", c.name, decodeErr, err)
+		}
 		var tooMany *TooManyPixelsError
 		if !errors.As(err, &tooMany) {
 			t.Errorf("%s: got %v, want TooManyPixelsError", c.name, err)
 			continue
 		}
 		want := "The image is too large (" + c.size + " pixels). Scale it down first, to 1600\u202f×\u202f1000 pixels max."
-		if got := ErrorText(err); got != want {
+		if got := ErrorText(err, ""); got != want {
 			t.Errorf("%s: text %q, want %q", c.name, got, want)
 		}
 	}
@@ -290,7 +300,7 @@ func TestNotAnImage(t *testing.T) {
 	if !errors.As(err, &notImage) || notImage.SVG {
 		t.Fatalf("got %v", err)
 	}
-	if got := ErrorText(err); got != "The file may be damaged. Open the image in an image editor and save it as PNG." {
+	if got := ErrorText(err, ""); got != "The file may be damaged. Open the image in an image editor and save it as PNG." {
 		t.Fatalf("text %q", got)
 	}
 }
@@ -344,5 +354,73 @@ func TestThumbnailIsTheMiddleSquare(t *testing.T) {
 	}
 	if _, err := Thumbnail([]byte("no picture"), 48); err == nil {
 		t.Error("a thumbnail of data that is no image")
+	}
+}
+
+// acceptAll lets the test open every format, as in the Flatpak.
+func acceptAll(t *testing.T) {
+	t.Helper()
+	orig := accepted
+	accepted = func(string) bool { return true }
+	t.Cleanup(func() { accepted = orig })
+}
+
+const unsupportedText = "Murmel can’t send this format. Open the image in an image editor and save it as PNG."
+
+const xpm = `/* XPM */
+static char * x_xpm[] = {"2 2 1 1", ". c #FF0000", "..", ".."};
+`
+
+// A format that is not opened here is refused before any decoder sees it,
+// also one GdkPixbuf would decode (the SVG, the XPM).
+func TestOtherFormatsAreRefused(t *testing.T) {
+	for name, data := range map[string]string{
+		"SVG": svg, "XPM": xpm, "WMF": "\xd7\xcd\xc6\x9a....", "TIFF": "II*\x00....", "HEIF": "\x00\x00\x00\x20ftypheic", "PNM": "P3 1 1 255 1 2 3",
+	} {
+		_, err := Prepare([]byte(data), chatBudget)
+		_, decodeErr := Decode([]byte(data))
+		for _, err := range []error{err, decodeErr} {
+			var unsupported *UnsupportedError
+			if !errors.As(err, &unsupported) || unsupported.Format != name {
+				t.Errorf("%s: got %v, want UnsupportedError", name, err)
+			}
+			if got := ErrorText(err, "holiday.png"); got != unsupportedText {
+				t.Errorf("%s: text %q, want %q", name, got, unsupportedText)
+			}
+		}
+	}
+}
+
+// Content that tells no format: the file's name decides whether it is a
+// damaged image or one in a format not opened here (TGA has no mark).
+func TestUnknownContentIsToldByTheName(t *testing.T) {
+	for _, data := range []string{"\x01 not a picture", "just some text"} {
+		_, err := Prepare([]byte(data), chatBudget)
+		for name, want := range map[string]string{"": UnreadableText(), "a.png": UnreadableText(), "a.jpg": UnreadableText(), "a.tga": unsupportedText, "a.wmf": unsupportedText} {
+			if got := ErrorText(err, name); got != want {
+				t.Errorf("%q named %q: %q, want %q", data, name, got, want)
+			}
+		}
+	}
+}
+
+// Where other decoders are sandboxed, their size is checked once decoded.
+func TestSandboxedFormatWithTooManyPixels(t *testing.T) {
+	acceptAll(t)
+	_, err := Decode([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8000" height="7000"/>`))
+	var tooMany *TooManyPixelsError
+	if !errors.As(err, &tooMany) || tooMany.W != 8000 || tooMany.H != 7000 {
+		t.Fatalf("got %v, want 8000×7000 refused", err)
+	}
+}
+
+// Decode turns a JPEG as its stored orientation says.
+func TestDecodeTurnsJPEG(t *testing.T) {
+	pix, err := Decode(withJPEGSegments(encodeJPEGBytes(t, picture(40, 20, false, false), 90), exifSegment(binary.BigEndian, 6)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pix.Width() != 20 || pix.Height() != 40 {
+		t.Errorf("decoded as %d×%d, want 20×40", pix.Width(), pix.Height())
 	}
 }

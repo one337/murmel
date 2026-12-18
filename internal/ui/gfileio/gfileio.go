@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/diamondburned/gotk4/pkg/gdkpixbuf/v2"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -78,6 +77,38 @@ func readLimited(ctx context.Context, in *gio.InputStream, maxBytes int64) ([]by
 	}
 }
 
+// LoadStream reads in, e.g. a clipboard's, and calls done on the main loop,
+// with the limit and the end of ctx as in Load. Main loop only: the data
+// of such a stream arrives there.
+func LoadStream(ctx context.Context, in gio.InputStreamer, maxBytes int64, done func([]byte, error)) {
+	stream := gio.BaseInputStream(in)
+	var data []byte
+	var next func()
+	end := func(data []byte, err error) {
+		stream.CloseAsync(context.Background(), 0, nil)
+		if ctx.Err() == nil {
+			done(data, err)
+		}
+	}
+	next = func() {
+		stream.ReadBytesAsync(ctx, readChunk, 0, func(res gio.AsyncResulter) {
+			b, err := stream.ReadBytesFinish(res)
+			switch {
+			case err != nil:
+				end(nil, err)
+			case b.Size() == 0:
+				end(data, nil)
+			case int64(len(data))+int64(b.Size()) > maxBytes: //nolint:gosec // at most readChunk
+				end(nil, ErrTooLarge)
+			default:
+				data = append(data, b.Data()...)
+				next()
+			}
+		})
+	}
+	next()
+}
+
 // SaveRemote replaces file with data, as a new file readable only by the
 // user where the location supports that, and calls done on the main loop.
 // It is meant for locations without a local path. Once ctx ends the write
@@ -113,12 +144,6 @@ func Message(err error) string {
 		return i18n.Tr("The file is too large")
 	}
 	return err.Error()
-}
-
-// Pixbuf decodes image file data (the orientation stored in it is kept as
-// the pixbuf's option, see ApplyEmbeddedOrientation).
-func Pixbuf(data []byte) (*gdkpixbuf.Pixbuf, error) {
-	return gdkpixbuf.NewPixbufFromStream(context.Background(), gio.NewMemoryInputStreamFromBytes(glib.NewBytes(data)))
 }
 
 // Name is the file's name without its extension, e.g. for an imported

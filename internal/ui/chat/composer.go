@@ -231,7 +231,7 @@ func newComposer() *composer {
 	c.frame.Append(refusalBox)
 	c.frame.Append(scroll)
 	c.frame.Append(c.toolbar)
-	c.frame.AddController(c.newDropTarget())
+	c.addDropTargets(&c.frame.Widget)
 
 	// Why the field is locked, right above it.
 	c.hint = gtk.NewLabel("")

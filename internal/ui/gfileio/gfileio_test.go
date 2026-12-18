@@ -4,16 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"image"
-	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
+	"github.com/one337/murmel/internal/ui/imageformat"
 	"github.com/one337/murmel/internal/ui/resources"
 )
 
@@ -160,36 +160,16 @@ func TestName(t *testing.T) {
 	}
 }
 
-// The orientation stored in a JPEG reaches the pixbuf, so callers can
-// apply it.
-func TestPixbufKeepsOrientation(t *testing.T) {
-	pb, err := Pixbuf(orientedJPEG(t, 6))
-	if err != nil {
-		t.Fatal(err)
+// The image dialog lists the formats Murmel opens, and no others.
+func TestImageFilterListsTheFormatsOpened(t *testing.T) {
+	got := imageFilter().ToGVariant().Print(false)
+	for _, mime := range imageformat.MIMETypes() {
+		// GTK writes other names of a type as its usual one.
+		if typ := gio.ContentTypeFromMIMEType(mime); !strings.Contains(got, "'"+gio.ContentTypeGetMIMEType(typ)+"'") {
+			t.Errorf("%s is missing in %s", mime, got)
+		}
 	}
-	if got := pb.Option("orientation"); got != "6" {
-		t.Fatalf("orientation option = %q, want 6", got)
+	if n := strings.Count(got, "image/"); n != len(imageformat.MIMETypes()) {
+		t.Errorf("%d types in %s, want %d", n, got, len(imageformat.MIMETypes()))
 	}
-	if r := pb.ApplyEmbeddedOrientation(); r == nil || r.Width() != pb.Height() {
-		t.Fatal("orientation not applicable")
-	}
-}
-
-// orientedJPEG is a 40×20 JPEG whose EXIF data sets orientation.
-func orientedJPEG(t *testing.T, orientation byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 40, 20)), nil); err != nil {
-		t.Fatal(err)
-	}
-	tiff := []byte{
-		'M', 'M', 0x00, 0x2A, 0, 0, 0, 8, // big-endian TIFF, first IFD at 8
-		0x00, 0x01, // one entry
-		0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0x00, orientation, 0, 0, // Orientation, SHORT
-		0, 0, 0, 0, // no next IFD
-	}
-	payload := append([]byte("Exif\x00\x00"), tiff...)
-	app1 := append([]byte{0xFF, 0xE1, byte((len(payload) + 2) >> 8), byte(len(payload) + 2)}, payload...)
-	jpg := buf.Bytes()
-	return append(append(append([]byte{}, jpg[:2]...), app1...), jpg[2:]...)
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/imageformat"
 )
 
 // ChooseFolder asks for a folder in a dialog over owner's window and calls
@@ -26,13 +27,11 @@ func ChooseFolder(owner gtk.Widgetter, title string, done func(path string)) {
 	})
 }
 
-// OpenImage asks for an image file in a dialog over owner's window and
+// OpenImage asks for an image file (in a format Murmel opens here) in a dialog over owner's window and
 // passes the chosen file to done; done is not called when the user
 // cancels.
 func OpenImage(owner gtk.Widgetter, title string, done func(*gio.File)) {
-	filter := gtk.NewFileFilter()
-	filter.SetName(i18n.Tr("Images"))
-	filter.AddPixbufFormats() //nolint:staticcheck // no Go binding for glycin yet; GTK 4.24 still has it
+	filter := imageFilter()
 	filters := gio.NewListStore(gtk.GTypeFileFilter)
 	filters.Append(filter.Object)
 	fd := gtk.NewFileDialog()
@@ -47,4 +46,14 @@ func OpenImage(owner gtk.Widgetter, title string, done func(*gio.File)) {
 		}
 		done(file)
 	})
+}
+
+// imageFilter shows the image files Murmel opens here.
+func imageFilter() *gtk.FileFilter {
+	filter := gtk.NewFileFilter()
+	filter.SetName(i18n.Tr("Images"))
+	for _, mime := range imageformat.MIMETypes() {
+		filter.AddMIMEType(mime)
+	}
+	return filter
 }

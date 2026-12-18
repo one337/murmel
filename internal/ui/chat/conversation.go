@@ -129,7 +129,7 @@ func newConversation(tag, title, emptyText string) *conversation {
 
 	c.composer = newComposer()
 	// Files and images dropped on the scrollback are attached too.
-	c.scroll.AddController(c.composer.newDropTarget())
+	c.composer.addDropTargets(&c.scroll.Widget)
 
 	c.header = adw.NewHeaderBar()
 	if c.private {

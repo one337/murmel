@@ -206,3 +206,69 @@ func TestGTKRefusedFileOver50MB(t *testing.T) {
 	paste(c, uriList(p))
 	waitRefusal(t, c, "The file is too large (over 50 MB). Save the image smaller or as JPEG.")
 }
+
+const unsupportedWhy = "Murmel can’t send this format. Open the image in an image editor and save it as PNG."
+
+// content offers data as each of the MIME types mimes.
+func content(data []byte, mimes ...string) *gdk.ContentProvider {
+	var all []*gdk.ContentProvider
+	for _, m := range mimes {
+		all = append(all, gdk.NewContentProviderForBytes(m, glib.NewBytes(data)))
+	}
+	return gdk.NewContentProviderUnion(all)
+}
+
+// Image data only in formats Murmel does not open is refused without
+// reading it; with text beside it, the text is pasted; with a PNG beside
+// it, the PNG is taken.
+func TestGTKPastedImageDataInOtherFormats(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	paste(c, content([]byte("anything"), "image/x-wmf", "image/tiff"))
+	waitRefusal(t, c, unsupportedWhy)
+	onMain(func() { c.refusal.Hide() })
+	paste(c, gdk.NewContentProviderUnion([]*gdk.ContentProvider{
+		content([]byte("anything"), "image/x-wmf"), content([]byte("a table"), "text/plain;charset=utf-8"),
+	}))
+	waitUntil(t, "the text", func() bool { return c.buffer.CharCount() == len("a table") })
+	if got := refusalText(c); got != "" {
+		t.Errorf("refused with %q beside the text", got)
+	}
+	paste(c, gdk.NewContentProviderUnion([]*gdk.ContentProvider{
+		content([]byte("anything"), "image/tiff"), content(pngData(t, 30, 20), "image/png"),
+	}))
+	waitAttached(t, c)
+	onMain(func() {
+		if w, h := attachedSize(t, c); w != 30 || h != 20 {
+			t.Errorf("attached %d×%d, want the PNG (30×20)", w, h)
+		}
+	})
+}
+
+// Pasted image data is checked before it is decoded, like a file: its size
+// is told, though there is nothing to decode.
+func TestGTKPastedHugeImageDataIsNotDecoded(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	paste(c, content(hugePNG(t), "image/png"))
+	waitRefusal(t, c, hugeWhy)
+}
+
+// Files in other formats, by content or by name, are refused with what to
+// do, whatever they are called.
+func TestGTKPastedFileInAnotherFormat(t *testing.T) {
+	needGTK(t)
+	_, c := attachChat(t)
+	for name, data := range map[string]string{
+		"a.svg": `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>`, "b.png": "\xd7\xcd\xc6\x9a....", "c.tga": "\x00\x00\x02....",
+		"noextension": "/* XPM */",
+	} {
+		p := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		onMain(func() { c.refusal.Hide() })
+		paste(c, uriList(p))
+		waitRefusal(t, c, unsupportedWhy)
+	}
+}

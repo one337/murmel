@@ -20,12 +20,6 @@ static gboolean emit_drop_uris(uintptr_t target, char **uris, int n) {
 	g_value_unset(&v);
 	return ret;
 }
-
-static gboolean emit_drop_value(uintptr_t target, uintptr_t value) {
-	gboolean ret = FALSE;
-	g_signal_emit_by_name((gpointer)target, "drop", (GValue *)value, 1.0, 1.0, &ret);
-	return ret;
-}
 */
 import "C"
 
@@ -56,15 +50,5 @@ func EmitDropFiles(target coreglib.Objector, uris []string) bool {
 	}
 	ok := C.emit_drop_uris(C.uintptr_t(o.Native()), first, C.int(len(cs))) != 0
 	runtime.KeepAlive(o)
-	return ok
-}
-
-// EmitDrop emits a GtkDropTarget's drop signal with v and returns the
-// target's answer. Main loop only.
-func EmitDrop(target coreglib.Objector, v *coreglib.Value) bool {
-	o := coreglib.BaseObject(target)
-	ok := C.emit_drop_value(C.uintptr_t(o.Native()), C.uintptr_t(v.Native())) != 0
-	runtime.KeepAlive(o)
-	runtime.KeepAlive(v)
 	return ok
 }

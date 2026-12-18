@@ -24,6 +24,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/imageprep"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -80,12 +81,9 @@ func (s *Store) Save(key string, data []byte) error {
 // Process decodes image file data, crops its centre to a square and scales
 // it to SidePx (never enlarging), as PNG.
 func Process(data []byte) ([]byte, error) {
-	src, err := gfileio.Pixbuf(data)
+	src, err := imageprep.Decode(data)
 	if err != nil {
 		return nil, err
-	}
-	if t := src.ApplyEmbeddedOrientation(); t != nil {
-		src = t
 	}
 	w, h := src.Width(), src.Height()
 	side := min(w, h)
@@ -211,12 +209,15 @@ func (s *rowState) refresh() {
 	})
 }
 
+// openImage asks for an image file. Tests replace it.
+var openImage = gfileio.OpenImage
+
 func (s *rowState) choose() {
 	row, ok := s.row.Get()
 	if !ok {
 		return
 	}
-	gfileio.OpenImage(row, i18n.Tr("Choose Avatar"), func(file *gio.File) {
+	openImage(row, i18n.Tr("Choose Avatar"), func(file *gio.File) {
 		row, ok := s.row.Get()
 		if !ok {
 			return
@@ -225,7 +226,11 @@ func (s *rowState) choose() {
 		gfileio.Load(ctx, file, gfileio.MaxImageBytes, func(data []byte, err error) {
 			if err != nil {
 				slog.Info("avatar: image not read", "err", logerr.Cause(err))
-				s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(gfileio.Message(err)) })
+				text := imageprep.ErrorText(err, file.Basename())
+				if text == "" {
+					text = gfileio.Message(err)
+				}
+				s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(text) })
 				return
 			}
 			go func() {
@@ -236,7 +241,11 @@ func (s *rowState) choose() {
 					}
 					if err != nil {
 						slog.Info("avatar: image not usable", "err", logerr.Cause(err))
-						s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(i18n.Tr("This image could not be read.")) })
+						text := imageprep.ErrorText(err, file.Basename())
+						if text == "" {
+							text = imageprep.UnreadableText()
+						}
+						s.row.Do(func(row *adw.ActionRow) { row.SetSubtitle(text) })
 						return
 					}
 					s.set(data, true)

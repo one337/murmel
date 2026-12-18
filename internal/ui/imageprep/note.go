@@ -3,10 +3,14 @@ package imageprep
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/imageformat"
 )
 
 // Note says what was changed to send the image, one line per change; ""
@@ -29,11 +33,12 @@ func Note(r Result) string {
 	return strings.Join(lines, "\n")
 }
 
-// ErrorText tells the user why an image cannot be read or prepared and what to do;
-// "" for errors without a text of their own here (the caller has its own
-// for those).
-func ErrorText(err error) string {
+// ErrorText tells the user why the image file of this name ("" if it has
+// none) cannot be read or prepared and what to do; "" for errors without a
+// text of their own here (the caller has its own for those).
+func ErrorText(err error, name string) string {
 	var notImage *NotImageError
+	var unsupported *UnsupportedError
 	var tooMany *TooManyPixelsError
 	switch {
 	case errors.Is(err, gfileio.ErrTooLarge):
@@ -46,6 +51,8 @@ func ErrorText(err error) string {
 	case errors.As(err, &notImage) && notImage.SVG:
 		// TRANSLATORS: Shown when an SVG drawing cannot be converted for sending.
 		return i18n.Tr("This SVG image can’t be read – save it as PNG first")
+	case errors.As(err, &unsupported), errors.As(err, &notImage) && otherFormat(name):
+		return UnsupportedText()
 	case errors.As(err, &notImage):
 		return UnreadableText()
 	}
@@ -56,4 +63,21 @@ func ErrorText(err error) string {
 func UnreadableText() string {
 	// TRANSLATORS: Shown below “Image not attached” or “Image not inserted” when an image cannot be decoded.
 	return i18n.Tr("The file may be damaged. Open the image in an image editor and save it as PNG.")
+}
+
+// UnsupportedText is for an image in a format Murmel does not open here.
+func UnsupportedText() string {
+	// TRANSLATORS: Shown below “Image not attached” or “Image not inserted”, and for an avatar, when the image is in a format Murmel does not open.
+	return i18n.Tr("Murmel can’t send this format. Open the image in an image editor and save it as PNG.")
+}
+
+// otherFormat reports whether a file's name says it is an image in a
+// format that is not opened here (one its content does not tell, as TGA).
+func otherFormat(name string) bool {
+	if name == "" {
+		return false
+	}
+	_, typ := gio.ContentTypeGuess(name, nil)
+	mime := gio.ContentTypeGetMIMEType(typ)
+	return strings.HasPrefix(mime, "image/") && !slices.Contains(imageformat.MIMETypes(), mime)
 }

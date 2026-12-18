@@ -261,7 +261,7 @@ func (e *descEditor) pickImage() {
 			if err != nil {
 				slog.Info("description: image not read", "err", logerr.Cause(err))
 				e.status.SetText("")
-				if text := imageprep.ErrorText(err); text != "" {
+				if text := imageprep.ErrorText(err, file.Basename()); text != "" {
 					e.refuse(text)
 				} else {
 					e.refuse(gfileio.Message(err))
@@ -277,7 +277,7 @@ func (e *descEditor) pickImage() {
 					e.status.SetText("")
 					if err != nil {
 						slog.Info("description: image not inserted", "err", logerr.Cause(err))
-						if text := imageprep.ErrorText(err); text != "" {
+						if text := imageprep.ErrorText(err, file.Basename()); text != "" {
 							e.refuse(text)
 						} else {
 							e.refuse(i18n.Tr("The image does not fit into the description."))

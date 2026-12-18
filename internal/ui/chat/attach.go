@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/logerr"
 	"github.com/one337/murmel/internal/ui/gfileio"
+	"github.com/one337/murmel/internal/ui/imageformat"
 	"github.com/one337/murmel/internal/ui/imageprep"
 )
 
@@ -96,13 +97,46 @@ func (c *composer) attachFile(file *gio.File, after string) {
 	})
 }
 
-// attachTexture attaches image data (pasted or dropped).
-func (c *composer) attachTexture(t *gdk.Texture) {
-	if !c.acceptsImages() {
-		c.refuse(noImagesText())
-		return
+// An imageSource offers image data in several formats (MIME types): the
+// clipboard, or a drag over the field.
+type imageSource interface {
+	ReadAsync(ctx context.Context, mimeTypes []string, ioPriority int, callback gio.AsyncReadyCallback)
+	ReadFinish(result gio.AsyncResulter) (string, gio.InputStreamer, error)
+}
+
+// attachFrom attaches the image data of src, read in one of the formats
+// mimes as it is (GDK would decode it before Murmel can check it); done, if
+// not nil, runs once it is read, with whether that worked.
+func (c *composer) attachFrom(src imageSource, mimes []string, done func(ok bool)) {
+	ctx := gfileio.ForWidget(c.root)
+	read := func(data []byte, err error) {
+		if done != nil {
+			done(err == nil)
+		}
+		if err != nil {
+			slog.Info("chat: image data not read", "err", logerr.Cause(err))
+			if text := imageprep.ErrorText(err, ""); text != "" {
+				c.refuse(text)
+			} else {
+				c.refuse(imageprep.UnreadableText())
+			}
+			return
+		}
+		c.attachData(ctx, "", data, true, "")
 	}
-	c.attachData(gfileio.ForWidget(c.root), "", t.SaveToPNGBytes().Data(), true, "")
+	src.ReadAsync(ctx, mimes, 0, func(res gio.AsyncResulter) {
+		_, stream, err := src.ReadFinish(res)
+		switch {
+		case ctx.Err() != nil:
+			if done != nil {
+				done(false)
+			}
+		case err != nil:
+			read(nil, err)
+		default:
+			gfileio.LoadStream(ctx, stream, gfileio.MaxImageBytes, read)
+		}
+	})
 }
 
 // attachData prepares image data for the server (in the background, see
@@ -133,8 +167,8 @@ func (c *composer) attachData(ctx context.Context, name string, data []byte, ima
 				switch {
 				case errors.As(err, &notImage) && !notImage.SVG && !image:
 					c.refuse(notImageText())
-				case imageprep.ErrorText(err) != "":
-					c.refuse(imageprep.ErrorText(err))
+				case imageprep.ErrorText(err, name) != "":
+					c.refuse(imageprep.ErrorText(err, name))
 				case errors.Is(err, imageprep.ErrTooLarge):
 					// TRANSLATORS: Shown below “Image not attached” when an image cannot be made small enough for the server's limit.
 					c.refuse(i18n.Tr("This image is too large for this server"))
@@ -187,20 +221,19 @@ func (c *composer) onPaste() {
 			c.attachFiles(files)
 		})
 	case offersImage(formats):
+		mimes := imageTypes(formats)
+		if len(mimes) == 0 && offersText(formats) {
+			return // the text of something that is offered as a picture too
+		}
 		coreglib.BaseObject(c.view).StopEmission("paste-clipboard")
-		ctx := gfileio.ForWidget(c.root)
-		cb.ReadTextureAsync(ctx, func(res gio.AsyncResulter) {
-			t, err := cb.ReadTextureFinish(res)
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil || t == nil {
-				slog.Info("chat: pasted image not read", "err", logerr.Cause(err))
-				c.refuse(imageprep.UnreadableText())
-				return
-			}
-			c.attachTexture(gdk.BaseTexture(t))
-		})
+		switch {
+		case !c.acceptsImages():
+			c.refuse(noImagesText())
+		case len(mimes) == 0:
+			c.refuse(imageprep.UnsupportedText())
+		default:
+			c.attachFrom(cb, mimes, nil)
+		}
 	}
 }
 
@@ -224,49 +257,86 @@ func offersImage(f *gdk.ContentFormats) bool {
 	return false
 }
 
-// newDropTarget takes files and images dropped on a widget (the message
-// field, the scrollback) as an attachment. It sees a drop before the text
-// view, which would insert a file's path as text.
-func (c *composer) newDropTarget() *gtk.DropTarget {
-	t := gtk.NewDropTarget(coreglib.TypeInvalid, gdk.ActionCopy)
-	t.SetGTypes([]coreglib.Type{gdk.GTypeFileList, gdk.GTypeTexture})
-	t.SetPropagationPhase(gtk.PhaseCapture)
-	t.ConnectDrop(func(v *coreglib.Value, _, _ float64) bool { return c.onDrop(v) })
-	return t
+// imageTypes are the formats f offers image data in that Murmel opens here,
+// the preferred one first.
+func imageTypes(f *gdk.ContentFormats) []string {
+	var out []string
+	for _, m := range imageformat.MIMETypes() {
+		if f.ContainMIMEType(m) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
-// onDrop attaches dropped files or image data; links (files not on this
-// computer) are inserted as text.
+// offersText reports whether a clipboard offers text.
+func offersText(f *gdk.ContentFormats) bool {
+	return f.ContainGType(coreglib.TypeString) || f.ContainMIMEType("text/plain;charset=utf-8") || f.ContainMIMEType("text/plain")
+}
+
+// addDropTargets lets w (the message field, the scrollback) take dropped
+// files and images as an attachment. The targets see a drop before the text
+// view, which would insert a file's path as text.
+func (c *composer) addDropTargets(w *gtk.Widget) {
+	files := gtk.NewDropTarget(gdk.GTypeFileList, gdk.ActionCopy)
+	files.SetPropagationPhase(gtk.PhaseCapture)
+	files.ConnectDrop(func(v *coreglib.Value, _, _ float64) bool { return c.onDrop(v) })
+	w.AddController(files)
+
+	// SetFormats keeps a reference of its own; the constructor would take
+	// over the one the Go value releases.
+	images := gtk.NewDropTargetAsync(nil, gdk.ActionCopy)
+	images.SetFormats(gdk.NewContentFormats(imageformat.MIMETypes()))
+	images.SetPropagationPhase(gtk.PhaseCapture)
+	images.ConnectAccept(func(drop gdk.Dropper) bool {
+		f := gdk.BaseDrop(drop).Formats()
+		return c.view.Editable() && !offersFiles(f) && len(imageTypes(f)) > 0
+	})
+	images.ConnectDrop(func(drop gdk.Dropper, _, _ float64) bool {
+		d := gdk.BaseDrop(drop)
+		if !c.view.Editable() {
+			return false
+		}
+		if !c.acceptsImages() {
+			d.Finish(0)
+			c.refuse(noImagesText())
+			return true
+		}
+		c.attachFrom(d, imageTypes(d.Formats()), func(ok bool) {
+			if ok {
+				d.Finish(gdk.ActionCopy)
+			} else {
+				d.Finish(0)
+			}
+		})
+		return true
+	})
+	w.AddController(images)
+}
+
+// onDrop attaches dropped files; links (files not on this computer) are
+// inserted as text.
 func (c *composer) onDrop(v *coreglib.Value) bool {
 	if !c.view.Editable() {
 		return false
 	}
-	if v.Type() == gdk.GTypeFileList {
-		list, ok := v.GoValue().(*gdk.FileList)
-		if !ok {
-			return false
+	list, ok := v.GoValue().(*gdk.FileList)
+	if !ok {
+		return false
+	}
+	all := list.Files()
+	files := localFiles(all)
+	if len(files) == 0 {
+		uris := make([]string, 0, len(all))
+		for _, f := range all {
+			uris = append(uris, f.URI())
 		}
-		all := list.Files()
-		files := localFiles(all)
-		if len(files) == 0 {
-			uris := make([]string, 0, len(all))
-			for _, f := range all {
-				uris = append(uris, f.URI())
-			}
-			c.buffer.InsertInteractiveAtCursor(strings.Join(uris, " "), true)
-			c.view.GrabFocus()
-			return true
-		}
-		c.attachFiles(files)
+		c.buffer.InsertInteractiveAtCursor(strings.Join(uris, " "), true)
+		c.view.GrabFocus()
 		return true
 	}
-	if obj := v.Object(); obj != nil {
-		if t, ok := obj.Cast().(gdk.Texturer); ok {
-			c.attachTexture(gdk.BaseTexture(t))
-			return true
-		}
-	}
-	return false
+	c.attachFiles(files)
+	return true
 }
 
 // localFiles are the files of list that are on this computer.
@@ -293,7 +363,7 @@ func noImagesText() string {
 // readErrorText is a short note for a file that could not be read; the
 // details (path, the system's text) go to the log only.
 func readErrorText(err error) string {
-	if text := imageprep.ErrorText(err); text != "" {
+	if text := imageprep.ErrorText(err, ""); text != "" {
 		return text
 	}
 	// TRANSLATORS: Shown below “Image not attached” when a chosen, pasted or dropped file cannot be read.
