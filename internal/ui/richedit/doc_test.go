@@ -155,3 +155,44 @@ func TestSpacesStayInTheirElement(t *testing.T) {
 		}
 	}
 }
+
+// Empty lines stay when a description is read and written again, those
+// Murmel wrote and those of other clients. The image is written as it was.
+func TestEmptyLinesRoundTrip(t *testing.T) {
+	const (
+		img   = `<img src="https://example.org/a.png"/>`
+		blank = "<p><br/></p>"
+		qt    = `<p style="-qt-paragraph-type:empty; margin-top:12px"><br/></p>`
+	)
+	for _, c := range []struct{ name, in, want string }{
+		{"own form", "<p>a</p>" + blank + "<p>b</p>", "<p>a</p>" + blank + "<p>b</p>"},
+		{"a bare br, as 0.8.0 wrote it", "<p>a</p><br/><p>b</p>", "<p>a</p>" + blank + "<p>b</p>"},
+		{"two empty lines", "<p>a</p><br/><br/><p>b</p>", "<p>a</p>" + blank + blank + "<p>b</p>"},
+		{"Qt's empty paragraph", "a\n" + qt + "\n<p>b</p>", "<p>a</p>" + blank + "<p>b</p>"},
+		{"a paragraph with a space", "<p>a</p><p>&nbsp;</p><p>b</p>", "<p>a</p>" + blank + "<p>b</p>"},
+		{"lines of text", "a<br/>b<br/><br/>c", "<p>a</p><p>b</p>" + blank + "<p>c</p>"},
+		{"br before a list", "a<br/>\n<ul><li>b</li></ul><br/>c", "<p>a</p>" + blank + "<ul><li>b</li></ul>" + blank + "<p>c</p>"},
+		{"two br before a list", "a<br/><br/><ul><li>b</li></ul>", "<p>a</p>" + blank + blank + "<ul><li>b</li></ul>"},
+		{"no empty line before a list", "a<ul><li>b</li></ul>c", "<p>a</p><ul><li>b</li></ul><p>c</p>"},
+		{"text after a br before a list", "a<br/>b<ul><li>c</li></ul>", "<p>a</p><p>b</p><ul><li>c</li></ul>"},
+		{"an image after a br before a paragraph", "a<br/>" + img + "<p>b</p>", "<p>a</p>" + img + "<p>b</p>"},
+		{"br at the end of a paragraph", "<p>a<br/></p><p>b</p>", "<p>a</p>" + blank + "<p>b</p>"},
+		{"after a heading", "<h2>a</h2><br/><p>b</p>", "<h2>a</h2>" + blank + "<p>b</p>"},
+		{"br after an image ends its line", img + "<br/>a", img + "<p>a</p>"},
+		{"empty line after an image", img + "<br/><br/>a", img + blank + "<p>a</p>"},
+		{"empty line between images", img + blank + img, img + blank + img},
+		{"br between images", img + "<br/>" + img, img + img},
+		{"br before an image", "a<br/>" + img, "<p>a</p>" + img},
+		{"a list stays one list", "<ul><li>a<br/></li><li>b<br/><br/>c</li></ul>", "<ul><li>a</li><li>b</li><li>c</li></ul>"},
+		{"none at the ends", "<br/><p>a</p><br/><br/>", "<p>a</p>"},
+		{"empty elements are no lines", "<p>a</p><p></p><div> </div><p>b</p>", "<p>a</p><p>b</p>"},
+	} {
+		got := HTML(Parse(c.in))
+		if got != c.want {
+			t.Errorf("%s: %s\n saved as %s\n want     %s", c.name, c.in, got, c.want)
+		}
+		if again := HTML(Parse(got)); again != got {
+			t.Errorf("%s: saved again as %s, want %s", c.name, again, got)
+		}
+	}
+}

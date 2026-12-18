@@ -102,6 +102,13 @@ type parser struct {
 	links  []string
 	skip   int
 	space  bool // a collapsed whitespace is pending
+	// image: the line on the screen holds an image, which is a line of
+	// its own here; a line break after it only ends that line.
+	image bool
+	// broken: the last thing read is a line break after text or an image.
+	// Right before a block or its end it leaves an empty line, as in
+	// clients built on Qt.
+	broken bool
 }
 
 func (p *parser) link() string {
@@ -138,6 +145,7 @@ func (p *parser) text(s string) {
 	if b.Len() == 0 {
 		return
 	}
+	p.image, p.broken = false, false
 	run := Run{Text: b.String(), Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
@@ -159,6 +167,33 @@ func (p *parser) breakLine() {
 	p.space = false
 }
 
+// breakBlock ends the current line at the start or end of a block.
+func (p *parser) breakBlock() {
+	empty := p.broken && p.cur.Kind != ItemLine
+	p.breakLine()
+	if empty {
+		p.lines = append(p.lines, Line{})
+	}
+	p.image, p.broken = false, false
+}
+
+// lineBreak reads a <br>. On a line with text or an image it ends the
+// line; otherwise it is an empty line. A list item has no empty lines.
+func (p *parser) lineBreak() {
+	kind := p.cur.Kind
+	switch {
+	case len(p.cur.Runs) > 0 || p.image:
+		p.broken = true
+	case kind != ItemLine:
+		p.lines = append(p.lines, Line{})
+	}
+	p.breakLine()
+	p.image = false
+	if kind == ItemLine {
+		p.cur.Kind = ItemLine
+	}
+}
+
 func (p *parser) start(t xml.StartElement) {
 	switch name := strings.ToLower(t.Name.Local); name {
 	case "script", "style", "head", "title":
@@ -174,22 +209,18 @@ func (p *parser) start(t xml.StartElement) {
 		}
 		p.links = append(p.links, href)
 	case "h1", "h2", "h3", "h4", "h5", "h6":
-		p.breakLine()
+		p.breakBlock()
 		p.cur.Kind = HeadingLine
 		if level := int(name[1] - '0'); level != 2 {
 			p.cur.Level = level
 		}
 	case "li":
-		p.breakLine()
+		p.breakBlock()
 		p.cur.Kind = ItemLine
 	case "br":
-		kind := p.cur.Kind
-		p.breakLine()
-		if kind == ItemLine {
-			p.cur.Kind = ItemLine
-		}
+		p.lineBreak()
 	case "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center", "hr":
-		p.breakLine()
+		p.breakBlock()
 	case "img":
 		src := attrOf(t, "src")
 		if strings.TrimSpace(src) == "" {
@@ -206,6 +237,7 @@ func (p *parser) start(t xml.StartElement) {
 		}
 		p.breakLine()
 		p.lines = append(p.lines, Line{Kind: ImageLine, Image: data, Attrs: attrs})
+		p.image, p.broken = true, false
 	}
 }
 
@@ -228,7 +260,7 @@ func (p *parser) end(name string) {
 			p.links = p.links[:len(p.links)-1]
 		}
 	case "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center":
-		p.breakLine()
+		p.breakBlock()
 	}
 }
 
@@ -302,7 +334,9 @@ func HTML(lines []Line) string {
 			b.WriteString("<li>" + runsHTML(l.Runs) + "</li>")
 		default:
 			if l.empty() {
-				b.WriteString("<br/>")
+				// A paragraph of its own: a bare <br/> after an image
+				// only ends the image's line.
+				b.WriteString("<p><br/></p>")
 			} else {
 				b.WriteString("<p>" + runsHTML(l.Runs) + "</p>")
 			}

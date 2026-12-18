@@ -450,6 +450,8 @@ func TestGTKClosingUnchangedAsksNothing(t *testing.T) {
 		{"maximum beyond the field", bus.ChannelInfo{Name: "Lobby", Description: "<b>Welcome</b>", MaxUsers: 20000}, func(*channelEditor) {}},
 		{"images Murmel does not show", bus.ChannelInfo{Name: "Lobby", Description: foreignImages}, func(*channelEditor) {}},
 		{"Qt rich text document", bus.ChannelInfo{Name: "Lobby", Description: qtDocument}, func(*channelEditor) {}},
+		{"empty lines as Murmel 0.8.0 wrote them", bus.ChannelInfo{Name: "Lobby", Description: oldEmptyLines}, func(*channelEditor) {}},
+		{"empty lines of the official client", bus.ChannelInfo{Name: "Lobby", Description: officialEmptyLines}, func(*channelEditor) {}},
 		{"changes taken back", bus.ChannelInfo{Name: "Lobby", Description: "<b>Welcome</b>"}, func(e *channelEditor) {
 			e.name.SetText("Lobby 2")
 			e.name.SetText("Lobby")
@@ -632,6 +634,15 @@ p, li { white-space: pre-wrap; }
 </style></head><body style=" font-family:'Sans Serif'; font-size:9pt; font-weight:400; font-style:normal;">
 <p style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">Willkommen im <span style=" font-weight:600;">Kanal</span></p></body></html>`
 
+// The same description with empty lines as Murmel 0.8.0 saved it and as
+// the official client does.
+const (
+	oldEmptyLines      = "<p>Rules</p><br/><p>Be kind</p><br/><ul><li>one</li></ul><br/><p>End</p>"
+	officialEmptyLines = "Rules\n" + `<p style="-qt-paragraph-type:empty"><br/></p>` + "\n<p>Be kind</p>\n<p><br/></p>\n" +
+		`<ul style="margin-top: 0px; -qt-list-indent: 1;"><li style=" margin-top:12px;">one</li></ul>` +
+		"\n" + `<p style="margin-bottom:12px; margin-top:12px"><br/></p>` + "\n<p>End</p>"
+)
+
 // A description in another form than Murmel writes is not sent when the
 // other changes are discarded, nor when they are saved: only the changed
 // name goes out.
@@ -640,6 +651,8 @@ func TestGTKForeignDescriptionStaysUnsent(t *testing.T) {
 	for _, c := range []struct{ name, desc string }{
 		{"images Murmel does not show", foreignImages},
 		{"Qt rich text document", qtDocument},
+		{"empty lines as Murmel 0.8.0 wrote them", oldEmptyLines},
+		{"empty lines of the official client", officialEmptyLines},
 	} {
 		for _, answer := range []string{"_Discard", "_Save"} {
 			t.Run(c.name+"/"+answer, func(t *testing.T) {
@@ -666,5 +679,32 @@ func TestGTKForeignDescriptionStaysUnsent(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Changing a word of a description keeps its empty lines, also those
+// another client wrote.
+func TestGTKEmptyLinesSurviveSaving(t *testing.T) {
+	needGTK(t)
+	const want = "<p>Rules</p><p><br/></p><p>Be kind</p><p><br/></p><ul><li>one</li></ul><p><br/></p><p>End new</p>"
+	for _, c := range []struct{ name, desc string }{
+		{"Murmel 0.8.0", oldEmptyLines},
+		{"official client", officialEmptyLines},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: c.desc}, 1000)
+			onMain(func() {
+				typeAtEnd(x.e, " new")
+				x.e.saveBtn.Emit("clicked")
+			})
+			waitFor(t, "the dialog to close after saving", func() bool { return x.d.Parent() == nil })
+			edits, _ := x.sent()
+			if len(edits) != 1 || edits[0].Description == nil {
+				t.Fatalf("sent %+v, want one description", edits)
+			}
+			if got := *edits[0].Description; got != want {
+				t.Errorf("saved\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }
