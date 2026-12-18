@@ -436,8 +436,9 @@ if command -v xvfb-run >/dev/null 2>&1; then
       unset "part_of[$done_pid]"
       running=$((running - 1))
     fi
-    "${gtk_env[@]}" xvfb-run -n $((200 + 10 * j)) -a -s "$XVFB_SCREEN" \
-      go test -count=1 -v -run "$re" "${GTK_TEST_PKGS[$i]}" >"$GTKHOME/test-$i-$k.log" 2>&1 &
+    tools/limit-output.sh 20 "$GTKHOME/test-$i-$k.log" \
+      "${gtk_env[@]}" xvfb-run -n $((200 + 10 * j)) -a -s "$XVFB_SCREEN" \
+      go test -count=1 -v -run "$re" "${GTK_TEST_PKGS[$i]}" &
     part_of[$!]="${GTK_TEST_PKGS[$i]} (part $((k + 1)))"
     running=$((running + 1))
   done
