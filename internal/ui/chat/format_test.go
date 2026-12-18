@@ -8,6 +8,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/ui/richedit"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 func TestSpansToHTML(t *testing.T) {
@@ -55,7 +56,15 @@ func TestMessageHTML(t *testing.T) {
 		{"list", []richedit.Line{para(text("bring:")), item("cake"), item("tea & milk"), para(text("bye"))},
 			"bring:<ul><li>cake</li><li>tea &amp; milk</li></ul>bye", "bring:\n• cake\n• tea & milk\nbye"},
 		{"empty lines around a list", []richedit.Line{para(text("a")), para(), item("b"), para(), para(text("c"))},
-			"a<br/><br/><ul><li>b</li></ul><br/>c", "a\n\n• b\n\nc"},
+			"a<br/><ul><li>b</li></ul><br/>c", "a\n\n• b\n\nc"},
+		{"two empty lines before a list", []richedit.Line{para(text("a")), para(), para(), item("b")},
+			"a<br/><br/><ul><li>b</li></ul>", "a\n\n\n• b"},
+		{"empty line before a heading", []richedit.Line{para(text("a")), para(), head("News"), para(), para(text("b"))},
+			"a<br/><h2>News</h2><br/>b", "a\n\nNews\n\nb"},
+		{"two empty lines between lists", []richedit.Line{item("a"), para(), para(), item("b")},
+			"<ul><li>a</li></ul><br/><br/><ul><li>b</li></ul>", "• a\n\n\n• b"},
+		{"text and empty lines between lists", []richedit.Line{item("a"), para(), para(text("b")), para(), item("c")},
+			"<ul><li>a</li></ul><br/>b<br/><ul><li>c</li></ul>", "• a\n\nb\n\n• c"},
 		{"empty line between lists", []richedit.Line{item("a"), para(), item("b")},
 			"<ul><li>a</li></ul><br/><ul><li>b</li></ul>", "• a\n\n• b"},
 		{"heading", []richedit.Line{head("News"), para(text("text"))}, "<h2>News</h2>text", "News\ntext"},
@@ -71,6 +80,15 @@ func TestMessageHTML(t *testing.T) {
 		}
 		if got := messageText(tt.lines); got != tt.plain {
 			t.Errorf("%s: text %q, want %q", tt.name, got, tt.plain)
+		}
+		// The message reads as it was written.
+		blocks := richtext.Parse(tt.want)
+		if len(blocks) != 1 {
+			t.Errorf("%s: shown as %d blocks, want 1", tt.name, len(blocks))
+			continue
+		}
+		if got := richtext.PlainText(blocks[0].Markup); got != tt.plain {
+			t.Errorf("%s: shown as %q, want %q", tt.name, got, tt.plain)
 		}
 	}
 }

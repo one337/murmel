@@ -105,6 +105,10 @@ type parser struct {
 	pre    int  // depth inside <pre>
 	space  bool // a collapsed space is pending
 	bol    bool // at the beginning of a line
+	// broken: the text since the last block has a line break. At the
+	// beginning of a line, right before a block or its end, it leaves an
+	// empty line, as in clients built on Qt.
+	broken bool
 	// link is the open link (href ""=none) and the text it shows so far;
 	// links are the finished ones of the current paragraph.
 	link     string
@@ -168,11 +172,11 @@ func (p *parser) newline() {
 	if p.link != "" {
 		p.linkText.WriteString("\n")
 	}
-	if p.b.Len() > 0 && !p.bol {
+	if p.b.Len() > 0 && (!p.bol || p.broken) {
 		p.b.WriteString("\n")
 		p.bol = true
 	}
-	p.space = false
+	p.space, p.broken = false, false
 }
 
 func (p *parser) start(t xml.StartElement) {
@@ -189,6 +193,7 @@ func (p *parser) start(t xml.StartElement) {
 	}
 	switch name {
 	case "br":
+		p.broken = p.broken || !p.bol && p.b.Len() > 0
 		p.b.WriteString("\n")
 		p.bol = true
 		p.space = false
@@ -285,7 +290,7 @@ func (p *parser) flush() {
 	p.links = nil
 	p.b.Reset()
 	p.bol = true
-	p.space = false
+	p.space, p.broken = false, false
 	// Formatting continues in the next paragraph.
 	for _, o := range p.stack {
 		p.b.WriteString(o.start)

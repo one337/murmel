@@ -30,6 +30,11 @@ func TestPlainTextStripsTagsAndEntities(t *testing.T) {
 		{"text after a block starts a new line", "<p>a</p>b", "\na\nb"},
 		{"text after a quote starts a new line", "<blockquote>q</blockquote>r", "\nq\nr"},
 		{"list items are lines", "bring:<ul><li>a</li><li><b>b</b></li></ul>c", "bring:\na\nb\nc"},
+		{"br before a list leaves an empty line", "a<br/><ul><li>b</li></ul>", "a\n\nb\n"},
+		{"two br before a list", "a<br/><br/><ul><li>b</li></ul>", "a\n\n\nb\n"},
+		{"text after a br before a list", "a<br/>b<ul><li>c</li></ul>", "a\nb\nc\n"},
+		{"br at the end of a paragraph", "<p>a<br/></p><p>b</p>", "\na\n\nb\n"},
+		{"br between lists", "<ul><li>a</li></ul><br/><ul><li>b</li></ul>", "\na\n\nb\n"},
 		{"unclosed tag tolerated", "<b>bold", "bold"},
 		// Tag stripped, inner text survives as INERT characters: rows
 		// render via SetText on markup-disabled labels, so "alert(1)"

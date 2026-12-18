@@ -18,7 +18,8 @@ var blockElements = map[string]bool{
 
 // PlainText returns the text of message HTML or of Pango markup: tags are
 // dropped, entities decoded, and <br> and the start and end of a block
-// element start a new line.
+// element start a new line. A <br> after text right before a block or its
+// end leaves an empty line, as Parse shows it.
 // Text after markup the decoder cannot read is left out.
 func PlainText(markup string) string {
 	if markup == "" {
@@ -31,6 +32,13 @@ func PlainText(markup string) string {
 
 	var b strings.Builder
 	atBreak := false
+	text, broken := false, false // text on this line; a <br> after text since the last block
+	block := func() {
+		if !atBreak || broken {
+			b.WriteByte('\n')
+		}
+		atBreak, text, broken = true, false, false
+	}
 	for {
 		tok, err := d.Token()
 		if err != nil {
@@ -40,17 +48,18 @@ func PlainText(markup string) string {
 		case xml.CharData:
 			if len(t) > 0 {
 				b.Write(t)
-				atBreak = false
+				atBreak, text = false, true
 			}
 		case xml.StartElement:
-			if t.Name.Local == "br" || (blockElements[t.Name.Local] && !atBreak) {
+			if t.Name.Local == "br" {
 				b.WriteByte('\n')
-				atBreak = true
+				atBreak, text, broken = true, false, text || broken
+			} else if blockElements[t.Name.Local] {
+				block()
 			}
 		case xml.EndElement:
-			if blockElements[t.Name.Local] && !atBreak {
-				b.WriteByte('\n')
-				atBreak = true
+			if blockElements[t.Name.Local] {
+				block()
 			}
 		}
 	}

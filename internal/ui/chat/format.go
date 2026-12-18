@@ -3,6 +3,7 @@ package chat
 import (
 	"cmp"
 	"html"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -45,9 +46,10 @@ func messageHTML(lines []richedit.Line) string {
 				}
 				spans = runSpans(spans, lines[i].Runs)
 			}
-			// A line break right before a heading or list only ends the
-			// line: an empty line there takes one more.
-			if i < len(lines) && len(lines[i-1].Runs) == 0 {
+			// After text, a line break right before a heading or list is
+			// an empty line already, as clients built on Qt show it. Empty
+			// lines alone need one break each.
+			if i < len(lines) && !slices.ContainsFunc(lines[first:i], func(l richedit.Line) bool { return len(l.Runs) > 0 }) {
 				spans = append(spans, lineBreak(spans))
 			}
 			b.WriteString(spansToHTML(spans))
