@@ -1458,11 +1458,11 @@ msgstr "%s darf das in %s nicht."
 msgid "%s does not have the “%s” permission in %s."
 msgstr "%s fehlt das Recht „%s“ in %s."
 
-#. TRANSLATORS: Button at the top left of a chat image shown over the
-#. whole window: back to the chat.
-#: internal/ui/chat/infopage.go internal/ui/richtext/lightbox.go
-msgid "Back"
-msgstr "Zurück"
+#. TRANSLATORS: Button in the header while the channel description is
+#. unfolded over the messages; folds it up again.
+#: internal/ui/chat/infopage.go
+msgid "Collapse channel description"
+msgstr "Kanalbeschreibung zuklappen"
 
 #: internal/ui/chat/logevents.go
 msgid "User joins your channel"
@@ -4051,6 +4051,12 @@ msgstr "Bild"
 #, go-format
 msgid "Image from %s"
 msgstr "Bild von %s"
+
+#. TRANSLATORS: Button at the top left of a chat image shown over the
+#. whole window: back to the chat.
+#: internal/ui/richtext/lightbox.go
+msgid "Back"
+msgstr "Zurück"
 
 #. TRANSLATORS: Button over a chat image shown over the whole window:
 #. asks which app to open the image in.

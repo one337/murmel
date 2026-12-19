@@ -220,8 +220,9 @@ func (v *View) UseBanner(newBanner func() gtk.Widgetter) {
 }
 
 // AddChannelHeaderWidget packs w at the start of the channel chat's
-// header (the window's narrow-layout mute toggle).
-func (v *View) AddChannelHeaderWidget(w gtk.Widgetter) { v.channel.header.PackStart(w) }
+// header (the window's narrow-layout mute toggle), before the button that
+// folds the description up.
+func (v *View) AddChannelHeaderWidget(w gtk.Widgetter) { v.channel.headStart.Prepend(w) }
 
 // OpenConversation shows the private conversation with session (e.g. from
 // a message notification).

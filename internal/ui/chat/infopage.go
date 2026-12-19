@@ -10,22 +10,28 @@ import (
 )
 
 // The channel description's page: it unfolds over the messages (the
-// composer stays below it), with back in the header and its button at the
-// bottom. Back, the button and Escape fold it up again and return the
-// focus to the button that opened it; sending a message folds it up and
+// composer stays below it), with an arrow up in the header and its button
+// at the bottom. The arrow, the button and Escape fold it up again and
+// return the focus to the button that opened it; the header's own back
+// button keeps leading to the channel tree; sending a message folds it up and
 // shows the message; messages that come meanwhile are announced on the
 // page, and a click there shows them.
 
 // setupInfoPage wires the description's page into the channel chat in
 // toolbar.
 func (c *conversation) setupInfoPage(toolbar *adw.ToolbarView) {
-	c.back = gtk.NewButtonFromIconName("go-previous-symbolic")
-	c.back.SetTooltipText(i18n.Tr("Back"))
-	c.back.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
-		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Back"))})
-	c.back.SetVisible(false)
-	c.back.ConnectClicked(func() { c.closeInfo(true) })
-	c.header.PackStart(c.back)
+	c.foldUp = gtk.NewButtonFromIconName("go-up-symbolic")
+	// TRANSLATORS: Button in the header while the channel description is
+	// unfolded over the messages; folds it up again.
+	label := i18n.Tr("Collapse channel description")
+	c.foldUp.SetTooltipText(label)
+	c.foldUp.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
+		[]coreglib.Value{*coreglib.NewValue(label)})
+	c.foldUp.SetVisible(false)
+	c.foldUp.ConnectClicked(func() { c.closeInfo(true) })
+	c.headStart = gtk.NewBox(gtk.OrientationHorizontal, 6)
+	c.headStart.Append(c.foldUp)
+	c.header.PackStart(c.headStart)
 
 	c.info.onOpen = c.openInfo
 	c.info.closeButton.ConnectClicked(func() { c.closeInfo(true) })
@@ -96,8 +102,8 @@ func (c *conversation) closeInfo(toButton bool) {
 }
 
 // showHeading shows the channel in the header, while the description's
-// page is open with "Channel Description" under its name and with back
-// instead of the header's own back button.
+// page is open with "Channel Description" under its name and the button
+// that folds the page up.
 func (c *conversation) showHeading() {
 	open := c.info != nil && c.info.open
 	c.heading.SetTitle(c.title)
@@ -106,9 +112,8 @@ func (c *conversation) showHeading() {
 	} else {
 		c.heading.SetSubtitle(c.subtitle)
 	}
-	if c.back != nil {
-		c.back.SetVisible(open)
-		c.header.SetShowBackButton(!open)
+	if c.foldUp != nil {
+		c.foldUp.SetVisible(open)
 	}
 }
 

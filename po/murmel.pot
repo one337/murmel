@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 21:00+0100\n"
+"POT-Creation-Date: 2026-12-19 20:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1430,10 +1430,10 @@ msgstr ""
 msgid "%s does not have the “%s” permission in %s."
 msgstr ""
 
-#. TRANSLATORS: Button at the top left of a chat image shown over the
-#. whole window: back to the chat.
-#: internal/ui/chat/infopage.go internal/ui/richtext/lightbox.go
-msgid "Back"
+#. TRANSLATORS: Button in the header while the channel description is
+#. unfolded over the messages; folds it up again.
+#: internal/ui/chat/infopage.go
+msgid "Collapse channel description"
 msgstr ""
 
 #: internal/ui/chat/logevents.go
@@ -3873,6 +3873,12 @@ msgstr ""
 #: internal/ui/richtext/lightbox.go
 #, go-format
 msgid "Image from %s"
+msgstr ""
+
+#. TRANSLATORS: Button at the top left of a chat image shown over the
+#. whole window: back to the chat.
+#: internal/ui/richtext/lightbox.go
+msgid "Back"
 msgstr ""
 
 #. TRANSLATORS: Button over a chat image shown over the whole window:

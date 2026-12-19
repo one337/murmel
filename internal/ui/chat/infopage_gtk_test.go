@@ -92,7 +92,7 @@ func focusOn(win *gtk.Window, w gtk.Widgetter) bool {
 }
 
 // The banner's button opens the whole description over the messages: the
-// header names it over the channel, with back; the banner starts at the
+// header names it over the channel, with an arrow up; the banner starts at the
 // window's top edge in full height, the text below it has the focus, and
 // the message field stays in view below the page.
 func TestGTKInfoPageOpensOverTheMessages(t *testing.T) {
@@ -105,8 +105,11 @@ func TestGTKInfoPageOpensOverTheMessages(t *testing.T) {
 			if c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "Channel Description" {
 				t.Errorf("%v: header %q / %q", size, c.heading.Title(), c.heading.Subtitle())
 			}
-			if !c.back.IsDrawable() || c.header.ShowBackButton() {
-				t.Errorf("%v: back shown %v, header's own back button %v", size, c.back.IsDrawable(), c.header.ShowBackButton())
+			if !c.foldUp.IsDrawable() || !c.header.ShowBackButton() {
+				t.Errorf("%v: arrow up shown %v, header's own back button %v; want both", size, c.foldUp.IsDrawable(), c.header.ShowBackButton())
+			}
+			if name := "Collapse channel description"; c.foldUp.TooltipText() != name || c.foldUp.IconName() != "go-up-symbolic" {
+				t.Errorf("%v: arrow up with %q and tooltip %q", size, c.foldUp.IconName(), c.foldUp.TooltipText())
 			}
 			if c.info.heroRoot.IsDrawable() || c.scroll.IsDrawable() {
 				t.Errorf("%v: banner %v or messages %v still shown", size, c.info.heroRoot.IsDrawable(), c.scroll.IsDrawable())
@@ -154,13 +157,13 @@ func TestGTKInfoPageBannerShrinks(t *testing.T) {
 	}
 }
 
-// Back, the page's button and Escape fold the page up again, with the
+// The arrow up, the page's button and Escape fold the page up again, with the
 // focus back on the button that opened it; Escape with a modifier does not.
 func TestGTKInfoPageCloses(t *testing.T) {
 	needGTK(t)
 	v, _, win, _ := infoChat(t, 600, 800, settings.NewMemory(), bannerHTML(t, longRules))
 	c := v.channel
-	for _, way := range []string{"back", "button", "escape", "escape in the message field"} {
+	for _, way := range []string{"arrow up", "button", "escape", "escape in the message field"} {
 		openInfoPage(t, c, c.info.heroToggle)
 		onMain(func() {
 			// Every time again on the text's start, without selection.
@@ -168,8 +171,8 @@ func TestGTKInfoPageCloses(t *testing.T) {
 				t.Errorf("%s: opened with the focus on %T, want the text without selection", way, win.Focus())
 			}
 			switch way {
-			case "back":
-				c.back.Emit("clicked")
+			case "arrow up":
+				c.foldUp.Emit("clicked")
 			case "button":
 				c.info.closeButton.Emit("clicked")
 			case "escape":
@@ -186,9 +189,9 @@ func TestGTKInfoPageCloses(t *testing.T) {
 			return !c.info.open && c.pages.VisibleChildName() == "chat" && c.scroll.IsDrawable()
 		})
 		onMain(func() {
-			if c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "" || c.back.Visible() || !c.header.ShowBackButton() || !c.info.heroRoot.IsDrawable() {
-				t.Errorf("%s: header %q / %q, back %v, header's back button %v, banner %v", way, c.heading.Title(), c.heading.Subtitle(),
-					c.back.Visible(), c.header.ShowBackButton(), c.info.heroRoot.IsDrawable())
+			if c.heading.Title() != "#Quiet" || c.heading.Subtitle() != "" || c.foldUp.Visible() || !c.header.ShowBackButton() || !c.info.heroRoot.IsDrawable() {
+				t.Errorf("%s: header %q / %q, arrow up %v, header's back button %v, banner %v", way, c.heading.Title(), c.heading.Subtitle(),
+					c.foldUp.Visible(), c.header.ShowBackButton(), c.info.heroRoot.IsDrawable())
 			}
 			if !focusOn(win, c.info.heroToggle) {
 				t.Errorf("%s: focus on %T, want the description's button", way, win.Focus())
@@ -376,8 +379,28 @@ func TestGTKInfoPageDescriptionRemoved(t *testing.T) {
 		return c.info.mode == infoNone && !c.info.open && c.pages.VisibleChildName() == "chat" && c.heading.Title() == "#Quiet"
 	})
 	onMain(func() {
-		if !focusIn(win, c.composer.root) || c.back.Visible() {
-			t.Errorf("focus on %T, back %v; want the focus in the message field", win.Focus(), c.back.Visible())
+		if !focusIn(win, c.composer.root) || c.foldUp.Visible() {
+			t.Errorf("focus on %T, arrow up %v; want the focus in the message field", win.Focus(), c.foldUp.Visible())
+		}
+	})
+}
+
+// What the window puts into the header (the microphone button of a narrow
+// window) comes first, the arrow up after it.
+func TestGTKInfoPageArrowAfterTheWindowsButtons(t *testing.T) {
+	needGTK(t)
+	v, _, win, _ := infoChat(t, 360, 640, settings.NewMemory(), longRules)
+	var mic *gtk.Button
+	onMain(func() {
+		mic = gtk.NewButtonFromIconName("audio-input-microphone-symbolic")
+		v.AddChannelHeaderWidget(mic)
+	})
+	openInfoPage(t, v.channel, v.channel.info.toggle)
+	onMain(func() {
+		m, ok1 := mic.ComputeBounds(win)
+		a, ok2 := v.channel.foldUp.ComputeBounds(win)
+		if !ok1 || !ok2 || m.Width() <= 0 || a.X() < m.X()+m.Width() {
+			t.Errorf("microphone at %v, arrow up at %v; want the arrow after it", m, a)
 		}
 	})
 }

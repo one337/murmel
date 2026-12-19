@@ -27,11 +27,12 @@ type conversation struct {
 	composer *composer
 	// info is the channel description (channel chat only; nil otherwise).
 	// Its page is shown instead of the messages (pages; see openInfo),
-	// with back in the header; title and subtitle are the channel's,
+	// with foldUp in the header; title and subtitle are the channel's,
 	// which the header shows while the page is not.
 	info            *channelInfo
 	pages           *gtk.Stack
-	back            *gtk.Button
+	foldUp          *gtk.Button
+	headStart       *gtk.Box // at the header's start, foldUp last
 	title, subtitle string
 	// person, name and where make a private conversation's header: the
 	// person's avatar, name and channel (all nil in the channel chat, whose
