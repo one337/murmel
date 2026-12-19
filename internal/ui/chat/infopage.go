@@ -13,7 +13,7 @@ import (
 // composer stays below it), with an arrow up in the header and its button
 // at the bottom. The arrow, the button and Escape fold it up again and
 // return the focus to the button that opened it; the header's own back
-// button keeps leading to the channel tree; sending a message folds it up and
+// button leads to the channel tree, and the page is folded up on return; sending a message folds it up and
 // shows the message; messages that come meanwhile are announced on the
 // page, and a click there shows them.
 

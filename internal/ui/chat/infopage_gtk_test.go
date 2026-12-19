@@ -404,3 +404,28 @@ func TestGTKInfoPageArrowAfterTheWindowsButtons(t *testing.T) {
 		}
 	})
 }
+
+// Folded up because the chat was left, the page gives way to the messages
+// without taking the focus; without an open page nothing happens.
+func TestGTKInfoPageFoldsWhenTheChatIsLeft(t *testing.T) {
+	needGTK(t)
+	v, _, win, _ := infoChat(t, 360, 640, settings.NewMemory(), longRules)
+	c := v.channel
+	openInfoPage(t, c, c.info.toggle)
+	var elsewhere *gtk.Button
+	onMain(func() {
+		elsewhere = gtk.NewButtonWithLabel("channel list")
+		v.AddChannelHeaderWidget(elsewhere) // stands in for a widget outside the chat
+		elsewhere.GrabFocus()
+		v.FoldDescription()
+	})
+	waitUntil(t, "the messages", func() bool {
+		return !c.info.open && c.pages.VisibleChildName() == "chat" && c.scroll.IsDrawable() && !c.foldUp.Visible()
+	})
+	onMain(func() {
+		v.FoldDescription()
+		if !focusOn(win, elsewhere) {
+			t.Errorf("the focus went to %T", win.Focus())
+		}
+	})
+}

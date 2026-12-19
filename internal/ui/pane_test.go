@@ -3,7 +3,10 @@ package ui
 import (
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
@@ -136,4 +139,71 @@ func TestGTKF6InANarrowWindow(t *testing.T) {
 			t.Errorf("F6 #%d: focus on %s, chat page shown %v; want %s, %v", i+1, got, shown, c.focus, c.chat)
 		}
 	}
+}
+
+// A narrow window tells once when the header's back button has led from
+// the chat to the channel list; F6 to the list counts as well. Going to
+// the chat and widening the window do not.
+func TestGTKLeavingTheChatIsTold(t *testing.T) {
+	needGTK(t)
+	p, b := newPaneWindow(t)
+	w := p.app.window
+	left := 0 // main loop only
+	onMain(func() {
+		// A header of its own, as the chat has.
+		view := adw.NewToolbarView()
+		view.AddTopBar(adw.NewHeaderBar())
+		w.Chat().Set(view)
+		view.SetContent(p.chat)
+		w.OnChatHidden(func() { left++ })
+	})
+	connect(t, p, b)
+	onMain(func() {
+		w.setCollapsed(true)
+		w.split.SetShowContent(true)
+	})
+	want := func(what string, chat bool, n int) {
+		t.Helper()
+		waitMain(t, what, func() bool { return left == n && p.chat.IsDrawable() == chat })
+		time.Sleep(50 * time.Millisecond)
+		onMain(func() {
+			if left != n {
+				t.Errorf("%s: told %d times, want %d", what, left, n)
+			}
+		})
+	}
+	waitMain(t, "the chat", func() bool { return p.chat.IsDrawable() && !p.list.IsDrawable() })
+	onMain(func() { left = 0 })
+	var back *gtk.Button
+	onMain(func() {
+		back = findBack(w.contentPage)
+		if back == nil {
+			t.Error("no back button in the chat's header")
+			return
+		}
+		back.Emit("clicked")
+	})
+	want("back", false, 1)
+	onMain(func() { w.chatBtn.Emit("clicked") })
+	want("to the chat", true, 1)
+	onMain(func() { p.chat.GrabFocus() })
+	p.switchPane()
+	want("F6", false, 2)
+	onMain(func() { w.chatBtn.Emit("clicked") })
+	want("to the chat again", true, 2)
+	onMain(func() { w.setCollapsed(false) })
+	want("a wide window", true, 2)
+}
+
+// findBack is the header bar's own back button below w.
+func findBack(w gtk.Widgetter) *gtk.Button {
+	if b, ok := coreglib.BaseObject(w).Cast().(*gtk.Button); ok && b.HasCSSClass("back") {
+		return b
+	}
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if b := findBack(c); b != nil {
+			return b
+		}
+	}
+	return nil
 }

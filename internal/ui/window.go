@@ -498,6 +498,10 @@ func (w *Window) SetQuickConnectionCount(n int) { w.empty.setQuickRows(n) }
 // (sidebar voice controls out of sight).
 func (w *Window) NarrowVoiceControls() gtk.Widgetter { return w.narrowVoice }
 
+// OnChatHidden installs f, called when a narrow window has left the chat
+// for the channel list.
+func (w *Window) OnChatHidden(f func()) { w.contentPage.ConnectHidden(f) }
+
 // showHold shows why the server keeps the own voice from being sent.
 func (w *Window) showHold(hold serverHold) {
 	w.status.showHold(hold)

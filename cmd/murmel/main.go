@@ -89,6 +89,7 @@ func main() {
 		chatView.UseAvatars(avatarCache)
 		win.Chat().Set(chatView.Root())
 		win.Chat().SetFocus(chatView.FocusComposer)
+		win.OnChatHidden(chatView.FoldDescription)
 		app.OnOpenChat(chatView.OpenConversation)
 
 		app.OnPreferences(func(page string) {

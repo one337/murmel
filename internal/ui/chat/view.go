@@ -224,6 +224,10 @@ func (v *View) UseBanner(newBanner func() gtk.Widgetter) {
 // folds the description up.
 func (v *View) AddChannelHeaderWidget(w gtk.Widgetter) { v.channel.headStart.Prepend(w) }
 
+// FoldDescription shows the messages again in place of the channel
+// description's page, if that is open; the focus stays where it is.
+func (v *View) FoldDescription() { v.channel.closeInfo(false) }
+
 // OpenConversation shows the private conversation with session (e.g. from
 // a message notification).
 func (v *View) OpenConversation(session uint32) {
