@@ -28,9 +28,10 @@ func (c *Controller) SearchShown() (searchprovider.Shown, bool) {
 // ConnectFromSearch connects to the saved connection e, chosen in the GNOME
 // Shell search; front tells whether the window was active once the
 // overview closed. The connection already shown stays as it is (show
-// true: the window comes forward). While connected to another server it
-// asks first: Enter in the overview chooses the first result, which must
-// not end a conversation unasked. With the window behind another one it
+// true: the window comes forward), and behind another window a
+// notification tells so; a click there brings the window. While connected
+// to another server it asks first: Enter in the overview chooses the first
+// result, which must not end a conversation unasked. With the window behind another one it
 // asks by notification instead, and a connection it starts tells its
 // outcome by notification.
 func (c *Controller) ConnectFromSearch(e settings.ServerEntry, front bool) (show bool) {
@@ -44,6 +45,9 @@ func (c *Controller) ConnectFromSearch(e settings.ServerEntry, front bool) (show
 		}
 		c.connectSaved(e)
 	case sameAccount(e, host, port, user):
+		if name, _ := rowTitles(e); !front && c.sendSearchNotice(connectedTo(name)) {
+			return false
+		}
 		c.withdrawSearchNotice()
 		return true
 	default:
@@ -223,9 +227,15 @@ func (c *Controller) searchConnected(addr, username string) {
 		return
 	}
 	c.searchWatch = nil
+	c.sendSearchNotice(connectedTo(w.name))
+}
+
+// connectedTo tells that Murmel is connected to the server called name; a
+// click brings the window forward.
+func connectedTo(name string) ui.SearchNotice {
 	// TRANSLATORS: Notification title; %s is the server chosen in the
 	// GNOME search.
-	c.sendSearchNotice(ui.SearchNotice{Title: fmt.Sprintf(i18n.Tr("Connected to “%s”"), w.name)})
+	return ui.SearchNotice{Title: fmt.Sprintf(i18n.Tr("Connected to “%s”"), name)}
 }
 
 // searchAsks tells that the connection the search started waits for an

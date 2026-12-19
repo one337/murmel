@@ -55,8 +55,10 @@ func newSearchNotice(app *App) searchNotice {
 				n.SetBody(sn.Body)
 			}
 			n.SetPriority(gio.NotificationPriorityHigh)
+			// A click comes to Murmel as an action, with the shell's
+			// permission to bring the window forward.
+			n.SetDefaultAction("app." + showSwitchAction)
 			if sn.Switch {
-				n.SetDefaultAction("app." + showSwitchAction)
 				n.AddButton(i18n.Tr("Switch"), "app."+switchNowAction)
 			}
 			app.SendNotification(id, n)
@@ -103,9 +105,9 @@ func (a *App) watchSearchNotice(w *Window) {
 	})
 }
 
-// registerSearchNoticeActions adds the actions of the switch offer's click
-// and button. An offer that no longer holds (it is withdrawn then, but a
-// desktop may keep it) only brings the window forward.
+// registerSearchNoticeActions adds the actions of a notice's click and of
+// the switch offer's button. Without an offer that holds (it is withdrawn
+// then, but a desktop may keep it) they only bring the window forward.
 func (a *App) registerSearchNoticeActions() {
 	show := gio.NewSimpleAction(showSwitchAction, nil)
 	show.ConnectActivate(func(*glib.Variant) {

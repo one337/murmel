@@ -263,6 +263,47 @@ func TestGTKSearchInFrontSendsNoNotice(t *testing.T) {
 	r.keepsEvents(t, 100*time.Millisecond)
 }
 
+// Behind another window, the result of the server Murmel is connected to
+// tells so by notification, like any other result there, and leaves the
+// connection alone; the notice goes once the connection ends. In front, or
+// when it cannot be sent, the window comes forward instead.
+func TestGTKSearchBehindTellsTheShownConnection(t *testing.T) {
+	needGTK(t)
+	s, m2, c1, _, r := switchSetup(t)
+	e1 := s.st.Servers()[0]
+	choose := func(front, want bool) {
+		t.Helper()
+		onMain(func() {
+			if show := s.ctrl.ConnectFromSearch(e1, front); show != want {
+				t.Errorf("in front %v: the window is to come forward %v, want %v", front, show, want)
+			}
+		})
+	}
+	const told = "send Connected to “Game Night” |  | switch false"
+	choose(false, false)
+	r.waitEvents(t, told)
+	choose(true, true)
+	r.waitEvents(t, told, "withdraw")
+	onMain(func() { r.unsent = true })
+	choose(false, true)
+	onMain(func() { r.unsent = false })
+	choose(false, false)
+	want := []string{told, "withdraw", "unsent Connected to “Game Night”", told}
+	r.waitEvents(t, want...)
+	// A click has nothing to ask: it only takes the notice back.
+	onMain(func() { s.ctrl.ShowSwitch() })
+	want = append(want, "withdraw")
+	r.waitEvents(t, want...)
+	choose(false, false)
+	want = append(want, told)
+	if _, _, _, closed := c1.state(); closed || shownAlert(s) != nil {
+		t.Errorf("connection closed %v, asked %v; want it left alone", closed, shownAlert(s) != nil)
+	}
+	m2.noMoreConnections(t, 100*time.Millisecond)
+	s.b.Emit(bus.DisconnectRequested{})
+	r.waitEvents(t, append(want, "withdraw")...)
+}
+
 // disconnectedSetup saves m as "Game Night" without connecting; search
 // notices are recorded.
 func disconnectedSetup(t *testing.T, m *murmur) (*session, settings.ServerEntry, *noticeRecorder) {
