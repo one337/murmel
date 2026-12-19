@@ -173,8 +173,8 @@
         <choice value="tall"/>
       </choices>
       <default>'medium'</default>
-      <summary>Banner height</summary>
-      <description>How much of a channel description's banner image the channel chat shows while the description is collapsed: none ("off": the description is behind a button under the header), a small, medium or tall part ("small", "medium", "tall"), at most a third of the window's height.</description>
+      <summary>Channel description height</summary>
+      <description>How much of the channel description, its text or its banner image, the channel chat shows while the description is collapsed: none ("off": only a button under the header), a small, medium or tall part ("small", "medium", "tall"), at most a third of the window's height.</description>
     </key>
     <key name="chat-images-save" type="s">
       <choices>

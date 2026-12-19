@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"math"
+
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
@@ -168,6 +170,13 @@ func newConversation(tag, title, emptyText string) *conversation {
 		// window's top edge: the content runs under the transparent header.
 		c.info = newChannelInfo()
 		c.info.headerHeight = func() int { return c.header.Height() }
+		c.info.headerBottom = func() int {
+			b, ok := c.header.ComputeBounds(toolbar)
+			if !ok {
+				return 0
+			}
+			return int(math.Round(float64(b.Y() + b.Height())))
+		}
 		toolbar.AddTopBar(c.info.root)
 		overlay.AddOverlay(c.info.bottomFade)
 		content := gtk.NewBox(gtk.OrientationVertical, 0)

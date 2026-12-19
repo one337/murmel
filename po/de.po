@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 12:40+0100\n"
+"POT-Creation-Date: 2026-12-18 21:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -3642,24 +3642,23 @@ msgstr "Erscheinungsbild"
 msgid "Bubbles show your own messages on the right."
 msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
 
-#. TRANSLATORS: Chat setting: how much of a channel description's banner
-#. image (a wide picture at its start) the channel chat shows above the
-#. messages.
+#. TRANSLATORS: Chat setting: how much of the channel description (its
+#. text or its banner image) the channel chat shows above the messages.
 #: internal/ui/prefs/window.go
-msgid "Banner Height"
-msgstr "Höhe des Titelbilds"
+msgid "Channel description height"
+msgstr "Höhe der Kanalbeschreibung"
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Small"
 msgstr "Schmal"
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Medium"
 msgstr "Mittel"
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Tall"
 msgstr "Hoch"

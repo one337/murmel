@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
@@ -164,13 +165,13 @@ func TestGTKBannerOff(t *testing.T) {
 		if info.mode != infoHeroOff || v.channel.header.HasCSSClass("hero-header") {
 			t.Errorf("mode %d, header styled %v; want no banner", info.mode, v.channel.header.HasCSSClass("hero-header"))
 		}
-		if info.heroImage.root.Visible() || !info.heroToggle.Visible() || !info.toggleBelow {
-			t.Errorf("image shown %v, button shown %v below %v; want only the button", info.heroImage.root.Visible(), info.heroToggle.Visible(), info.toggleBelow)
+		if info.heroRoot.IsDrawable() || info.clip.IsDrawable() || !info.toggle.IsDrawable() {
+			t.Errorf("image shown %v, text shown %v, button shown %v; want only the button", info.heroRoot.IsDrawable(), info.clip.IsDrawable(), info.toggle.IsDrawable())
 		}
-		if text, _ := toggleText(info.heroToggle); text != "Channel Description" {
+		if text, _ := toggleText(info.toggle); text != "Channel Description" {
 			t.Errorf("button %q", text)
 		}
-		info.heroToggle.Emit("clicked")
+		info.toggle.Emit("clicked")
 	})
 	// On the page the image is part of the description, without the
 	// banner's look.
@@ -204,8 +205,115 @@ func TestGTKBannerOffImageOnly(t *testing.T) {
 	info := v.channel.info
 	settleFrames()
 	onMain(func() {
-		if !info.heroToggle.Visible() || info.heroImage.root.Visible() {
-			t.Errorf("button shown %v, image shown %v; want only the button", info.heroToggle.Visible(), info.heroImage.root.Visible())
+		if !info.toggle.IsDrawable() || info.heroRoot.IsDrawable() {
+			t.Errorf("button shown %v, image shown %v; want only the button", info.toggle.IsDrawable(), info.heroRoot.IsDrawable())
 		}
 	})
+}
+
+// descriptionBottom is how far the collapsed description reaches from the
+// window's top edge: to the bottom of its button, or of its text.
+func descriptionBottom(win *gtk.Window, info *channelInfo) int {
+	b, ok := info.root.ComputeBounds(win)
+	if !ok {
+		return -1
+	}
+	return int(b.Y() + b.Height() + 0.5)
+}
+
+// Text, and images too small for a banner, take the same height as a
+// banner: from the window's top edge to the button's bottom as the setting
+// asks, at once when it changes. Off, only the button is left.
+func TestGTKDescriptionFollowsTheSetting(t *testing.T) {
+	needGTK(t)
+	small := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(pngData(t, 300, 260)) + `"/>`
+	for name, html := range map[string]string{"text": longRules, "small image, then text": small + longRules, "text, then image": "<p>Hello</p>" + small + longRules} {
+		st := settings.NewMemory()
+		v, _, win, _ := infoChat(t, 600, 800, st, html)
+		info := v.channel.info
+		for _, c := range []struct {
+			setting string
+			want    int
+		}{{"medium", bannerMedium}, {"small", bannerSmall}, {"tall", bannerTall}} {
+			onMain(func() { st.SetBannerHeight(c.setting) })
+			waitUntil(t, name+", "+c.setting, func() bool { return info.toggle.IsDrawable() && descriptionBottom(win, info) == c.want })
+			onMain(func() {
+				if info.mode != infoNormal || !info.clip.IsDrawable() || !info.fade.IsDrawable() {
+					t.Errorf("%s, %s: mode %d, text %v, fading out %v", name, c.setting, info.mode, info.clip.IsDrawable(), info.fade.IsDrawable())
+				}
+			})
+		}
+		onMain(func() { st.SetBannerHeight("off") })
+		waitUntil(t, name+", off", func() bool { return !info.clip.IsDrawable() && info.toggle.IsDrawable() })
+		settleFrames()
+		onMain(func() {
+			if got, most := descriptionBottom(win, info), info.top()+toggleHeight(info.toggle); got != most {
+				t.Errorf("%s, off: %d px high, want only header and button, %d px", name, got, most)
+			}
+			info.toggle.Emit("clicked")
+		})
+		waitUntil(t, name+": the page", func() bool { return info.open && info.page.IsDrawable() })
+	}
+}
+
+// Text shorter than the height makes the description shorter: it shows
+// whole, without the button; off, the button is there for it as well.
+func TestGTKShortDescription(t *testing.T) {
+	needGTK(t)
+	for _, c := range []struct {
+		html    string
+		setting string
+	}{
+		{"<p>Hello</p>", "tall"}, {"<p>Hello</p>", "small"},
+		// Two lines fit into the small height once the button is gone.
+		{"one<br/>two", "small"},
+		{"1<br/>2<br/>3<br/>4<br/>5<br/>6", "medium"},
+	} {
+		st := settings.NewMemory()
+		st.SetBannerHeight(c.setting)
+		v, _, win, _ := infoChat(t, 600, 800, st, c.html)
+		info := v.channel.info
+		waitUntil(t, c.html, func() bool { return info.clip.IsDrawable() && !info.toggle.IsDrawable() })
+		settleFrames()
+		onMain(func() {
+			lines := strings.Count(c.html, "<br/>") + 1
+			want := info.top() + lines*lineHeight()
+			if h, _ := v.channel.header.ComputeBounds(win); info.top() != int(h.Y()+h.Height()+0.5)+textPadding {
+				t.Errorf("the text begins at %d px, the header ends at %v", info.top(), h.Y()+h.Height())
+			}
+			if got := descriptionBottom(win, info); got < want-lines || got > want+lines || got > bannerHeight(c.setting) {
+				t.Errorf("%s, %s: %d px high, want %d lines, %d px", c.html, c.setting, got, lines, want)
+			}
+			if info.fade.IsDrawable() {
+				t.Errorf("%s, %s: text that shows whole fades out", c.html, c.setting)
+			}
+			st.SetBannerHeight("off")
+		})
+		waitUntil(t, c.html+", off", func() bool { return !info.clip.IsDrawable() && info.toggle.IsDrawable() })
+	}
+}
+
+// Text takes at most a third of the window, too.
+func TestGTKDescriptionAtMostAThirdOfTheWindow(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetBannerHeight("tall")
+	v, _, win, _ := infoChat(t, 600, 420, st, longRules)
+	info := v.channel.info
+	waitUntil(t, "the capped text", func() bool { return descriptionBottom(win, info) == 140 && info.toggle.IsDrawable() })
+	onMain(func() { win.SetSizeRequest(600, 800) })
+	waitUntil(t, "the text after the window grew", func() bool { return descriptionBottom(win, info) == bannerTall })
+
+	// The lowest window still shows some text.
+	v, _, low, _ := infoChat(t, 600, 100, st, longRules)
+	info = v.channel.info
+	waitUntil(t, "the text in the lowest window", func() bool {
+		return low.Height() > 0 && descriptionBottom(low, info) == low.Height()/3 && info.clip.IsDrawable() && info.toggle.IsDrawable()
+	})
+}
+
+// lineHeight is the height of one line of text.
+func lineHeight() int {
+	_, nat, _, _ := gtk.NewLabel("X").Measure(gtk.OrientationVertical, -1)
+	return nat
 }

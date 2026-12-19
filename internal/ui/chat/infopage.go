@@ -87,7 +87,7 @@ func (c *conversation) closeInfo(toButton bool) {
 		return
 	}
 	b := c.info.toggle
-	if c.info.mode == infoHero || c.info.mode == infoHeroOff {
+	if c.info.mode == infoHero {
 		b = c.info.heroToggle
 	}
 	if !b.IsVisible() || !b.GrabFocus() {

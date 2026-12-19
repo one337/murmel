@@ -72,7 +72,7 @@
 //	notify-server-presence  NotifyServerPresence / SetNotifyServerPresence   server join/leave switch
 //	chat-messages        ChatMessages / SetChatMessages             chat messages combo (bubbles or classic)
 //	chat-sender          ChatSender / SetChatSender                 chat sender combo (avatar and name, or name only)
-//	banner-height        BannerHeight / SetBannerHeight             banner height combo (off, small, medium, tall)
+//	banner-height        BannerHeight / SetBannerHeight             channel description height combo (off, small, medium, tall)
 //	chat-images-save     ChatImagesSave / SetChatImagesSave         save images combo (off, received, sent or all)
 //	chat-images-folder   ChatImagesFolder / SetChatImagesFolder     folder row below it
 //	chat-log             ChatLogEvents / SetChatLogEvents           chat log switches

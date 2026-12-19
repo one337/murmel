@@ -355,8 +355,7 @@ button.channel-info-toggle {
 }
 /* The banner's bottom fades into the chat behind the description's button
    along a smooth curve (smoothstep, no kinks that would show as bands): 85 %
-   at the top of the 24 px button, which ends at the banner's bottom. Text
-   below an expanded banner sits on the chat colour. */
+   at the top of the 24 px button, which ends at the banner's bottom. */
 .channel-hero-fade {
   min-height: 91px;
   background-image: linear-gradient(to bottom,
@@ -377,10 +376,6 @@ button.channel-info-toggle {
     alpha(var(--view-bg-color), 0.971) 87.50%,
     alpha(var(--view-bg-color), 0.996) 93.75%,
     alpha(var(--view-bg-color), 1.000) 100.00%);
-}
-.channel-hero-text {
-  padding: 0 12px;
-  background-color: var(--view-bg-color);
 }
 /* The description's page: its text on the chat colour, the button that
    folds it up below in the window colour. */

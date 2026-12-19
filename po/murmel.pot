@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 16:59+0100\n"
+"POT-Creation-Date: 2026-12-18 21:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3475,24 +3475,23 @@ msgstr ""
 msgid "Bubbles show your own messages on the right."
 msgstr ""
 
-#. TRANSLATORS: Chat setting: how much of a channel description's banner
-#. image (a wide picture at its start) the channel chat shows above the
-#. messages.
+#. TRANSLATORS: Chat setting: how much of the channel description (its
+#. text or its banner image) the channel chat shows above the messages.
 #: internal/ui/prefs/window.go
-msgid "Banner Height"
+msgid "Channel description height"
 msgstr ""
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Small"
 msgstr ""
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Medium"
 msgstr ""
 
-#. TRANSLATORS: Choice of "Banner Height".
+#. TRANSLATORS: Choice of "Channel description height".
 #: internal/ui/prefs/window.go
 msgid "Tall"
 msgstr ""

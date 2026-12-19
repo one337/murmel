@@ -897,18 +897,17 @@ var bannerHeights = []string{"off", "small", "medium", "tall"}
 // bannerHeightRow chooses the banner-height setting.
 func bannerHeightRow(st settings.Settings) *adw.ComboRow {
 	row := adw.NewComboRow()
-	// TRANSLATORS: Chat setting: how much of a channel description's banner
-	// image (a wide picture at its start) the channel chat shows above the
-	// messages.
-	row.SetTitle(i18n.Tr("Banner Height"))
+	// TRANSLATORS: Chat setting: how much of the channel description (its
+	// text or its banner image) the channel chat shows above the messages.
+	row.SetTitle(i18n.Tr("Channel description height"))
 	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList([]string{
 		i18n.Tr("Off"),
-		// TRANSLATORS: Choice of "Banner Height".
+		// TRANSLATORS: Choice of "Channel description height".
 		i18n.Tr("Small"),
-		// TRANSLATORS: Choice of "Banner Height".
+		// TRANSLATORS: Choice of "Channel description height".
 		i18n.Tr("Medium"),
-		// TRANSLATORS: Choice of "Banner Height".
+		// TRANSLATORS: Choice of "Channel description height".
 		i18n.Tr("Tall"),
 	}))
 	for i, v := range bannerHeights {
