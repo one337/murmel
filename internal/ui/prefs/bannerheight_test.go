@@ -20,7 +20,7 @@ func TestGTKBannerHeightRow(t *testing.T) {
 		if n := row.Model().NItems(); n != 4 {
 			t.Errorf("%d choices, want 4", n)
 		}
-		if row.Title() != "Channel description height" || !row.UseSubtitle() {
+		if row.Title() != "Channel Description Height" || !row.UseSubtitle() {
 			t.Errorf("title %q, value below %v", row.Title(), row.UseSubtitle())
 		}
 		for i, want := range []string{"off", "small", "medium", "tall"} {
@@ -36,7 +36,7 @@ func TestGTKBannerHeightRow(t *testing.T) {
 		group := chatAppearanceGroup(st)
 		found := false
 		for i := uint(0); group.Row(i) != nil; i++ {
-			if r, ok := group.Row(i).(interface{ Title() string }); ok && r.Title() == "Channel description height" {
+			if r, ok := group.Row(i).(interface{ Title() string }); ok && r.Title() == "Channel Description Height" {
 				found = true
 			}
 		}

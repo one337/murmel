@@ -899,15 +899,15 @@ func bannerHeightRow(st settings.Settings) *adw.ComboRow {
 	row := adw.NewComboRow()
 	// TRANSLATORS: Chat setting: how much of the channel description (its
 	// text or its banner image) the channel chat shows above the messages.
-	row.SetTitle(i18n.Tr("Channel description height"))
+	row.SetTitle(i18n.Tr("Channel Description Height"))
 	row.SetUseSubtitle(true)
 	row.SetModel(gtk.NewStringList([]string{
 		i18n.Tr("Off"),
-		// TRANSLATORS: Choice of "Channel description height".
+		// TRANSLATORS: Choice of "Channel Description Height".
 		i18n.Tr("Small"),
-		// TRANSLATORS: Choice of "Channel description height".
+		// TRANSLATORS: Choice of "Channel Description Height".
 		i18n.Tr("Medium"),
-		// TRANSLATORS: Choice of "Channel description height".
+		// TRANSLATORS: Choice of "Channel Description Height".
 		i18n.Tr("Tall"),
 	}))
 	for i, v := range bannerHeights {

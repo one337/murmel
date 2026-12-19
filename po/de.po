@@ -3645,20 +3645,20 @@ msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
 #. TRANSLATORS: Chat setting: how much of the channel description (its
 #. text or its banner image) the channel chat shows above the messages.
 #: internal/ui/prefs/window.go
-msgid "Channel description height"
+msgid "Channel Description Height"
 msgstr "Höhe der Kanalbeschreibung"
 
-#. TRANSLATORS: Choice of "Channel description height".
+#. TRANSLATORS: Choice of "Channel Description Height".
 #: internal/ui/prefs/window.go
 msgid "Small"
 msgstr "Schmal"
 
-#. TRANSLATORS: Choice of "Channel description height".
+#. TRANSLATORS: Choice of "Channel Description Height".
 #: internal/ui/prefs/window.go
 msgid "Medium"
 msgstr "Mittel"
 
-#. TRANSLATORS: Choice of "Channel description height".
+#. TRANSLATORS: Choice of "Channel Description Height".
 #: internal/ui/prefs/window.go
 msgid "Tall"
 msgstr "Hoch"
