@@ -256,3 +256,32 @@ func TestWithoutAnOutputNothingIsPlayed(t *testing.T) {
 		t.Error("nothing played with the output")
 	}
 }
+
+// A device that comes or goes is announced, each time once, also when the
+// microphone and the output in use stay; nothing is announced otherwise.
+func TestDeviceChangesAreAnnounced(t *testing.T) {
+	sys := &soundSystem{mic: true, out: true}
+	eng, _, b := newEngineWith(t, Options{Open: sys.Open, Devices: sys.Devices, DevicesEvery: 20 * time.Millisecond})
+	var changes atomic.Int32
+	t.Cleanup(bus.Subscribe(b, func(bus.SoundDevicesChanged) { changes.Add(1) }))
+	ctx, cancel := context.WithCancel(context.Background())
+	eng.Start(ctx)
+	t.Cleanup(func() { cancel(); eng.Stop() })
+	want := func(what string, n int32) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); changes.Load() < n; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: announced %d times, want %d", what, changes.Load(), n)
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+		if got := changes.Load(); got != n {
+			t.Fatalf("%s: announced %d times, want %d", what, got, n)
+		}
+	}
+	want("at the start", 0)
+	sys.set(false, true)
+	want("microphone gone", 1)
+	sys.set(true, true)
+	want("microphone back", 2)
+}

@@ -2,6 +2,7 @@ package device
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/gen2brain/malgo"
 )
@@ -18,6 +19,13 @@ type Info struct {
 type List struct {
 	Capture  []Info
 	Playback []Info
+}
+
+// SameNames reports whether l and o list devices of the same names in the
+// same order.
+func (l *List) SameNames(o *List) bool {
+	same := func(a, b Info) bool { return a.Name == b.Name }
+	return slices.EqualFunc(l.Capture, o.Capture, same) && slices.EqualFunc(l.Playback, o.Playback, same)
 }
 
 // GetDevices enumerates capture and playback devices over a

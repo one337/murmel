@@ -451,6 +451,11 @@ type AudioDevices struct {
 	Input, Output AudioDeviceState
 }
 
+// SoundDevicesChanged announces that a microphone or an output came or
+// went. The voice engine sends it while connected, the idle microphone
+// otherwise; whoever shows the devices asks for them anew.
+type SoundDevicesChanged struct{}
+
 // AudioPermissionHelpRequested asks for the instructions how to allow
 // Murmel the microphone (the hint at a not-allowed microphone).
 type AudioPermissionHelpRequested struct{}
@@ -605,6 +610,7 @@ func (PushToTalk) isBusEvent()                   {}
 func (AudioDeviceProblem) isBusEvent()           {}
 func (ChatImagesNotSaved) isBusEvent()           {}
 func (AudioDevices) isBusEvent()                 {}
+func (SoundDevicesChanged) isBusEvent()          {}
 func (AudioPermissionHelpRequested) isBusEvent() {}
 func (AudioPermissionGranted) isBusEvent()       {}
 func (PasswordStorageChanged) isBusEvent()       {}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -202,7 +203,7 @@ func newRefreshingPopover(fill func(context.Context, *gtk.Box)) *gtk.Popover {
 }
 
 func (s *statusBar) fillInputPopover(ctx context.Context, box *gtk.Box) {
-	s.fillDevicePopover(ctx, box, i18n.Tr("Input Device"), s.settings.AudioInputDevice(), s.settings.SetAudioInputDevice,
+	s.fillDevicePopover(ctx, box, i18n.Tr("Input Device"), s.settings.AudioInputDevice, s.settings.SetAudioInputDevice,
 		func(list *device.List) []device.Info {
 			var infos []device.Info
 			for _, d := range list.Capture {
@@ -217,15 +218,18 @@ func (s *statusBar) fillInputPopover(ctx context.Context, box *gtk.Box) {
 }
 
 func (s *statusBar) fillOutputPopover(ctx context.Context, box *gtk.Box) {
-	s.fillDevicePopover(ctx, box, i18n.Tr("Output Device"), s.settings.AudioOutputDevice(), s.settings.SetAudioOutputDevice,
+	s.fillDevicePopover(ctx, box, i18n.Tr("Output Device"), s.settings.AudioOutputDevice, s.settings.SetAudioOutputDevice,
 		func(list *device.List) []device.Info { return list.Playback })
 }
 
-// fillDevicePopover offers the system default and the stored device
-// (current) at once and the devices that side picks from the list as soon
-// as the sound system names them; a note says when it does not answer.
-func (s *statusBar) fillDevicePopover(ctx context.Context, box *gtk.Box, title, current string, store func(string), side func(*device.List) []device.Info) {
-	choices := newDeviceChoices(current, store)
+// fillDevicePopover offers the system default and the stored device at
+// once and the devices that side picks from the list as soon as the sound
+// system names them; a note says when it does not answer. When devices come
+// or go, the choices are made anew.
+func (s *statusBar) fillDevicePopover(ctx context.Context, box *gtk.Box, title string, stored func() string, store func(string), side func(*device.List) []device.Info) {
+	choices := newDeviceChoices(stored(), store)
+	var known []device.Info
+	filled := false
 	silent := gtk.NewLabel(i18n.Tr("The sound system is not responding."))
 	silent.SetXAlign(0)
 	silent.SetWrap(true)
@@ -234,11 +238,23 @@ func (s *statusBar) fillDevicePopover(ctx context.Context, box *gtk.Box, title, 
 	box.Append(heading(title))
 	box.Append(choices.root)
 	box.Append(silent)
-	devicelist.Ask(ctx, s.audio, func(list *device.List) {
+	devicelist.Follow(ctx, s.bus, s.audio, func(list *device.List) {
 		silent.SetVisible(list == nil)
-		if list != nil {
-			choices.add(side(list))
+		if list == nil {
+			return
 		}
+		infos := side(list)
+		if filled {
+			if slices.EqualFunc(known, infos, func(a, b device.Info) bool { return a.Name == b.Name }) {
+				return // nothing new on this side
+			}
+			old := choices
+			choices = newDeviceChoices(stored(), store)
+			box.InsertChildAfter(choices.root, old.root)
+			box.Remove(old.root)
+		}
+		known, filled = infos, true
+		choices.add(infos)
 	})
 }
 

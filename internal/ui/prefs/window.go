@@ -76,11 +76,11 @@ func New(st settings.Settings, m *certs.Manager, passwords secrets.Passwords, pl
 	output, showOutputs := audioOutputPage(st)
 	pw.Add(input)
 	pw.Add(output)
-	// One question for both pages. Its answer may come after the
-	// preferences are closed.
+	// One question for both pages, asked again when devices come or go. Its
+	// answer may come after the preferences are closed.
 	ctx, cancel := context.WithCancel(context.Background())
 	onClose(pw, cancel)
-	devicelist.Ask(ctx, audio, func(list *device.List) {
+	devicelist.Follow(ctx, b, audio, func(list *device.List) {
 		showInputs(list)
 		showOutputs(list)
 	})
@@ -1076,6 +1076,7 @@ func deviceRow(stored func() string, store func(string), side func(*device.List)
 		filling bool     // the row changes by itself, not by the user
 	)
 	offer := func(row *adw.ComboRow, infos []device.Info, known bool) {
+		before := values
 		values = []string{""}
 		names := []string{i18n.Tr("System default")}
 		current, selected := stored(), 0
@@ -1096,6 +1097,9 @@ func deviceRow(stored func() string, store func(string), side func(*device.List)
 				values = append(values, current)
 				names = append(names, current)
 			}
+		}
+		if known && slices.Equal(before, values) {
+			return // nothing new: an open list stays open
 		}
 		filling = true
 		row.SetModel(gtk.NewStringList(names))

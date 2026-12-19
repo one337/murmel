@@ -11,6 +11,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 
 	"github.com/one337/murmel/internal/audio/device"
+	"github.com/one337/murmel/internal/bus"
 )
 
 const (
@@ -20,6 +21,18 @@ const (
 	// Retry is the pause before a sound system that failed is asked again.
 	Retry = 5 * time.Second
 )
+
+// Follow is Ask, repeated whenever b announces that devices came or went,
+// until ctx is done. Call it on the main loop and cancel ctx there, too.
+func Follow(ctx context.Context, b *bus.Bus, audio device.Opener, show func(*device.List)) {
+	asking, stop := context.WithCancel(ctx)
+	Ask(asking, audio, show)
+	bus.SubscribeCtx(ctx, b, func(bus.SoundDevicesChanged) {
+		stop() // an answer still under way may be older than the change
+		asking, stop = context.WithCancel(ctx)
+		Ask(asking, audio, show)
+	})
+}
 
 // Ask asks audio for its devices and calls show on the main loop with the
 // answer. When there is none within Patience, or the question fails, show

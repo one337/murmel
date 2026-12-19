@@ -423,6 +423,7 @@ func (e *Engine) watchDevices(ctx context.Context) {
 		if seen != e.seen && e.ctx != nil && e.ctx.Err() == nil {
 			e.seen = seen
 			slog.Info("voice engine: sound devices changed, opening again")
+			e.b.Emit(bus.SoundDevicesChanged{})
 			e.reopenLocked()
 		}
 		e.devMu.Unlock()

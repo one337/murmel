@@ -33,8 +33,9 @@ const idleHoldWindows = 10
 // It also finds out whether the sound system works at all: a microphone
 // that cannot be opened is tried again until it can, and report tells what
 // is missing meanwhile. When microphones come or go, it opens anew: the
-// chosen one, or the system default while that is gone. Main loop only,
-// except for threshold.
+// chosen one, or the system default while that is gone. Devices that come
+// or go, outputs too, it announces with bus.SoundDevicesChanged. Main loop
+// only, except for threshold.
 type idleMic struct {
 	st     settings.Settings
 	bus    *bus.Bus
@@ -53,6 +54,7 @@ type idleMic struct {
 	late, tick glib.SourceHandle
 	threshold  atomic.Uint64
 	seen       string               // the microphones there were at the last opening
+	known      *device.List         // the devices there were at the last answer since start
 	in, out    bus.AudioDeviceState // told last
 }
 
@@ -89,6 +91,7 @@ func (m *idleMic) start() {
 	}
 	m.running = true
 	m.in, m.out = bus.AudioDeviceOK, bus.AudioDeviceOK
+	m.known = nil
 	m.tick = glib.TimeoutAdd(uint(m.retry/time.Millisecond), func() bool { //nolint:gosec // a few seconds at most
 		m.check()
 		return true
@@ -139,6 +142,7 @@ func (m *idleMic) open() {
 				go mon.Stop()
 			case current:
 				m.mon, m.seen = mon, microphones(list)
+				m.learn(list)
 				m.tell(stateOf(err))
 			}
 		}
@@ -176,6 +180,19 @@ func microphones(list *device.List) string {
 	return b.String()
 }
 
+// learn takes the devices the sound system named (nil: it did not) and
+// announces when they are not those of the last answer.
+func (m *idleMic) learn(list *device.List) {
+	if list == nil {
+		return
+	}
+	before := m.known
+	m.known = list
+	if before != nil && !before.SameNames(list) {
+		m.bus.Emit(bus.SoundDevicesChanged{})
+	}
+}
+
 // check tries a microphone that did not open or that ended again. With one
 // open it asks for the devices: a sound system may have stopped answering,
 // and an unplugged microphone falls silent without ending.
@@ -194,6 +211,7 @@ func (m *idleMic) check() {
 					return
 				}
 				m.tell(stateOf(err))
+				m.learn(list)
 				if err == nil && microphones(list) != m.seen {
 					m.close() // ask's end opens anew
 				}

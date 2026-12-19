@@ -315,3 +315,92 @@ func TestGTKUnpluggedDeviceOverATSPI(t *testing.T) {
 		}
 	}
 }
+
+// coming is a sound system whose devices come and go.
+type coming struct {
+	audiotest.Opener
+	outs  atomic.Pointer[[]string]
+	asked atomic.Int32
+}
+
+func (c *coming) Devices() (*device.List, error) {
+	c.asked.Add(1)
+	l := &device.List{Capture: []device.Info{{Name: audiotest.MicName}}}
+	for _, n := range *c.outs.Load() {
+		l.Playback = append(l.Playback, device.Info{Name: n})
+	}
+	return l, nil
+}
+
+func (c *coming) plug(names ...string) { c.outs.Store(&names) }
+
+// An open device menu follows devices that go or come, also from and to
+// none at all; the marked entry keeps the focus, nothing is stored, and a
+// choice made meanwhile stays.
+func TestGTKDeviceMenuFollowsTheDevices(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetAudioOutputDevice("Headphones")
+	sound := &coming{}
+	sound.plug("Speaker", "Headphones")
+	app, b := appWithSound(t, st, sound)
+	menu := app.window.status.outMenu
+	waitMain(t, "the window", func() bool { return menu.Mapped() })
+	onMain(app.window.status.stopIdleMic) // it announces changes itself
+	var stored atomic.Int32
+	t.Cleanup(st.ConnectChanged(func(string) { stored.Add(1) }))
+	onMain(func() { menu.Activate() })
+	all := menuState{choices: []string{"System default", "Speaker", "Headphones"}, chosen: "Headphones"}
+	wantMenu(t, menu, all)
+	focusOn := func(name string) {
+		t.Helper()
+		waitMain(t, "the focus on "+name, func() bool {
+			cb := findCheck(menu.Popover(), name)
+			return cb != nil && cb.HasFocus()
+		})
+	}
+	waitMain(t, "the focus in the menu", func() bool {
+		cb := findCheck(menu.Popover(), "Headphones")
+		if !cb.HasFocus() {
+			menu.Popover().ChildFocus(gtk.DirDown)
+		}
+		return cb.HasFocus()
+	})
+	const gone = "Headphones is not available"
+	change := func(names ...string) { sound.plug(names...); b.Emit(bus.SoundDevicesChanged{}) }
+	change("Speaker")
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Speaker"}, chosen: "System default", note: gone})
+	focusOn("System default")
+	change()
+	wantMenu(t, menu, menuState{choices: []string{"System default"}, chosen: "System default", note: gone})
+	change("Speaker", "Headphones")
+	wantMenu(t, menu, all)
+	focusOn("Headphones")
+	if n := stored.Load(); n != 0 {
+		t.Errorf("following the devices stored %d settings", n)
+	}
+	onMain(func() { findCheck(menu.Popover(), "Speaker").Activate() })
+	waitMain(t, "the speaker stored", func() bool { return st.AudioOutputDevice() == "Speaker" })
+	change("Speaker")
+	wantMenu(t, menu, menuState{choices: []string{"System default", "Speaker"}, chosen: "Speaker"})
+
+	// Nothing new: the entries stay the same widgets. Closed, it asks no more.
+	var before uintptr
+	onMain(func() { before = coreglib.BaseObject(findCheck(menu.Popover(), "Speaker")).Native() })
+	asked := sound.asked.Load()
+	b.Emit(bus.SoundDevicesChanged{})
+	waitMain(t, "the question", func() bool { return sound.asked.Load() == asked+1 })
+	time.Sleep(50 * time.Millisecond)
+	onMain(func() {
+		if coreglib.BaseObject(findCheck(menu.Popover(), "Speaker")).Native() != before {
+			t.Error("the entries were made anew though nothing changed")
+		}
+		menu.Popdown()
+	})
+	waitMain(t, "the menu to stop listening", func() bool { return bus.SubscribeCount[bus.SoundDevicesChanged](b) == 0 })
+	b.Emit(bus.SoundDevicesChanged{})
+	time.Sleep(100 * time.Millisecond)
+	if n := sound.asked.Load(); n != asked+1 {
+		t.Errorf("closed, the menu asked %d times more", n-asked-1)
+	}
+}

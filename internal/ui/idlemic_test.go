@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+
 	"github.com/one337/murmel/internal/audio/audiotest"
 	"github.com/one337/murmel/internal/audio/device"
 	"github.com/one337/murmel/internal/bus"
@@ -22,6 +24,7 @@ type fickle struct {
 	mu      sync.Mutex
 	err     error         // what opening and listing fail with
 	mics    []string      // the microphones there are besides the test microphone
+	outs    []string      // the same for outputs
 	hang    chan struct{} // closed once it answers; nil: it answers at once
 	opens   int           // how often the microphone was asked for
 	devices []string      // the devices asked for
@@ -73,6 +76,9 @@ func (f *fickle) Devices() (*device.List, error) {
 	defer f.mu.Unlock()
 	for _, name := range f.mics {
 		list.Capture = append(list.Capture, device.Info{Name: name})
+	}
+	for _, name := range f.outs {
+		list.Playback = append(list.Playback, device.Info{Name: name})
 	}
 	return list, err
 }
@@ -509,3 +515,48 @@ func TestGTKSilentSoundSystemHintOverATSPI(t *testing.T) {
 		t.Errorf("the hints are described as %v", found)
 	}
 }
+
+// Without a connection the idle microphone announces each device that
+// comes or goes once, an output too, for which the microphone stays open.
+func TestGTKIdleMicAnnouncesDeviceChanges(t *testing.T) {
+	needGTK(t)
+	sound := &fickle{}
+	i := startIdleMic(t, settings.NewMemory(), sound)
+	waitMain(t, "the microphone", func() bool { return i.mon != nil })
+	changes := 0 // main loop only
+	onMain(func() {
+		t.Cleanup(bus.Subscribe(i.bus, func(bus.SoundDevicesChanged) { onMainLater(func() { changes++ }) }))
+	})
+	want := func(what string, n int) {
+		t.Helper()
+		waitMain(t, what, func() bool { return changes >= n })
+		time.Sleep(3 * testRetry)
+		onMain(func() {
+			if changes != n {
+				t.Errorf("%s: announced %d times, want %d", what, changes, n)
+			}
+		})
+	}
+	want("nothing yet", 0)
+	opens, _, _ := sound.counts()
+	sound.plugOut("Headphones")
+	want("an output came", 1)
+	if n, _, _ := sound.counts(); n != opens {
+		t.Errorf("an output opened the microphone %d times more", n-opens)
+	}
+	sound.plug("Headset")
+	want("a microphone came", 2)
+	sound.plug()
+	want("a microphone went", 3)
+	// What changes while a connection has the devices is not news later.
+	onMain(i.stop)
+	sound.plug("Webcam")
+	onMain(i.start)
+	want("a new start", 3)
+}
+
+// onMainLater runs f on the main loop without waiting for it.
+func onMainLater(f func()) { glib.IdleAdd(f) }
+
+// plugOut is plug for outputs.
+func (f *fickle) plugOut(names ...string) { f.mu.Lock(); f.outs = names; f.mu.Unlock() }

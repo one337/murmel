@@ -29,12 +29,18 @@ const silentNote = "The sound system is not responding. The list of devices appe
 // and fails if that holds up the main loop.
 func openPreferences(t *testing.T, st settings.Settings, audio device.Opener) *Window {
 	t.Helper()
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	return openPreferencesOn(t, st, audio, b)
+}
+
+// openPreferencesOn is openPreferences on the bus b.
+func openPreferencesOn(t *testing.T, st settings.Settings, audio device.Opener, b *bus.Bus) *Window {
+	t.Helper()
 	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := bus.New(nil)
-	t.Cleanup(b.Close)
 	win := testWindow(t)
 	opened := make(chan *Window, 1)
 	go onMain(func() {
@@ -284,5 +290,85 @@ func TestGTKClosedPreferencesAskNoMore(t *testing.T) {
 	time.Sleep(devicelist.Retry + 500*time.Millisecond)
 	if n := asked.Load(); before != 1 || n != before {
 		t.Errorf("asked %d times while open, %d times more after closing; want 1 and 0", before, n-before)
+	}
+}
+
+// plugged is a sound system whose devices come and go.
+type plugged struct {
+	audiotest.Opener
+	list  atomic.Pointer[device.List]
+	asked atomic.Int32
+}
+
+func (p *plugged) Devices() (*device.List, error) {
+	p.asked.Add(1)
+	return p.list.Load(), nil
+}
+
+// devices is a list of microphones and speakers by name.
+func devices(mics, speakers []string) *device.List {
+	l := &device.List{}
+	for _, n := range mics {
+		l.Capture = append(l.Capture, device.Info{Name: n})
+	}
+	for _, n := range speakers {
+		l.Playback = append(l.Playback, device.Info{Name: n})
+	}
+	return l
+}
+
+// Devices that go or come while the preferences are open show at once:
+// the chosen one that is gone gives way to the system default and is the
+// choice again when it is back. Nothing is stored; a side on which nothing
+// changed keeps its list; closed, the preferences ask no more.
+func TestGTKPreferencesFollowTheDevices(t *testing.T) {
+	needGTK(t)
+	st := settings.NewMemory()
+	st.SetAudioInputDevice("Headset")
+	st.SetAudioOutputDevice("Headphones")
+	var stored atomic.Int32
+	t.Cleanup(st.ConnectChanged(func(string) { stored.Add(1) }))
+	with, without := devices([]string{"Webcam", "Headset"}, []string{"Speaker", "Headphones"}), devices([]string{"Webcam"}, []string{"Speaker"})
+	sound := &plugged{}
+	sound.list.Store(with)
+	b := bus.New(nil)
+	t.Cleanup(b.Close)
+	pw := openPreferencesOn(t, st, sound, b)
+	in, out := deviceSides(t, pw)
+	in.wantOffers(t, "Headset", "System default", "Webcam", "Headset")
+	out.wantOffers(t, "Headphones", "System default", "Speaker", "Headphones")
+	for range 2 {
+		sound.list.Store(without)
+		b.Emit(bus.SoundDevicesChanged{})
+		const noMic, noOut = "System default\nHeadset is not available", "System default\nHeadphones is not available"
+		in.wantOffers(t, noMic, noMic, "Webcam")
+		out.wantOffers(t, noOut, noOut, "Speaker")
+		sound.list.Store(with)
+		b.Emit(bus.SoundDevicesChanged{})
+		in.wantOffers(t, "Headset", "System default", "Webcam", "Headset")
+		out.wantOffers(t, "Headphones", "System default", "Speaker", "Headphones")
+	}
+	if n := stored.Load(); n != 0 || st.AudioInputDevice() != "Headset" || st.AudioOutputDevice() != "Headphones" {
+		t.Errorf("following the devices stored %d settings, now %q and %q", n, st.AudioInputDevice(), st.AudioOutputDevice())
+	}
+
+	// Only a microphone comes: the outputs keep their list.
+	var before *coreglib.Object
+	onMain(func() { before = coreglib.BaseObject(out.row.Model()) })
+	sound.list.Store(devices([]string{"Webcam", "Headset", "Line in"}, []string{"Speaker", "Headphones"}))
+	b.Emit(bus.SoundDevicesChanged{})
+	in.wantOffers(t, "Headset", "System default", "Webcam", "Headset", "Line in")
+	onMain(func() {
+		if coreglib.BaseObject(out.row.Model()).Native() != before.Native() {
+			t.Error("the outputs got a new list though none changed")
+		}
+		pw.ForceClose()
+	})
+	until(t, "the preferences to stop listening", func() bool { return bus.SubscribeCount[bus.SoundDevicesChanged](b) == 0 })
+	asked := sound.asked.Load()
+	b.Emit(bus.SoundDevicesChanged{})
+	time.Sleep(100 * time.Millisecond)
+	if n := sound.asked.Load(); n != asked {
+		t.Errorf("closed, the preferences asked %d times more", n-asked)
 	}
 }
