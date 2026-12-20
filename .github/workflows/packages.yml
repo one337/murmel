@@ -1,0 +1,97 @@
+# Builds, installs and checks the Nix package and the RPM every week, so
+# that a broken recipe shows up before a release tag and not after it.
+# Copr builds the RPM only for a tag (copr.yml); nothing else builds the
+# Nix package.
+name: packages
+
+on:
+  # Tuesday, away from CodeQL (Monday) and fuzzing (Wednesday).
+  schedule:
+    - cron: '17 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # The whole history: Nix refuses a shallow clone as a git+file input.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # In the Nix image, with the build sandbox Nix uses on NixOS; it needs
+      # mount namespaces, which Docker's default profiles forbid.
+      # sandbox-fallback=false: without a working sandbox the build fails
+      # instead of running without it.
+      - name: Build, install and check the version
+        run: |
+          set -euo pipefail
+          want="$(cat VERSION)+g${GITHUB_SHA::7}"
+          docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined \
+            --security-opt apparmor=unconfined --security-opt systempaths=unconfined -e REV="$GITHUB_SHA" -e WANT="$want" \
+            -v "$PWD":/in:ro "$NIX_IMAGE" sh -euc '
+            X="--extra-experimental-features nix-command --extra-experimental-features flakes"
+            cp -r /in /tmp/repo
+            ref="git+file:///tmp/repo?rev=$REV"
+            nix $X build --option sandbox true --option sandbox-fallback false --no-link -L "$ref"
+            nix $X profile add --option sandbox true --option sandbox-fallback false "$ref"
+            bin=$(readlink -f /root/.nix-profile/bin/murmel)
+            wrapped=$(dirname "$bin")/.murmel-wrapped
+            grep -aqF "$WANT" "$wrapped" || { echo "version $WANT not in $wrapped"; exit 1; }
+            for f in applications/io.github.one337.murmel.desktop metainfo/io.github.one337.murmel.metainfo.xml \
+              gnome-shell/search-providers/io.github.one337.murmel.search-provider.ini; do
+              [ -e "/root/.nix-profile/share/$f" ] || { echo "missing share/$f"; exit 1; }
+            done
+            echo "installed Murmel $WANT"'
+        env:
+          # nixos/nix 2.35.6
+          NIX_IMAGE: docker.io/nixos/nix@sha256:b49cb33f3a7e5cf3933ad8774529de0e3807ec5cf54987aa7ccdfb49f2fc55ed
+
+  rpm:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 90
+    steps:
+      - name: Install the build tools
+        run: dnf -y install --setopt=install_weak_deps=False git-core rpm-build make python3 dnf-plugins-core
+
+      # The whole history: the version comes from the last release tag
+      # (tools/version.sh), as in Copr's clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The source RPM as Copr makes it (.copr/Makefile), then the binary
+      # RPM with the spec's %check, as Copr builds it.
+      - name: Build
+        run: |
+          set -euo pipefail
+          make -f .copr/Makefile srpm outdir="$PWD/srpm"
+          dnf -y builddep srpm/*.src.rpm
+          rpmbuild --rebuild --define "_topdir $PWD/rpmbuild" srpm/*.src.rpm
+
+      - name: Install and check the version
+        run: |
+          set -euo pipefail
+          dnf -y install rpmbuild/RPMS/*/murmel-[0-9]*.rpm
+          # As packaging/rpm/make-srpm.sh numbers it: 1 on a release tag,
+          # otherwise a dated snapshot after it.
+          version=$(cat VERSION)
+          if [ "$(git tag --points-at HEAD --list "v$version")" = "v$version" ]; then
+            want_rpm="$version-1"
+          else
+            want_rpm="$version-1.$(git log -1 --format=%cd --date=format:%Y%m%d HEAD).git$(git rev-parse --short=7 HEAD)"
+          fi
+          got_rpm=$(rpm -q --qf '%{VERSION}-%{RELEASE}' murmel)
+          [ "${got_rpm%.fc*}" = "$want_rpm" ] || { echo "RPM version $got_rpm, want $want_rpm"; exit 1; }
+          want_app=$(tools/version.sh)
+          grep -aqF "$want_app" /usr/bin/murmel || { echo "version $want_app not in /usr/bin/murmel"; exit 1; }
+          rpm -V murmel
+          echo "installed Murmel $want_app ($got_rpm)"
