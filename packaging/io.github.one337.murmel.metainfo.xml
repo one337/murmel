@@ -111,6 +111,23 @@
 
   <!-- The release notes are not translated. -->
   <releases>
+    <release version="0.8.1" date="2026-12-20">
+      <description translate="no">
+        <ul>
+          <li>Chat: headings, bullet lists and links in messages, with undo, an improved context menu and the same shortcuts as channel descriptions</li>
+          <li>Channel descriptions: choose how much shows above the messages, or open them in full there; the editor got improvements like undo, links, headings and lists, and keeps formatting from other clients</li>
+          <li>Images: transparency and animation are kept where possible and hidden data such as the location is removed; a note says when an image was changed or why it can't be added</li>
+          <li>Images: drag them in from a web browser or save them automatically to a folder; the Flatpak also accepts HEIF, AVIF, TIFF and SVG</li>
+          <li>GNOME search: find saved servers in the overview and connect from there</li>
+          <li>Channel list: move users with the keyboard or controller</li>
+          <li>Sound: fixes for possible freezes when the sound system hangs and for devices that are unplugged and plugged in again; Murmel has its own name in the volume controls</li>
+          <li>Sound now needs PipeWire or PulseAudio; ALSA alone is no longer supported</li>
+          <li>Voice: fixes for possible audio delays and for voice after network problems; channels you listen in on can be turned down automatically</li>
+          <li>Channel settings: Murmel asks before discarding changes, and warns when someone else changed the permissions at the same time</li>
+          <li>Also: quitting in the background shows a notification; more entries in the keyboard shortcuts window; bug fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-14">
       <description translate="no">
         <ul>
