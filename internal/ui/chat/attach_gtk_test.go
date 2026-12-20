@@ -291,12 +291,24 @@ func TestGTKDroppedImageDataTargets(t *testing.T) {
 	v, _ := attachChat(t)
 	onMain(func() {
 		for _, w := range []gtk.Widgetter{v.channel.composer.frame, v.channel.scroll} {
-			n := 0
+			n, files := 0, false
 			ctrls := gtk.BaseWidget(w).ObserveControllers()
 			for i := uint(0); i < ctrls.NItems(); i++ {
-				if d, ok := ctrls.Item(i).Cast().(*gtk.DropTargetAsync); ok && d.PropagationPhase() == gtk.PhaseCapture {
-					n++
+				switch d := ctrls.Item(i).Cast().(type) {
+				case *gtk.DropTargetAsync:
+					if d.PropagationPhase() == gtk.PhaseCapture {
+						n++
+					}
+					// A link would be taken as a file before its image.
+					if files {
+						t.Errorf("%T: the target for files comes first", w)
+					}
+				case *gtk.DropTarget:
+					files = true
 				}
+			}
+			if !files {
+				t.Errorf("%T: no target for files", w)
 			}
 			if n != 1 {
 				t.Errorf("%T: %d targets for image data in the capture phase, want 1", w, n)
@@ -305,8 +317,9 @@ func TestGTKDroppedImageDataTargets(t *testing.T) {
 	})
 }
 
-// A drag is taken as image data whatever its format, but not when it
-// offers files, or text beside a picture Murmel does not open.
+// A drag is taken as image data whatever its format, also beside files or
+// links, but not when it offers those or text beside a picture Murmel does
+// not open. Data of no stated format is taken too.
 func TestDragsTakenAsImageData(t *testing.T) {
 	for _, c := range []struct {
 		mimes []string
@@ -317,7 +330,12 @@ func TestDragsTakenAsImageData(t *testing.T) {
 		{[]string{"image/x-wmf"}, true},
 		{[]string{"image/png", "text/plain"}, true},
 		{[]string{"image/tiff", "text/plain"}, false},
-		{[]string{"image/png", "text/uri-list"}, false},
+		{[]string{"image/png", "text/uri-list"}, true},
+		{[]string{"image/tiff", "text/uri-list"}, false},
+		{[]string{"text/uri-list", "text/plain"}, false},
+		{[]string{"text/plain", "application/octet-stream"}, true},
+		{[]string{"text/plain", `application/octet-stream;name="bild.png"`}, true},
+		{[]string{"text/plain", "application/octet-stream-x"}, false},
 		{[]string{"text/plain"}, false},
 		{nil, false},
 	} {
@@ -332,12 +350,32 @@ func TestDragsTakenAsImageData(t *testing.T) {
 type fakeDrop struct {
 	mimes    []string
 	data     []byte
+	links    []string // the addresses in its list of files
+	text     string
 	read     []string // the types asked for
 	finished []gdk.DragAction
 }
 
 func (d *fakeDrop) Formats() *gdk.ContentFormats { return gdk.NewContentFormats(d.mimes) }
 func (d *fakeDrop) Finish(a gdk.DragAction)      { d.finished = append(d.finished, a) }
+func (d *fakeDrop) ReadFiles(_ context.Context, done func([]*gio.File, error)) {
+	var files []*gio.File
+	for _, l := range d.links {
+		files = append(files, gio.NewFileForURI(l))
+	}
+	glib.IdleAdd(func() {
+		if files == nil {
+			done(nil, errors.New("gone"))
+			return
+		}
+		done(files, nil)
+	})
+}
+
+func (d *fakeDrop) ReadText(_ context.Context, done func(string, error)) {
+	glib.IdleAdd(func() { done(d.text, nil) })
+}
+
 func (d *fakeDrop) ReadAsync(_ context.Context, mimes []string, _ int, done gio.AsyncReadyCallback) {
 	d.read = mimes
 	glib.IdleAdd(func() { done(nil) })
@@ -402,6 +440,109 @@ func TestGTKDroppedImageData(t *testing.T) {
 			t.Error("a locked field took the drop")
 		}
 	})
+}
+
+// What browsers offer when an image is dragged out of a page.
+var (
+	firefoxImage  = []string{"text/x-moz-url", "text/html", "text/plain", "image/png", "image/jpeg", "image/gif", "text/uri-list"}
+	chromiumImage = []string{"text/x-moz-url", "text/html", "text/plain;charset=utf-8", "text/plain", `application/octet-stream;name="bild.png"`}
+	chromiumX11   = []string{"text/x-moz-url", "text/plain", "application/octet-stream", "text/html"}
+)
+
+// An image dragged out of a browser is attached from the data offered with
+// it. A file on this computer goes first, and the address is put in as
+// text when there is no data to use.
+func TestGTKDroppedBrowserImage(t *testing.T) {
+	needGTK(t)
+	const address = "https://example.org/bild"
+	png30 := pngData(t, 30, 20)
+	local, _, _, _ := testFiles(t)
+	tiff := []byte("II*\x00\x08\x00\x00\x00")
+	for _, test := range []struct {
+		name  string
+		d     fakeDrop
+		off   bool
+		width int    // of the attached image, 0 for none
+		text  string // in the field
+		why   string // the refusal
+	}{
+		{name: "Firefox", d: fakeDrop{mimes: firefoxImage, data: png30, links: []string{address}}, width: 30},
+		{name: "Chromium", d: fakeDrop{mimes: chromiumImage, data: png30, text: address}, width: 30},
+		{name: "Chromium on X11", d: fakeDrop{mimes: chromiumX11, data: png30, text: address}, width: 30},
+		{name: "a local file first", d: fakeDrop{mimes: firefoxImage, data: png30, links: []string{address, fileURI(local)}}, width: localWidth(t, local)},
+		{name: "unreadable files, image data", d: fakeDrop{mimes: firefoxImage, data: png30}, width: 30},
+		{name: "unreadable data", d: fakeDrop{mimes: firefoxImage, links: []string{address}}, text: address},
+		{name: "empty data", d: fakeDrop{mimes: firefoxImage, data: []byte{}, links: []string{address}}, text: address},
+		{name: "unreadable file data", d: fakeDrop{mimes: chromiumImage, text: address}, text: address},
+		{name: "a file that is no image", d: fakeDrop{mimes: chromiumImage, data: []byte("%PDF-1.7"), text: address}, text: address},
+		{name: "no image and no address", d: fakeDrop{mimes: []string{"application/octet-stream"}, data: []byte("%PDF-1.7")}, why: "Only images can be attached"},
+		{name: "unreadable data without address", d: fakeDrop{mimes: []string{"application/octet-stream"}}, why: unreadable},
+		{name: "an image Murmel does not open", d: fakeDrop{mimes: chromiumImage, data: tiff, text: address}, why: unsupportedWhy},
+		{name: "huge", d: fakeDrop{mimes: chromiumImage, data: hugePNG(t), text: address}, why: hugeWhy},
+		{name: "no images here, Firefox", off: true, d: fakeDrop{mimes: firefoxImage, data: png30, links: []string{address}}, text: address},
+		{name: "no images here, Chromium", off: true, d: fakeDrop{mimes: chromiumImage, data: png30, text: address}, text: address},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, c := attachChat(t)
+			d := &test.d
+			onMain(func() {
+				if test.off {
+					c.SetImageLimit(0)
+				}
+				if !takesImageData(d.Formats()) || !c.onImageDrop(d) {
+					t.Error("the drop was not taken")
+				}
+			})
+			switch {
+			case test.width > 0:
+				waitAttached(t, c)
+			case test.why != "":
+				waitRefusal(t, c, test.why)
+			default:
+				waitUntil(t, "the address", func() bool {
+					return c.buffer.Text(c.buffer.StartIter(), c.buffer.EndIter(), true) == test.text
+				})
+			}
+			waitUntil(t, "the end of the drop", func() bool { return len(d.finished) > 0 })
+			onMain(func() {
+				if test.width > 0 {
+					if w, _ := attachedSize(t, c); w != test.width {
+						t.Errorf("attached an image %d pixels wide, want %d", w, test.width)
+					}
+				} else if c.image != "" {
+					t.Error("an image is attached")
+				}
+				if got := c.buffer.Text(c.buffer.StartIter(), c.buffer.EndIter(), true); got != test.text {
+					t.Errorf("field %q, want %q", got, test.text)
+				}
+				want := gdk.ActionCopy
+				if test.why != "" && d.data == nil || test.why == "Only images can be attached" {
+					want = 0
+				}
+				if len(d.finished) != 1 || d.finished[0] != want {
+					t.Errorf("finished %v, want once with %v", d.finished, want)
+				}
+			})
+			if test.why == "" && refusalText(c) != "" {
+				t.Errorf("refused: %q", refusalText(c))
+			}
+		})
+	}
+}
+
+// localWidth is the width of the PNG file path.
+func localWidth(t *testing.T, path string) int {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	cfg, err := png.DecodeConfig(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.Width
 }
 
 // Files dropped on the message field or the scrollback take the same path
