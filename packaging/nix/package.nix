@@ -46,6 +46,12 @@
     gobject-introspection
   ];
 
+  # The tests refuse to run where they could reach a desktop session
+  # (internal/testguard); this is the environment tools/verify.sh sets.
+  preCheck = ''
+    export DBUS_SESSION_BUS_ADDRESS=disabled: GDK_BACKEND=x11 GDK_DEBUG=no-portals GSK_RENDERER=cairo
+  '';
+
   # The desktop integration (schema, desktop file, icons, D-Bus service,
   # translations, licenses) is installed by tools/install.sh, as for the
   # Flatpak and the RPM.
