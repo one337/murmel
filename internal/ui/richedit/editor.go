@@ -20,8 +20,6 @@ import (
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
-const bullet = "• "
-
 // Editor is a text view with the formatting of the document model: bold,
 // italic, heading, bullet list, link and image. The editor that shows it
 // places the view, the bold and italic buttons and the swatch.
@@ -63,6 +61,13 @@ type Editor struct {
 		active    bool
 		offset, n int
 	}
+	// deleting is the deletion under way; listIn: the user action under way
+	// may have brought parts of a list in; stepFrom is where a step by one
+	// character starts, -1 for none (bullet.go).
+	deleting deletion
+	listIn   bool
+	stepFrom int
+
 	busy    bool // the editor itself is changing the buffer
 	changed func()
 	// plain: the text takes no formatting (SetFormatting).
@@ -84,6 +89,8 @@ func New(imagePx int) *Editor {
 		imagePx: imagePx,
 		links:   map[uintptr]string{},
 		images:  map[uintptr]Line{},
+
+		stepFrom: -1,
 	}
 	e.self = weak.Make(e)
 	ws := e.self
@@ -104,7 +111,8 @@ func New(imagePx int) *Editor {
 	}
 	e.item = e.newTag("item", "left-margin", 28)
 	glib.BaseObject(e.item).SetObjectProperty("indent", -14)
-	e.bulletTag = e.newTag("bullet", "editable", false)
+	e.bulletTag = gtk.NewTextTag("bullet")
+	e.buffer.TagTable().Add(e.bulletTag)
 	e.swatch = gtk.NewBox(gtk.OrientationHorizontal, 0)
 	e.swatch.AddCSSClass("link-color-swatch")
 	e.swatch.SetVisible(false)
@@ -120,22 +128,31 @@ func New(imagePx int) *Editor {
 		e.pending.n = len([]rune(text))
 	})
 	e.buffer.ConnectChanged(e.on(func(e *Editor) {
-		if !e.pending.active || e.busy {
+		if !e.pending.active && !e.deleting.active || e.busy {
 			e.notify() // else once the text is formatted, see below
 		}
 	}))
 	e.buffer.ConnectDeleteRange(func(start, end *gtk.TextIter) {
 		if e := ws.Value(); e != nil && !e.busy {
 			e.beforeDelete(start, end)
+			e.planDelete(start, end)
 		}
 	})
 	e.buffer.ConnectBeginUserAction(e.on(func(e *Editor) { e.hist.beginAction() }))
-	e.buffer.ConnectEndUserAction(e.on(func(e *Editor) { e.hist.endAction() }))
+	e.buffer.ConnectEndUserAction(e.on(func(e *Editor) {
+		e.hist.endAction()
+		if e.hist.actions == 0 {
+			e.tidyPasted()
+		}
+	}))
 	e.buffer.ConnectMarkSet(func(_ *gtk.TextIter, mark *gtk.TextMark) {
 		if e := ws.Value(); e != nil && mark.Name() == "insert" {
 			// Not the signal's iterator: typing may have changed the
 			// buffer since GTK made it (afterInsert).
 			if !e.busy {
+				e.busy = true
+				e.keepOffBullet()
+				e.busy = false
 				e.cursorMoved(e.buffer.IterAtMark(mark).Offset())
 			}
 			e.syncButtons()
@@ -156,6 +173,32 @@ func New(imagePx int) *Editor {
 		e.pending.active = false
 		at.Assign(e.afterInsert(e.pending.offset, e.pending.n))
 		e.notify()
+	})
+	// Likewise once the view has told of a deletion.
+	glib.BaseObject(e.buffer).ConnectAfter("delete-range", func(start, end *gtk.TextIter) {
+		e := ws.Value()
+		if e == nil || !e.deleting.active || e.busy {
+			return
+		}
+		at := e.buffer.CreateMark("", start, false)
+		e.afterDelete()
+		start.Assign(e.buffer.IterAtMark(at))
+		end.Assign(start)
+		e.buffer.DeleteMark(at)
+		e.notify()
+	})
+	e.view.ConnectMoveCursor(func(step gtk.MovementStep, _ int, _ bool) {
+		if e := ws.Value(); e != nil {
+			e.stepFrom = -1
+			if step == gtk.MovementVisualPositions || step == gtk.MovementLogicalPositions {
+				e.stepFrom = e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
+			}
+		}
+	})
+	glib.BaseObject(e.view).ConnectAfter("move-cursor", func(gtk.MovementStep, int, bool) {
+		if e := ws.Value(); e != nil {
+			e.stepFrom = -1
+		}
 	})
 	// Before the view: its own Ctrl+Z belongs to GTK's history.
 	keys := gtk.NewEventControllerKey()
@@ -235,6 +278,9 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		}
 	case gdk.KEY_y, gdk.KEY_Y:
 		e.Redo()
+	case gdk.KEY_BackSpace:
+		// Not the word before the item.
+		return e.backspaceItem()
 	case gdk.KEY_v, gdk.KEY_V:
 		if !shift {
 			return false // GTK's own paste
@@ -396,16 +442,24 @@ func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
 			e.buffer.RemoveTag(f.tag, start, end)
 		}
 	}
+	// Text dropped into a bullet is no part of it.
+	e.buffer.RemoveTag(e.bulletTag, start, end)
 	text := e.buffer.Text(start, end, true)
 	firstLine := start.Line()
-	kind := e.lineTag(firstLine)
+	if n > 1 && e.hist.actions > 0 {
+		e.listIn = true // GTK marks pasted text after this
+	}
+	if l := end.Line(); start.LineOffset() < bulletLen && e.lineTag(l) == e.item && !e.hasBullet(l) {
+		e.setKind(l, e.item, 0)
+	}
+	kind := e.kindBefore(start)
 	if kind != nil {
 		e.applyLine(firstLine, kind)
 	}
 	if !strings.Contains(text, "\n") {
 		return e.buffer.IterAtMark(mark)
 	}
-	lastLine := e.buffer.IterAtOffset(offset + n).Line()
+	lastLine := e.buffer.IterAtMark(mark).Line()
 	switch kind {
 	case e.item:
 		if text == "\n" && e.lineText(firstLine) == "" && e.lineText(lastLine) == "" {
@@ -498,7 +552,7 @@ func (e *Editor) clearLine(line int) {
 	start, end := e.lineBounds(line)
 	if e.buffer.Text(start, end, true) != "" && start.HasTag(e.bulletTag) {
 		bEnd := start.Copy()
-		bEnd.ForwardChars(len([]rune(bullet)))
+		bEnd.ForwardChars(bulletLen)
 		e.buffer.Delete(start, bEnd)
 		start, end = e.lineBounds(line)
 	}
@@ -514,7 +568,7 @@ func (e *Editor) makeItem(line int) {
 		off := start.Offset()
 		e.buffer.Insert(start, bullet)
 		bs := e.buffer.IterAtOffset(off)
-		be := e.buffer.IterAtOffset(off + len([]rune(bullet)))
+		be := e.buffer.IterAtOffset(off + bulletLen)
 		e.buffer.ApplyTag(e.bulletTag, bs, be)
 	}
 	ls, le := e.lineRange(line)
@@ -763,6 +817,9 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 	e.busy = true
 	defer func() { e.busy = false }()
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
+	if it.LineOffset() == bulletLen && e.hasBullet(it.Line()) {
+		it.SetLineOffset(0) // the start of an item is that of its line
+	}
 	if !it.StartsLine() {
 		it.ForwardToLineEnd()
 		e.buffer.Insert(it, "\n")
@@ -860,6 +917,7 @@ func (e *Editor) Load(lines []Line) {
 	e.clear()
 	e.load(lines)
 	e.buffer.PlaceCursor(e.buffer.StartIter())
+	e.keepOffBullet()
 	e.busy = false
 	e.hist.undo, e.hist.redo, e.hist.group = nil, nil, noGroup
 	e.original = e.HTML()
