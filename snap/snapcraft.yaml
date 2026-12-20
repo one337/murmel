@@ -18,9 +18,10 @@ apps:
     common-id: io.github.one337.murmel
     desktop: usr/share/applications/io.github.one337.murmel.desktop
     # The sound server's volume controls show this icon next to Murmel's
-    # streams; the audio library has no setting for it.
+    # streams; the audio library has no setting for it. snapd passes the
+    # icon on to the desktop only under this name (see the part).
     environment:
-      PULSE_PROP: application.icon_name=io.github.one337.murmel
+      PULSE_PROP: application.icon_name=snap.murmel.murmel
     plugs:
       - network
       - audio-playback
@@ -72,6 +73,13 @@ parts:
       export CGO_ENABLED=1 GOFLAGS=-mod=vendor
       tools/install.sh --prefix /usr --destdir "$CRAFT_PART_INSTALL"
       glib-compile-schemas "$CRAFT_PART_INSTALL/usr/share/glib-2.0/schemas"
+      # snapd hands the desktop only the icons in meta/gui/icons named
+      # after the app (snap.<snap>.<app>), for programs that look an icon up
+      # by name such as the volume controls.
+      for f in "$CRAFT_PART_INSTALL"/usr/share/icons/hicolor/*/apps/io.github.one337.murmel.*; do
+        size=$(basename "$(dirname "$(dirname "$f")")")
+        install -Dm644 "$f" "$CRAFT_PART_INSTALL/meta/gui/icons/hicolor/$size/apps/snap.murmel.murmel.${f##*.}"
+      done
       craftctl set version="$(tools/version.sh)"
     parse-info: [usr/share/metainfo/io.github.one337.murmel.metainfo.xml]
     # snapd does not pass search providers on to GNOME Shell, which reads
