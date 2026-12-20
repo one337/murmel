@@ -63,27 +63,27 @@
        next to the Flatpak repository). -->
   <screenshots>
     <screenshot type="default">
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/light-mode.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/light-mode.png</image>
       <caption>See who is in which channel and chat while you talk</caption>
     </screenshot>
     <screenshot>
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/dark-mode.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/dark-mode.png</image>
       <caption>The same channel in the dark style</caption>
     </screenshot>
     <screenshot>
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/private-chat.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/private-chat.png</image>
       <caption>Talk to one person in a private conversation</caption>
     </screenshot>
     <screenshot>
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/start-page.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/start-page.png</image>
       <caption>Connect to a saved server with one click</caption>
     </screenshot>
     <screenshot>
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/settings.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/settings.png</image>
       <caption>Set up your microphone with a live level meter</caption>
     </screenshot>
     <screenshot>
-      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.0/narrow.png</image>
+      <image>https://simon-tschoep.de/software/murmel/screenshots/0.8.1/narrow.png</image>
       <caption>The channel list and voice controls in a narrow window</caption>
     </screenshot>
   </screenshots>

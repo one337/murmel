@@ -17,7 +17,7 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
 </p>
 
-<img src="assets/screenshots/0.8.0/main.webp" width="88%" alt="Murmel connected to a server, switching between its looks and the light and dark style">
+<img src="assets/screenshots/0.8.1/main.webp" width="88%" alt="Murmel connected to a server, switching between its looks and the light and dark style">
 
 </div>
 
@@ -77,24 +77,24 @@ Murmel 0.8.0 compared with the Mumble client 1.5.939.<br>
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/0.8.0/light-mode.png" alt="Channel chat with speech bubbles in the light style"></td>
-    <td width="50%"><img src="assets/screenshots/0.8.0/dark-mode.png" alt="Channel chat with speech bubbles in the dark style"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/light-mode.png" alt="Channel chat with speech bubbles in the light style"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/dark-mode.png" alt="Channel chat with speech bubbles in the dark style"></td>
   </tr>
   <tr>
     <td align="center"><sub>Light style</sub></td>
     <td align="center"><sub>Dark style</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screenshots/0.8.0/private-chat.png" alt="A private conversation with the person's picture, name and channel at the top"></td>
-    <td width="50%"><img src="assets/screenshots/0.8.0/start-page.png" alt="Start page with three saved connections and their Connect buttons"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/private-chat.png" alt="A private conversation with the person's picture, name and channel at the top"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/start-page.png" alt="Start page with three saved connections and their Connect buttons"></td>
   </tr>
   <tr>
     <td align="center"><sub>Private conversation</sub></td>
     <td align="center"><sub>Start page</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screenshots/0.8.0/settings.png" alt="Preferences: microphone, noise suppression and the voice activation threshold with its level meter"></td>
-    <td width="50%"><img src="assets/screenshots/0.8.0/narrow-both.png" alt="In a narrow window: the channel list with avatars and tree lines, and the chat"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/settings.png" alt="Preferences: microphone, noise suppression and the voice activation threshold with its level meter"></td>
+    <td width="50%"><img src="assets/screenshots/0.8.1/narrow-both.png" alt="In a narrow window: the channel list with avatars and tree lines, and the chat"></td>
   </tr>
   <tr>
     <td align="center"><sub>Preferences</sub></td>
