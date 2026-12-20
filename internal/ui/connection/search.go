@@ -45,7 +45,7 @@ func (c *Controller) ConnectFromSearch(e settings.ServerEntry, front bool) (show
 		}
 		c.connectSaved(e)
 	case sameAccount(e, host, port, user):
-		if name, _ := rowTitles(e); !front && c.sendSearchNotice(connectedTo(name)) {
+		if name, _ := rowTitles(e); !front && c.sendSearchNotice(alreadyConnectedTo(name)) {
 			return false
 		}
 		c.withdrawSearchNotice()
@@ -230,12 +230,20 @@ func (c *Controller) searchConnected(addr, username string) {
 	c.sendSearchNotice(connectedTo(w.name))
 }
 
-// connectedTo tells that Murmel is connected to the server called name; a
-// click brings the window forward.
+// connectedTo tells that the connection to the server called name is
+// there; a click brings the window forward.
 func connectedTo(name string) ui.SearchNotice {
 	// TRANSLATORS: Notification title; %s is the server chosen in the
 	// GNOME search.
 	return ui.SearchNotice{Title: fmt.Sprintf(i18n.Tr("Connected to “%s”"), name)}
+}
+
+// alreadyConnectedTo tells that Murmel was connected to the server called
+// name before it was chosen; a click brings the window forward.
+func alreadyConnectedTo(name string) ui.SearchNotice {
+	// TRANSLATORS: Notification title; %s is the server chosen in the
+	// GNOME search, which Murmel is connected to already.
+	return ui.SearchNotice{Title: fmt.Sprintf(i18n.Tr("Already connected to “%s”"), name)}
 }
 
 // searchAsks tells that the connection the search started waits for an

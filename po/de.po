@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 21:00+0100\n"
+"POT-Creation-Date: 2026-12-19 22:29+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2302,6 +2302,13 @@ msgstr "Trennt „%s“."
 #, go-format
 msgid "Connected to “%s”"
 msgstr "Verbunden mit „%s“"
+
+#. TRANSLATORS: Notification title; %s is the server chosen in the
+#. GNOME search, which Murmel is connected to already.
+#: internal/ui/connection/search.go
+#, go-format
+msgid "Already connected to “%s”"
+msgstr "Bereits mit „%s“ verbunden"
 
 #. TRANSLATORS: Notification title; %s is the server chosen in the
 #. GNOME search.

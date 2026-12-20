@@ -279,7 +279,7 @@ func TestGTKSearchBehindTellsTheShownConnection(t *testing.T) {
 			}
 		})
 	}
-	const told = "send Connected to “Game Night” |  | switch false"
+	const told = "send Already connected to “Game Night” |  | switch false"
 	choose(false, false)
 	r.waitEvents(t, told)
 	choose(true, true)
@@ -288,7 +288,7 @@ func TestGTKSearchBehindTellsTheShownConnection(t *testing.T) {
 	choose(false, true)
 	onMain(func() { r.unsent = false })
 	choose(false, false)
-	want := []string{told, "withdraw", "unsent Connected to “Game Night”", told}
+	want := []string{told, "withdraw", "unsent Already connected to “Game Night”", told}
 	r.waitEvents(t, want...)
 	// A click has nothing to ask: it only takes the notice back.
 	onMain(func() { s.ctrl.ShowSwitch() })
