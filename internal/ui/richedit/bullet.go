@@ -139,9 +139,10 @@ func (e *Editor) kindBefore(it *gtk.TextIter) *gtk.TextTag {
 	return nil
 }
 
-// tidyPasted puts the list marks right once the user action that may have
+// tidyPasted puts the line marks right once the user action that may have
 // brought some in is over: GTK pastes text with its marks, also parts of
-// items. A line is an item if it starts with a bullet, and has no other.
+// items and headings. A line is an item if it starts with a bullet, and
+// has no other; it is a heading if all of it is one.
 func (e *Editor) tidyPasted() {
 	if !e.listIn || e.busy {
 		return
@@ -165,25 +166,35 @@ func (e *Editor) tidyPasted() {
 func (e *Editor) tidyLine(line int) bool {
 	whole := e.hasBullet(line)
 	it, end := e.lineBounds(line)
-	first := it.Copy()
+	item := whole || it.HasTag(e.bulletTag)
 	if whole {
 		it.ForwardChars(bulletLen)
 	}
+	stray, heading, other := false, false, false
 	for ; it.Compare(end) < 0; it.ForwardChar() {
-		if !it.HasTag(e.bulletTag) && (whole || !it.HasTag(e.item)) {
+		if it.HasTag(e.bulletTag) {
+			stray = true
 			continue
 		}
-		switch {
-		case whole || first.HasTag(e.bulletTag):
-			e.setKind(line, e.item, 0)
-		case first.HasTag(e.heading):
-			e.setKind(line, e.heading, e.headingLevel(line))
-		default:
-			e.setKind(line, nil, 0)
+		stray = stray || !whole && it.HasTag(e.item)
+		if it.HasTag(e.heading) {
+			heading = true
+		} else {
+			other = true
 		}
-		return true
 	}
-	return false
+	if !stray && (!heading || !item && !other) {
+		return false
+	}
+	switch {
+	case item:
+		e.setKind(line, e.item, 0)
+	case heading && !other:
+		e.setKind(line, e.heading, e.headingLevel(line))
+	default:
+		e.setKind(line, nil, 0)
+	}
+	return true
 }
 
 // bulletEnd is the offset behind the bullet of it's line; ok is false if it

@@ -1,6 +1,7 @@
 package richedit
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -312,6 +313,61 @@ func TestGTKTextPutInAtBullets(t *testing.T) {
 			e.Undo()
 			if got := bufferText(e); got != listText {
 				t.Errorf("after one undo: %q", got)
+			}
+		})
+	}
+}
+
+// Part of a heading put into other text does not make that a heading, nor
+// does it stay large there; a line of its own is one, and text put into a
+// heading becomes part of it. One step to undo gives everything back.
+func TestGTKHeadingTextPutIntoOtherText(t *testing.T) {
+	needGTK(t)
+	const doc = "<h2>Titel</h2><p>vor</p><ul><li>eins</li></ul><p>nach</p>"
+	const text = "Titel\nvor\n\u2022 eins\nnach"
+	for _, c := range []struct {
+		copied, at, want string
+		headings         []int // the lines that are headings then
+	}{
+		{"|Titel|\nvor\n• eins\nnach", "Titel\nvor|\n• eins\nnach", "Titel\nvorTitel\n• eins\nnach", []int{0}},
+		{"|Titel|\nvor\n• eins\nnach", "Titel\n|vor\n• eins\nnach", "Titel\nTitelvor\n• eins\nnach", []int{0}},
+		{"T|ite|l\nvor\n• eins\nnach", "Titel\nv|or\n• eins\nnach", "Titel\nviteor\n• eins\nnach", []int{0}},
+		{"|Titel|\nvor\n• eins\nnach", "Titel\nvor\n• ei|ns\nnach", "Titel\nvor\n• eiTitelns\nnach", []int{0}},
+		{"Tit|el\nvo|r\n• eins\nnach", "Titel\nvor\n• eins\nna|ch", "Titel\nvor\n• eins\nnael\nvoch", []int{0}},
+		{"Titel\nv|or|\n• eins\nnach", "Tit|el\nvor\n• eins\nnach", "Titorel\nvor\n• eins\nnach", []int{0}},
+		{"Titel\nvor\n• |eins|\nnach", "Tit|el\nvor\n• eins\nnach", "Titeinsel\nvor\n• eins\nnach", []int{0}},
+		{"|Titel|\nvor\n• eins\nnach", "Titel\n|vor|\n• eins\nnach", "Titel\nTitel\n• eins\nnach", []int{0, 1}},
+	} {
+		e := shown(t, doc)
+		onMain(func() {
+			place(t, e, c.copied)
+			e.view.Emit("copy-clipboard")
+		})
+		waitClipboard(t, e, strings.Split(c.copied, "|")[1])
+		onMain(func() {
+			place(t, e, c.at)
+			e.view.Emit("paste-clipboard")
+		})
+		waitText(t, e, c.want)
+		onMain(func() {
+			for l := range e.buffer.LineCount() {
+				want := slices.Contains(c.headings, l)
+				if got := e.lineTag(l) == e.heading; got != want {
+					t.Errorf("%q pasted at %q: line %d a heading: %v, want %v", c.copied, c.at, l, got, want)
+				}
+				for it, end := e.lineBounds(l); it.Compare(end) < 0; it.ForwardChar() {
+					if it.HasTag(e.heading) != want {
+						t.Errorf("%q pasted at %q: line %d is partly a heading", c.copied, c.at, l)
+						break
+					}
+				}
+			}
+			e.Undo()
+			if got := bufferText(e); got != text {
+				t.Errorf("after one undo: %q", got)
+			}
+			if e.lineTag(0) != e.heading || e.lineTag(1) != nil || e.lineTag(2) != e.item {
+				t.Errorf("%q pasted at %q: after one undo the lines are of another kind", c.copied, c.at)
 			}
 		})
 	}
