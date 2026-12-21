@@ -11,9 +11,12 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/gsignaltest"
+	"github.com/one337/murmel/internal/ui/rendertest"
 )
 
 // infoChat shows the channel chat of #Quiet in a width×height window with
@@ -428,4 +431,143 @@ func TestGTKInfoPageFoldsWhenTheChatIsLeft(t *testing.T) {
 			t.Errorf("the focus went to %T", win.Focus())
 		}
 	})
+}
+
+// caretColumn is what the page's first text draws where its text cursor
+// stands (at the start of the text).
+func caretColumn(t *testing.T, l *gtk.Label) string {
+	t.Helper()
+	p, ok := rendertest.Draw(l)
+	if !ok {
+		t.Fatal("the text draws nothing")
+	}
+	b, _ := l.Layout().CursorPos(0)
+	x, y := l.LayoutOffsets()
+	var s strings.Builder
+	for dy := range b.Height() / pango.SCALE {
+		for dx := -1; dx <= 1; dx++ {
+			c, _ := p.AtWidget(x+dx, y+dy)
+			fmt.Fprint(&s, c)
+		}
+	}
+	return s.String()
+}
+
+// Opened with the pointer, the page shows no text cursor until the first
+// click or key on it, then until it is folded up; opened with the
+// keyboard it shows at once. The text has the focus all the time.
+func TestGTKInfoPageTextCursor(t *testing.T) {
+	needGTK(t)
+	for name, html := range map[string]string{"text": longRules, "banner": bannerHTML(t, longRules)} {
+		v, _, win, _ := infoChat(t, 600, 800, settings.NewMemory(), html)
+		c := v.channel
+		button := c.info.toggle
+		if name == "banner" {
+			button = c.info.heroToggle
+		}
+		shown := func(step string, want bool) {
+			t.Helper()
+			onMain(func() {
+				l, ok := win.Focus().(*gtk.Label)
+				if !ok || !focusIn(win, c.info.pageText) || hasSelection(l) {
+					t.Errorf("%s, %s: focus on %T, want the text without selection", name, step, win.Focus())
+				}
+				if hidden := c.info.pageText.HasCSSClass("caret-hidden"); hidden == want {
+					t.Errorf("%s, %s: text cursor hidden %v, want %v", name, step, hidden, !want)
+				}
+			})
+		}
+		fold := func() {
+			t.Helper()
+			onMain(func() { c.onInfoKey(gdk.KEY_Escape, 0) })
+			waitUntil(t, "the messages", func() bool { return !c.info.open && !c.pages.TransitionRunning() && button.IsDrawable() })
+			settleFrames()
+		}
+		opened := func() {
+			t.Helper()
+			waitUntil(t, "the page", func() bool {
+				return c.info.open && c.info.page.IsDrawable() && !c.pages.TransitionRunning() && focusIn(win, c.info.pageText)
+			})
+			settleFrames()
+		}
+
+		// The pointer: clicked alone.
+		openInfoPage(t, c, button)
+		shown("opened with a click", false)
+		onMain(func() {
+			if !emitPageKey(c.info.page, gdk.KEY_a) {
+				t.Error("no key controller on the page")
+			}
+		})
+		shown("after a letter", true)
+		fold()
+
+		openInfoPage(t, c, button)
+		shown("opened with a click again", false)
+		onMain(func() {
+			if !emitPageClick(c.info.page) {
+				t.Error("no click gesture on the page")
+			}
+		})
+		shown("after a click", true)
+		fold()
+
+		// The keyboard: GTK activates the button and clicks it.
+		onMain(func() {
+			if !button.Activate() {
+				t.Error("the button is not activated")
+			}
+		})
+		opened()
+		shown("opened with the keyboard", true)
+		fold()
+
+		openInfoPage(t, c, button)
+		shown("opened with a click after the keyboard", false)
+	}
+}
+
+// The hidden text cursor is really not drawn.
+func TestGTKInfoPageTextCursorPixels(t *testing.T) {
+	needGTK(t)
+	v, _, win, _ := infoChat(t, 600, 800, settings.NewMemory(), longRules)
+	c := v.channel
+	openInfoPage(t, c, c.info.toggle)
+	var hidden, shown, after string
+	onMain(func() { hidden = caretColumn(t, win.Focus().(*gtk.Label)) })
+	onMain(func() { emitPageKey(c.info.page, gdk.KEY_a) })
+	settleFrames()
+	onMain(func() { shown = caretColumn(t, win.Focus().(*gtk.Label)) })
+	onMain(func() { c.info.showCaret(false) })
+	settleFrames()
+	onMain(func() { after = caretColumn(t, win.Focus().(*gtk.Label)) })
+	if hidden == shown {
+		t.Error("the text cursor draws the same hidden and shown")
+	}
+	if hidden != after {
+		t.Error("the hidden text cursor draws differently the second time")
+	}
+}
+
+// emitPageKey presses keyval on the page's own key controller.
+func emitPageKey(page *gtk.Box, keyval uint) bool {
+	list := page.ObserveControllers()
+	for i := range list.NItems() {
+		if k, ok := list.Item(i).Cast().(*gtk.EventControllerKey); ok && k.PropagationPhase() == gtk.PhaseCapture {
+			return !gsignaltest.EmitKeyPressed(k, keyval, 0, 0) // the key goes on to the text
+		}
+	}
+	return false
+}
+
+// emitPageClick clicks on the page's own gesture.
+func emitPageClick(page *gtk.Box) bool {
+	list := page.ObserveControllers()
+	for i := range list.NItems() {
+		if g, ok := list.Item(i).Cast().(*gtk.GestureClick); ok && g.PropagationPhase() == gtk.PhaseCapture && g.Button() == 0 {
+			g.Emit("pressed", 1, 30.0, 30.0)
+			return true
+		}
+	}
+	return false
 }

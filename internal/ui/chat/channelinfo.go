@@ -84,6 +84,8 @@ type channelInfo struct {
 	// onOpen shows the page (a click on a button or on the collapsed
 	// description).
 	onOpen func()
+	// byKey: the button was activated with the keyboard, its click follows.
+	byKey bool
 	// onMode reports how the description is shown, so the page can
 	// restyle its header (banner mode runs the content under it).
 	onMode func(infoMode)
@@ -202,6 +204,7 @@ func newChannelInfo() *channelInfo {
 	i.toggle.AddCSSClass("channel-info-toggle")
 	i.toggle.SetHAlign(gtk.AlignCenter)
 	i.toggle.SetChild(toggleLabel(i18n.Tr("Channel Description"), "pan-down-symbolic"))
+	i.toggle.ConnectActivate(i.keyActivated)
 	i.toggle.ConnectClicked(i.requestOpen)
 
 	// A click on the collapsed text opens the description as well.
@@ -240,6 +243,7 @@ func newChannelInfo() *channelInfo {
 	i.heroToggle.AddCSSClass("channel-info-toggle")
 	i.heroToggle.SetHAlign(gtk.AlignCenter)
 	i.heroToggle.SetChild(toggleLabel(i18n.Tr("Channel Description"), "pan-down-symbolic"))
+	i.heroToggle.ConnectActivate(i.keyActivated)
 	i.heroToggle.ConnectClicked(i.requestOpen)
 	heroClick := gtk.NewGestureClick()
 	heroClick.ConnectReleased(func(int, float64, float64) {
@@ -350,6 +354,30 @@ func (i *channelInfo) buildPage() {
 	i.page = gtk.NewBox(gtk.OrientationVertical, 0)
 	i.page.Append(overlay)
 	i.page.Append(bar)
+
+	// The first click or key on the page shows the text cursor.
+	click := gtk.NewGestureClick()
+	click.SetButton(0)
+	click.SetPropagationPhase(gtk.PhaseCapture)
+	click.ConnectPressed(func(int, float64, float64) { i.showCaret(true) })
+	i.page.AddController(click)
+	keys := gtk.NewEventControllerKey()
+	keys.SetPropagationPhase(gtk.PhaseCapture)
+	keys.ConnectKeyPressed(func(uint, uint, gdk.ModifierType) bool {
+		i.showCaret(true)
+		return false
+	})
+	i.page.AddController(keys)
+}
+
+// showCaret shows or hides the text cursor in the page's text; the
+// keyboard focus stays where it is.
+func (i *channelInfo) showCaret(show bool) {
+	if show {
+		i.pageText.RemoveCSSClass("caret-hidden")
+	} else {
+		i.pageText.AddCSSClass("caret-hidden")
+	}
 }
 
 // measure puts all the collapsed description's size depends on into one
@@ -362,8 +390,17 @@ func (i *channelInfo) measure(width int) int {
 	return width + 10000*header + 10000000*i.windowHeight()
 }
 
+// keyActivated notes that a button was activated with the keyboard: GTK
+// emits clicked after it, for the pointer clicked alone.
+func (i *channelInfo) keyActivated() { i.byKey = true }
+
+// requestOpen opens the page. The focus goes to its text; opened with the
+// pointer, the text cursor stays hidden until the page is used.
 func (i *channelInfo) requestOpen() {
+	byKey := i.byKey
+	i.byKey = false
 	if i.onOpen != nil && !i.open {
+		i.showCaret(byKey)
 		i.onOpen()
 	}
 }

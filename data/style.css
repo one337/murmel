@@ -382,6 +382,9 @@ button.channel-info-toggle {
 .channel-page-text {
   padding: 12px;
 }
+.channel-page-text.caret-hidden label {
+  caret-color: transparent;
+}
 .channel-page-bar {
   padding-top: 4px;
 }
