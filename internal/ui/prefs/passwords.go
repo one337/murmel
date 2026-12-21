@@ -107,14 +107,18 @@ func passwordsGroup(passwords secrets.Passwords, st settings.Settings, b *bus.Bu
 	}
 	// ask presents a confirmation over the preferences.
 	ask := func(f func(parent gtk.Widgetter)) { pwRef.Do(func(pw *adw.PreferencesDialog) { f(pw) }) }
-	// run calls op off the main loop and toasts failed when it fails (the
-	// rows then show the state again).
+	// run calls op off the main loop and toasts failed when it fails, or
+	// that the keyring is locked (the rows then show the state again).
 	run := func(op func() error, failed string, done func()) {
 		go func() {
 			err := op()
 			glib.IdleAdd(func() bool {
 				if err != nil {
 					slog.Warn("passwords", "err", err)
+					if secrets.KindOf(err) == secrets.Refused {
+						// TRANSLATORS: One-line notification; keep it under about 40 characters.
+						failed = i18n.Tr("Nothing changed: the keyring is locked")
+					}
 					toast(failed)
 					w.sync(passwords)
 				} else if done != nil {

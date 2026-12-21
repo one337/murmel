@@ -14,6 +14,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/dragicon"
@@ -47,6 +48,7 @@ type savedList struct {
 	toasts    weakref.Ref[*adw.ToastOverlay] // the dialog's
 	hasToasts bool
 	dialog    weakref.Ref[*adw.Dialog]
+	closed    bool // the dialog is closed
 	// pending is the rows forgotten while the dialog is open whose Undo
 	// toast may still be up; closing the dialog finishes them.
 	pending []*forgotten
@@ -531,6 +533,7 @@ func (s *savedList) insert(e settings.ServerEntry, at int) {
 
 // finishPending ends the Undo time of the rows forgotten in this dialog.
 func (s *savedList) finishPending() {
+	s.closed = true
 	report := s.reporter()
 	for _, f := range s.pending {
 		s.c.finishForgetting(f, report)
@@ -539,13 +542,15 @@ func (s *savedList) finishPending() {
 }
 
 // reporter shows a problem's text as a toast in the dialog while it is
-// open; it may run on any goroutine.
+// open, then in the window; it may run on any goroutine.
 func (s *savedList) reporter() func(string) {
-	toasts, haveToasts := s.toasts, s.hasToasts
+	toasts, ws, b := s.toasts, s.self, s.c.appBus
 	return func(text string) {
 		glib.IdleAdd(func() bool {
-			if haveToasts {
+			if s := ws.Value(); s != nil && s.hasToasts && !s.closed {
 				toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(adw.NewToast(text)) })
+			} else {
+				b.Emit(bus.PasswordProblem{Text: text})
 			}
 			return false
 		})

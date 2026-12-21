@@ -328,9 +328,14 @@ func (c *Controller) saveServer(e settings.ServerEntry, password string) {
 		return
 	}
 	// Removing is only tidying up here (no password given): the user
-	// hears about a failed save only.
+	// hears about a failed save only, and is not asked to unlock a keyring
+	// that may hold nothing for this account.
 	go func() {
-		if err := c.passwords.Delete(key); err != nil {
+		pw, err := c.passwords.Lookup(key)
+		if err == nil && pw != "" {
+			err = c.passwords.Delete(key)
+		}
+		if err != nil {
 			slog.Info("keyring: password not removed", "err", err)
 		}
 	}()

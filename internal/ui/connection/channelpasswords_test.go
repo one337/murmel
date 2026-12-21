@@ -18,9 +18,9 @@ func (m *memStore) channelsOf(k secrets.Key) (out []string) {
 	return out
 }
 
-// withChannels is a Server Manager editing B, which has a server password
-// and channel passwords; so has A.
-func withChannels(t *testing.T) *managerFixture {
+// savedChannels is a Server Manager with B, which has a server password and
+// channel passwords; so has A.
+func savedChannels(t *testing.T) *managerFixture {
 	t.Helper()
 	x := openManager(t)
 	for _, e := range []settings.ServerEntry{editA, editB} {
@@ -31,6 +31,13 @@ func withChannels(t *testing.T) *managerFixture {
 			t.Fatal(err)
 		}
 	}
+	return x
+}
+
+// withChannels is savedChannels editing B.
+func withChannels(t *testing.T) *managerFixture {
+	t.Helper()
+	x := savedChannels(t)
 	x.choose(t, editB)
 	eventually(t, "the stored password in the form", func() (ok bool) {
 		onMain(func() { ok = x.f.password.Text() == "server-b" })

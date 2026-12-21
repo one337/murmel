@@ -253,6 +253,15 @@ func (m *Manager) Lookup(k Key) (string, error) {
 	return "", ErrNoKeyring
 }
 
+// Unlock implements Store.
+func (m *Manager) Unlock() error {
+	m.ready()
+	if m.State() != InKeyring {
+		return nil
+	}
+	return m.keyringCall(m.keyring.Unlock)
+}
+
 // Delete implements Store.
 func (m *Manager) Delete(k Key) error {
 	m.ready()
@@ -264,7 +273,7 @@ func (m *Manager) Delete(k Key) error {
 		return m.file.Delete(k)
 	case InKeyring:
 		err := m.keyringCall(func() error { return m.keyring.Delete(k) })
-		if m.fileExists() {
+		if KindOf(err) != Refused && m.fileExists() {
 			if ferr := m.file.Delete(k); ferr != nil && err == nil {
 				err = ferr
 			}
@@ -385,11 +394,15 @@ func (m *Manager) StopUsingFile() error {
 // MoveToKeyring implements Passwords: each password is saved, read back
 // and compared; only when all of them are in the keyring is the file
 // deleted, with the damaged copies set aside next to it. Channel passwords
-// join those the keyring has for the account.
+// join those the keyring has for the account. A keyring that stays locked
+// moves nothing.
 func (m *Manager) MoveToKeyring() error {
 	<-m.detected
 	if m.State() != InKeyring || !m.fileExists() {
 		return errNotHere
+	}
+	if err := m.keyringCall(m.keyring.Unlock); err != nil {
+		return err
 	}
 	keys, err := m.file.Entries()
 	if err != nil {
@@ -454,8 +467,9 @@ func (m *Manager) moveChannelsToKeyring() error {
 
 // ChooseFile implements Passwords. The file gets the keyring's password
 // for each of keys that has one and that the file lacks, and the channel
-// passwords likewise; a file left from before keeps what it has. The keyring is not changed. When a password cannot be read or written, nothing changes
-// (a file created here is removed again).
+// passwords likewise; a file left from before keeps what it has. The keyring
+// is not changed. When a password cannot be read or written, or the keyring
+// stays locked, nothing changes (a file created here is removed again).
 func (m *Manager) ChooseFile(keys []Key) error {
 	<-m.detected
 	m.mu.Lock()
@@ -463,6 +477,9 @@ func (m *Manager) ChooseFile(keys []Key) error {
 	m.mu.Unlock()
 	if !ok || m.file == nil {
 		return errNotHere
+	}
+	if err := m.keyringCall(m.keyring.Unlock); err != nil {
+		return err
 	}
 	// The passwords are read from the keyring before the file is made:
 	// while the keyring asks (it may be locked) or when it fails, no file

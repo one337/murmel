@@ -161,7 +161,15 @@ func (c *Controller) storeEdit(d edit, report func(text string, retry func()), d
 //
 // The channel passwords come first: should the server password then fail,
 // they are taken back, and a stored server password has not changed.
+//
+// A changed account needs an unlocked keyring, whatever else changes: its
+// passwords could not go along otherwise.
 func (c *Controller) writePassword(d edit, newKey secrets.Key) error {
+	if d.moved() {
+		if err := c.passwords.Unlock(); err != nil {
+			return err
+		}
+	}
 	undo, err := c.moveChannels(d, newKey)
 	if err == nil {
 		if err = c.writePasswordTo(d, newKey); err != nil {

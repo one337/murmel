@@ -81,9 +81,12 @@ func (c *Controller) FinishForgetting() {
 }
 
 // deletePasswords removes everything kept for the account key: its server
-// password and its channel passwords. Both are tried; the first problem is
-// returned. Not on the main loop.
+// password and its channel passwords. Both are tried, unless the keyring
+// stays locked; the first problem is returned. Not on the main loop.
 func (c *Controller) deletePasswords(key secrets.Key) error {
+	if err := c.passwords.Unlock(); err != nil {
+		return err
+	}
 	err := c.passwords.Delete(key)
 	if cerr := c.passwords.SaveChannels(key, nil); err == nil {
 		err = cerr

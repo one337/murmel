@@ -34,6 +34,42 @@ type memStore struct {
 	channelsErr error
 	lookups     int
 	file        secrets.FileInfo
+	// locked: reading fails as refused, and so does writing unless the
+	// user, asked to unlock it (counted), does so (opens).
+	locked, opens bool
+	asked         int
+}
+
+// Unlock implements secrets.Store.
+func (m *memStore) Unlock() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.unlock()
+}
+
+// unlock is Unlock with m.mu held.
+func (m *memStore) unlock() error {
+	if m.locked {
+		m.asked++
+		m.locked = !m.opens
+	}
+	if m.locked {
+		return errRefused
+	}
+	return nil
+}
+
+// lock locks the store; opens says what the user does when asked.
+func (m *memStore) lock(opens bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.locked, m.opens = true, opens
+}
+
+func (m *memStore) askedCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.asked
 }
 
 func (m *memStore) State() secrets.State {
@@ -60,6 +96,9 @@ func (*memStore) ChooseKeyring() error           { return nil }
 func (m *memStore) Save(k secrets.Key, password string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := m.unlock(); err != nil {
+		return err
+	}
 	if m.err != nil {
 		return m.err
 	}
@@ -77,6 +116,9 @@ func (m *memStore) Lookup(k secrets.Key) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.lookups++
+	if m.locked {
+		return "", errRefused
+	}
 	if m.err != nil {
 		return "", m.err
 	}
@@ -86,6 +128,9 @@ func (m *memStore) Lookup(k secrets.Key) (string, error) {
 func (m *memStore) Delete(k secrets.Key) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := m.unlock(); err != nil {
+		return err
+	}
 	if m.err != nil {
 		return m.err
 	}
@@ -96,6 +141,9 @@ func (m *memStore) Delete(k secrets.Key) error {
 func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.locked {
+		return nil, errRefused
+	}
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -105,6 +153,9 @@ func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
 func (m *memStore) SaveChannels(k secrets.Key, list []secrets.ChannelPassword) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := m.unlock(); err != nil {
+		return err
+	}
 	if m.err != nil {
 		return m.err
 	}

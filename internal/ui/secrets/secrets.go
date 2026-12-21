@@ -82,21 +82,82 @@ static gboolean murmel_take_error(GError *error, murmel_error *err) {
 	return FALSE;
 }
 
-static gboolean murmel_store(gboolean channels, const char *host, const char *port, const char *username,
+static void murmel_set_locked(GError **error) {
+	g_set_error_literal(error, SECRET_ERROR, SECRET_ERROR_IS_LOCKED, "the keyring is locked");
+}
+
+// murmel_check_unlocked fails while the default keyring is locked; with
+// prompt it asks the user to unlock it first. The file libsecret may keep
+// the passwords in instead (own_file, see usesOwnFile) is never locked.
+static gboolean murmel_check_unlocked(gboolean own_file, gboolean prompt, GError **error) {
+	if (own_file)
+		return TRUE;
+	GError *failed = NULL;
+	SecretService *service = secret_service_get_sync(SECRET_SERVICE_NONE, NULL, &failed);
+	SecretCollection *keyring = NULL;
+	if (service)
+		keyring = secret_collection_for_alias_sync(service, SECRET_COLLECTION_DEFAULT,
+		                                           SECRET_COLLECTION_NONE, NULL, &failed);
+	gboolean locked = keyring && secret_collection_get_locked(keyring);
+	if (locked && prompt) {
+		GList one = { keyring, NULL, NULL };
+		// Refusing the prompt is no error: nothing was unlocked then.
+		locked = secret_service_unlock_sync(service, &one, NULL, NULL, &failed) < 1;
+	}
+	g_clear_object(&keyring);
+	g_clear_object(&service);
+	if (failed) {
+		g_propagate_error(error, failed);
+		return FALSE;
+	}
+	if (locked)
+		murmel_set_locked(error);
+	return !locked;
+}
+
+// murmel_check_none fails when a secret with the attributes a is there,
+// although none could be read or all were to be removed: it is locked.
+static gboolean murmel_check_none(gboolean channels, GHashTable *a, GError **error) {
+	GError *failed = NULL;
+	GList *found = secret_password_searchv_sync(murmel_schema_for(channels), a, SECRET_SEARCH_NONE, NULL, &failed);
+	if (failed) {
+		g_propagate_error(error, failed);
+		return FALSE;
+	}
+	if (!found)
+		return TRUE;
+	g_list_free_full(found, g_object_unref);
+	murmel_set_locked(error);
+	return FALSE;
+}
+
+static gboolean murmel_unlock(gboolean own_file, murmel_error *err) {
+	GError *error = NULL;
+	murmel_check_unlocked(own_file, TRUE, &error);
+	return murmel_take_error(error, err);
+}
+
+static gboolean murmel_store(gboolean own_file, gboolean channels, const char *host, const char *port, const char *username,
                              const char *label, const char *password, murmel_error *err) {
 	GError *error = NULL;
 	GHashTable *a = murmel_attributes(channels, host, port, username);
-	secret_password_storev_sync(murmel_schema_for(channels), a, SECRET_COLLECTION_DEFAULT,
-	                            label, password, NULL, &error);
+	if (murmel_check_unlocked(own_file, TRUE, &error))
+		secret_password_storev_sync(murmel_schema_for(channels), a, SECRET_COLLECTION_DEFAULT,
+		                            label, password, NULL, &error);
 	g_hash_table_unref(a);
 	return murmel_take_error(error, err);
 }
 
-static gboolean murmel_lookup(gboolean channels, const char *host, const char *port, const char *username,
+// A lookup that finds nothing fails when the keyring is locked: libsecret
+// reports a secret it may not read as none, and a Secret Service need not
+// tell which secrets a locked keyring holds.
+static gboolean murmel_lookup(gboolean own_file, gboolean channels, const char *host, const char *port, const char *username,
                               char **password, murmel_error *err) {
 	GError *error = NULL;
 	GHashTable *a = murmel_attributes(channels, host, port, username);
 	gchar *pw = secret_password_lookupv_sync(murmel_schema_for(channels), a, NULL, &error);
+	if (!pw && !error && murmel_check_none(channels, a, &error))
+		murmel_check_unlocked(own_file, FALSE, &error);
 	g_hash_table_unref(a);
 	if (error)
 		return murmel_take_error(error, err);
@@ -105,11 +166,15 @@ static gboolean murmel_lookup(gboolean channels, const char *host, const char *p
 	return TRUE;
 }
 
-static gboolean murmel_clear(gboolean channels, const char *host, const char *port, const char *username,
+static gboolean murmel_clear(gboolean own_file, gboolean channels, const char *host, const char *port, const char *username,
                              murmel_error *err) {
 	GError *error = NULL;
 	GHashTable *a = murmel_attributes(channels, host, port, username);
-	secret_password_clearv_sync(murmel_schema_for(channels), a, NULL, &error);
+	if (murmel_check_unlocked(own_file, TRUE, &error)) {
+		secret_password_clearv_sync(murmel_schema_for(channels), a, NULL, &error);
+		if (!error)
+			murmel_check_none(channels, a, &error);
+	}
 	g_hash_table_unref(a);
 	return murmel_take_error(error, err);
 }
@@ -119,6 +184,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"unsafe"
 )
@@ -133,8 +199,13 @@ type Key struct {
 // Store keeps server passwords and channel passwords, apart from each
 // other: no call for one kind reads or changes the other. Lookup returns ""
 // and no error when no password is stored; Delete of a missing password is
-// no error.
+// no error. While the store is locked, reading what may be there fails as
+// Refused, and writing asks the user to unlock it first; refused, it
+// changes nothing.
 type Store interface {
+	// Unlock asks the user to unlock the store if it is locked. Before a
+	// change that reads and then writes, so that both see the same.
+	Unlock() error
 	Save(k Key, password string) error
 	Lookup(k Key) (string, error)
 	Delete(k Key) error
@@ -258,6 +329,22 @@ func takeError(ok C.gboolean, e *C.murmel_error) error {
 // encrypted file libsecret keeps with the Secret portal).
 type Keyring struct{}
 
+// usesOwnFile reports whether libsecret keeps passwords in its own file, by
+// the rule it chooses with (in a sandbox, or told so by SECRET_BACKEND).
+func usesOwnFile() bool {
+	if b := os.Getenv("SECRET_BACKEND"); b != "" {
+		return b == "file"
+	}
+	return Sandboxed("/.flatpak-info")
+}
+
+func ownFile() C.gboolean {
+	if usesOwnFile() {
+		return 1
+	}
+	return 0
+}
+
 // kind is which of an account's secrets a call is about.
 type kind int
 
@@ -273,6 +360,12 @@ func (kd kind) label(k Key) string {
 		return "Murmel (channel passwords): " + account
 	}
 	return "Murmel: " + account
+}
+
+// Unlock implements Store.
+func (Keyring) Unlock() error {
+	var e C.murmel_error
+	return takeError(C.murmel_unlock(ownFile(), &e), &e)
 }
 
 // Save stores (or replaces) the password for k.
@@ -317,7 +410,7 @@ func (kd kind) save(k Key, password string) error {
 		C.free(unsafe.Pointer(pw))
 	}()
 	var e C.murmel_error
-	return takeError(C.murmel_store(C.gboolean(kd), a.host, a.port, a.username, label, pw, &e), &e)
+	return takeError(C.murmel_store(ownFile(), C.gboolean(kd), a.host, a.port, a.username, label, pw, &e), &e)
 }
 
 func (kd kind) lookup(k Key) (string, error) {
@@ -325,7 +418,7 @@ func (kd kind) lookup(k Key) (string, error) {
 	defer a.free()
 	var pw *C.char
 	var e C.murmel_error
-	if err := takeError(C.murmel_lookup(C.gboolean(kd), a.host, a.port, a.username, &pw, &e), &e); err != nil {
+	if err := takeError(C.murmel_lookup(ownFile(), C.gboolean(kd), a.host, a.port, a.username, &pw, &e), &e); err != nil {
 		return "", err
 	}
 	if pw == nil {
@@ -342,5 +435,5 @@ func (kd kind) remove(k Key) error {
 	a := k.c()
 	defer a.free()
 	var e C.murmel_error
-	return takeError(C.murmel_clear(C.gboolean(kd), a.host, a.port, a.username, &e), &e)
+	return takeError(C.murmel_clear(ownFile(), C.gboolean(kd), a.host, a.port, a.username, &e), &e)
 }

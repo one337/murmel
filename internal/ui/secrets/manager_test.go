@@ -29,6 +29,7 @@ func (s *scripted) count() int {
 	return s.calls
 }
 
+func (s *scripted) Unlock() error              { return s.call() }
 func (s *scripted) Save(Key, string) error     { return s.call() }
 func (s *scripted) Lookup(Key) (string, error) { return "pw", s.call() }
 func (s *scripted) Delete(Key) error           { return s.call() }

@@ -54,6 +54,7 @@ func (fixedPasswords) StopUsingFile() error               { return nil }
 func (fixedPasswords) MoveToKeyring() error               { return nil }
 func (fixedPasswords) ChooseFile([]secrets.Key) error     { return nil }
 func (fixedPasswords) ChooseKeyring() error               { return nil }
+func (fixedPasswords) Unlock() error                      { return nil }
 func (fixedPasswords) Save(secrets.Key, string) error     { return nil }
 func (fixedPasswords) Lookup(secrets.Key) (string, error) { return "", nil }
 func (fixedPasswords) Delete(secrets.Key) error           { return nil }
@@ -123,6 +124,16 @@ type memKeyring struct {
 	mu         sync.Mutex
 	pw         map[secrets.Key]string
 	failLookup bool
+	locked     bool // and it stays locked
+}
+
+func (m *memKeyring) Unlock() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.locked {
+		return &secrets.Error{Kind: secrets.Refused}
+	}
+	return nil
 }
 
 func (m *memKeyring) Save(k secrets.Key, pw string) error {
@@ -628,6 +639,64 @@ func labelWithText(w gtk.Widgetter, text string) *gtk.Label {
 		}
 	}
 	return nil
+}
+
+// While the keyring stays locked, the switch moves no passwords in either
+// direction: a notification says why, the switch goes back and the setting
+// and the file stay as they were.
+func TestGTKPasswordSwitchWithLockedKeyring(t *testing.T) {
+	needGTK(t)
+	k := secrets.Key{Host: "example.invalid", Port: 1, Username: "a"}
+	for _, storage := range []string{"auto", "file"} {
+		b := bus.New(nil)
+		t.Cleanup(b.Close)
+		f := secrets.NewFile(filepath.Join(t.TempDir(), "passwords.json"))
+		if storage == "file" {
+			if err := errors.Join(f.Create(), f.Save(k, "in the file")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		kr := &memKeyring{pw: map[secrets.Key]string{}, locked: true}
+		m := secrets.Open(storage, kr, f, func() secrets.State { return secrets.InKeyring }, func() { b.Emit(bus.PasswordStorageChanged{}) })
+		st := settings.NewMemory()
+		st.SetPasswordStorage(storage)
+		st.SetServers([]settings.ServerEntry{{Host: k.Host, Port: k.Port, Username: k.Username}})
+		answerConfirm(t, true)
+		var rows *passwordRows
+		var dialog *adw.PreferencesDialog
+		var win *gtk.Window
+		onMain(func() {
+			win = gtk.NewWindow()
+			win.SetDefaultSize(600, 500)
+			win.Present()
+			dialog = adw.NewPreferencesDialog()
+			group, r := passwordsGroup(m, st, b, dialog)
+			rows = r
+			page := adw.NewPreferencesPage()
+			page.Add(group)
+			dialog.Add(page)
+			dialog.Present(win)
+		})
+		on := storage == "file"
+		until(t, storage+": the switch shows the setting", func() bool { return rows.file.Mapped() && rows.fileSwitch.State() == on && m.File().Keyring })
+		onMain(func() { rows.fileSwitch.SetActive(!on) })
+		until(t, storage+": no notification that the keyring is locked", func() bool {
+			return labelsShowing(dialog)["Nothing changed: the keyring is locked"]
+		})
+		until(t, storage+": the switch did not go back", func() bool { return rows.fileSwitch.State() == on && rows.fileSwitch.Active() == on })
+		if st.PasswordStorage() != storage || f.Exists() != on || m.File().Fixed != on {
+			t.Errorf("%s: setting %q, file there %v, %+v", storage, st.PasswordStorage(), f.Exists(), m.File())
+		}
+		if on {
+			if pw, err := f.Lookup(k); pw != "in the file" || err != nil {
+				t.Errorf("the file has %q, %v", pw, err)
+			}
+		}
+		onMain(func() {
+			dialog.ForceClose()
+			win.Destroy()
+		})
+	}
 }
 
 // buttonsBelow returns the buttons below w.

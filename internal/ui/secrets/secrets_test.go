@@ -150,6 +150,7 @@ func helper(mode string) int {
 		list, err := s.Channels(other)
 		report("channels of another account", fmt.Sprint(len(list)), err)
 	case "fail":
+		report("unlock", "", s.Unlock())
 		report("save", "", s.Save(k, "first"))
 		pw, err := s.Lookup(k)
 		report("lookup", pw, err)
@@ -158,6 +159,24 @@ func helper(mode string) int {
 		report("channels", "", err)
 		report("save channels", "", s.SaveChannels(k, []ChannelPassword{{Password: "a"}}))
 		report("remove channels", "", s.SaveChannels(k, nil))
+	case "locked":
+		report("unlock", "", s.Unlock())
+		pw, err := s.Lookup(k)
+		report("lookup", pw, err)
+		_, err = s.Channels(k)
+		report("channels", "", err)
+		report("save", "", s.Save(k, "first"))
+		report("delete", "", s.Delete(k))
+		report("save channels", "", s.SaveChannels(k, []ChannelPassword{{Password: "a"}}))
+		report("remove channels", "", s.SaveChannels(k, nil))
+	case "unlock":
+		report("unlock", "", s.Unlock())
+		pw, err := s.Lookup(k)
+		report("lookup", pw, err)
+		report("delete", "", s.Delete(k))
+		report("unlock again", "", s.Unlock())
+	case "locked-service":
+		return lockedService()
 	default:
 		return 2
 	}
@@ -279,7 +298,7 @@ func TestKeyringWithoutSecretService(t *testing.T) {
 	got := runHelper(t, "fail",
 		"DBUS_SESSION_BUS_ADDRESS="+addr,
 		"SECRET_BACKEND=service")
-	for _, call := range []string{"save", "lookup", "delete", "channels", "save channels", "remove channels"} {
+	for _, call := range []string{"unlock", "save", "lookup", "delete", "channels", "save channels", "remove channels"} {
 		if r := got[call]; r.Err == "" || r.Kind != Gone {
 			t.Errorf("%s: %+v, want a Gone failure", call, r)
 		}

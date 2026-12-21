@@ -23,10 +23,21 @@ type memKeyring struct {
 	failLookup     error
 	mangle         bool
 	onLookup       func() // called as each Lookup begins
+	failDelete     error
+	locked         bool // it stays locked; reads fail as failLookup says
 }
 
 func newMemKeyring() *memKeyring {
 	return &memKeyring{pw: map[Key]string{}, channels: map[Key][]ChannelPassword{}}
+}
+
+func (m *memKeyring) Unlock() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.locked {
+		return refused()
+	}
+	return nil
 }
 
 func (m *memKeyring) Save(k Key, password string) error {
@@ -59,6 +70,9 @@ func (m *memKeyring) Lookup(k Key) (string, error) {
 func (m *memKeyring) Delete(k Key) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failDelete != nil {
+		return m.failDelete
+	}
 	delete(m.pw, k)
 	return nil
 }

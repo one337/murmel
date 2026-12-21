@@ -258,6 +258,9 @@ func (f *File) Entries() ([]Key, error) {
 	return keys, nil
 }
 
+// Unlock implements Store: a file is never locked.
+func (f *File) Unlock() error { return nil }
+
 // Save implements Store.
 func (f *File) Save(k Key, password string) error {
 	f.mu.Lock()
