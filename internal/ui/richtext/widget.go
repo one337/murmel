@@ -61,6 +61,9 @@ func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label) {
 			continue
 		}
 		p := paragraph(b.Markup, opt, b.Links, links)
+		if b.hangs {
+			hang(p)
+		}
 		paragraphs = append(paragraphs, p)
 		box.Append(p)
 	}
@@ -128,6 +131,21 @@ func paragraph(markup string, opt Options, own, all []Link) *gtk.Label {
 		})
 	}
 	return l
+}
+
+// hang sets the tab that starts the further lines of list items as wide as
+// the bullet and its space, so that they stand below the item's text. The
+// width depends on the font, which l has once it is shown.
+func hang(l *gtk.Label) {
+	ref := weakref.New(l)
+	l.ConnectMap(func() {
+		ref.Do(func(l *gtk.Label) {
+			width, _ := l.CreatePangoLayout("• ").Size()
+			tabs := pango.NewTabArray(1, false)
+			tabs.SetTab(0, pango.TabLeft, width)
+			l.SetTabs(tabs)
+		})
+	})
 }
 
 // imageNotShown stands in for an image that is refused or cannot be loaded.

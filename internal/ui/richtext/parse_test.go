@@ -33,6 +33,13 @@ func TestParse(t *testing.T) {
 		{"br", "a<br>b", []string{"a\nb"}},
 		{"paragraphs", "<p>one</p><p>two</p>", []string{"one\ntwo"}},
 		{"list", "<ul><li>x</li><li>y</li></ul>", []string{"• x\n• y"}},
+		// The further lines of an item start with a tab (see hang), its
+		// empty lines and preformatted text do not; after the list there
+		// is none.
+		{"lines of an item", "<ul><li>x<br/>y<br/><br/><b>z</b><br/></li><li>a</li></ul>b<br/>c", []string{"• x\n\ty\n\n\t<b>z</b>\n\n• a\nb\nc"}},
+		{"an image link in an item", "<ul><li>x<br/><img src=\"https://a.b/c.png\"/></li></ul>", []string{"• x\n\t<a href=\"https://a.b/c.png\">[image]</a>"}},
+		{"an image in an item", "<ul><li>x<img src=\"data:image/png;base64," + png + "\">y<br/>z</li></ul>c", []string{"• x", "[img]", "\ty\n\tz\nc"}},
+		{"preformatted text in an item", "<ul><li>x<pre>a<br/>b</pre></li></ul>", []string{"• x\na\nb"}},
 		// A line break after text counts right before a block or its end,
 		// as in the official client; without text before, once.
 		{"br before a list", "a<br/><ul><li>x</li></ul>b", []string{"a\n\n• x\nb"}},

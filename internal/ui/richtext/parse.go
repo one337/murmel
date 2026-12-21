@@ -24,6 +24,9 @@ type Block struct {
 	Image  []byte // decoded image file (PNG, JPEG, …)
 	// Links are the links in Markup with the text they show.
 	Links []Link
+	// hangs: a tab stands at the start of the further lines of list items,
+	// to put them below the text of the first (see hang).
+	hangs bool
 }
 
 // inline maps HTML inline elements to Pango markup tags.
@@ -109,6 +112,9 @@ type parser struct {
 	// beginning of a line, right before a block or its end, it leaves an
 	// empty line, as in clients built on Qt.
 	broken bool
+	// item: inside a list item; tab: a line of it after the first begins,
+	// a tab goes before what it shows; hangs: the paragraph has such tabs.
+	item, tab, hangs bool
 	// link is the open link (href ""=none) and the text it shows so far;
 	// links are the finished ones of the current paragraph.
 	link     string
@@ -163,7 +169,17 @@ func (p *parser) plainText(s string) {
 	}
 }
 
+// indent writes the tab of an item's further line, if one is due.
+// Preformatted text keeps its own spacing.
+func (p *parser) indent() {
+	if p.tab && p.pre == 0 {
+		p.b.WriteByte('\t')
+		p.tab, p.hangs = false, true
+	}
+}
+
 func (p *parser) write(s string) {
+	p.indent()
 	p.b.WriteString(html.EscapeString(s))
 	p.bol = strings.HasSuffix(s, "\n")
 }
@@ -176,7 +192,7 @@ func (p *parser) newline() {
 		p.b.WriteString("\n")
 		p.bol = true
 	}
-	p.space, p.broken = false, false
+	p.space, p.broken, p.tab = false, false, false
 }
 
 func (p *parser) start(t xml.StartElement) {
@@ -197,10 +213,12 @@ func (p *parser) start(t xml.StartElement) {
 		p.b.WriteString("\n")
 		p.bol = true
 		p.space = false
+		p.tab = p.item
 		return
 	case "li":
 		p.b.WriteString("• ")
 		p.bol = false
+		p.item = true
 	case "pre":
 		p.pre++
 	case "img":
@@ -235,6 +253,9 @@ func (p *parser) end(element string) {
 	if block[name] {
 		p.newline()
 	}
+	if name == "li" || name == "ul" || name == "ol" {
+		p.item = false
+	}
 }
 
 func (p *parser) push(element, tag, start string) {
@@ -243,6 +264,7 @@ func (p *parser) push(element, tag, start string) {
 		p.b.WriteByte(' ')
 	}
 	p.space = false
+	p.indent()
 	p.b.WriteString(start)
 	p.stack = append(p.stack, open{element: element, tag: tag, start: start})
 }
@@ -285,12 +307,14 @@ func (p *parser) flush() {
 		p.linkText.Reset()
 	}
 	if visible(m) {
-		p.blocks = append(p.blocks, Block{Markup: m, Links: p.links})
+		p.blocks = append(p.blocks, Block{Markup: m, Links: p.links, hangs: p.hangs})
 	}
 	p.links = nil
 	p.b.Reset()
 	p.bol = true
 	p.space, p.broken = false, false
+	// What follows an image in a list item is still a line of the item.
+	p.tab, p.hangs = p.item, false
 	// Formatting continues in the next paragraph.
 	for _, o := range p.stack {
 		p.b.WriteString(o.start)
