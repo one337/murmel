@@ -135,16 +135,32 @@ func paragraph(markup string, opt Options, own, all []Link) *gtk.Label {
 
 // hang sets the tab that starts the further lines of list items as wide as
 // the bullet and its space, so that they stand below the item's text. The
-// width depends on the font, which l has once it is shown.
+// width depends on the font: it is measured whenever l is shown and, while
+// it is, when the desktop's font or text size changes.
 func hang(l *gtk.Label) {
 	ref := weakref.New(l)
-	l.ConnectMap(func() {
+	measure := func() {
 		ref.Do(func(l *gtk.Label) {
 			width, _ := l.CreatePangoLayout("• ").Size()
 			tabs := pango.NewTabArray(1, false)
 			tabs.SetTab(0, pango.TabLeft, width)
 			l.SetTabs(tabs)
 		})
+	}
+	var watches []coreglib.SignalHandle
+	l.ConnectMap(func() {
+		measure()
+		font := coreglib.BaseObject(gtk.SettingsGetDefault())
+		for _, name := range []string{"gtk-font-name", "gtk-xft-dpi"} {
+			watches = append(watches, font.NotifyProperty(name, measure))
+		}
+	})
+	l.ConnectUnmap(func() {
+		font := coreglib.BaseObject(gtk.SettingsGetDefault())
+		for _, w := range watches {
+			font.HandlerDisconnect(w)
+		}
+		watches = nil
 	})
 }
 
