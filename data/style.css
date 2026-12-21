@@ -336,6 +336,11 @@ list.chat-list {
 list.chat-list.bubbles {
   padding-bottom: 8px;
 }
+/* Offers to let oneself speak, below the messages. */
+.hold-card {
+  margin: 4px 12px 14px 12px;
+  padding: 12px;
+}
 .channel-info-bottom {
   min-height: 14px;
   background-image: linear-gradient(to bottom, var(--window-bg-color), var(--view-bg-color));

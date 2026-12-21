@@ -472,6 +472,7 @@ func copyChannel(c *gumble.Channel) ChannelInfo {
 		MaxUsers:           c.MaxUsers,
 		Temporary:          c.Temporary,
 		PasswordNeeded:     c.EnterRestricted && c.EnterKnown && !c.CanEnter,
+		EnterRestricted:    c.EnterRestricted,
 	}
 	if c.Parent != nil {
 		info.ParentID = c.Parent.ID

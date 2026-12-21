@@ -1,6 +1,9 @@
 package chat
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestHistoryCap(t *testing.T) {
 	const limit = 1000
@@ -92,4 +95,23 @@ func (h *history[T]) last() (item T, ok bool) {
 		return item, false
 	}
 	return h.items[len(h.items)-1], true
+}
+
+// removeLast takes out the newest item that fits and keeps the order of
+// the others.
+func TestHistoryRemoveLast(t *testing.T) {
+	h := newHistory[int](5)
+	for i := range 5 {
+		h.push(i)
+	}
+	even := func(i int) bool { return i%2 == 0 && i < 4 }
+	if item, i, ok := h.removeLast(even); item != 2 || i != 2 || !ok {
+		t.Errorf("removed %d at %d (%v), want 2 at 2", item, i, ok)
+	}
+	if got := fmt.Sprint(h.items); got != "[0 1 3 4]" {
+		t.Errorf("left %s", got)
+	}
+	if _, i, ok := h.removeLast(func(int) bool { return false }); ok || i != -1 {
+		t.Errorf("removed something at %d that does not fit", i)
+	}
 }

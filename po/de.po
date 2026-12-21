@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 11:29+0100\n"
+"POT-Creation-Date: 2026-12-21 13:40+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1367,7 +1367,7 @@ msgstr "In meinen Kanal holen"
 
 #. TRANSLATORS: User menu entry: lets a user speak whom the channel's
 #. permissions keep silent, until they change channels.
-#: internal/ui/channeltree/rows.go
+#: internal/ui/channeltree/rows.go internal/ui/chat/holdcard.go
 msgid "Allow speaking"
 msgstr "Sprechen erlauben"
 
@@ -1597,6 +1597,20 @@ msgstr "%s darf das in %s nicht."
 #, go-format
 msgid "%s does not have the “%s” permission in %s."
 msgstr "%s fehlt das Recht „%s“ in %s."
+
+#: internal/ui/chat/holdcard.go
+msgid "You cannot speak here"
+msgstr "Du kannst hier nicht sprechen"
+
+#. TRANSLATORS: Under "You cannot speak here", next to the button
+#. "Allow speaking".
+#: internal/ui/chat/holdcard.go
+msgid ""
+"Not everyone may enter this channel. You got in because you may change its "
+"permissions."
+msgstr ""
+"Nicht jeder darf diesen Kanal betreten. Du bist hineingekommen, weil du "
+"seine Rechte ändern darfst."
 
 #. TRANSLATORS: Button in the header while the channel description is
 #. unfolded over the messages; folds it up again.

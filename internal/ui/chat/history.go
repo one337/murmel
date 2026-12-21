@@ -1,5 +1,7 @@
 package chat
 
+import "slices"
+
 // history is the session-only scrollback buffer: append-only, dropping the
 // oldest entry once the limit is reached. Generic on purpose so tests run
 // without GTK.
@@ -26,6 +28,19 @@ func (h *history[T]) push(item T) (dropped T, droppedOK bool) {
 	}
 	h.items = append(h.items, item)
 	return dropped, droppedOK
+}
+
+// removeLast takes out the newest item that match accepts and returns
+// where it was; ok is false when there is none.
+func (h *history[T]) removeLast(match func(T) bool) (item T, i int, ok bool) {
+	for i := len(h.items) - 1; i >= 0; i-- {
+		if match(h.items[i]) {
+			item = h.items[i]
+			h.items = slices.Delete(h.items, i, i+1)
+			return item, i, true
+		}
+	}
+	return item, -1, false
 }
 
 // clear empties the buffer and returns what it held.

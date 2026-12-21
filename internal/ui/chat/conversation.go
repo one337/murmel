@@ -34,6 +34,11 @@ type conversation struct {
 	foldUp          *gtk.Button
 	headStart       *gtk.Box // at the header's start, foldUp last
 	title, subtitle string
+	// hold is the card below the messages that offers to let oneself speak
+	// (channel chat only; see holdcard.go); its button calls
+	// onAllowSpeaking.
+	hold            *holdCard
+	onAllowSpeaking func()
 	// person, name and where make a private conversation's header: the
 	// person's avatar, name and channel (all nil in the channel chat, whose
 	// header is title).
@@ -84,9 +89,12 @@ func newConversation(tag, title, emptyText string) *conversation {
 	c.setupKeyboard()
 
 	viewport := richtext.NewViewport()
-	viewport.SetChild(c.list)
+	content := gtk.NewBox(gtk.OrientationVertical, 0)
+	content.Append(c.list)
+	viewport.SetChild(content)
 	c.scroll = gtk.NewScrolledWindow()
 	c.scroll.SetChild(viewport)
+	c.list.SetAdjustment(c.scroll.VAdjustment()) // for Page Up and Page Down
 	c.scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	c.scroll.SetVExpand(true)
 	c.scroll.AddCSSClass("chat-scroll")
@@ -169,6 +177,12 @@ func newConversation(tag, title, emptyText string) *conversation {
 		// The description sits right under the header in the header's
 		// colour (no separator line). A banner image instead starts at the
 		// window's top edge: the content runs under the transparent header.
+		c.hold = newHoldCard(func() {
+			if c.onAllowSpeaking != nil {
+				c.onAllowSpeaking()
+			}
+		})
+		content.Append(c.hold.root)
 		c.info = newChannelInfo()
 		c.info.headerHeight = func() int { return c.header.Height() }
 		c.info.headerBottom = func() int {
@@ -264,6 +278,19 @@ func (c *conversation) append(st rowStyle) {
 	}
 }
 
+// removeLast takes out the newest row whose content match accepts.
+func (c *conversation) removeLast(match func(rowStyle) bool) {
+	row, i, ok := c.hist.removeLast(func(r *chatRow) bool { return match(r.st) })
+	if !ok {
+		return
+	}
+	c.forget(row)
+	c.list.Remove(row.row)
+	c.regroup(i - 1)
+	c.regroup(i)
+	c.setEntryRow()
+}
+
 // build makes the row for st in the conversation's look.
 func (c *conversation) build(st rowStyle) *chatRow {
 	sender := senderOpts{namesOnly: c.namesOnly, avatar: c.avatar}
@@ -351,6 +378,9 @@ func (c *conversation) setNarrow(narrow bool) {
 		return
 	}
 	c.narrow = narrow
+	if c.hold != nil {
+		c.hold.setNarrow(narrow)
+	}
 	for _, row := range c.hist.items {
 		if row.narrow != nil {
 			row.narrow(narrow)

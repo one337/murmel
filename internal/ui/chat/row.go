@@ -46,6 +46,8 @@ type rowStyle struct {
 	// unknown); own marks one's own messages.
 	session uint32
 	own     bool
+	// silent marks the line that says one may not speak here.
+	silent bool
 }
 
 // chatRow is one scrollback entry: its content and the row built from

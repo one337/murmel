@@ -224,6 +224,9 @@ func TestBridgeChannelPasswordNeeded(t *testing.T) {
 		ch := &gumble.Channel{ID: 4, Name: "four", EnterRestricted: c.restricted, EnterKnown: c.known, CanEnter: c.canEnter}
 		bridge.OnChannelChange(&gumble.ChannelChangeEvent{Type: gumble.ChannelChangeEnter, Channel: ch})
 		upd := waitEvent[ChannelUpdated](t, chUpd, "ChannelUpdated")
+		if upd.Channel.EnterRestricted != c.restricted {
+			t.Errorf("%s: restricted %v", c.name, upd.Channel.EnterRestricted)
+		}
 		if upd.Channel.PasswordNeeded != c.want || upd.Changed != ChannelChangeEnter {
 			t.Errorf("%s: password needed %v, changed %d", c.name, upd.Channel.PasswordNeeded, upd.Changed)
 		}

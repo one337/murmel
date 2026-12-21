@@ -52,6 +52,10 @@ type View struct {
 	// requestedPermission remembers channels whose permissions were asked
 	// for and have not arrived yet.
 	requestedPermission map[uint32]bool
+	// silentLine: a line says that one may not speak in channel silentIn,
+	// where one still is.
+	silentLine bool
+	silentIn   uint32
 	// Server limits applied to every composer.
 	maxLen      int
 	imageLimit  int
@@ -110,6 +114,11 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 	// only after the first rows (the desktop is asked asynchronously).
 	removeClock := clock.OnChange(v.refreshTimes)
 	context.AfterFunc(ctx, func() { glib.IdleAdd(removeClock) })
+	v.channel.onAllowSpeaking = func() {
+		if self := v.bus.State().SelfSession; self != 0 {
+			v.bus.Emit(bus.UserUnsuppressRequested{Session: self})
+		}
+	}
 	tracker := presence.NewTracker()
 	tracker.Listen(v.onPresence)
 	tracker.Subscribe(ctx, b)
@@ -197,8 +206,17 @@ func (v *View) onPresence(ev presence.Event) {
 		}
 		return i18n.Tr("another channel")
 	}
+	if ev.Kind == presence.SelfMoved {
+		v.silentLine = false
+	}
 	for _, line := range logLines(ev, enabled, st.SelfSession, name) {
-		v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: line})
+		silent := ownSpeakLine(ev) && ev.User.Suppressed
+		if !silent || !mayLiftHold(st) { // else the hold card says so
+			v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: line, silent: silent})
+		}
+		if silent {
+			v.silentLine, v.silentIn = !mayLiftHold(st), ev.User.Channel
+		}
 		if ownSpeakLine(ev) {
 			// Also told where the focus is not in the chat: a new row is
 			// not read out by itself.
@@ -331,6 +349,7 @@ func (v *View) subscribe(ctx context.Context) {
 		v.early = nil
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.Disconnected) {
+		v.silentLine = false
 		v.nav.PopToTag(channelTag)
 		v.refreshTitles()
 		// Sessions change with the next connection: start counting anew.
@@ -570,6 +589,7 @@ func (v *View) refreshTitles() {
 	}
 	v.channel.setTitle(name, "")
 	v.refreshDescription(st)
+	v.refreshHold(st)
 	reason := ""
 	if me, ok := st.Users[st.SelfSession]; ok && st.SelfSession != 0 && !v.mayWrite(st, me.Channel) {
 		reason = i18n.Tr("You may not send messages in this channel.")

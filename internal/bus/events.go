@@ -180,6 +180,9 @@ type ChannelInfo struct {
 	// and the server does not let the local user in (servers since Mumble
 	// 1.4 say so), as with a channel password the user has not given.
 	PasswordNeeded bool
+	// EnterRestricted: one of the channel's own rules keeps some users
+	// from entering, whether or not the local user is one of them.
+	EnterRestricted bool
 }
 
 // ChannelAdded is emitted when a channel appears in the server tree
@@ -205,7 +208,7 @@ const (
 	ChannelChangePosition
 	ChannelChangePermission
 	ChannelChangeMaxUsers
-	ChannelChangeEnter // PasswordNeeded
+	ChannelChangeEnter // PasswordNeeded, EnterRestricted
 )
 
 // Has reports whether c contains all bits of other.
