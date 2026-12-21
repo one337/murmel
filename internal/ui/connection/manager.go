@@ -166,6 +166,7 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	m.setDefault()
 	if first == m.formPage {
 		dialog.SetFocus(m.form.host)
+		dialog.ConnectMap(m.with(func(m *manager) { m.form.focusAddress() }))
 	} else {
 		dialog.SetFocus(m.newRow)
 	}
@@ -310,7 +311,7 @@ func (m *manager) edit(e settings.ServerEntry) {
 func (m *manager) push() {
 	m.formClose.SetVisible(false)
 	m.nav.PushByTag(formPageTag)
-	m.form.host.GrabFocus()
+	m.form.focusAddress()
 }
 
 // setDefault makes Enter press the form's button for the usual way on, as
@@ -348,8 +349,7 @@ func (m *manager) update() {
 
 	state := f.passwords.State()
 	m.savedAs.SetText(savedAsText(state, f.savedName()))
-	// Where one chooses whether to save, only what is not as usual.
-	m.savedAs.SetVisible(!conflict && (!m.once || unusualStorage(state)))
+	m.savedAs.SetVisible(!conflict) // then nothing is saved
 	m.layoutButtons()
 	m.setDefault()
 }

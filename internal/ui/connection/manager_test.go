@@ -111,6 +111,96 @@ func TestGTKFormShowsWhole(t *testing.T) {
 	})
 }
 
+// Where the form opens with an address, the cursor stands behind it and
+// nothing is selected, so that typing does not replace it.
+func TestGTKAddressIsNotSelected(t *testing.T) {
+	needGTK(t)
+	link := ui.ConnectRequest{Host: "one.localhost", Port: 9, Username: "x"}
+	saved := ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: editB.Username}
+	for _, tt := range []struct {
+		name string
+		open func() *managerFixture
+	}{
+		{"edit", func() *managerFixture { x := openManager(t); x.choose(t, editB); return x }},
+		{"edit again", func() *managerFixture {
+			x := openManager(t)
+			x.choose(t, editA)
+			onMain(func() { x.mgr.nav.Pop() })
+			x.choose(t, editB)
+			return x
+		}},
+		{"link", func() *managerFixture { return openManagerFor(t, link, editB) }},
+		{"link to a saved one", func() *managerFixture { return openManagerFor(t, saved, editB) }},
+	} {
+		x := tt.open()
+		eventually(t, tt.name+": the focus in the address", func() bool { return x.focusIn(x.f.host) })
+		time.Sleep(300 * time.Millisecond) // the page has come in
+		onMain(func() {
+			was := x.f.host.Text()
+			if from, to, selected := x.f.host.SelectionBounds(); selected || x.f.host.Position() != len(was) {
+				t.Errorf("%s: %d to %d selected, cursor at %d in %q", tt.name, from, to, x.f.host.Position(), was)
+			}
+			x.f.host.Delegate().Emit("insert-at-cursor", ".x") // as typing does
+			if got := x.f.host.Text(); got != was+".x" {
+				t.Errorf("%s: %q after typing, was %q", tt.name, got, was)
+			}
+		})
+	}
+}
+
+// Connecting leaves the saved connections in the user's order: from the
+// list, after editing, and by a link, each accepted by a server.
+func TestGTKConnectingKeepsTheOrder(t *testing.T) {
+	needGTK(t)
+	for _, how := range []string{"list", "edit", "password", "link"} {
+		m := startMurmur(t)
+		e := testerAt(m, "Middle")
+		want := []settings.ServerEntry{editA, e, editC}
+		s := quickSession(t, want...)
+		s.trust(t, m)
+		x := &managerFixture{c: s.ctrl}
+		onMain(func() {
+			req := ui.ConnectRequest{}
+			if how == "link" {
+				req = ui.ConnectRequest{Host: e.Host, Port: e.Port, Username: e.Username}
+			}
+			x.dialog, x.mgr = s.ctrl.newManager(req)
+			x.f, x.s = x.mgr.form, x.mgr.list
+			x.dialog.Present(s.ctrl.win)
+		})
+		switch how {
+		case "list":
+			onMain(func() { x.s.rowFor(accountOf(e)).row.Activate() })
+		case "edit", "password":
+			x.choose(t, e)
+			if how == "password" { // stored with the connection once accepted
+				onMain(func() { x.f.password.SetText("secret") })
+			}
+			fallthrough
+		case "link":
+			x.click(connectButton)
+		}
+		c := m.next(t)
+		c.waitSynced(t)
+		s.waitConnected(t)
+		// The accepted connection is stored a moment after it is shown.
+		time.Sleep(200 * time.Millisecond)
+		if got := x.servers(); !slices.Equal(got, want) {
+			t.Errorf("%s: saved order %+v", how, got)
+		}
+		onMain(func() {
+			_, again := s.ctrl.newManager(ui.ConnectRequest{})
+			var got []settings.ServerEntry
+			for _, r := range again.list.rows {
+				got = append(got, r.entry)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: the list shows %+v", how, got)
+			}
+		})
+	}
+}
+
 // The title of an empty username field names the one used then.
 func TestGTKUsernameTitle(t *testing.T) {
 	needGTK(t)

@@ -411,9 +411,8 @@ func TestGTKFormWithoutKeyring(t *testing.T) {
 		dialog, m2 = c.newManager(ui.ConnectRequest{Host: "one.localhost", Username: "new"})
 		dialog.Present(c.win)
 		f = m2.form
-		// Next to "Connect Only" it says only what is not as usual.
-		if m2.savedAs.Visible() {
-			t.Errorf("with a keyring: %q", m2.savedAs.Text())
+		if got := m2.savedAs.Text(); !m2.savedAs.Visible() || got != "Will be saved as new@one.localhost" {
+			t.Errorf("with a keyring: %q", got)
 		}
 	})
 	m.setFor(secrets.NoKeyring, secrets.ErrNoKeyring)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
@@ -354,9 +355,27 @@ func savedAsText(state secrets.State, name string) string {
 	return fmt.Sprintf(i18n.Tr("Will be saved as %s"), name)
 }
 
-// unusualStorage reports that passwords are not kept in a keyring.
-func unusualStorage(state secrets.State) bool {
-	return state == secrets.NoKeyring || state == secrets.InFile
+// focusFrames is how many frames focusAddress looks for GTK's selection.
+const focusFrames = 10
+
+// focusAddress puts the focus into the address, behind what it holds: GTK
+// would select that, and the first key typed would replace it. GTK focuses
+// the field once more while the page's first frames are made, and selects
+// again then.
+func (f *connectForm) focusAddress() {
+	f.host.GrabFocus()
+	f.host.SetPosition(-1)
+	frames, ref := 0, weakref.New(f.host)
+	f.host.AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
+		frames++
+		again := false
+		ref.Do(func(host *adw.EntryRow) {
+			if _, _, again = host.SelectionBounds(); again {
+				host.SetPosition(-1)
+			}
+		})
+		return !again && frames < focusFrames
+	})
 }
 
 // showUnreadable says in the password field's title why the saved password

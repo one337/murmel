@@ -181,7 +181,7 @@ func TestGTKLinkOffersBothWays(t *testing.T) {
 	linked := settings.ServerEntry{Name: "x@127.0.0.1:9", Host: "127.0.0.1", Port: 9, Username: "x"}
 	x := openManagerFor(t, req, editA)
 	want := formShown{title: "New Connection", plain: "Connect Only", suggested: "Save and Connect", plainOn: true, suggOn: true,
-		enter: "Save and Connect"}
+		enter: "Save and Connect", savedAs: "Will be saved as x@127.0.0.1:9"}
 	if got := x.formShown(); got != want {
 		t.Errorf("link shows\n%+v\nwant\n%+v", got, want)
 	}
@@ -189,7 +189,7 @@ func TestGTKLinkOffersBothWays(t *testing.T) {
 		x.f.port.SetValue(1)
 		x.f.user.SetText("a")
 	})
-	if got := x.formShown(); !got.plainOn || got.suggOn || got.enter != "Connect Only" || got.note == "" {
+	if got := x.formShown(); !got.plainOn || got.suggOn || got.enter != "Connect Only" || got.note == "" || got.savedAs != "" {
 		t.Errorf("conflict shown as %+v", got)
 	}
 
