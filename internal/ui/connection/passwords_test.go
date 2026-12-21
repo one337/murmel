@@ -38,6 +38,8 @@ type memStore struct {
 	// user, asked to unlock it (counted), does so (opens).
 	locked, opens bool
 	asked         int
+	// slow holds every Delete until it is closed (nil: none waits).
+	slow chan struct{}
 }
 
 // Unlock implements secrets.Store.
@@ -126,6 +128,12 @@ func (m *memStore) Lookup(k secrets.Key) (string, error) {
 }
 
 func (m *memStore) Delete(k secrets.Key) error {
+	m.mu.Lock()
+	slow := m.slow
+	m.mu.Unlock()
+	if slow != nil {
+		<-slow
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.unlock(); err != nil {

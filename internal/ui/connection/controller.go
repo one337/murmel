@@ -85,6 +85,9 @@ type Controller struct {
 	// whose password and avatar wait for the end of their Undo toast (see
 	// forgetLater); main loop only.
 	forgetting []*forgotten
+	// removals counts the passwords being removed in the background (see
+	// remove); FinishForgetting waits for them.
+	removals sync.WaitGroup
 	// limit counts the connections to each server (see connLimit).
 	limit connLimit
 	// dialTimeout and reconnectDelays replace dialTimeout and the
@@ -330,7 +333,7 @@ func (c *Controller) saveServer(e settings.ServerEntry, password string) {
 	// Removing is only tidying up here (no password given): the user
 	// hears about a failed save only, and is not asked to unlock a keyring
 	// that may hold nothing for this account.
-	go func() {
+	c.remove(func() {
 		pw, err := c.passwords.Lookup(key)
 		if err == nil && pw != "" {
 			err = c.passwords.Delete(key)
@@ -338,7 +341,7 @@ func (c *Controller) saveServer(e settings.ServerEntry, password string) {
 		if err != nil {
 			slog.Info("keyring: password not removed", "err", err)
 		}
-	}()
+	})
 }
 
 // savePassword stores password in the keyring in the background and
@@ -891,11 +894,11 @@ func (c *Controller) rememberAccepted(p *dialParams) {
 	slog.Info("password remembered", "addr", net.JoinHostPort(entry.Host, strconv.Itoa(entry.Port)))
 	if p.hasDropPassword && p.dropPassword != accountOf(entry) {
 		old := p.dropPassword
-		go func() {
+		c.remove(func() {
 			if err := c.passwords.Delete(old); err != nil {
 				slog.Info("keyring: old password not removed", "err", err)
 			}
-		}()
+		})
 	}
 }
 

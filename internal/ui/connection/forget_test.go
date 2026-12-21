@@ -280,6 +280,48 @@ func TestGTKForgetFinishesWhenMurmelEnds(t *testing.T) {
 	}
 }
 
+// Murmel ending right after the dialog closed waits for the removal the
+// dialog started, as long as the store takes.
+func TestGTKForgetThenQuitWaitsForTheStore(t *testing.T) {
+	needGTK(t)
+	x, avatars := forgetB(t)
+	slow := make(chan struct{})
+	x.m.mu.Lock()
+	x.m.slow = slow
+	x.m.mu.Unlock()
+	onMain(func() { x.dialog.Close() })
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		close(slow)
+	}()
+	start := time.Now()
+	onMain(func() { x.c.FinishForgetting() })
+	if pw, av := keptB(x, avatars); pw || av || time.Since(start) < 250*time.Millisecond {
+		t.Errorf("at the end after %v: password kept %v, avatar kept %v", time.Since(start), pw, av)
+	}
+}
+
+// A store that does not answer keeps Murmel from ending no longer than
+// finishWait.
+func TestGTKForgetThenQuitWaitsNoLongerThanTheLimit(t *testing.T) {
+	needGTK(t)
+	wait := finishWait
+	finishWait = 200 * time.Millisecond
+	t.Cleanup(func() { finishWait = wait })
+	x, _ := forgetB(t)
+	slow := make(chan struct{})
+	t.Cleanup(func() { close(slow) })
+	x.m.mu.Lock()
+	x.m.slow = slow
+	x.m.mu.Unlock()
+	onMain(func() { x.dialog.Close() })
+	start := time.Now()
+	onMain(func() { x.c.FinishForgetting() })
+	if d := time.Since(start); d < 150*time.Millisecond || d > 3*time.Second {
+		t.Errorf("FinishForgetting took %v with a limit of %v", d, finishWait)
+	}
+}
+
 // An account saved again while Undo is offered keeps its new password
 // when the toast goes.
 func TestGTKForgetKeepsAnAccountSavedAgain(t *testing.T) {

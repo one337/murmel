@@ -143,11 +143,11 @@ func (c *Controller) storeEdit(d edit, report func(text string, retry func()), d
 					slog.Info("avatar not removed", "err", err)
 				}
 				old := d.old
-				go func() {
+				c.remove(func() {
 					if err := c.deletePasswords(old); err != nil {
 						slog.Info("keyring: old password not removed", "err", err)
 					}
-				}()
+				})
 			}
 			done(true)
 			return false

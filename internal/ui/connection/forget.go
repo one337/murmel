@@ -3,6 +3,7 @@ package connection
 import (
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/avatarpick"
@@ -55,7 +56,7 @@ func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
 		return
 	}
 	key := accountOf(f.entry)
-	go func() {
+	c.remove(func() {
 		err := c.deletePasswords(key)
 		text := passwordProblem(err, true)
 		if text == "" {
@@ -63,20 +64,49 @@ func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
 		}
 		slog.Info("keyring delete failed", "err", err)
 		report(text)
+	})
+}
+
+// remove runs a removal of passwords off the main loop; Murmel waits for it
+// before it ends (FinishForgetting).
+func (c *Controller) remove(removal func()) {
+	c.removals.Add(1)
+	go func() {
+		defer c.removals.Done()
+		removal()
 	}()
 }
 
+// finishWait is how long the end of Murmel waits for passwords still being
+// removed: long enough for a slow store or to answer an unlock prompt, but
+// Murmel ends when it does not answer.
+var finishWait = 30 * time.Second
+
 // FinishForgetting removes the passwords and avatars still waiting for
-// the end of an Undo toast; for the end of Murmel, after the main loop.
+// the end of an Undo toast, and waits for the removals still running, at
+// most finishWait; for the end of Murmel, after the main loop.
 func (c *Controller) FinishForgetting() {
 	for _, f := range slices.Clone(c.forgetting) {
 		c.settle(f)
 		if !c.dropAvatar(f) {
 			continue
 		}
-		if err := c.deletePasswords(accountOf(f.entry)); passwordProblem(err, true) != "" {
-			slog.Info("keyring delete failed", "err", err)
-		}
+		key := accountOf(f.entry)
+		c.remove(func() {
+			if err := c.deletePasswords(key); passwordProblem(err, true) != "" {
+				slog.Info("keyring delete failed", "err", err)
+			}
+		})
+	}
+	done := make(chan struct{})
+	go func() {
+		c.removals.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(finishWait):
+		slog.Warn("passwords: Murmel ends while some are still being removed")
 	}
 }
 
