@@ -15,7 +15,8 @@ type Shortcut struct {
 }
 
 // Shortcuts are the editor's shortcuts in the order of its context menu,
-// bold and italic first and opening the menu last: each menu entry with
+// bold and italic first, the line break in a list item and opening the
+// menu last: each menu entry with
 // a shortcut once (inserting and editing a link share theirs), without
 // the menu's "…".
 func Shortcuts() []Shortcut {
@@ -45,7 +46,11 @@ func Shortcuts() []Shortcut {
 			out = append(out, Shortcut{strings.TrimSuffix(label.String(), "…"), keys})
 		}
 	}
-	return append(out, Shortcut{i18n.Tr("Open the context menu"), "Menu <Shift>F10"})
+	return append(out,
+		// TRANSLATORS: In the shortcuts window: starts a new line inside a
+		// bullet point, without a new bullet.
+		Shortcut{i18n.Tr("New line within a list item"), "<Alt>Return"},
+		Shortcut{i18n.Tr("Open the context menu"), "Menu <Shift>F10"})
 }
 
 // moreKeys are further keys for a menu entry than the one it shows.

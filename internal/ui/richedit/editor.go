@@ -263,8 +263,30 @@ func New(imagePx int) *Editor {
 	return e
 }
 
+// breakItem breaks the line inside a list item (Alt+Enter); elsewhere it
+// starts a new line, as Enter does.
+func (e *Editor) breakItem() {
+	if !e.editable() {
+		return
+	}
+	e.buffer.BeginUserAction()
+	defer e.buffer.EndUserAction()
+	e.buffer.DeleteSelection(true, true)
+	text := "\n"
+	if e.lineTag(e.buffer.IterAtMark(e.buffer.GetInsert()).Line()) == e.item {
+		text = ItemBreak
+	}
+	e.view.Emit("insert-at-cursor", text)
+	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+}
+
 // onKey handles the editor's shortcuts.
 func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
+	if state&gtk.AcceleratorGetDefaultModMask() == gdk.AltMask &&
+		(keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter || keyval == gdk.KEY_ISO_Enter) {
+		e.breakItem()
+		return true
+	}
 	if state&gdk.ControlMask == 0 {
 		return false
 	}
@@ -962,6 +984,8 @@ func (e *Editor) load(lines []Line) {
 	}
 }
 
+const itemBreakRune = 0x2028 // ItemBreak
+
 // Lines reads the buffer back into the document model.
 func (e *Editor) Lines() []Line {
 	var out []Line
@@ -1003,6 +1027,15 @@ func (e *Editor) Lines() []Line {
 			if it.HasTag(e.bulletTag) {
 				continue
 			}
+			if it.Char() == itemBreakRune && line.Kind != ItemLine {
+				// Only an item holds line breaks; it is one no more.
+				flush()
+				if len(line.Runs) > 0 || line.Kind == ParaLine {
+					out = append(out, line)
+				}
+				line = Line{Kind: line.Kind, Level: line.Level}
+				continue
+			}
 			href, _ := e.linkAt(it)
 			r := Run{Bold: it.HasTag(e.bold), Italic: it.HasTag(e.italic), Link: href}
 			if r != (Run{Bold: cur.Bold, Italic: cur.Italic, Link: cur.Link}) {
@@ -1012,6 +1045,7 @@ func (e *Editor) Lines() []Line {
 			text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
 		}
 		flush()
+		line.trimBreaks()
 		if len(line.Runs) > 0 || line.Kind == ParaLine && !e.isImageLine(l) {
 			out = append(out, line)
 		}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:38+0100\n"
+"POT-Creation-Date: 2026-12-21 15:49+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1478,10 +1478,9 @@ msgstr "Nachricht senden"
 #: internal/ui/chat/composer.go
 msgid ""
 "Enter sends. Shift+Enter starts a new line, or a new item in a list; press "
-"it twice to end the list."
+"it twice to end the list. Alt+Enter starts a new line within a list item."
 msgstr ""
-"Eingabetaste sendet. Umschalt+Eingabe beginnt eine neue Zeile, in einer "
-"Liste einen neuen Punkt; zweimal hintereinander beendet die Liste."
+"Enter sendet. Umschalt+Enter beginnt eine neue Zeile, in einer Liste einen neuen Punkt; zweimal beendet die Liste. Alt+Enter beginnt eine neue Zeile im selben Listenpunkt."
 
 #: internal/ui/chat/composer.go
 msgid "[image]"
@@ -4231,6 +4230,12 @@ msgstr "Fett"
 msgid "Italic"
 msgstr "Kursiv"
 
+#. TRANSLATORS: In the shortcuts window: starts a new line inside a
+#. bullet point, without a new bullet.
+#: internal/ui/richedit/shortcuts.go
+msgid "New line within a list item"
+msgstr "Neue Zeile im selben Listenpunkt"
+
 #: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
@@ -4782,6 +4787,13 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid ""
+#~ "Enter sends. Shift+Enter starts a new line, or a new item in a list; "
+#~ "press it twice to end the list."
+#~ msgstr ""
+#~ "Eingabetaste sendet. Umschalt+Eingabe beginnt eine neue Zeile, in einer "
+#~ "Liste einen neuen Punkt; zweimal hintereinander beendet die Liste."
 
 #~ msgid "Remove"
 #~ msgstr "Entfernen"

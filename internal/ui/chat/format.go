@@ -69,7 +69,7 @@ func lineBreak(before []span) span {
 
 func runSpans(spans []span, runs []richedit.Run) []span {
 	for _, r := range runs {
-		spans = append(spans, span{text: r.Text, bold: r.Bold, italic: r.Italic, link: r.Link})
+		spans = append(spans, span{text: strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"), bold: r.Bold, italic: r.Italic, link: r.Link})
 	}
 	return spans
 }
@@ -85,7 +85,7 @@ func messageText(lines []richedit.Line) string {
 			b.WriteString("• ")
 		}
 		for _, r := range l.Runs {
-			b.WriteString(r.Text)
+			b.WriteString(strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"))
 		}
 	}
 	return b.String()
@@ -157,7 +157,7 @@ func trimMessage(lines []richedit.Line) []richedit.Line {
 	for len(lines) > 0 {
 		l := &lines[0]
 		for len(l.Runs) > 0 {
-			if l.Runs[0].Text = strings.TrimLeft(l.Runs[0].Text, " \t\n"); l.Runs[0].Text != "" {
+			if l.Runs[0].Text = strings.TrimLeft(l.Runs[0].Text, " \t\n"+richedit.ItemBreak); l.Runs[0].Text != "" {
 				break
 			}
 			l.Runs = l.Runs[1:]
@@ -170,7 +170,7 @@ func trimMessage(lines []richedit.Line) []richedit.Line {
 	for len(lines) > 0 {
 		l := &lines[len(lines)-1]
 		for n := len(l.Runs); n > 0; n = len(l.Runs) {
-			if l.Runs[n-1].Text = strings.TrimRight(l.Runs[n-1].Text, " \t\n"); l.Runs[n-1].Text != "" {
+			if l.Runs[n-1].Text = strings.TrimRight(l.Runs[n-1].Text, " \t\n"+richedit.ItemBreak); l.Runs[n-1].Text != "" {
 				break
 			}
 			l.Runs = l.Runs[:n-1]

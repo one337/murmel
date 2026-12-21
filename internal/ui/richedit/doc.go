@@ -31,7 +31,13 @@ const (
 	ImageLine
 )
 
-// Run is text with one formatting.
+// ItemBreak is a line break inside a list item: Unicode's line separator,
+// which text views show as a new line of the same paragraph, with the
+// item's indentation. HTML writes it as <br/>.
+const ItemBreak = "\u2028"
+
+// Run is text with one formatting. In a list item, ItemBreak stands for a
+// line break within the item.
 type Run struct {
 	Text         string
 	Bold, Italic bool
@@ -133,6 +139,8 @@ func (p *parser) text(s string) {
 		if p.space {
 			n := len(p.cur.Runs)
 			switch {
+			case b.Len() == 0 && n > 0 && strings.HasSuffix(p.cur.Runs[n-1].Text, ItemBreak):
+				// None at the start of a line.
 			case b.Len() > 0, here && n > 0:
 				b.WriteByte(' ')
 			case n > 0:
@@ -146,7 +154,12 @@ func (p *parser) text(s string) {
 		return
 	}
 	p.image, p.broken = false, false
-	run := Run{Text: b.String(), Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
+	p.addText(b.String())
+}
+
+// addText adds s to the current line in the formatting that applies.
+func (p *parser) addText(s string) {
+	run := Run{Text: s, Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
 		if last.Bold == run.Bold && last.Italic == run.Italic && last.Link == run.Link {
@@ -160,6 +173,7 @@ func (p *parser) text(s string) {
 // breakLine ends the current line (if it has content) and starts a
 // paragraph.
 func (p *parser) breakLine() {
+	p.cur.trimBreaks()
 	if len(p.cur.Runs) > 0 {
 		p.lines = append(p.lines, p.cur)
 	}
@@ -178,19 +192,36 @@ func (p *parser) breakBlock() {
 }
 
 // lineBreak reads a <br>. On a line with text or an image it ends the
-// line; otherwise it is an empty line. A list item has no empty lines.
+// line; otherwise it is an empty line. In a list item it stays part of the
+// item, except at the item's start and end.
 func (p *parser) lineBreak() {
-	kind := p.cur.Kind
-	switch {
-	case len(p.cur.Runs) > 0 || p.image:
+	if p.cur.Kind == ItemLine {
+		p.addText(ItemBreak)
+		p.space = false
+		return
+	}
+	if len(p.cur.Runs) > 0 || p.image {
 		p.broken = true
-	case kind != ItemLine:
+	} else {
 		p.lines = append(p.lines, Line{})
 	}
 	p.breakLine()
 	p.image = false
-	if kind == ItemLine {
-		p.cur.Kind = ItemLine
+}
+
+// trimBreaks takes line breaks off the start and end of a list item.
+func (l *Line) trimBreaks() {
+	for len(l.Runs) > 0 {
+		if l.Runs[0].Text = strings.TrimLeft(l.Runs[0].Text, ItemBreak); l.Runs[0].Text != "" {
+			break
+		}
+		l.Runs = l.Runs[1:]
+	}
+	for n := len(l.Runs); n > 0; n = len(l.Runs) {
+		if l.Runs[n-1].Text = strings.TrimRight(l.Runs[n-1].Text, ItemBreak); l.Runs[n-1].Text != "" {
+			break
+		}
+		l.Runs = l.Runs[:n-1]
 	}
 }
 
@@ -354,7 +385,7 @@ func runsHTML(runs []Run) string {
 		if r.Text == "" {
 			continue
 		}
-		t := html.EscapeString(r.Text)
+		t := strings.ReplaceAll(html.EscapeString(r.Text), ItemBreak, "<br/>")
 		if r.Italic {
 			t = "<i>" + t + "</i>"
 		}

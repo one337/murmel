@@ -183,7 +183,9 @@ func TestEmptyLinesRoundTrip(t *testing.T) {
 		{"empty line between images", img + blank + img, img + blank + img},
 		{"br between images", img + "<br/>" + img, img + img},
 		{"br before an image", "a<br/>" + img, "<p>a</p>" + img},
-		{"a list stays one list", "<ul><li>a<br/></li><li>b<br/><br/>c</li></ul>", "<ul><li>a</li><li>b</li><li>c</li></ul>"},
+		{"a list stays one list", "<ul><li>a<br/></li><li>b<br/><br/>c</li></ul>", "<ul><li>a</li><li>b<br/><br/>c</li></ul>"},
+		{"line breaks in an item", "<ul><li><b>a</b><br>\n b <a href=\"https://a.b\">c<br/>d</a></li></ul>", `<ul><li><b>a</b><br/>b <a href="https://a.b">c<br/>d</a></li></ul>`},
+		{"none at an item's ends", "<ul><li><br/>a<br/><br/></li></ul><p>b</p>", "<ul><li>a</li></ul><p>b</p>"},
 		{"none at the ends", "<br/><p>a</p><br/><br/>", "<p>a</p>"},
 		{"empty elements are no lines", "<p>a</p><p></p><div> </div><p>b</p>", "<p>a</p><p>b</p>"},
 	} {

@@ -70,7 +70,8 @@ func TestLinkHint(t *testing.T) {
 }
 
 // The shortcuts window lists the editor's shortcuts in the order of the
-// context menu, bold and italic first, each once, without "…".
+// context menu, bold and italic first, the line break in a list item and the menu
+// last, each once, without "…".
 func TestShortcutsFollowTheMenu(t *testing.T) {
 	var got []string
 	for _, s := range Shortcuts() {
@@ -81,6 +82,7 @@ func TestShortcutsFollowTheMenu(t *testing.T) {
 		"Paste Without Formatting=<Shift><Control>v", "Delete=Delete", "Select All=<Control>a",
 		"Insert Emoji=<Control>period", "Undo=<Control>z", "Redo=<Shift><Control>z <Control>y",
 		"Insert Link=<Control>k", "Heading=<Shift><Control>h", "Bullet List=<Shift><Control>l",
+		"New line within a list item=<Alt>Return",
 		"Open the context menu=Menu <Shift>F10",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

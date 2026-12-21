@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:38+0100\n"
+"POT-Creation-Date: 2026-12-21 15:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1443,7 +1443,7 @@ msgstr ""
 #: internal/ui/chat/composer.go
 msgid ""
 "Enter sends. Shift+Enter starts a new line, or a new item in a list; press "
-"it twice to end the list."
+"it twice to end the list. Alt+Enter starts a new line within a list item."
 msgstr ""
 
 #: internal/ui/chat/composer.go
@@ -4039,6 +4039,12 @@ msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
 msgid "Italic"
+msgstr ""
+
+#. TRANSLATORS: In the shortcuts window: starts a new line inside a
+#. bullet point, without a new bullet.
+#: internal/ui/richedit/shortcuts.go
+msgid "New line within a list item"
 msgstr ""
 
 #: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go

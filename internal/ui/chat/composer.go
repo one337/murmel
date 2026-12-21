@@ -225,7 +225,7 @@ func newComposer() *composer {
 
 // onKey sends on Enter; the other keys are the editor's.
 func (c *composer) onKey(keyval uint, state gdk.ModifierType) bool {
-	if (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&gdk.ShiftMask == 0 {
+	if (keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter) && state&(gdk.ShiftMask|gdk.AltMask) == 0 {
 		c.Submit()
 		return true
 	}
@@ -332,7 +332,7 @@ func (c *composer) SetLocked(reason string) {
 func (c *composer) describe() {
 	d := c.locked
 	if d == "" {
-		d = i18n.Tr("Enter sends. Shift+Enter starts a new line, or a new item in a list; press it twice to end the list.")
+		d = i18n.Tr("Enter sends. Shift+Enter starts a new line, or a new item in a list; press it twice to end the list. Alt+Enter starts a new line within a list item.")
 		if c.imageNote != nil && c.imageNote.Text() != "" {
 			d += "\n" + c.imageNote.Text()
 		}
