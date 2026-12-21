@@ -38,6 +38,26 @@ type State struct {
 	ChannelListeners bool
 }
 
+// PasswordMissing reports whether the local user may not enter channel id
+// for want of its password or of the one of a channel above, which closes
+// this one too.
+func (st State) PasswordMissing(id uint32) bool {
+	for range st.Channels { // no longer way up than there are channels
+		ch, ok := st.Channels[id]
+		if !ok {
+			return false
+		}
+		if ch.PasswordNeeded {
+			return true
+		}
+		if id == 0 {
+			return false
+		}
+		id = ch.ParentID
+	}
+	return false
+}
+
 // store is the single-writer state store. The bus pump goroutine (fed by
 // gumble events) is the only writer; readers take a snapshot, ideally from
 // main-loop handlers.

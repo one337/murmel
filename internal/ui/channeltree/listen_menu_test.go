@@ -90,16 +90,17 @@ func lockedAbove() []bus.ChannelInfo {
 	return append(chs, den, nook)
 }
 
-// Joining a channel below one that needs its password stays offered, as
-// there; it greys out once the password is given and the rights are
-// still missing, and where no channel above needs one.
+// Joining a channel below one that needs its password and listening in
+// there stay offered, as in that one; they grey out once the password is
+// given and the rights are still missing, and where no channel above needs
+// one.
 func TestJoinBelowAChannelThatNeedsItsPassword(t *testing.T) {
 	m := newTreeModel()
 	m.apply(bus.Connected{SelfSession: 1, ChannelListeners: true, Channels: lockedAbove(),
 		Users: []bus.UserInfo{{Session: 1, Name: "me", Channel: 1}}})
 	for _, id := range []uint32{3, 4, 5} {
-		if !channelMenuPerms(m, id).join {
-			t.Errorf("channel %d: Join greyed, want it offered", id)
+		if st := channelMenuPerms(m, id); !st.join || !st.listen {
+			t.Errorf("channel %d: Join %v, Listen %v, want both offered", id, st.join, st.listen)
 		}
 	}
 	if channelMenuPerms(m, 2).join {
@@ -112,8 +113,8 @@ func TestJoinBelowAChannelThatNeedsItsPassword(t *testing.T) {
 	quiet.PasswordNeeded = false
 	m.apply(bus.ChannelUpdated{Channel: quiet, Changed: bus.ChannelChangeEnter})
 	for _, id := range []uint32{3, 4, 5} {
-		if channelMenuPerms(m, id).join {
-			t.Errorf("channel %d with the password given and no Enter: Join offered", id)
+		if st := channelMenuPerms(m, id); st.join || st.listen {
+			t.Errorf("channel %d with the password given and no rights: Join %v, Listen %v offered", id, st.join, st.listen)
 		}
 	}
 }

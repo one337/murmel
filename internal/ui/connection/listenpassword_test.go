@@ -76,7 +76,7 @@ func TestGTKListeningAsksForTheChannelPassword(t *testing.T) {
 	var alert *adw.AlertDialog
 	waitUntil(t, "the password prompt", func() bool { alert = shownAlert(s); return alert != nil })
 	onMain(func() {
-		if body := alert.Body(); body != "Listening in on the channel Locked needs its password." {
+		if body := alert.Body(); body != "You may not listen in on the channel Locked. If it has a password, enter it here." {
 			t.Errorf("body %q", body)
 		}
 		if label := alert.ResponseLabel("ok"); label != "_Listen" {
@@ -232,6 +232,31 @@ func promptTitled(t *testing.T, s *session, title string) {
 			})
 		}
 		return got == title
+	})
+}
+
+// Listening in on a channel below one whose password is missing asks for
+// the password too, and the right one lets the user listen in there.
+func TestGTKListeningBelowAsksForTheChannelPassword(t *testing.T) {
+	needGTK(t)
+	s := newSession(t)
+	m := startMurmur(t)
+	m.then(connMode{locked: 7, lockToken: "geheim", below: 8})
+	s.connect(t, m)
+	waitUntil(t, "the channel below", func() bool { return s.b.State().PasswordMissing(8) })
+	s.b.Emit(bus.ListeningStartRequested{ChannelID: 8})
+	promptTitled(t, s, "Password")
+	onMain(func() {
+		if got, want := shownAlertNow(s).Body(), "You may not listen in on the channel Below. If it has a password, enter it here."; got != want {
+			t.Errorf("body %q, want %q", got, want)
+		}
+	})
+	answerPrompt(t, s, "falsch")
+	promptTitled(t, s, "Wrong password")
+	answerPrompt(t, s, "geheim")
+	waitUntil(t, "the client to listen in", func() bool {
+		u, ok := s.b.State().Users[murmurSession]
+		return ok && slices.Contains(u.Listening, 8)
 	})
 }
 

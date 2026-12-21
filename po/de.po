@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 16:00+0100\n"
+"POT-Creation-Date: 2026-12-21 16:24+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2168,10 +2168,14 @@ msgstr ""
 msgid "_Join"
 msgstr "_Betreten"
 
+#. TRANSLATORS: %s is a channel.
 #: internal/ui/connection/controller.go
 #, go-format
-msgid "Listening in on the channel %s needs its password."
-msgstr "Zum Mithören im Kanal %s wird sein Passwort gebraucht."
+msgid ""
+"You may not listen in on the channel %s. If it has a password, enter it here."
+msgstr ""
+"Du darfst im Kanal %s nicht mithören. Falls er ein Passwort hat, gib es hier "
+"ein."
 
 #. TRANSLATORS: Button: listen in on the channel with the password entered.
 #: internal/ui/connection/controller.go
@@ -4798,6 +4802,10 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "Listening in on the channel %s needs its password."
+#~ msgstr "Zum Mithören im Kanal %s wird sein Passwort gebraucht."
 
 #~ msgid ""
 #~ "Enter sends. Shift+Enter starts a new line, or a new item in a list; "

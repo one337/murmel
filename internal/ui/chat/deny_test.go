@@ -14,6 +14,7 @@ func denyState() bus.State {
 			0: {ID: 0, Name: "Root"},
 			4: {ID: 4, Name: "Quiet"},
 			5: {ID: 5, Name: "Locked", PasswordNeeded: true},
+			6: {ID: 6, ParentID: 5, Name: "Below"},
 		},
 		Users: map[uint32]bus.UserInfo{
 			1: {Session: 1, Name: "me"},
@@ -43,6 +44,7 @@ func TestDenialText(t *testing.T) {
 			"You do not have the “Listen” permission in Quiet."},
 		{"own Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 4, Permission: enter}, ""},
 		{"own Listen, password missing", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 5, Permission: listen}, ""},
+		{"own Listen, password of the channel above missing", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 1, ChannelID: 6, Permission: listen}, ""},
 		{"another user's Listen, password missing", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 5, Permission: listen},
 			"anna does not have the “Listen” permission in Locked."},
 		{"another user's Enter", bus.PermissionDenied{Reason: bus.DenyPermission, Session: 7, ChannelID: 4, Permission: enter},

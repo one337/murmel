@@ -72,6 +72,9 @@ type connMode struct {
 	// restricts entering and the client may not, and refuses listening in.
 	locked    uint32
 	lockToken string
+	// below is a channel "Below" in the locked one, closed with it; the
+	// server does not say that it restricts entering itself.
+	below uint32
 }
 
 var (
@@ -262,6 +265,14 @@ func (c *murmurConn) serve() {
 		}); err != nil {
 			return
 		}
+		if b := c.mode.below; b != 0 {
+			if err := c.conn.WriteProto(&MumbleProto.ChannelState{
+				ChannelId: proto.Uint32(b), Parent: proto.Uint32(l), Name: proto.String("Below"),
+				IsEnterRestricted: proto.Bool(false), CanEnter: proto.Bool(false),
+			}); err != nil {
+				return
+			}
+		}
 	}
 	c.mu.Lock()
 	c.synced = true
@@ -299,13 +310,13 @@ func (c *murmurConn) serve() {
 			if len(st.ListeningChannelAdd) > 0 {
 				c.mu.Lock()
 				c.started = append(c.started, st.ListeningChannelAdd...)
-				refused := slices.Contains(st.ListeningChannelAdd, c.mode.locked) && c.mode.locked != 0 &&
-					!slices.Contains(c.tokens, c.mode.lockToken)
+				closed := func(id uint32) bool { return id != 0 && (id == c.mode.locked || id == c.mode.below) }
+				refused := slices.ContainsFunc(st.ListeningChannelAdd, closed) && !slices.Contains(c.tokens, c.mode.lockToken)
 				c.mu.Unlock()
 				if refused {
 					if err := c.conn.WriteProto(&MumbleProto.PermissionDenied{
 						Type: MumbleProto.PermissionDenied_Permission.Enum(), Permission: proto.Uint32(uint32(gumble.PermissionListen)),
-						ChannelId: proto.Uint32(c.mode.locked), Session: proto.Uint32(murmurSession),
+						ChannelId: proto.Uint32(st.ListeningChannelAdd[0]), Session: proto.Uint32(murmurSession),
 					}); err != nil {
 						return
 					}

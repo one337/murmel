@@ -79,7 +79,7 @@ func permissionText(ev bus.PermissionDenied, st bus.State) (string, bool) {
 	}
 	// Listening in where only the channel password is missing: the
 	// controller asks for it.
-	if ch, ok := st.Channels[ev.ChannelID]; self && perm&gumble.PermissionListen != 0 && ok && ch.PasswordNeeded {
+	if self && perm&gumble.PermissionListen != 0 && st.PasswordMissing(ev.ChannelID) {
 		return "", false
 	}
 	channel := i18n.Tr("another channel")

@@ -1734,7 +1734,7 @@ func (c *Controller) onPermissionDenied(ev bus.PermissionDenied) {
 	case ev.Permission&int(gumble.PermissionListen) != 0:
 		// Only where the password is what is missing: other refusals to
 		// listen in show in the chat.
-		if ch, ok := c.appBus.State().Channels[ev.ChannelID]; ok && ch.PasswordNeeded {
+		if c.appBus.State().PasswordMissing(ev.ChannelID) {
 			c.passwordRefused(ev.ChannelID, true)
 		}
 	}
@@ -1856,7 +1856,8 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 	// TRANSLATORS: Button: join the channel with the password entered.
 	button := i18n.Tr("_Join")
 	if listen {
-		body = fmt.Sprintf(i18n.Tr("Listening in on the channel %s needs its password."), name)
+		// TRANSLATORS: %s is a channel.
+		body = fmt.Sprintf(i18n.Tr("You may not listen in on the channel %s. If it has a password, enter it here."), name)
 		// TRANSLATORS: Button: listen in on the channel with the password entered.
 		button = i18n.Tr("_Listen")
 	}
