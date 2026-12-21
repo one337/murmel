@@ -58,6 +58,9 @@ func (fixedPasswords) Save(secrets.Key, string) error     { return nil }
 func (fixedPasswords) Lookup(secrets.Key) (string, error) { return "", nil }
 func (fixedPasswords) Delete(secrets.Key) error           { return nil }
 
+func (fixedPasswords) Channels(secrets.Key) ([]secrets.ChannelPassword, error)   { return nil, nil }
+func (fixedPasswords) SaveChannels(secrets.Key, []secrets.ChannelPassword) error { return nil }
+
 func TestPasswordStorageText(t *testing.T) {
 	seen := map[string]bool{}
 	for _, tc := range []struct {
@@ -137,6 +140,9 @@ func (m *memKeyring) Lookup(k secrets.Key) (string, error) {
 	}
 	return m.pw[k], nil
 }
+
+func (*memKeyring) Channels(secrets.Key) ([]secrets.ChannelPassword, error)   { return nil, nil }
+func (*memKeyring) SaveChannels(secrets.Key, []secrets.ChannelPassword) error { return nil }
 
 func (m *memKeyring) Delete(k secrets.Key) error {
 	m.mu.Lock()

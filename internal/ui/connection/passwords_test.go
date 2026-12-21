@@ -28,8 +28,12 @@ type memStore struct {
 	state   secrets.State
 	err     error
 	saveErr error // returned by Save only
-	lookups int
-	file    secrets.FileInfo
+	// channels are the channel passwords; channelsErr is returned by
+	// SaveChannels only.
+	channels    map[secrets.Key][]secrets.ChannelPassword
+	channelsErr error
+	lookups     int
+	file        secrets.FileInfo
 }
 
 func (m *memStore) State() secrets.State {
@@ -86,6 +90,35 @@ func (m *memStore) Delete(k secrets.Key) error {
 		return m.err
 	}
 	delete(m.pw, k)
+	return nil
+}
+
+func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return nil, m.err
+	}
+	return m.channels[k], nil
+}
+
+func (m *memStore) SaveChannels(k secrets.Key, list []secrets.ChannelPassword) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return m.err
+	}
+	if m.channelsErr != nil {
+		return m.channelsErr
+	}
+	if m.channels == nil {
+		m.channels = map[secrets.Key][]secrets.ChannelPassword{}
+	}
+	if len(list) == 0 {
+		delete(m.channels, k)
+		return nil
+	}
+	m.channels[k] = list
 	return nil
 }
 

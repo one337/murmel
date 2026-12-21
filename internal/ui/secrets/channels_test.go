@@ -1,0 +1,287 @@
+package secrets
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func cp(password string, channels ...string) ChannelPassword {
+	return ChannelPassword{Password: password, Channels: channels}
+}
+
+func TestMergeChannels(t *testing.T) {
+	room := append(make([]string, 0, 4), "VIP") // appending would write into it
+	a := []ChannelPassword{cp("one", room...), cp("two")}
+	b := []ChannelPassword{cp("ONE", "Office", "VIP"), cp("three", "Den")}
+	want := []ChannelPassword{cp("one", "VIP", "Office"), cp("two"), cp("three", "Den")}
+	if got := MergeChannels(a, b); !sameChannels(got, want) {
+		t.Errorf("merged %+v, want %+v", got, want)
+	}
+	if !slices.Equal(room[:2], []string{"VIP", ""}) || !slices.Equal(b[0].Channels, []string{"Office", "VIP"}) {
+		t.Errorf("merging changed its input: %+v %+v", a, b)
+	}
+	if got := MergeChannels(nil, b); !sameChannels(got, b) {
+		t.Errorf("merged into nothing: %+v", got)
+	}
+}
+
+// What the keyring returns is read back as saved; anything else is an
+// error that does not repeat the secret.
+func TestDecodeChannels(t *testing.T) {
+	list := []ChannelPassword{cp("one", "VIP"), cp("two")}
+	secret, err := encodeChannels(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := decodeChannels(secret); err != nil || !sameChannels(got, list) {
+		t.Errorf("%+v, %v", got, err)
+	}
+	for _, bad := range []string{"plain-secret", `{"passwords":[]}`} {
+		if got, err := decodeChannels(bad); err == nil || got != nil || strings.Contains(err.Error(), "plain") {
+			t.Errorf("%q: %+v, %v", bad, got, err)
+		}
+	}
+}
+
+// The file keeps the channel passwords beside the server passwords: each
+// call changes only its own kind, and a file without channel passwords
+// looks as it always did.
+func TestFileChannels(t *testing.T) {
+	f := newTestFile(t)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(k, "server"); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := os.ReadFile(f.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "channel") {
+		t.Errorf("without channel passwords the file has:\n%s", plain)
+	}
+	list := []ChannelPassword{cp("one", "VIP"), cp("two")}
+	if err := f.SaveChannels(k, list); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SaveChannels(k2, []ChannelPassword{cp("three")}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when, server string, want []ChannelPassword, count int) {
+		t.Helper()
+		if pw, err := f.Lookup(k); err != nil || pw != server {
+			t.Errorf("%s: server password %q, %v, want %q", when, pw, err, server)
+		}
+		if got, err := f.Channels(k); err != nil || !sameChannels(got, want) {
+			t.Errorf("%s: channels %+v, %v, want %+v", when, got, err, want)
+		}
+		if n, err := f.count(); err != nil || n != count {
+			t.Errorf("%s: %d passwords, %v, want %d", when, n, err, count)
+		}
+	}
+	check("saved", "server", list, 4)
+	if err := f.Save(k, "changed"); err != nil {
+		t.Fatal(err)
+	}
+	check("server password changed", "changed", list, 4)
+	if err := f.Delete(k); err != nil {
+		t.Fatal(err)
+	}
+	check("server password removed", "", list, 3)
+	if err := f.Save(k, "server"); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []Key{k, k2} {
+		if err := f.SaveChannels(x, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("channels removed", "server", nil, 1)
+	if again, err := os.ReadFile(f.Path()); err != nil || string(again) != string(plain) {
+		t.Errorf("the file is not as before the channels:\n%s\n%v", again, err)
+	}
+}
+
+// A file from a newer version is read, not changed.
+func TestFileChannelsNewerVersion(t *testing.T) {
+	f := newTestFile(t)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	const newer = `{"version": 9, "passwords": [], "channel-passwords": [{"host": "example.invalid", "port": 1, "username": "a", "passwords": [{"password": "one"}]}]}`
+	if err := os.WriteFile(f.Path(), []byte(newer), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.Channels(k); err != nil || !sameChannels(got, []ChannelPassword{cp("one")}) {
+		t.Errorf("read %+v, %v", got, err)
+	}
+	for _, list := range [][]ChannelPassword{nil, {cp("two")}} {
+		if err := f.SaveChannels(k, list); err == nil {
+			t.Errorf("saving %+v worked", list)
+		}
+	}
+	if err := f.SaveChannels(k2, nil); err != nil {
+		t.Errorf("removing what is not there: %v", err)
+	}
+	if got, _ := os.ReadFile(f.Path()); string(got) != newer {
+		t.Error("the file was changed")
+	}
+}
+
+// Without a keyring and without the file nothing is kept, and it says so;
+// with the file chosen the channel passwords go there.
+func TestManagerChannelsWithoutKeyring(t *testing.T) {
+	kr, f := newMemKeyring(), newTestFile(t)
+	m := settled(t, NewManager(kr, f, detected(NoKeyring), func() {}))
+	if err := m.SaveChannels(k, []ChannelPassword{cp("one")}); err != ErrNoKeyring {
+		t.Errorf("save: %v", err)
+	}
+	if _, err := m.Channels(k); err != ErrNoKeyring {
+		t.Errorf("read: %v", err)
+	}
+	if f.Exists() || len(kr.channels) != 0 {
+		t.Error("something was kept")
+	}
+
+	m = settled(t, Open("file", kr, f, detected(NoKeyring), func() {}))
+	if err := m.SaveChannels(k, nil); err != nil || f.Exists() {
+		t.Errorf("removing nothing: %v, the file is there: %v", err, f.Exists())
+	}
+	if got, err := m.Channels(k); err != nil || got != nil {
+		t.Errorf("before the file is there: %+v, %v", got, err)
+	}
+	if err := m.SaveChannels(k, []ChannelPassword{cp("one")}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Channels(k); err != nil || !sameChannels(got, []ChannelPassword{cp("one")}) || len(kr.channels) != 0 {
+		t.Errorf("in the file: %+v, %v; in the keyring %+v", got, err, kr.channels)
+	}
+	if n := m.File().Count; n != 1 {
+		t.Errorf("the file counts %d passwords, want 1", n)
+	}
+}
+
+// Next to a keyring, channel passwords left in the file are found; saved
+// ones go to the keyring and leave the file, removed ones leave both. The
+// server passwords stay where they are.
+func TestManagerChannelsLeftNextToKeyring(t *testing.T) {
+	kr, f := newMemKeyring(), newTestFile(t)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []Key{k, k2} {
+		if err := f.Save(x, "server"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.SaveChannels(x, []ChannelPassword{cp("left")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+	if got, err := m.Channels(k); err != nil || !sameChannels(got, []ChannelPassword{cp("left")}) {
+		t.Errorf("left in the file: %+v, %v", got, err)
+	}
+	if err := m.SaveChannels(k, []ChannelPassword{cp("new")}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.Channels(k); got != nil || !sameChannels(kr.channels[k], []ChannelPassword{cp("new")}) {
+		t.Errorf("saved: file %+v, keyring %+v", got, kr.channels[k])
+	}
+	if err := m.SaveChannels(k2, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Channels(k2); err != nil || got != nil {
+		t.Errorf("removed ones are found: %+v, %v", got, err)
+	}
+	for _, x := range []Key{k, k2} {
+		if pw, _ := f.Lookup(x); pw != "server" || kr.has(x) != "" {
+			t.Errorf("server password in the file %q, in the keyring %q", pw, kr.has(x))
+		}
+	}
+	kr.failLookup = refused()
+	if _, err := m.Channels(k); KindOf(err) != Refused {
+		t.Errorf("a refusal is hidden: %v", err)
+	}
+	kr.failLookup, kr.failChannels = nil, gone()
+	if err := m.SaveChannels(k, nil); KindOf(err) != Gone || m.State() != NoKeyring {
+		t.Errorf("keyring gone: %v, state %v", err, m.State())
+	}
+}
+
+// Moving into the keyring takes the channel passwords along and joins them
+// with those the keyring has; the server passwords move as before.
+func TestManagerMovesChannelsToKeyring(t *testing.T) {
+	fill := func(t *testing.T) (*memKeyring, *File, *Manager) {
+		t.Helper()
+		kr, f := newMemKeyring(), newTestFile(t)
+		kr.channels[k] = []ChannelPassword{cp("one", "VIP")}
+		if err := f.Create(); err != nil {
+			t.Fatal(err)
+		}
+		for _, err := range []error{f.Save(k, "server"), f.SaveChannels(k, []ChannelPassword{cp("one", "Den"), cp("two")}), f.SaveChannels(k2, []ChannelPassword{cp("three")})} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return kr, f, settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+	}
+	kr, f, m := fill(t)
+	if err := m.MoveToKeyring(); err != nil {
+		t.Fatal(err)
+	}
+	if kr.has(k) != "server" || !sameChannels(kr.channels[k], []ChannelPassword{cp("one", "VIP", "Den"), cp("two")}) ||
+		!sameChannels(kr.channels[k2], []ChannelPassword{cp("three")}) || f.Exists() {
+		t.Errorf("server %q, channels %+v, file there: %v", kr.has(k), kr.channels, f.Exists())
+	}
+	for name, broken := range map[string]func(*memKeyring){
+		"not saved":          func(kr *memKeyring) { kr.failChannels = refused() },
+		"read back in error": func(kr *memKeyring) { kr.mangleChannels = true },
+	} {
+		kr, f, m := fill(t)
+		broken(kr)
+		if err := m.MoveToKeyring(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		if got, err := f.Channels(k); err != nil || len(got) != 2 {
+			t.Errorf("%s: the file keeps %+v, %v", name, got, err)
+		}
+		if pw, _ := f.Lookup(k); pw != "server" {
+			t.Errorf("%s: the file keeps server password %q", name, pw)
+		}
+	}
+}
+
+// Choosing the file copies the keyring's channel passwords as it does the
+// server passwords: what the file has stays, the keyring is not changed,
+// and a failure leaves no file.
+func TestManagerChooseFileCopiesChannels(t *testing.T) {
+	kr, f := newMemKeyring(), newTestFile(t)
+	kr.pw[k] = "server"
+	kr.channels[k], kr.channels[k2] = []ChannelPassword{cp("one", "VIP")}, []ChannelPassword{cp("two")}
+	kr.failLookup = refused()
+	m := settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+	if err := m.ChooseFile([]Key{k, k2}); err == nil || f.Exists() {
+		t.Errorf("a locked keyring: %v, the file is there: %v", err, f.Exists())
+	}
+	kr.failLookup = nil
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SaveChannels(k2, []ChannelPassword{cp("mine")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ChooseFile([]Key{k, k2}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := f.Channels(k)
+	b, _ := f.Channels(k2)
+	if pw, _ := f.Lookup(k); pw != "server" || !sameChannels(a, []ChannelPassword{cp("one", "VIP")}) || !sameChannels(b, []ChannelPassword{cp("mine")}) {
+		t.Errorf("in the file: server %q, channels %+v and %+v", pw, a, b)
+	}
+	if kr.has(k) != "server" || !sameChannels(kr.channels[k], []ChannelPassword{cp("one", "VIP")}) || len(kr.channels) != 2 {
+		t.Errorf("the keyring changed: %+v %+v", kr.pw, kr.channels)
+	}
+}

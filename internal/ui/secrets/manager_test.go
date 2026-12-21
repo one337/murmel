@@ -33,6 +33,9 @@ func (s *scripted) Save(Key, string) error     { return s.call() }
 func (s *scripted) Lookup(Key) (string, error) { return "pw", s.call() }
 func (s *scripted) Delete(Key) error           { return s.call() }
 
+func (s *scripted) Channels(Key) ([]ChannelPassword, error)   { return nil, s.call() }
+func (s *scripted) SaveChannels(Key, []ChannelPassword) error { return s.call() }
+
 func (s *scripted) fail(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

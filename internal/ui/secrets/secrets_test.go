@@ -123,11 +123,41 @@ func helper(mode string) int {
 		pw, err = s.Lookup(k)
 		report("lookup deleted", pw, err)
 		report("delete again", "", s.Delete(k))
+	case "channels":
+		// Each step leaves the other kind of password as it was.
+		both := func(when string) {
+			pw, err := s.Lookup(k)
+			report("server "+when, pw, err)
+			list, err := s.Channels(k)
+			got := ""
+			for _, p := range list {
+				got += p.Password + "(" + strings.Join(p.Channels, ",") + ")"
+			}
+			report("channels "+when, got, err)
+		}
+		both("at first")
+		report("save channels", "", s.SaveChannels(k, []ChannelPassword{{Password: "geh\"eim", Channels: []string{"VIP", "Büro"}}, {Password: "zwei"}}))
+		both("with channels only")
+		report("save", "", s.Save(k, "server"))
+		both("with both")
+		report("save channels again", "", s.SaveChannels(k, []ChannelPassword{{Password: "drei"}}))
+		both("with other channels")
+		report("remove channels", "", s.SaveChannels(k, nil))
+		both("without channels")
+		report("save channels once more", "", s.SaveChannels(k, []ChannelPassword{{Password: "vier"}}))
+		report("delete", "", s.Delete(k))
+		both("without server password")
+		list, err := s.Channels(other)
+		report("channels of another account", fmt.Sprint(len(list)), err)
 	case "fail":
 		report("save", "", s.Save(k, "first"))
 		pw, err := s.Lookup(k)
 		report("lookup", pw, err)
 		report("delete", "", s.Delete(k))
+		_, err = s.Channels(k)
+		report("channels", "", err)
+		report("save channels", "", s.SaveChannels(k, []ChannelPassword{{Password: "a"}}))
+		report("remove channels", "", s.SaveChannels(k, nil))
 	default:
 		return 2
 	}
@@ -198,6 +228,32 @@ func TestKeyringRoundtrip(t *testing.T) {
 	}
 }
 
+// Channel passwords go through libsecret too, apart from the server
+// password of the same account: saving, replacing or removing one never
+// changes or finds the other. libsecret's file does not look at the
+// schema's name, so this also shows that the attributes keep them apart.
+func TestKeyringChannelsApartFromServerPassword(t *testing.T) {
+	got := runHelper(t, "channels",
+		"DBUS_SESSION_BUS_ADDRESS=disabled:",
+		"SECRET_BACKEND=file",
+		"SECRET_FILE_TEST_PATH="+filepath.Join(t.TempDir(), "test.keyring"),
+		"SECRET_FILE_TEST_PASSWORD=test only")
+	for call, want := range map[string]string{
+		"save channels": "", "save": "", "save channels again": "", "remove channels": "", "save channels once more": "", "delete": "",
+		"server at first": "", "channels at first": "",
+		"server with channels only": "", "channels with channels only": "geh\"eim(VIP,Büro)zwei()",
+		"server with both": "server", "channels with both": "geh\"eim(VIP,Büro)zwei()",
+		"server with other channels": "server", "channels with other channels": "drei()",
+		"server without channels": "server", "channels without channels": "",
+		"server without server password": "", "channels without server password": "vier()",
+		"channels of another account": "0",
+	} {
+		if r, ok := got[call]; !ok || r.Err != "" || r.Got != want {
+			t.Errorf("%s: %+v (reported %v), want %q", call, r, ok, want)
+		}
+	}
+}
+
 // A file libsecret cannot create is an Other failure.
 func TestKeyringOtherFailure(t *testing.T) {
 	notDir := filepath.Join(t.TempDir(), "file")
@@ -209,7 +265,7 @@ func TestKeyringOtherFailure(t *testing.T) {
 		"SECRET_BACKEND=file",
 		"SECRET_FILE_TEST_PATH="+filepath.Join(notDir, "test.keyring"),
 		"SECRET_FILE_TEST_PASSWORD=test only")
-	for _, call := range []string{"save", "lookup", "delete"} {
+	for _, call := range []string{"save", "lookup", "delete", "channels", "save channels", "remove channels"} {
 		if r := got[call]; r.Err == "" || r.Kind != Other {
 			t.Errorf("%s: %+v, want an Other failure", call, r)
 		}
@@ -223,7 +279,7 @@ func TestKeyringWithoutSecretService(t *testing.T) {
 	got := runHelper(t, "fail",
 		"DBUS_SESSION_BUS_ADDRESS="+addr,
 		"SECRET_BACKEND=service")
-	for _, call := range []string{"save", "lookup", "delete"} {
+	for _, call := range []string{"save", "lookup", "delete", "channels", "save channels", "remove channels"} {
 		if r := got[call]; r.Err == "" || r.Kind != Gone {
 			t.Errorf("%s: %+v, want a Gone failure", call, r)
 		}

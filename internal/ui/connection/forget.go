@@ -6,6 +6,7 @@ import (
 
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/avatarpick"
+	"github.com/one337/murmel/internal/ui/secrets"
 )
 
 // forgotten is a saved connection forgotten in the Server Manager while
@@ -55,7 +56,7 @@ func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
 	}
 	key := accountOf(f.entry)
 	go func() {
-		err := c.passwords.Delete(key)
+		err := c.deletePasswords(key)
 		text := passwordProblem(err, true)
 		if text == "" {
 			return
@@ -73,10 +74,21 @@ func (c *Controller) FinishForgetting() {
 		if !c.dropAvatar(f) {
 			continue
 		}
-		if err := c.passwords.Delete(accountOf(f.entry)); passwordProblem(err, true) != "" {
+		if err := c.deletePasswords(accountOf(f.entry)); passwordProblem(err, true) != "" {
 			slog.Info("keyring delete failed", "err", err)
 		}
 	}
+}
+
+// deletePasswords removes everything kept for the account key: its server
+// password and its channel passwords. Both are tried; the first problem is
+// returned. Not on the main loop.
+func (c *Controller) deletePasswords(key secrets.Key) error {
+	err := c.passwords.Delete(key)
+	if cerr := c.passwords.SaveChannels(key, nil); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // settle marks f done and drops it from the waiting ones.

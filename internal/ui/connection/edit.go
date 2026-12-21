@@ -47,7 +47,7 @@ const (
 )
 
 // edit is a change to the saved connections: e goes in the place of the
-// entry for old (hasOld false: at the end), with its password and avatar.
+// entry for old (hasOld false: at the end), with its passwords and avatar.
 type edit struct {
 	old    secrets.Key
 	hasOld bool
@@ -144,7 +144,7 @@ func (c *Controller) storeEdit(d edit, report func(text string, retry func()), d
 				}
 				old := d.old
 				go func() {
-					if err := c.passwords.Delete(old); err != nil {
+					if err := c.deletePasswords(old); err != nil {
 						slog.Info("keyring: old password not removed", "err", err)
 					}
 				}()
@@ -158,12 +158,45 @@ func (c *Controller) storeEdit(d edit, report func(text string, retry func()), d
 // writePassword writes the password of d under the new account (off the
 // main loop: the keyring may take its time). Without a keyring there is no
 // password to write.
+//
+// The channel passwords come first: should the server password then fail,
+// they are taken back, and a stored server password has not changed.
 func (c *Controller) writePassword(d edit, newKey secrets.Key) error {
-	err := c.writePasswordTo(d, newKey)
+	undo, err := c.moveChannels(d, newKey)
+	if err == nil {
+		if err = c.writePasswordTo(d, newKey); err != nil {
+			undo()
+		}
+	}
 	if errors.Is(err, secrets.ErrNoKeyring) {
 		return nil
 	}
 	return err
+}
+
+// moveChannels adds the channel passwords of the edited account to those of
+// a changed one; undo puts back what that had.
+func (c *Controller) moveChannels(d edit, newKey secrets.Key) (undo func(), err error) {
+	undo = func() {}
+	if !d.moved() {
+		return undo, nil
+	}
+	list, err := c.passwords.Channels(d.old)
+	if err != nil || len(list) == 0 {
+		return undo, err
+	}
+	before, err := c.passwords.Channels(newKey)
+	if err != nil {
+		return undo, err
+	}
+	if err := c.passwords.SaveChannels(newKey, secrets.MergeChannels(before, list)); err != nil {
+		return undo, err
+	}
+	return func() {
+		if err := c.passwords.SaveChannels(newKey, before); err != nil {
+			slog.Info("keyring: channel passwords not taken back", "err", err)
+		}
+	}, nil
 }
 
 func (c *Controller) writePasswordTo(d edit, newKey secrets.Key) error {

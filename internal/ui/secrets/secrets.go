@@ -1,4 +1,5 @@
-// Package secrets stores server passwords.
+// Package secrets stores server passwords, and channel passwords apart
+// from them.
 //
 // Keyring keeps them with libsecret. Inside the Flatpak sandbox libsecret
 // keeps them in an encrypted file in the app's own data directory, with a
@@ -34,11 +35,31 @@ static const SecretSchema *murmel_schema(void) {
 	return &schema;
 }
 
-static GHashTable *murmel_attributes(const char *host, const char *port, const char *username) {
+// Channel passwords have a schema and attributes of their own: a search
+// for an account's server password never finds them, nor the other way
+// round, also in a keyring that does not look at the schema's name.
+static const SecretSchema *murmel_channel_schema(void) {
+	static const SecretSchema schema = {
+		"io.github.one337.murmel.ChannelPasswords", SECRET_SCHEMA_NONE,
+		{
+			{ "channels-host", SECRET_SCHEMA_ATTRIBUTE_STRING },
+			{ "channels-port", SECRET_SCHEMA_ATTRIBUTE_STRING },
+			{ "channels-username", SECRET_SCHEMA_ATTRIBUTE_STRING },
+			{ NULL, 0 },
+		}
+	};
+	return &schema;
+}
+
+static const SecretSchema *murmel_schema_for(gboolean channels) {
+	return channels ? murmel_channel_schema() : murmel_schema();
+}
+
+static GHashTable *murmel_attributes(gboolean channels, const char *host, const char *port, const char *username) {
 	GHashTable *a = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, g_free);
-	g_hash_table_insert(a, "host", g_strdup(host));
-	g_hash_table_insert(a, "port", g_strdup(port));
-	g_hash_table_insert(a, "username", g_strdup(username));
+	g_hash_table_insert(a, channels ? "channels-host" : "host", g_strdup(host));
+	g_hash_table_insert(a, channels ? "channels-port" : "port", g_strdup(port));
+	g_hash_table_insert(a, channels ? "channels-username" : "username", g_strdup(username));
 	return a;
 }
 
@@ -61,21 +82,21 @@ static gboolean murmel_take_error(GError *error, murmel_error *err) {
 	return FALSE;
 }
 
-static gboolean murmel_store(const char *host, const char *port, const char *username,
+static gboolean murmel_store(gboolean channels, const char *host, const char *port, const char *username,
                              const char *label, const char *password, murmel_error *err) {
 	GError *error = NULL;
-	GHashTable *a = murmel_attributes(host, port, username);
-	secret_password_storev_sync(murmel_schema(), a, SECRET_COLLECTION_DEFAULT,
+	GHashTable *a = murmel_attributes(channels, host, port, username);
+	secret_password_storev_sync(murmel_schema_for(channels), a, SECRET_COLLECTION_DEFAULT,
 	                            label, password, NULL, &error);
 	g_hash_table_unref(a);
 	return murmel_take_error(error, err);
 }
 
-static gboolean murmel_lookup(const char *host, const char *port, const char *username,
+static gboolean murmel_lookup(gboolean channels, const char *host, const char *port, const char *username,
                               char **password, murmel_error *err) {
 	GError *error = NULL;
-	GHashTable *a = murmel_attributes(host, port, username);
-	gchar *pw = secret_password_lookupv_sync(murmel_schema(), a, NULL, &error);
+	GHashTable *a = murmel_attributes(channels, host, port, username);
+	gchar *pw = secret_password_lookupv_sync(murmel_schema_for(channels), a, NULL, &error);
 	g_hash_table_unref(a);
 	if (error)
 		return murmel_take_error(error, err);
@@ -84,11 +105,11 @@ static gboolean murmel_lookup(const char *host, const char *port, const char *us
 	return TRUE;
 }
 
-static gboolean murmel_clear(const char *host, const char *port, const char *username,
+static gboolean murmel_clear(gboolean channels, const char *host, const char *port, const char *username,
                              murmel_error *err) {
 	GError *error = NULL;
-	GHashTable *a = murmel_attributes(host, port, username);
-	secret_password_clearv_sync(murmel_schema(), a, NULL, &error);
+	GHashTable *a = murmel_attributes(channels, host, port, username);
+	secret_password_clearv_sync(murmel_schema_for(channels), a, NULL, &error);
 	g_hash_table_unref(a);
 	return murmel_take_error(error, err);
 }
@@ -109,16 +130,18 @@ type Key struct {
 	Username string
 }
 
-func (k Key) label() string {
-	return fmt.Sprintf("Murmel: %s@%s:%d", k.Username, k.Host, k.Port)
-}
-
-// Store keeps server passwords. Lookup returns "" and no error when no
-// password is stored; Delete of a missing password is no error.
+// Store keeps server passwords and channel passwords, apart from each
+// other: no call for one kind reads or changes the other. Lookup returns ""
+// and no error when no password is stored; Delete of a missing password is
+// no error.
 type Store interface {
 	Save(k Key, password string) error
 	Lookup(k Key) (string, error)
 	Delete(k Key) error
+	// Channels returns the channel passwords of an account, SaveChannels
+	// replaces them all (with none: removes them).
+	Channels(k Key) ([]ChannelPassword, error)
+	SaveChannels(k Key, list []ChannelPassword) error
 }
 
 // Kind sorts the failures of a Store.
@@ -235,11 +258,57 @@ func takeError(ok C.gboolean, e *C.murmel_error) error {
 // encrypted file libsecret keeps with the Secret portal).
 type Keyring struct{}
 
+// kind is which of an account's secrets a call is about.
+type kind int
+
+const (
+	serverPassword   kind = 0
+	channelPasswords kind = 1
+)
+
+// label names the secret in the desktop's keyring application.
+func (kd kind) label(k Key) string {
+	account := fmt.Sprintf("%s@%s:%d", k.Username, k.Host, k.Port)
+	if kd == channelPasswords {
+		return "Murmel (channel passwords): " + account
+	}
+	return "Murmel: " + account
+}
+
 // Save stores (or replaces) the password for k.
-func (Keyring) Save(k Key, password string) error {
+func (Keyring) Save(k Key, password string) error { return serverPassword.save(k, password) }
+
+// Lookup returns the stored password for k.
+func (Keyring) Lookup(k Key) (string, error) { return serverPassword.lookup(k) }
+
+// Delete removes the stored password for k.
+func (Keyring) Delete(k Key) error { return serverPassword.remove(k) }
+
+// Channels implements Store.
+func (Keyring) Channels(k Key) ([]ChannelPassword, error) {
+	secret, err := channelPasswords.lookup(k)
+	if err != nil {
+		return nil, err
+	}
+	return decodeChannels(secret)
+}
+
+// SaveChannels implements Store.
+func (Keyring) SaveChannels(k Key, list []ChannelPassword) error {
+	if len(list) == 0 {
+		return channelPasswords.remove(k)
+	}
+	secret, err := encodeChannels(list)
+	if err != nil {
+		return err
+	}
+	return channelPasswords.save(k, secret)
+}
+
+func (kd kind) save(k Key, password string) error {
 	a := k.c()
 	defer a.free()
-	label := C.CString(k.label())
+	label := C.CString(kd.label(k))
 	defer C.free(unsafe.Pointer(label))
 	pw := C.CString(password)
 	defer func() {
@@ -248,16 +317,15 @@ func (Keyring) Save(k Key, password string) error {
 		C.free(unsafe.Pointer(pw))
 	}()
 	var e C.murmel_error
-	return takeError(C.murmel_store(a.host, a.port, a.username, label, pw, &e), &e)
+	return takeError(C.murmel_store(C.gboolean(kd), a.host, a.port, a.username, label, pw, &e), &e)
 }
 
-// Lookup returns the stored password for k.
-func (Keyring) Lookup(k Key) (string, error) {
+func (kd kind) lookup(k Key) (string, error) {
 	a := k.c()
 	defer a.free()
 	var pw *C.char
 	var e C.murmel_error
-	if err := takeError(C.murmel_lookup(a.host, a.port, a.username, &pw, &e), &e); err != nil {
+	if err := takeError(C.murmel_lookup(C.gboolean(kd), a.host, a.port, a.username, &pw, &e), &e); err != nil {
 		return "", err
 	}
 	if pw == nil {
@@ -270,10 +338,9 @@ func (Keyring) Lookup(k Key) (string, error) {
 	return C.GoString(pw), nil
 }
 
-// Delete removes the stored password for k.
-func (Keyring) Delete(k Key) error {
+func (kd kind) remove(k Key) error {
 	a := k.c()
 	defer a.free()
 	var e C.murmel_error
-	return takeError(C.murmel_clear(a.host, a.port, a.username, &e), &e)
+	return takeError(C.murmel_clear(C.gboolean(kd), a.host, a.port, a.username, &e), &e)
 }

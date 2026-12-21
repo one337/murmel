@@ -32,7 +32,8 @@ type Passwords interface {
 // FileInfo describes the unencrypted password file.
 type FileInfo struct {
 	Path string
-	// Exists: the file is there (it holds Count passwords).
+	// Exists: the file is there (it holds Count passwords, those of
+	// channels included).
 	Exists bool
 	Count  int
 	// Damaged lists copies of unreadable files that were set aside.
@@ -167,8 +168,8 @@ func (m *Manager) File() FileInfo {
 	info := FileInfo{Path: m.file.Path(), Exists: m.file.Exists(), Damaged: m.file.Damaged(),
 		Offered: offered, Fixed: fixed, Keyring: keyring}
 	if info.Exists {
-		if keys, err := m.file.Entries(); err == nil {
-			info.Count = len(keys)
+		if n, err := m.file.count(); err == nil {
+			info.Count = n
 		}
 	}
 	return info
@@ -274,6 +275,74 @@ func (m *Manager) Delete(k Key) error {
 	return ErrNoKeyring
 }
 
+// Channels implements Store: like Lookup, from the keyring first and from a
+// file left from before second.
+func (m *Manager) Channels(k Key) ([]ChannelPassword, error) {
+	m.ready()
+	switch m.State() {
+	case InFile:
+		if m.isFixed() && !m.file.Exists() {
+			return nil, nil
+		}
+		return m.file.Channels(k)
+	case InKeyring:
+		list, err := m.keyringChannels(k)
+		if err != nil || len(list) > 0 || !m.fileExists() {
+			return list, err
+		}
+		list, err = m.file.Channels(k)
+		if err != nil {
+			slog.Warn("passwords: the password file is not readable", "err", err)
+			return nil, nil
+		}
+		return list, nil
+	}
+	return nil, ErrNoKeyring
+}
+
+func (m *Manager) keyringChannels(k Key) (list []ChannelPassword, err error) {
+	err = m.keyringCall(func() error {
+		var err error
+		list, err = m.keyring.Channels(k)
+		return err
+	})
+	return list, err
+}
+
+// SaveChannels implements Store: like Save and Delete.
+func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
+	m.ready()
+	switch m.State() {
+	case InFile:
+		if m.isFixed() {
+			if len(list) == 0 && !m.file.Exists() {
+				return nil
+			}
+			if err := m.file.Create(); err != nil {
+				return err
+			}
+		}
+		return m.file.SaveChannels(k, list)
+	case InKeyring:
+		if err := m.keyringCall(func() error { return m.keyring.SaveChannels(k, list) }); err != nil {
+			return err
+		}
+		if !m.fileExists() {
+			return nil
+		}
+		err := m.file.SaveChannels(k, nil)
+		if err != nil {
+			slog.Warn("passwords: not removed from the password file", "err", err)
+		}
+		m.onChange()
+		if len(list) == 0 {
+			return err // left there, they would be found again
+		}
+		return nil
+	}
+	return ErrNoKeyring
+}
+
 // UseFile implements Passwords.
 func (m *Manager) UseFile() error {
 	<-m.detected
@@ -315,7 +384,8 @@ func (m *Manager) StopUsingFile() error {
 
 // MoveToKeyring implements Passwords: each password is saved, read back
 // and compared; only when all of them are in the keyring is the file
-// deleted, with the damaged copies set aside next to it.
+// deleted, with the damaged copies set aside next to it. Channel passwords
+// join those the keyring has for the account.
 func (m *Manager) MoveToKeyring() error {
 	<-m.detected
 	if m.State() != InKeyring || !m.fileExists() {
@@ -345,14 +415,46 @@ func (m *Manager) MoveToKeyring() error {
 			return &Error{Kind: Other, msg: "the keyring returned a different password"}
 		}
 	}
+	if err := m.moveChannelsToKeyring(); err != nil {
+		return err
+	}
 	err = m.file.Remove()
 	m.onChange()
 	return err
 }
 
+func (m *Manager) moveChannelsToKeyring() error {
+	keys, err := m.file.ChannelEntries()
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		left, err := m.file.Channels(k)
+		if err != nil {
+			return err
+		}
+		have, err := m.keyringChannels(k)
+		if err != nil {
+			return err
+		}
+		all := MergeChannels(have, left)
+		if err := m.keyringCall(func() error { return m.keyring.SaveChannels(k, all) }); err != nil {
+			return err
+		}
+		back, err := m.keyringChannels(k)
+		if err != nil {
+			return err
+		}
+		if !sameChannels(back, all) {
+			return &Error{Kind: Other, msg: "the keyring returned different channel passwords"}
+		}
+	}
+	return nil
+}
+
 // ChooseFile implements Passwords. The file gets the keyring's password
-// for each of keys that has one and that the file lacks; a file left from
-// before keeps what it has. The keyring is not changed. When a password cannot be read or written, nothing changes
+// for each of keys that has one and that the file lacks, and the channel
+// passwords likewise; a file left from before keeps what it has. The keyring is not changed. When a password cannot be read or written, nothing changes
 // (a file created here is removed again).
 func (m *Manager) ChooseFile(keys []Key) error {
 	<-m.detected
@@ -392,14 +494,33 @@ func (m *Manager) ChooseFile(keys []Key) error {
 			copies = append(copies, copied{k, pw})
 		}
 	}
+	channels := map[Key][]ChannelPassword{}
+	for _, k := range keys {
+		list, err := m.missingChannels(k, existed)
+		if err != nil {
+			return err
+		}
+		if len(list) > 0 {
+			channels[k] = list
+		}
+	}
 	if err := m.file.Create(); err != nil {
 		return err
 	}
+	undo := func() {
+		if !existed {
+			_ = m.file.Remove()
+		}
+	}
 	for _, c := range copies {
 		if err := m.file.Save(c.k, c.pw); err != nil {
-			if !existed {
-				_ = m.file.Remove()
-			}
+			undo()
+			return err
+		}
+	}
+	for k, list := range channels {
+		if err := m.file.SaveChannels(k, list); err != nil {
+			undo()
 			return err
 		}
 	}
@@ -408,6 +529,17 @@ func (m *Manager) ChooseFile(keys []Key) error {
 	m.mu.Unlock()
 	m.onChange()
 	return nil
+}
+
+// missingChannels are the keyring's channel passwords for k, none when the
+// file (existed: there is one) has its own.
+func (m *Manager) missingChannels(k Key, existed bool) ([]ChannelPassword, error) {
+	if existed {
+		if have, err := m.file.Channels(k); err != nil || len(have) > 0 {
+			return nil, err
+		}
+	}
+	return m.keyringChannels(k)
 }
 
 // ChooseKeyring implements Passwords. When moving fails, the file stays

@@ -12,15 +12,22 @@ import (
 // fail for the key it returns an error for; failLookup makes every Lookup
 // fail; mangle changes what Lookup returns.
 type memKeyring struct {
-	mu         sync.Mutex
-	pw         map[Key]string
-	failSave   func(Key) error
-	failLookup error
-	mangle     bool
-	onLookup   func() // called as each Lookup begins
+	mu       sync.Mutex
+	pw       map[Key]string
+	channels map[Key][]ChannelPassword
+	// failChannels makes SaveChannels fail; mangleChannels changes what
+	// Channels returns.
+	failChannels   error
+	mangleChannels bool
+	failSave       func(Key) error
+	failLookup     error
+	mangle         bool
+	onLookup       func() // called as each Lookup begins
 }
 
-func newMemKeyring() *memKeyring { return &memKeyring{pw: map[Key]string{}} }
+func newMemKeyring() *memKeyring {
+	return &memKeyring{pw: map[Key]string{}, channels: map[Key][]ChannelPassword{}}
+}
 
 func (m *memKeyring) Save(k Key, password string) error {
 	m.mu.Lock()
@@ -53,6 +60,32 @@ func (m *memKeyring) Delete(k Key) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.pw, k)
+	return nil
+}
+
+func (m *memKeyring) Channels(k Key) ([]ChannelPassword, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.failLookup != nil {
+		return nil, m.failLookup
+	}
+	if m.mangleChannels {
+		return nil, nil
+	}
+	return m.channels[k], nil
+}
+
+func (m *memKeyring) SaveChannels(k Key, list []ChannelPassword) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.failChannels != nil {
+		return m.failChannels
+	}
+	if len(list) == 0 {
+		delete(m.channels, k)
+		return nil
+	}
+	m.channels[k] = list
 	return nil
 }
 
