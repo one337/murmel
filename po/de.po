@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 18:16+0100\n"
+"POT-Creation-Date: 2026-12-21 11:29+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2126,10 +2126,13 @@ msgstr "Zertifikat erstellen …"
 msgid "Wrong password"
 msgstr "Falsches Passwort"
 
+#. TRANSLATORS: %s is a channel.
 #: internal/ui/connection/controller.go
 #, go-format
-msgid "The channel %s is protected by a password."
-msgstr "Der Kanal %s ist durch ein Passwort geschützt."
+msgid "You may not enter the channel %s. If it has a password, enter it here."
+msgstr ""
+"Du darfst den Kanal %s nicht betreten. Falls er ein Passwort hat, gib es "
+"hier ein."
 
 #: internal/ui/connection/controller.go
 #, go-format
@@ -4727,6 +4730,10 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "The channel %s is protected by a password."
+#~ msgstr "Der Kanal %s ist durch ein Passwort geschützt."
 
 #~ msgid ""
 #~ "Applied from top to bottom: a later rule overrides an earlier one. The "

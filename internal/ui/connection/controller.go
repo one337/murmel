@@ -1848,7 +1848,9 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 	group := adw.NewPreferencesGroup()
 	group.Add(entry)
 
-	body := fmt.Sprintf(i18n.Tr("The channel %s is protected by a password."), name)
+	// The server does not say whether a password would let the user in.
+	// TRANSLATORS: %s is a channel.
+	body := fmt.Sprintf(i18n.Tr("You may not enter the channel %s. If it has a password, enter it here."), name)
 	// TRANSLATORS: Button: join the channel with the password entered.
 	button := i18n.Tr("Join")
 	if listen {

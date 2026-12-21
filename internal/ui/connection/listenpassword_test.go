@@ -247,14 +247,23 @@ func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
 	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	const body = "You may not enter the channel Locked. If it has a password, enter it here."
 	promptTitled(t, s, "Password")
 	onMain(func() {
 		if label := shownAlertNow(s).ResponseLabel("ok"); label != "Join" {
 			t.Errorf("button %q", label)
 		}
+		if got := shownAlertNow(s).Body(); got != body {
+			t.Errorf("body %q, want %q", got, body)
+		}
 	})
 	answerPrompt(t, s, "falsch")
 	promptTitled(t, s, "Wrong password")
+	onMain(func() {
+		if got := shownAlertNow(s).Body(); got != body {
+			t.Errorf("body after a wrong password %q, want %q", got, body)
+		}
+	})
 	answerPrompt(t, s, "auch falsch")
 	want := [][]string{{"falsch"}, nil, {"auch falsch"}, nil}
 	waitUntil(t, "both wrong passwords to leave the tokens", func() bool {
