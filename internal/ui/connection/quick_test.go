@@ -212,7 +212,7 @@ func TestGTKQuickConnectionMenuEdits(t *testing.T) {
 				found := false
 				onMain(func() {
 					if d := s.app.Window().VisibleDialog(); d != nil {
-						found = hasLabel(d.Child(), "Editing “Edit me”")
+						found = formTitle(d.Child()) == "Edit me"
 					}
 				})
 				return found
@@ -244,7 +244,7 @@ func TestGTKQuickConnectionWithAMissingCertificate(t *testing.T) {
 		found := false
 		onMain(func() {
 			if d := s.app.Window().VisibleDialog(); d != nil {
-				found = hasLabel(d.Child(), "Editing “u@127.0.0.1:1”") && hasLabel(d.Child(), "This certificate could not be loaded.")
+				found = formTitle(d.Child()) == "u@127.0.0.1:1" && hasLabel(d.Child(), "This certificate could not be loaded.")
 			}
 		})
 		return found

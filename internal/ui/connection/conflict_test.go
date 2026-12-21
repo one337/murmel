@@ -2,71 +2,97 @@ package connection
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
 )
 
-// conflictShown reports what the form and the bar show about a conflict.
-type conflictShown struct {
-	barTitle, barSubtitle string
-	saveSensitive         bool
-	buttonsOwnLine        bool
-	switchActive          bool
-	switchSensitive       bool
-	switchSubtitle        string
-	note                  string // "" when hidden
-	hostError, portError  bool
-	userError             bool
+// formShown is what the form's page shows about saving.
+type formShown struct {
+	title            string
+	plain, suggested string // the buttons' labels
+	plainOn, suggOn  bool
+	enter            string // the button Enter presses
+	note, savedAs    string // "" when hidden
+	marked           bool   // a field shows as wrong
 }
 
-func (x *managerFixture) conflictShown() conflictShown {
-	var c conflictShown
+func (x *managerFixture) formShown() formShown {
+	var s formShown
 	onMain(func() {
-		b, f := x.f.bar, x.f
-		c = conflictShown{
-			barTitle: b.row.Title(), barSubtitle: b.row.Subtitle(),
-			saveSensitive:  b.saveBtn.IsSensitive(),
-			buttonsOwnLine: b.btnRow.IsVisible() && b.buttons.IsAncestor(b.btnRow),
-			switchActive:   f.saveRow.Active(), switchSensitive: f.saveRow.IsSensitive(),
-			switchSubtitle: f.saveRow.Subtitle(),
-			hostError:      f.host.HasCSSClass("error"), portError: f.port.HasCSSClass("error"),
-			userError: f.user.HasCSSClass("error"),
+		m, f := x.mgr, x.mgr.form
+		s = formShown{
+			title: m.formPage.Title(),
+			plain: m.plain.Label(), suggested: m.suggested.Label(),
+			plainOn: m.plain.IsSensitive(), suggOn: m.suggested.IsSensitive(),
+			marked: f.host.HasCSSClass("error") || f.port.HasCSSClass("error") || f.user.HasCSSClass("error"),
+		}
+		switch {
+		case x.dialog.DefaultWidget() == nil:
+		case sameWidget(x.dialog.DefaultWidget(), m.plain):
+			s.enter = s.plain
+		case sameWidget(x.dialog.DefaultWidget(), m.suggested):
+			s.enter = s.suggested
 		}
 		if f.conflictNote.IsVisible() {
-			c.note = f.conflictNote.Text()
+			s.note = f.conflictNote.Text()
+		}
+		if m.savedAs.IsVisible() {
+			s.savedAs = m.savedAs.Text()
 		}
 	})
-	return c
+	return s
 }
 
+// openManagerFor opens the Server Manager for req, as a link does.
+func openManagerFor(t *testing.T, req ui.ConnectRequest, entries ...settings.ServerEntry) *managerFixture {
+	t.Helper()
+	c, m := newPasswordTestController(t)
+	c.settings.SetServers(entries)
+	x := &managerFixture{c: c, m: m}
+	onMain(func() {
+		x.dialog, x.mgr = c.newManager(req)
+		x.f, x.s = x.mgr.form, x.mgr.list
+		x.dialog.Present(c.win)
+	})
+	return x
+}
+
+const alreadyC = "Already saved: c@127.0.0.1:3. You can connect, but nothing will be saved."
+
 // Changing the edited connection to the address and username of another
-// one: Save is not possible, the bar and the form say why, and Connect
-// connects once without saving.
+// one: a plain note says so, Save is not possible, and Connect connects
+// without saving. Once that is over, everything is as before.
 func TestGTKConflictWhileEditing(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
 	x.choose(t, editB)
+	before := formShown{title: "Bee", plain: "Save", suggested: "Connect", plainOn: true, suggOn: true, enter: "Connect",
+		savedAs: "Will be saved as b@127.0.0.1:2"}
+	if got := x.formShown(); got != before {
+		t.Errorf("editing shows\n%+v\nwant\n%+v", got, before)
+	}
+	conflict := func() {
+		onMain(func() {
+			x.f.port.SetValue(3)
+			x.f.user.SetText("c")
+		})
+	}
+	conflict()
+	want := before
+	want.plainOn, want.note, want.savedAs = false, alreadyC, ""
+	if got := x.formShown(); got != want {
+		t.Errorf("conflict shows\n%+v\nwant\n%+v", got, want)
+	}
 	onMain(func() {
-		x.f.port.SetValue(3)
-		x.f.user.SetText("c")
+		x.f.port.SetValue(2)
+		x.f.user.SetText("b")
 	})
-	got := x.conflictShown()
-	want := conflictShown{
-		barTitle: "Can’t save", barSubtitle: "You can connect, but your changes won’t be saved.",
-		saveSensitive: false, buttonsOwnLine: true,
-		switchActive: false, switchSensitive: false,
-		switchSubtitle: "Not possible: address and username are already saved",
-		note:           "Another saved connection already uses this address and username: c@127.0.0.1:3.",
-		// The port and the username were changed into C's; the address
-		// was B's already.
-		hostError: false, portError: true, userError: true,
+	if got := x.formShown(); got != before {
+		t.Errorf("after the conflict\n%+v\nwant\n%+v", got, before)
 	}
-	if got != want {
-		t.Errorf("conflict shown as\n%+v\nwant\n%+v", got, want)
-	}
+	conflict()
 	x.click(connectButton)
 	onMain(func() {})
 	if s := x.servers(); !slices.Equal(s, []settings.ServerEntry{editA, editB, editC}) {
@@ -75,47 +101,48 @@ func TestGTKConflictWhileEditing(t *testing.T) {
 }
 
 // A new connection with a saved address and username cannot be saved
-// either; New is not offered (there is nothing to leave).
+// either; an empty username counts as the name used then.
 func TestGTKConflictForANewConnection(t *testing.T) {
 	needGTK(t)
-	x := openManager(t)
+	unnamed := settings.ServerEntry{Name: "Murmel@127.0.0.1:3", Host: "127.0.0.1", Port: 3, Username: "Murmel"}
+	x := openManager(t, editA, editC, unnamed)
+	x.clickNew()
 	onMain(func() {
-		x.f.host.SetText(editA.Host)
-		x.f.port.SetValue(float64(editA.Port))
-		x.f.user.SetText(editA.Username)
+		x.f.host.SetText(editC.Host)
+		x.f.port.SetValue(float64(editC.Port))
+		x.f.user.SetText(editC.Username)
 	})
-	got := x.conflictShown()
-	if got.barTitle != "Can’t save" || got.barSubtitle != "You can connect, but the connection won’t be saved." ||
-		got.saveSensitive || got.switchActive || !strings.HasSuffix(got.note, ": a@127.0.0.1:1.") ||
-		!got.hostError || !got.portError || !got.userError {
+	if got := x.formShown(); got.note != alreadyC || got.plainOn || !got.suggOn || got.marked || got.title != "New Connection" {
 		t.Errorf("conflict shown as %+v", got)
 	}
-	onMain(func() {
-		if x.f.bar.newBtn.IsVisible() {
-			t.Error("New offered for a new connection")
-		}
-	})
+	onMain(func() { x.f.user.SetText("") })
+	if got := x.formShown(); got.note != "Already saved: Murmel@127.0.0.1:3. You can connect, but nothing will be saved." || got.plainOn {
+		t.Errorf("conflict without a username shown as %+v", got)
+	}
 }
 
-// Once the conflict is gone, everything is as before it, also a Save
-// Connection switch the user had turned off.
-func TestGTKConflictGoneRestoresTheForm(t *testing.T) {
+// Connecting with a new connection that has a saved one's address and
+// username leaves that one as it is, with its label and password.
+func TestGTKConflictLeavesTheSavedConnection(t *testing.T) {
 	needGTK(t)
-	for _, before := range []bool{true, false} {
-		x := openManager(t)
-		x.choose(t, editB)
-		onMain(func() {
-			x.f.saveRow.SetActive(before)
-			x.f.port.SetValue(3)
-			x.f.user.SetText("c")
-		})
-		onMain(func() { x.f.user.SetText("b") })
-		got := x.conflictShown()
-		if got.barTitle != "Editing “Bee”" || !got.saveSensitive || got.buttonsOwnLine ||
-			got.switchActive != before || !got.switchSensitive || strings.HasPrefix(got.switchSubtitle, "Not possible") ||
-			got.note != "" || got.hostError || got.portError || got.userError {
-			t.Errorf("switch on before %v: after the conflict %+v", before, got)
-		}
+	x := openManager(t)
+	if err := x.m.Save(accountOf(editB), "bee-secret"); err != nil {
+		t.Fatal(err)
+	}
+	x.clickNew()
+	onMain(func() {
+		x.f.host.SetText(editB.Host)
+		x.f.port.SetValue(float64(editB.Port))
+		x.f.user.SetText(editB.Username)
+		x.f.password.SetText("another")
+	})
+	x.click(connectButton)
+	onMain(func() {})
+	if s := x.servers(); !slices.Equal(s, []settings.ServerEntry{editA, editB, editC}) {
+		t.Errorf("saved %+v, want unchanged", s)
+	}
+	if pw, _ := x.m.stored(accountOf(editB)); pw != "bee-secret" {
+		t.Errorf("password %q, want it unchanged", pw)
 	}
 }
 
@@ -124,25 +151,10 @@ func TestGTKNoConflictWithTheEditedConnection(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
 	x.choose(t, editC)
+	onMain(func() { x.mgr.nav.Pop() })
 	x.choose(t, editB)
-	if got := x.conflictShown(); got.barTitle != "Editing “Bee”" || !got.saveSensitive || got.note != "" {
+	if got := x.formShown(); got.title != "Bee" || !got.plainOn || got.note != "" {
 		t.Errorf("shown as %+v", got)
-	}
-}
-
-// A narrow dialog shows the conflict's explanation too (two lines).
-func TestGTKConflictInANarrowManager(t *testing.T) {
-	needGTK(t)
-	x := openManager(t)
-	onMain(func() { x.dialog.SetContentWidth(360) })
-	waitFrames(t, x.dialog)
-	x.choose(t, editB)
-	onMain(func() {
-		x.f.port.SetValue(3)
-		x.f.user.SetText("c")
-	})
-	if got := x.conflictShown(); got.barSubtitle == "" || !got.buttonsOwnLine {
-		t.Errorf("narrow conflict shown as %+v", got)
 	}
 }
 
@@ -150,31 +162,44 @@ func TestGTKConflictInANarrowManager(t *testing.T) {
 // connecting keeps the entry in its place.
 func TestGTKLinkToASavedConnectionEditsIt(t *testing.T) {
 	needGTK(t)
-	c, _ := newPasswordTestController(t)
-	c.settings.SetServers([]settings.ServerEntry{editA, editB, editC})
-	var x managerFixture
-	x.c = c
-	onMain(func() {
-		x.dialog, x.f, x.s = c.newConnectDialog(ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: editB.Username})
-		x.dialog.Present(c.win)
-	})
-	if got := x.conflictShown(); got.barTitle != "Editing “Bee”" || got.note != "" || !got.switchActive {
+	x := openManagerFor(t, ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: editB.Username}, editA, editB, editC)
+	if got := x.formShown(); got.title != "Bee" || got.note != "" || got.plain != "Save" || got.suggested != "Connect" {
 		t.Errorf("link shown as %+v", got)
 	}
 	x.click(connectButton)
 	eventually(t, "the entry kept in its place", func() bool {
-		return slices.Equal(c.settings.Servers(), []settings.ServerEntry{editA, editB, editC})
+		return slices.Equal(x.servers(), []settings.ServerEntry{editA, editB, editC})
 	})
 }
 
-// Only the changed field shows as wrong when it alone makes the conflict.
-func TestGTKConflictMarksTheChangedField(t *testing.T) {
+// For a link to a server that is not saved, one can connect only, or save
+// as well; Enter does the latter. Where the link's address and username
+// are changed into saved ones, only connecting is left.
+func TestGTKLinkOffersBothWays(t *testing.T) {
 	needGTK(t)
-	b2 := settings.ServerEntry{Name: "bea@127.0.0.1:2", Host: "127.0.0.1", Port: 2, Username: "bea"}
-	x := openManager(t, editA, editB, b2)
-	x.choose(t, editB)
-	onMain(func() { x.f.user.SetText("bea") })
-	if got := x.conflictShown(); got.hostError || got.portError || !got.userError || got.barTitle != "Can’t save" {
-		t.Errorf("username changed into another's: %+v", got)
+	req := ui.ConnectRequest{Host: "127.0.0.1", Port: 9, Username: "x"}
+	linked := settings.ServerEntry{Name: "x@127.0.0.1:9", Host: "127.0.0.1", Port: 9, Username: "x"}
+	x := openManagerFor(t, req, editA)
+	want := formShown{title: "New Connection", plain: "Connect Only", suggested: "Save and Connect", plainOn: true, suggOn: true,
+		enter: "Save and Connect"}
+	if got := x.formShown(); got != want {
+		t.Errorf("link shows\n%+v\nwant\n%+v", got, want)
 	}
+	onMain(func() {
+		x.f.port.SetValue(1)
+		x.f.user.SetText("a")
+	})
+	if got := x.formShown(); !got.plainOn || got.suggOn || got.enter != "Connect Only" || got.note == "" {
+		t.Errorf("conflict shown as %+v", got)
+	}
+
+	x = openManagerFor(t, req, editA)
+	x.click(saveButton) // Connect Only
+	onMain(func() {})
+	if s := x.servers(); !slices.Equal(s, []settings.ServerEntry{editA}) {
+		t.Errorf("Connect Only saved %+v", s)
+	}
+	x = openManagerFor(t, req, editA)
+	x.click(connectButton) // Save and Connect
+	eventually(t, "the link saved", func() bool { return slices.Equal(x.servers(), []settings.ServerEntry{editA, linked}) })
 }

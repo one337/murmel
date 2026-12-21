@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 17:29+0100\n"
+"POT-Creation-Date: 2026-12-21 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -332,12 +332,12 @@ msgid "_Ban"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
-#: internal/ui/connection/editbar.go
+#: internal/ui/connection/manager.go
 msgid "Save"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/imagerefusal/imagerefusal.go
+#: internal/ui/connection/manager.go internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr ""
 
@@ -434,9 +434,9 @@ msgid "Permissions"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/shortcutsdialog.go internal/ui/startpage.go
+#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go internal/ui/shortcutsdialog.go
+#: internal/ui/startpage.go
 msgid "Cancel"
 msgstr ""
 
@@ -1286,6 +1286,7 @@ msgid "Create sub-channel…"
 msgstr ""
 
 #: internal/ui/channeltree/rows.go internal/ui/connection/quick.go
+#: internal/ui/connection/savedlist.go
 msgid "Edit…"
 msgstr ""
 
@@ -1874,12 +1875,10 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
-#: internal/ui/connection/connectform.go
-msgid "Account"
-msgstr ""
-
-#: internal/ui/connection/connectform.go
-msgid "Username"
+#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+#. share one row at the bottom: one short word if possible.
+#: internal/ui/connection/connectform.go internal/ui/prefs/window.go
+msgid "Identity"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
@@ -1898,10 +1897,6 @@ msgstr ""
 
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 msgid "Create a new certificate"
-msgstr ""
-
-#: internal/ui/connection/connectform.go
-msgid "Save Connection"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
@@ -1928,40 +1923,40 @@ msgid "This certificate is already saved as “%s”."
 msgstr ""
 
 #: internal/ui/connection/connectform.go
-msgid "Not possible: address and username are already saved"
+msgid "Username"
 msgstr ""
 
-#. TRANSLATORS: %s is the other saved connection, as username@address.
+#. TRANSLATORS: Title of the empty username field; %s is the name used then.
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Another saved connection already uses this address and username: %s."
+msgid "Username (empty: “%s”)"
 msgstr ""
 
+#. TRANSLATORS: Stands for the server's address in "username@address"
+#. while none is typed.
 #: internal/ui/connection/connectform.go
-msgid "Saved as username@address, without the password"
+msgid "address"
 msgstr ""
 
-#: internal/ui/connection/connectform.go
-msgid "Saved as username@address, the password in an unencrypted file"
-msgstr ""
-
-#: internal/ui/connection/connectform.go
-msgid "Saved as username@address"
-msgstr ""
-
+#. TRANSLATORS: %s is a saved connection, as username@address.
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s, without the password"
+msgid "Already saved: %s. You can connect, but nothing will be saved."
 msgstr ""
 
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s, the password in an unencrypted file"
+msgid "Will be saved as %s, without the password"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s"
+msgid "Will be saved as %s, the password in an unencrypted file"
+msgstr ""
+
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "Will be saved as %s"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
@@ -1974,20 +1969,6 @@ msgstr ""
 
 #: internal/ui/connection/connectform.go internal/ui/connection/quick.go
 msgid "This certificate could not be loaded."
-msgstr ""
-
-#: internal/ui/connection/controller.go data/io.github.one337.murmel.desktop.in
-msgid "Server Manager"
-msgstr ""
-
-#: internal/ui/connection/controller.go internal/ui/connection/quick.go
-#: internal/ui/connection/savedlist.go
-msgid "Connect"
-msgstr ""
-
-#: internal/ui/connection/controller.go
-#, go-format
-msgid "Connected to %s. Connecting to another server ends this connection."
 msgstr ""
 
 #. TRANSLATORS: Name of Murmel's microphone stream in the system's
@@ -2243,38 +2224,35 @@ msgstr ""
 msgid "Password not saved: keyring error"
 msgstr ""
 
-#: internal/ui/connection/editbar.go
-msgid "New"
+#: internal/ui/connection/manager.go
+msgid "Open Link"
 msgstr ""
 
-#: internal/ui/connection/editbar.go
-msgid "Can’t save"
+#: internal/ui/connection/manager.go data/io.github.one337.murmel.desktop.in
+msgid "Server Manager"
 msgstr ""
 
-#: internal/ui/connection/editbar.go
-msgid "You can connect, but your changes won’t be saved."
+#: internal/ui/connection/manager.go
+msgid "New Connection"
 msgstr ""
 
-#: internal/ui/connection/editbar.go
-msgid "You can connect, but the connection won’t be saved."
+#. TRANSLATORS: Button: connect without saving the connection.
+#: internal/ui/connection/manager.go
+msgid "Connect Only"
 msgstr ""
 
-#. TRANSLATORS: %s is the name of the saved connection being edited.
-#: internal/ui/connection/editbar.go
+#: internal/ui/connection/manager.go
+msgid "Save and Connect"
+msgstr ""
+
+#: internal/ui/connection/manager.go internal/ui/connection/quick.go
+#: internal/ui/connection/savedlist.go
+msgid "Connect"
+msgstr ""
+
+#: internal/ui/connection/manager.go
 #, go-format
-msgid "Editing “%s”"
-msgstr ""
-
-#: internal/ui/connection/editbar.go
-msgid "Save and Connect apply your changes"
-msgstr ""
-
-#: internal/ui/connection/editbar.go
-msgid "New connection"
-msgstr ""
-
-#: internal/ui/connection/editbar.go
-msgid "Save adds it to your saved connections"
+msgid "Connected to %s. Connecting to another server ends this connection."
 msgstr ""
 
 #: internal/ui/connection/micaccess.go internal/ui/devicehint.go
@@ -2350,10 +2328,6 @@ msgstr ""
 
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
-msgstr ""
-
-#: internal/ui/connection/savedlist.go
-msgid "Being edited"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go
@@ -3307,12 +3281,6 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/prefs/sounds.go
 msgid "Not a WAV or Ogg Vorbis sound"
-msgstr ""
-
-#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
-#. share one row at the bottom: one short word if possible.
-#: internal/ui/prefs/window.go
-msgid "Identity"
 msgstr ""
 
 #: internal/ui/prefs/window.go

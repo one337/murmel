@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
-	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
@@ -154,17 +153,22 @@ func TestGTKManagerBannerNamesTheServer(t *testing.T) {
 	c := s.connect(t, m)
 	c.waitSynced(t)
 	s.waitConnected(t)
-	var banner *adw.Banner
+	var banners []*adw.Banner // on both pages
 	onMain(func() {
-		dialog, _, _ := s.ctrl.newConnectDialog(ui.ConnectRequest{})
+		dialog, m := s.ctrl.newManager(ui.ConnectRequest{})
 		dialog.Present(s.ctrl.win)
-		banner = findBanner(dialog)
+		banners = m.banners
 	})
-	if banner == nil {
-		t.Fatal("no banner in the dialog")
+	if len(banners) != 2 {
+		t.Fatalf("%d banners, want one on each page", len(banners))
 	}
 	shown := func(text string) (ok bool) {
-		onMain(func() { ok = banner.Revealed() && banner.Title() == text })
+		onMain(func() {
+			ok = true
+			for _, b := range banners {
+				ok = ok && b.Revealed() && b.Title() == text
+			}
+		})
 		return ok
 	}
 	const rest = ". Connecting to another server ends this connection."
@@ -175,16 +179,4 @@ func TestGTKManagerBannerNamesTheServer(t *testing.T) {
 	e.Label = ""
 	onMain(func() { s.ctrl.setServers([]settings.ServerEntry{e}) })
 	eventually(t, "the address in the banner", func() bool { return shown("Connected to " + m.addr() + rest) })
-}
-
-func findBanner(w gtk.Widgetter) *adw.Banner {
-	if b, ok := w.(*adw.Banner); ok {
-		return b
-	}
-	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
-		if b := findBanner(c); b != nil {
-			return b
-		}
-	}
-	return nil
 }

@@ -38,7 +38,8 @@ type serverRow struct {
 	row    *adw.ActionRow
 	users  *gtk.Label // "5/100" from the server's ping answer
 	dot    *gtk.Box   // green: answers, red: no answer, grey: checking
-	status *gtk.Box
+	marks  *gtk.Box   // the dot and what a list adds beside it
+	status *gtk.Box   // the users and the marks
 	// version is the server version the last ping answer reported (0
 	// before one): the next ping takes that version's format.
 	version atomic.Uint64
@@ -67,10 +68,27 @@ func newServerRow(e settings.ServerEntry) *serverRow {
 	r.status.AddCSSClass("server-status")
 	r.status.SetVAlign(gtk.AlignCenter)
 	r.status.Append(r.users)
-	r.status.Append(r.dot)
+	r.marks = gtk.NewBox(gtk.OrientationHorizontal, 10)
+	r.marks.Append(r.dot)
+	r.status.Append(r.marks)
 	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
 	r.row.AddSuffix(r.status)
 	return r
+}
+
+// setNarrow puts the users above the marks (narrow) or beside them.
+func (r *serverRow) setNarrow(narrow bool) {
+	if narrow {
+		r.status.SetOrientation(gtk.OrientationVertical)
+		r.status.SetSpacing(4)
+		r.users.SetHAlign(gtk.AlignEnd)
+		r.marks.SetHAlign(gtk.AlignEnd)
+		return
+	}
+	r.status.SetOrientation(gtk.OrientationHorizontal)
+	r.status.SetSpacing(10)
+	r.users.SetHAlign(gtk.AlignFill)
+	r.marks.SetHAlign(gtk.AlignFill)
 }
 
 // rowTitles is what the row of a saved connection shows: its label, or

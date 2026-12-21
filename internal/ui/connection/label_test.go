@@ -41,7 +41,7 @@ func TestRowTitles(t *testing.T) {
 	}
 }
 
-// The saved list shows a connection's label; choosing the row puts the
+// The saved list shows a connection's label; editing it puts the
 // label into the form, and connecting saves the label as typed.
 func TestGTKLabelIsShownFilledAndSaved(t *testing.T) {
 	needGTK(t)
@@ -51,13 +51,13 @@ func TestGTKLabelIsShownFilledAndSaved(t *testing.T) {
 	var saved *savedList
 	var connect gtk.Widgetter
 	onMain(func() {
-		dialog, form, list := c.newConnectDialog(ui.ConnectRequest{})
+		dialog, m := c.newManager(ui.ConnectRequest{})
 		dialog.Present(c.win)
-		f, saved, connect = form, list, dialog.DefaultWidget()
+		f, saved, connect = m.form, m.list, m.suggested
 		if title := saved.rows[0].row.Title(); title != "Radio Club" {
 			t.Errorf("row title %q, want the label", title)
 		}
-		saved.rows[0].row.Activate()
+		rowMenu(saved.rows[0]).ActivateAction("saved.edit", nil)
 	})
 	eventually(t, "the label in the form", func() bool {
 		var text string

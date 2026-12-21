@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
-	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
@@ -53,6 +53,7 @@ type managerFixture struct {
 	c      *Controller
 	m      *memStore
 	dialog *adw.Dialog
+	mgr    *manager
 	f      *connectForm
 	s      *savedList
 }
@@ -66,13 +67,14 @@ func openManager(t *testing.T, entries ...settings.ServerEntry) *managerFixture 
 	c.settings.SetServers(entries)
 	x := &managerFixture{c: c, m: m}
 	onMain(func() {
-		x.dialog, x.f, x.s = c.newConnectDialog(ui.ConnectRequest{})
+		x.dialog, x.mgr = c.newManager(ui.ConnectRequest{})
+		x.f, x.s = x.mgr.form, x.mgr.list
 		x.dialog.Present(c.win)
 	})
 	return x
 }
 
-// choose activates the row of e, as a click on it does.
+// choose opens the form for e with "Edit…" in the menu of its row.
 func (x *managerFixture) choose(t *testing.T, e settings.ServerEntry) {
 	t.Helper()
 	onMain(func() {
@@ -81,24 +83,30 @@ func (x *managerFixture) choose(t *testing.T, e settings.ServerEntry) {
 			t.Errorf("no row for %s", e.Name)
 			return
 		}
-		r.row.Activate()
+		rowMenu(r).ActivateAction("saved.edit", nil)
 	})
+}
+
+// shows is the tag of the page the dialog shows.
+func (x *managerFixture) shows() (tag string) {
+	onMain(func() { tag = x.mgr.nav.VisiblePageTag() })
+	return tag
 }
 
 func (x *managerFixture) click(b func(x *managerFixture) *gtk.Button) {
 	onMain(func() { b(x).Emit("clicked") })
 }
 
-func saveButton(x *managerFixture) *gtk.Button { return x.f.bar.saveBtn }
-func newButton(x *managerFixture) *gtk.Button  { return x.f.bar.newBtn }
-func connectButton(x *managerFixture) *gtk.Button {
-	return x.dialog.DefaultWidget().(*gtk.Button)
-}
+func saveButton(x *managerFixture) *gtk.Button    { return x.mgr.plain }
+func connectButton(x *managerFixture) *gtk.Button { return x.mgr.suggested }
+
+// clickNew activates "New Connection" on the first page.
+func (x *managerFixture) clickNew() { onMain(func() { x.mgr.newRow.Activate() }) }
 
 func (x *managerFixture) servers() []settings.ServerEntry { return x.c.settings.Servers() }
 
-// Save changes the chosen connection in its place, without connecting;
-// the form goes on editing it.
+// Save changes the edited connection in its place, without connecting, and
+// the list shows again.
 func TestGTKSaveReplacesInPlace(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
@@ -115,17 +123,16 @@ func TestGTKSaveReplacesInPlace(t *testing.T) {
 	})
 	onMain(func() {
 		r := x.s.rowFor(accountOf(want))
-		if r == nil || r.row.Title() != "Bee West" || !r.row.HasCSSClass("editing") ||
-			!gtk.TestAccessibleHasProperty(r.row, gtk.AccessiblePropertyDescription) {
-			t.Error("the changed row is not shown as the one being edited")
+		if r == nil || r.row.Title() != "Bee West" {
+			t.Error("the row does not show the change")
 		}
 		if x.s.rowFor(accountOf(editB)) != nil {
 			t.Error("the row of the old address is still there")
 		}
-		if got := x.f.bar.row.Title(); got != "Editing “Bee West”" {
-			t.Errorf("bar says %q", got)
-		}
 	})
+	if got := x.shows(); got != listPageTag {
+		t.Errorf("page %q after saving, want the list", got)
+	}
 }
 
 // With a changed address or name, the password and the avatar move to the
@@ -210,8 +217,8 @@ func TestGTKSaveFailureKeepsEverything(t *testing.T) {
 		t.Error("an avatar was left under the new account")
 	}
 	onMain(func() {
-		if got := x.f.bar.row.Title(); got != "Editing “Bee”" {
-			t.Errorf("bar says %q, want B still being edited", got)
+		if x.mgr.nav.VisiblePageTag() != formPageTag || x.f.editing != editB || x.f.user.Text() != "bea" {
+			t.Error("the form does not stay as it was")
 		}
 	})
 }
@@ -252,14 +259,15 @@ func TestGTKSaveFailureCanBeRetried(t *testing.T) {
 	})
 }
 
-// Without a chosen connection, Save adds a new one at the end, with its
-// password stored at once; the form then edits it.
+// Save adds a new connection at the end, with its password stored at once,
+// and the list shows it.
 func TestGTKSaveAddsANewConnection(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
+	x.clickNew()
 	onMain(func() {
-		if got := x.f.bar.row.Title(); got != "New connection" {
-			t.Errorf("bar says %q", got)
+		if got := x.mgr.formPage.Title(); got != "New Connection" {
+			t.Errorf("page title %q", got)
 		}
 		x.f.host.SetText("127.0.0.1")
 		x.f.port.SetValue(5)
@@ -275,85 +283,45 @@ func TestGTKSaveAddsANewConnection(t *testing.T) {
 		t.Errorf("password %q, want it stored without connecting", pw)
 	}
 	onMain(func() {
-		if got := x.f.bar.row.Title(); got != "Editing “d@127.0.0.1:5”" {
-			t.Errorf("bar says %q", got)
-		}
-		if r := x.s.rowFor(accountOf(d)); r == nil || !r.row.HasCSSClass("editing") {
-			t.Error("the new row is not shown as the one being edited")
+		if x.mgr.nav.VisiblePageTag() != listPageTag || x.s.rowFor(accountOf(d)) == nil {
+			t.Error("the list does not show the new connection")
 		}
 	})
 }
 
-// New ends editing: the form is empty, no row is marked, the bar says New
-// connection.
-func TestGTKNewEndsEditing(t *testing.T) {
+// New after editing: the form is empty again, and saving adds a connection
+// instead of changing the one edited before.
+func TestGTKNewAfterEditing(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
 	x.choose(t, editB)
-	x.click(newButton)
+	onMain(func() { x.mgr.nav.Pop() })
+	x.clickNew()
 	onMain(func() {
-		if x.f.host.Text() != "" || x.f.label.Text() != "" || x.f.user.Text() != "" {
+		if x.f.host.Text() != "" || x.f.label.Text() != "" || x.f.user.Text() != "" || x.f.hasEditing {
 			t.Error("the form still holds B")
 		}
-		if x.f.bar.row.Title() != "New connection" || x.f.bar.newBtn.IsVisible() {
-			t.Error("the bar does not say New connection")
-		}
-		for _, r := range x.s.rows {
-			if r.row.HasCSSClass("editing") {
-				t.Errorf("row %s still marked", r.entry.Name)
-			}
+		if got := x.mgr.formPage.Title(); got != "New Connection" {
+			t.Errorf("page title %q", got)
 		}
 	})
 }
 
-// Forgetting the connection being edited ends editing; the form keeps
-// what it shows.
-func TestGTKForgetTheEditedConnectionEndsEditing(t *testing.T) {
+// Connect while editing changes the connection in its place.
+func TestGTKConnectWhileEditingReplacesInPlace(t *testing.T) {
 	needGTK(t)
 	x := openManager(t)
 	x.choose(t, editB)
 	onMain(func() {
-		if r := x.s.rowFor(accountOf(editB)); r != nil {
-			rowMenu(r).ActivateAction("saved.forget", nil)
-		}
+		x.f.label.SetText("Bee West")
+		x.f.port.SetValue(4)
 	})
-	eventually(t, "B forgotten", func() bool { return len(x.servers()) == 2 })
-	onMain(func() {
-		if x.f.bar.row.Title() != "New connection" || x.f.hasEditing {
-			t.Error("still editing a forgotten connection")
-		}
-		if x.f.host.Text() != editB.Host {
-			t.Error("the form lost what it showed")
-		}
+	x.click(connectButton)
+	changed := editB
+	changed.Label, changed.Port, changed.Name = "Bee West", 4, "b@127.0.0.1:4"
+	eventually(t, "B changed in its place", func() bool {
+		return slices.Equal(x.servers(), []settings.ServerEntry{editA, changed, editC})
 	})
-}
-
-// Connect while editing changes the connection in its place, unless Save
-// Connection is off: then it connects once and leaves the entry as it was.
-func TestGTKConnectWhileEditingReplacesInPlace(t *testing.T) {
-	needGTK(t)
-	for _, keep := range []bool{true, false} {
-		x := openManager(t)
-		x.choose(t, editB)
-		onMain(func() {
-			x.f.label.SetText("Bee West")
-			x.f.port.SetValue(4)
-			x.f.saveRow.SetActive(keep)
-		})
-		x.click(connectButton)
-		want := []settings.ServerEntry{editA, editB, editC}
-		if keep {
-			changed := editB
-			changed.Label, changed.Port, changed.Name = "Bee West", 4, "b@127.0.0.1:4"
-			want[1] = changed
-			eventually(t, "B changed in its place", func() bool { return slices.Equal(x.servers(), want) })
-			continue
-		}
-		onMain(func() {}) // let the click run
-		if s := x.servers(); !slices.Equal(s, want) {
-			t.Errorf("Save Connection off: saved %+v, want unchanged", s)
-		}
-	}
 }
 
 // Connect while editing reports a password the keyring refused to move to
@@ -399,74 +367,44 @@ func TestGTKConnectWhileEditingOffersRetry(t *testing.T) {
 	})
 }
 
-// The narrow dialog keeps the bar to one line (the explanation only for
-// screen readers) and shows Cancel as an ×.
+// In the narrow dialog the user count of a row stands above its marks,
+// also in rows added there, and the buttons for a link below each other;
+// wide, all of them stand side by side.
 func TestGTKNarrowManager(t *testing.T) {
 	needGTK(t)
 	catchWarnings(t, "does not have a minimum size")
-	x := openManager(t)
-	x.choose(t, editB)
-	check := func(narrow bool) {
-		t.Helper()
-		var cancelText, cancelIcon *gtk.Button
-		walkButtons(x.dialog.Child(), func(b *gtk.Button) {
-			switch {
-			case b.Label() == "Cancel":
-				cancelText = b
-			case b.IconName() == "window-close-symbolic":
-				cancelIcon = b
-			}
-		})
-		if cancelText == nil || cancelIcon == nil {
-			t.Error("Cancel buttons not found")
-			return
-		}
-		if cancelText.IsVisible() == narrow || cancelIcon.IsVisible() != narrow {
-			t.Errorf("narrow %v: text Cancel %v, × %v", narrow, cancelText.IsVisible(), cancelIcon.IsVisible())
-		}
-		if sub := x.f.bar.row.Subtitle(); (sub == "") != narrow {
-			t.Errorf("narrow %v: bar subtitle %q", narrow, sub)
-		}
-		b := x.f.bar
-		// Screen readers hear the whole title, also while it shows
-		// shortened: the row has its own label, not that of the title.
-		if !gtk.TestAccessibleHasProperty(b.row, gtk.AccessiblePropertyLabel) ||
-			gtk.TestAccessibleHasRelation(b.row, gtk.AccessibleRelationLabelledBy) {
-			t.Errorf("narrow %v: the bar is not named by its whole title", narrow)
-		}
-		// Narrow, only the name (the row shortens it); wide the whole
-		// title. The pencil stays left of the text in both.
-		want := "Editing “Bee”"
-		if narrow {
-			want = "Bee"
-		}
-		if got := b.row.Title(); got != want {
-			t.Errorf("narrow %v: bar title %q, want %q", narrow, got, want)
-		}
-		if p, ok := b.icon.ComputePoint(b.row, graphene.NewPointAlloc()); !ok || p.X() > 40 {
-			t.Errorf("narrow %v: pencil not at the start of the bar (x %v)", narrow, p.X())
-		}
-	}
-	setWidth := func(w int) {
+	c, _ := newPasswordTestController(t)
+	c.settings.SetServers([]settings.ServerEntry{editA, editB})
+	x := &managerFixture{c: c}
+	onMain(func() {
+		x.dialog, x.mgr = c.newManager(ui.ConnectRequest{Host: "127.0.0.1", Port: 9, Username: "x"})
+		x.f, x.s = x.mgr.form, x.mgr.list
+		x.dialog.Present(c.win)
+	})
+	for i, w := range []int{360, managerWidthPx, 360} {
 		onMain(func() { x.dialog.SetContentWidth(w) })
 		waitFrames(t, x.dialog)
-	}
-	setWidth(360)
-	onMain(func() { check(true) })
-	setWidth(connectDialogWidth)
-	onMain(func() { check(false) })
-}
-
-// walkButtons calls fn for every button below w.
-func walkButtons(w gtk.Widgetter, fn func(*gtk.Button)) {
-	if w == nil {
-		return
-	}
-	if b, ok := w.(*gtk.Button); ok {
-		fn(b)
-	}
-	for child := gtk.BaseWidget(w).FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
-		walkButtons(child, fn)
+		want := gtk.OrientationHorizontal
+		if w == 360 {
+			want = gtk.OrientationVertical
+		}
+		onMain(func() {
+			added := editC
+			added.Port = 20 + i
+			x.s.add(added)
+			for _, r := range x.s.rows {
+				if got := r.status.Orientation(); got != want {
+					t.Errorf("%d px: %s's status %v, want %v", w, r.entry.Name, got, want)
+				}
+			}
+			if got := x.mgr.buttons.Orientation(); got != want {
+				t.Errorf("%d px: buttons %v, want %v", w, got, want)
+			}
+			first := sameWidget(x.mgr.buttons.FirstChild(), x.mgr.suggested)
+			if first != (w == 360) {
+				t.Errorf("%d px: Save and Connect first: %v", w, first)
+			}
+		})
 	}
 }
 
@@ -507,10 +445,11 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 
 	var f *connectForm
 	var list *savedList
+	var mgr *manager
 	onMain(func() {
-		dialog, form, l := s.ctrl.newConnectDialog(ui.ConnectRequest{})
+		dialog, m := s.ctrl.newManager(ui.ConnectRequest{})
 		dialog.Present(s.ctrl.win)
-		f, list = form, l
+		f, list, mgr = m.form, m.list, m
 	})
 	// marked reports whether the entry of the running connection is the
 	// only row with the mark; unmarked whether no row has it.
@@ -537,9 +476,9 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	save := func(change func()) {
 		onMain(func() {
 			r := list.rowFor(accountOf(s.st.Servers()[1]))
-			r.row.Activate()
+			rowMenu(r).ActivateAction("saved.edit", nil)
 			change()
-			f.bar.saveBtn.Emit("clicked")
+			mgr.plain.Emit("clicked")
 		})
 	}
 	save(func() { f.label.SetText("Home") })
@@ -557,9 +496,9 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	}
 	onMain(func() {
 		r := list.rowFor(accountOf(s.st.Servers()[0]))
-		r.row.Activate()
+		rowMenu(r).ActivateAction("saved.edit", nil)
 		f.user.SetText("Renamed")
-		f.bar.saveBtn.Emit("clicked")
+		mgr.plain.Emit("clicked")
 	})
 	eventually(t, "the name saved", func() bool { return s.st.Servers()[0].Username == "Renamed" })
 	if !unmarked() {
@@ -577,52 +516,20 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	}
 }
 
-// The row being edited looks like the others apart from its highlight (no
-// extra icon moving its status); screen readers hear that it is being
-// edited, and only while it is.
-func TestGTKEditedRowLooksLikeTheOthers(t *testing.T) {
-	needGTK(t)
-	x := openManager(t)
-	x.choose(t, editB)
-	icons := func(r *savedRow) []string {
-		var names []string
-		walkImages(r.row, func(img *gtk.Image) {
-			if img.IsVisible() && img.IconName() != "" {
-				names = append(names, img.IconName())
-			}
-		})
-		return names
-	}
-	onMain(func() {
-		edited, other := x.s.rowFor(accountOf(editB)), x.s.rowFor(accountOf(editC))
-		if got, want := icons(edited), icons(other); !slices.Equal(got, want) {
-			t.Errorf("edited row shows icons %q, the others %q", got, want)
-		}
-		if !gtk.TestAccessibleHasProperty(edited.row, gtk.AccessiblePropertyDescription) ||
-			gtk.TestAccessibleHasRelation(edited.row, gtk.AccessibleRelationDescribedBy) {
-			t.Error("screen readers do not hear that the row is being edited")
-		}
-		if gtk.TestAccessibleHasProperty(other.row, gtk.AccessiblePropertyDescription) {
-			t.Error("a row not being edited says it is")
-		}
-	})
-	x.click(newButton)
-	onMain(func() {
-		if gtk.TestAccessibleHasProperty(x.s.rowFor(accountOf(editB)).row, gtk.AccessiblePropertyDescription) {
-			t.Error("the row still says it is being edited after New")
-		}
-	})
-}
-
-// walkImages calls fn for every image below w.
-func walkImages(w gtk.Widgetter, fn func(*gtk.Image)) {
+// walkButtons calls fn for every button below w.
+func walkButtons(w gtk.Widgetter, fn func(*gtk.Button)) {
 	if w == nil {
 		return
 	}
-	if img, ok := w.(*gtk.Image); ok {
-		fn(img)
+	if b, ok := w.(*gtk.Button); ok {
+		fn(b)
 	}
 	for child := gtk.BaseWidget(w).FirstChild(); child != nil; child = gtk.BaseWidget(child).NextSibling() {
-		walkImages(child, fn)
+		walkButtons(child, fn)
 	}
+}
+
+// sameWidget reports whether a and b are the same widget.
+func sameWidget(a, b gtk.Widgetter) bool {
+	return coreglib.BaseObject(a).Native() == coreglib.BaseObject(b).Native()
 }

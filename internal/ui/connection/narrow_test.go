@@ -58,7 +58,7 @@ func narrowManager(t *testing.T, certsDir string, entries ...settings.ServerEntr
 // second line instead of being cut; only beyond two lines it is cut.
 func TestGTKSavedNamesWrapToTwoLines(t *testing.T) {
 	needGTK(t)
-	long := "Game night with the whole guild"
+	long := "Game night with the whole guild and its friends"
 	longer := strings.Repeat("A very long label for a saved server ", 4)
 	user := "a-rather-long-username-of-a-guild-member"
 	a := settings.ServerEntry{Name: user + "@127.0.0.1:1", Host: "127.0.0.1", Port: 1, Username: user, Label: long}
@@ -101,7 +101,7 @@ func TestGTKSavedNamesWrapToTwoLines(t *testing.T) {
 }
 
 // The certificate row shows the chosen certificate as its subtitle; a
-// note about the certificates is the Account group's description.
+// note about the certificates is the Identity group's description.
 func TestGTKCertificateValueAndNote(t *testing.T) {
 	needGTK(t)
 	_, _, f, _ := narrowManager(t, t.TempDir())
@@ -110,7 +110,7 @@ func TestGTKCertificateValueAndNote(t *testing.T) {
 			t.Errorf("certificate row subtitle %q, want the value %q", got, want)
 		}
 		if d := f.account.Description(); d != "" {
-			t.Errorf("Account description %q without a note", d)
+			t.Errorf("Identity description %q without a note", d)
 		}
 	})
 
@@ -122,7 +122,7 @@ func TestGTKCertificateValueAndNote(t *testing.T) {
 	_, _, f, _ = narrowManager(t, dir)
 	onMain(func() {
 		if got, want := f.account.Description(), i18n.Tr("Your certificates could not be read."); got != want {
-			t.Errorf("Account description %q, want %q", got, want)
+			t.Errorf("Identity description %q, want %q", got, want)
 		}
 		if got, want := f.identityRow.Subtitle(), i18n.Tr("None (anonymous)"); got != want {
 			t.Errorf("certificate row subtitle %q, want the value %q", got, want)

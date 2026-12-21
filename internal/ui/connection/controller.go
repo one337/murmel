@@ -12,7 +12,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"weak"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -246,297 +245,11 @@ func (c *Controller) OnConnectRequest(req ui.ConnectRequest) {
 
 // --- Connect dialog --------------------------------------------------------
 
-// connectDialogWidth is wide enough for the longest row titles; the height
-// follows the natural height of the form so every field is visible at once.
-const connectDialogWidth = 440
-
-// savedListMaxHeightPx shows five and a half saved connections before the
-// list scrolls: the cut-off row (plus a fade and a permanent scrollbar)
-// tells that there is more.
-const savedListMaxHeightPx = 320
-
-// savedRowPx is the height of one saved-connection row (title and
-// subtitle); savedListMinRows of them stay visible even when the dialog has
-// to shrink to a small window (the whole form scrolls then).
-const (
-	savedRowPx       = 57
-	savedListMinRows = 3.5
-)
-
-func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
-	dialog, _, _ := c.newConnectDialog(req)
-	dialog.Present(c.win)
-}
-
-// newConnectDialog builds the connect dialog for req. It also returns its
-// form and its saved list (nil without saved connections), which live as
-// long as the dialog.
-func (c *Controller) newConnectDialog(req ui.ConnectRequest) (*adw.Dialog, *connectForm, *savedList) {
-	dialog := adw.NewDialog()
-	dialog.SetTitle(i18n.Tr("Server Manager"))
-	dialog.SetContentWidth(connectDialogWidth)
-	// The size it can shrink to: the narrow layout (its breakpoint needs
-	// one).
-	dialog.SetSizeRequest(managerMinWidthPx, managerMinHeightPx)
-
-	dialogCtx, closeDialogCtx := context.WithCancel(c.appCtx)
-	dialog.ConnectClosed(closeDialogCtx)
-
-	// The form and the saved list live as long as the dialog; the closures
-	// below hold them and the dialog only weakly (see internal/ui/weakref).
-	form := c.newConnectForm(dialog, dialogCtx, req)
-	formRef := weak.Make(form)
-	dialogRef := weakref.New(dialog)
-	// Saved connections: activating one fills the form (the password comes
-	// from the keyring) and edits it; the bar says which one.
-	saved := c.savedServersGroup(dialog, nil)
-	savedRef := weak.Make(saved)
-	bar := newEditBar()
-	barRef := weakref.Owned(dialog, bar)
-	form.bar = bar
-	form.conflictCheck = func() {
-		if f := formRef.Value(); f != nil {
-			c.showConflict(f)
-		}
-	}
-	withEdit := func(fn func(f *connectForm, s *savedList, b *editBar)) func() {
-		return func() {
-			if f, s, b := formRef.Value(), savedRef.Value(), barRef.Value(); f != nil && s != nil && b != nil {
-				fn(f, s, b)
-			}
-		}
-	}
-	saved.fill = func(e settings.ServerEntry) {
-		withEdit(func(f *connectForm, s *savedList, b *editBar) {
-			f.fill(e)
-			startEditing(f, s, b, e)
-		})()
-	}
-	saved.forgotEditing = withEdit(func(f *connectForm, _ *savedList, b *editBar) {
-		f.hasEditing = false
-		b.showNew()
-		c.showConflict(f)
-	})
-	bar.newBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
-		f.hasEditing = false
-		s.setEditing(secrets.Key{}, false)
-		b.showNew()
-		f.clear()
-		c.showConflict(f)
-		f.host.GrabFocus()
-	}))
-
-	box := gtk.NewBox(gtk.OrientationVertical, 18)
-	box.SetMarginTop(12)
-	box.SetMarginBottom(18)
-	box.SetMarginStart(18)
-	box.SetMarginEnd(18)
-	box.Append(saved.group)
-	box.Append(form.server)
-	box.Append(form.conflictNote)
-	box.Append(form.account)
-
-	// The scrolled window only kicks in when the screen is too small; it
-	// otherwise propagates the form's natural height to the dialog so the
-	// whole form is visible without scrolling.
-	scroll := gtk.NewScrolledWindow()
-	scroll.SetChild(box)
-	scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
-	scroll.SetPropagateNaturalHeight(true)
-
-	connectBtn := gtk.NewButtonWithLabel(i18n.Tr("Connect"))
-	connectBtn.AddCSSClass("suggested-action")
-	cancelBtn := gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
-	// In a narrow dialog Cancel is an ×, so the title fits.
-	cancelIcon := gtk.NewButtonFromIconName("window-close-symbolic")
-	cancelIcon.SetTooltipText(i18n.Tr("Cancel"))
-	cancelIcon.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
-		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Cancel"))})
-	cancelIcon.SetVisible(false)
-
-	hdr := adw.NewHeaderBar()
-	hdr.PackStart(cancelBtn)
-	hdr.PackStart(cancelIcon)
-	hdr.PackEnd(connectBtn)
-	hdr.SetShowEndTitleButtons(false)
-	hdr.SetShowStartTitleButtons(false)
-
-	// While connected, a banner says that connecting here ends that
-	// connection, and the saved list marks its account. Both follow the
-	// connection while the dialog is open.
-	banner := adw.NewBanner("")
-	banner.SetUseMarkup(false) // label and host are the user's text
-	showConnection := func() {
-		host, port, user, ok := c.shownConnection()
-		banner.SetRevealed(ok)
-		if ok {
-			banner.SetTitle(fmt.Sprintf(i18n.Tr("Connected to %s. Connecting to another server ends this connection."), c.shownName(host, port, user)))
-		}
-		saved.markConnected(host, port, user, ok)
-	}
-	showConnection()
-	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.Connected) { showConnection() })
-	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.Disconnected) { showConnection() })
-	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.ConnectError) { showConnection() })
-	bus.SubscribeCtx(dialogCtx, c.appBus, func(bus.ConnectionInfo) { showConnection() }) // the label
-
-	toolbar := adw.NewToolbarView()
-	toolbar.AddTopBar(hdr)
-	toolbar.AddTopBar(banner)
-	toolbar.AddTopBar(bar.box)
-	toolbar.SetContent(scroll)
-	// Problems with what the dialog does show here, above the dialog.
-	toasts := adw.NewToastOverlay()
-	toasts.SetChild(toolbar)
-	dialog.SetChild(toasts)
-	// A request (a mumble:// link) for a saved account edits that entry
-	// with the request's values; otherwise the form starts as a new one.
-	if e, ok := form.formEntry(); ok && req.Host != "" {
-		if r := saved.rowFor(accountOf(e)); r != nil {
-			form.label.SetText(r.entry.Label)
-			startEditing(form, saved, bar, r.entry)
-		}
-	}
-	c.showConflict(form)
-
-	toastsRef := weakref.New(toasts)
-	saved.toasts, saved.hasToasts = toastsRef, true
-	dialog.SetDefaultWidget(connectBtn)
-
-	cancelRef, cancelIconRef := weakref.New(cancelBtn), weakref.New(cancelIcon)
-	narrow := adw.NewBreakpoint(adw.NewBreakpointConditionLength(
-		adw.BreakpointConditionMaxWidth, managerNarrowPx, adw.LengthUnitPx))
-	setNarrow := func(on bool) {
-		cancelRef.Do(func(b *gtk.Button) { b.SetVisible(!on) })
-		cancelIconRef.Do(func(b *gtk.Button) { b.SetVisible(on) })
-		if b := barRef.Value(); b != nil {
-			b.setNarrow(on)
-		}
-	}
-	narrow.ConnectApply(func() { setNarrow(true) })
-	narrow.ConnectUnapply(func() { setNarrow(false) })
-	dialog.AddBreakpoint(narrow)
-
-	bar.saveBtn.ConnectClicked(withEdit(func(f *connectForm, s *savedList, b *editBar) {
-		report := func(text string, retry func()) {
-			toastsRef.Do(func(o *adw.ToastOverlay) {
-				toast := adw.NewToast(text)
-				ui.OfferRetry(toast, retry)
-				o.AddToast(toast)
-			})
-		}
-		refresh := func() {
-			if s := savedRef.Value(); s != nil {
-				host, port, user, ok := c.shownConnection()
-				s.markConnected(host, port, user, ok)
-			}
-		}
-		c.saveFromForm(f, s, b, report, refresh)
-	}))
-
-	closeDialog := func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) }
-	cancelBtn.ConnectClicked(closeDialog)
-	cancelIcon.ConnectClicked(closeDialog)
-	connectBtn.ConnectClicked(func() {
-		f := formRef.Value()
-		if f == nil {
-			return
-		}
-		dialogRef.Do(func(d *adw.Dialog) { c.connectFromForm(d, f) })
-	})
-	return dialog, form, saved
-}
-
-// managerMinWidthPx and managerMinHeightPx are the smallest size of the
-// Server Manager: a narrow window (GNOME's smallest, 360×294).
-const (
-	managerMinWidthPx  = 360
-	managerMinHeightPx = 294
-)
-
-// managerNarrowPx is the dialog width below which the Server Manager keeps
-// its bar to one line and shows Cancel as an ×.
-const managerNarrowPx = 400
-
-// startEditing makes the form edit the saved connection e.
-func startEditing(f *connectForm, s *savedList, b *editBar, e settings.ServerEntry) {
-	f.editing, f.hasEditing = e, true
-	s.setEditing(accountOf(e), true)
-	b.showEditing(displayName(e))
-	if f.conflictCheck != nil {
-		f.conflictCheck()
-	}
-}
-
-// conflictFor returns the saved connection, other than the one the form
-// edits, that has the form's address and username.
-func (c *Controller) conflictFor(f *connectForm) (settings.ServerEntry, bool) {
-	// Only read the port as typed: this runs while the fields change, and
-	// taking over the spin row's text from there would garble it.
-	h := strings.TrimSpace(f.host.Text())
-	if h == "" {
-		return settings.ServerEntry{}, false
-	}
-	e := settings.ServerEntry{Host: h, Port: f.typedPort(), Username: conflictUser(f)}
-	for _, s := range c.settings.Servers() {
-		if !sameAccount(s, e.Host, e.Port, e.Username) {
-			continue
-		}
-		if f.hasEditing && sameAccount(s, f.editing.Host, f.editing.Port, f.editing.Username) {
-			continue
-		}
-		return s, true
-	}
-	return settings.ServerEntry{}, false
-}
-
-// conflictUser is the username the form saves (Murmel when none is typed).
-func conflictUser(f *connectForm) string {
-	if u := strings.TrimSpace(f.user.Text()); u != "" {
-		return u
-	}
-	return "Murmel"
-}
-
-// showConflict shows in the form and the bar whether the form's address
-// and username belong to another saved connection. The fields that cause
-// it show as wrong: those of address, port and username changed from the
-// edited connection, or for a new connection all three.
-func (c *Controller) showConflict(f *connectForm) {
-	other, on := c.conflictFor(f)
-	var mark keyFields
-	if on {
-		mark = keyFields{host: true, port: true, user: true}
-		if f.hasEditing {
-			e := f.editing
-			mark = keyFields{
-				host: !strings.EqualFold(strings.TrimSpace(f.host.Text()), e.Host),
-				port: f.typedPort() != e.Port,
-				user: conflictUser(f) != e.Username,
-			}
-		}
-	}
-	f.setConflict(on, other, mark)
-	if f.bar != nil {
-		f.bar.setConflict(on)
-	}
-}
-
-// displayName is how a saved connection is called: its label, or
-// username@address.
-func displayName(e settings.ServerEntry) string {
-	if e.Label != "" {
-		return e.Label
-	}
-	return e.Name
-}
-
 // saveFromForm saves the form's connection without connecting: in the
-// place of the edited one, or as a new one at the end, which the form then
-// edits. The password goes to the keyring at once. report shows a problem,
-// with a way to try again when retry is not nil; refresh updates the mark
-// of the connected account.
-func (c *Controller) saveFromForm(f *connectForm, s *savedList, b *editBar, report func(text string, retry func()), refresh func()) {
+// place of the edited one, or as a new one at the end; s shows it. The
+// password goes to the keyring at once. report shows a problem, with a way
+// to try again when retry is not nil; saved runs once it is stored.
+func (c *Controller) saveFromForm(f *connectForm, s *savedList, report func(text string, retry func()), saved func()) {
 	e, ok := f.formEntry()
 	if !ok {
 		f.host.AddCSSClass("error")
@@ -565,8 +278,7 @@ func (c *Controller) saveFromForm(f *connectForm, s *savedList, b *editBar, repo
 		} else {
 			s.add(e)
 		}
-		startEditing(f, s, b, e)
-		refresh()
+		saved()
 	})
 }
 
@@ -1055,7 +767,7 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 				host = p.addr
 			}
 			port, _ := strconv.Atoi(portStr)
-			c.showConnectDialog(ui.ConnectRequest{Host: host, Port: port, Username: p.username, Password: p.password})
+			c.changeConnection(ui.ConnectRequest{Host: host, Port: port, Username: p.username, Password: p.password})
 		}
 	})
 	closeWhenSuperseded(a, &alert.Dialog)

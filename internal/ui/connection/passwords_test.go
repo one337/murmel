@@ -328,17 +328,15 @@ func TestGTKRememberRowWithoutKeyring(t *testing.T) {
 	})
 }
 
-// "Save Connection" says where the password goes, with and without a name.
-func TestSaveSubtitle(t *testing.T) {
+// The form says where the password goes with the connection.
+func TestSavedAsText(t *testing.T) {
 	seen := map[string]bool{}
 	for _, s := range []secrets.State{secrets.InKeyring, secrets.NoKeyring, secrets.InFile} {
-		for _, name := range []string{"", "a@one.localhost"} {
-			text := saveSubtitle(s, name)
-			if text == "" || seen[text] || (name != "" && !strings.Contains(text, name)) {
-				t.Errorf("%v %q: %q", s, name, text)
-			}
-			seen[text] = true
+		text := savedAsText(s, "a@one.localhost")
+		if seen[text] || !strings.Contains(text, "a@one.localhost") {
+			t.Errorf("%v: %q", s, text)
 		}
+		seen[text] = true
 	}
 }
 
@@ -407,20 +405,23 @@ func TestGTKFormWithoutKeyring(t *testing.T) {
 	needGTK(t)
 	c, m := newPasswordTestController(t)
 	var f *connectForm
-	var withKeyring string
+	var m2 *manager
 	onMain(func() {
-		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{Host: "one.localhost", Username: "a"})
+		var dialog *adw.Dialog
+		dialog, m2 = c.newManager(ui.ConnectRequest{Host: "one.localhost", Username: "new"})
 		dialog.Present(c.win)
-		f = form
-		withKeyring = f.saveRow.Subtitle()
+		f = m2.form
+		// Next to "Connect Only" it says only what is not as usual.
+		if m2.savedAs.Visible() {
+			t.Errorf("with a keyring: %q", m2.savedAs.Text())
+		}
 	})
 	m.setFor(secrets.NoKeyring, secrets.ErrNoKeyring)
 	c.appBus.Emit(bus.PasswordStorageChanged{})
-	want := fmt.Sprintf(i18n.Tr("Saved as %s, without the password"), "a@one.localhost")
-	eventually(t, "subtitle not updated", func() bool {
-		var sub string
-		onMain(func() { sub = f.saveRow.Subtitle() })
-		return sub == want && sub != withKeyring
+	want := fmt.Sprintf(i18n.Tr("Will be saved as %s, without the password"), "new@one.localhost")
+	eventually(t, "text not updated", func() (ok bool) {
+		onMain(func() { ok = m2.savedAs.Visible() && m2.savedAs.Text() == want })
+		return ok
 	})
 	before := m.lookupCount()
 	onMain(func() { f.fill(testEntry) })

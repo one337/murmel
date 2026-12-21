@@ -24,8 +24,8 @@ import (
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
-// connectForm is the form of the connect dialog: the server and account
-// groups. It lives as long as the dialog (weakref.Owned); the closures of
+// connectForm is the form of the Server Manager: who connects where, the
+// server and the identity. It lives as long as the dialog (weakref.Owned); the closures of
 // its widgets reach it through a weak pointer. Main loop only.
 type connectForm struct {
 	ctx     context.Context // ends when the dialog closes
@@ -51,30 +51,29 @@ type connectForm struct {
 	identityStore *gtk.StringList
 	identityRow   *adw.ComboRow
 
-	saveRow   *adw.SwitchRow
 	passwords secrets.Passwords
 
 	// editing is the saved connection the form edits (hasEditing false:
 	// a new one).
 	editing    settings.ServerEntry
 	hasEditing bool
-	bar        *editBar // says what the form edits
 
 	// conflict: the address and username belong to another saved
-	// connection (named in conflictNote); Save Connection is off and
-	// insensitive meanwhile and goes back to saveBefore afterwards.
-	conflict      bool
-	saveBefore    bool
-	conflictNote  *gtk.Label
-	conflictCheck func() // looks again whether there is a conflict
+	// connection, named in conflictNote.
+	conflict     bool
+	conflictNote *gtk.Label
+	// changed runs when the address, port or username changes, or where
+	// passwords are kept.
+	changed func()
 
 	avatars       *avatarpick.Store
 	defaultAvatar []byte
 	avatarRow     *avatarpick.Row
 	avatarChanged bool
 
+	who     *adw.PreferencesGroup // address and username
 	server  *adw.PreferencesGroup
-	account *adw.PreferencesGroup
+	account *adw.PreferencesGroup // certificate and avatar
 }
 
 // newConnectForm builds the form for req inside dialog (the parent of the
@@ -95,13 +94,31 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 		}
 	}
 
-	// --- Server group
-	f.label = adw.NewEntryRow()
-	f.label.SetTitle(i18n.Tr("Label (optional)"))
-
+	// --- Address and username, all most connections need
 	f.host = adw.NewEntryRow()
 	f.host.SetTitle(i18n.Tr("Address"))
 	f.host.SetText(req.Host)
+	f.user = adw.NewEntryRow()
+	f.defaultUser = c.settings.DefaultUsername()
+	if req.Username == "" {
+		req.Username = f.defaultUser
+	}
+	f.user.SetText(req.Username)
+	f.updateUserTitle()
+	f.user.ConnectChanged(with((*connectForm).updateUserTitle))
+	f.who = adw.NewPreferencesGroup()
+	f.who.Add(f.host)
+	f.who.Add(f.user)
+	f.conflictNote = gtk.NewLabel("")
+	f.conflictNote.SetWrap(true)
+	f.conflictNote.SetXAlign(0)
+	f.conflictNote.AddCSSClass("dimmed")
+	f.conflictNote.AddCSSClass("caption")
+	f.conflictNote.SetVisible(false)
+
+	// --- Server group
+	f.label = adw.NewEntryRow()
+	f.label.SetTitle(i18n.Tr("Label (optional)"))
 
 	f.port = adw.NewSpinRow(gtk.NewAdjustment(float64(f.reqPort), 1, 65535, 1, 100, 0), 1, 0)
 	f.port.SetTitle(i18n.Tr("Port"))
@@ -119,28 +136,13 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 
 	f.server = adw.NewPreferencesGroup()
 	f.server.SetTitle(i18n.Tr("Server"))
-	f.conflictNote = gtk.NewLabel("")
-	f.conflictNote.SetWrap(true)
-	f.conflictNote.SetXAlign(0)
-	f.conflictNote.AddCSSClass("error")
-	f.conflictNote.AddCSSClass("caption")
-	f.conflictNote.SetVisible(false)
-
 	f.server.Add(f.label)
-	f.server.Add(f.host)
 	f.server.Add(f.port)
 	f.server.Add(f.password)
 
-	// --- Account group
+	// --- Identity group
 	f.account = adw.NewPreferencesGroup()
-	f.account.SetTitle(i18n.Tr("Account"))
-	f.user = adw.NewEntryRow()
-	f.user.SetTitle(i18n.Tr("Username"))
-	f.defaultUser = c.settings.DefaultUsername()
-	if req.Username == "" {
-		req.Username = f.defaultUser
-	}
-	f.user.SetText(req.Username)
+	f.account.SetTitle(i18n.Tr("Identity"))
 
 	// Certificate picker: "None" + stored idList. The import row below
 	// adds a certificate file to the store and selects it.
@@ -185,18 +187,17 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	}))
 	f.identityRow.AddSuffix(createBtn)
 
-	// --- Save switch: the name preview follows the form.
-	f.saveRow = adw.NewSwitchRow()
-	f.saveRow.SetTitle(i18n.Tr("Save Connection"))
-	f.saveRow.SetActive(true)
-	updateSaveName := with((*connectForm).updateSaveName)
-	f.host.ConnectChanged(updateSaveName)
-	f.port.ConnectChanged(updateSaveName)
-	f.user.ConnectChanged(updateSaveName)
-	f.updateSaveName()
+	changed := with(func(f *connectForm) {
+		if f.changed != nil {
+			f.changed()
+		}
+	})
+	f.host.ConnectChanged(changed)
+	f.port.ConnectChanged(changed)
+	f.user.ConnectChanged(changed)
 	updatePasswordTitle := with((*connectForm).updatePasswordTitle)
 	bus.SubscribeCtx(ctx, c.appBus, func(bus.PasswordStorageChanged) {
-		updateSaveName()
+		changed()
 		updatePasswordTitle()
 	})
 
@@ -217,10 +218,8 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	}
 	f.user.ConnectChanged(with(func(f *connectForm) { f.avatarRow.SetName(f.user.Text()) }))
 
-	f.account.Add(f.user)
-	f.avatarRow.AddTo(f.account)
 	f.account.Add(f.identityRow)
-	f.account.Add(f.saveRow)
+	f.avatarRow.AddTo(f.account)
 
 	f.host.ConnectChanged(with(func(f *connectForm) { f.host.RemoveCSSClass("error") }))
 	return f
@@ -233,7 +232,7 @@ func (f *connectForm) setPassword(pw string) {
 	f.settingPassword = false
 }
 
-// identityNote shows problem as the Account group's description, or
+// identityNote shows problem as the Identity group's description, or
 // (problem "") that the stored certificates could not be read, if so.
 func (f *connectForm) identityNote(problem string) {
 	if problem == "" && !f.listed {
@@ -295,96 +294,69 @@ func (f *connectForm) formPort() int {
 	return int(f.port.Value())
 }
 
-func (f *connectForm) updateSaveName() {
-	state := f.passwords.State()
-	name := ""
-	if strings.TrimSpace(f.host.Text()) != "" {
-		name = savedName(strings.TrimSpace(f.user.Text()), strings.TrimSpace(f.host.Text()), f.typedPort())
+// noUsername is the name Murmel logs in with when none is typed.
+const noUsername = "Murmel"
+
+// username is the username the form connects and saves with.
+func (f *connectForm) username() string {
+	if u := strings.TrimSpace(f.user.Text()); u != "" {
+		return u
 	}
-	f.saveRow.SetSubtitle(saveSubtitle(state, name))
-	if f.conflict {
-		f.saveRow.SetSubtitle(i18n.Tr("Not possible: address and username are already saved"))
+	return noUsername
+}
+
+// updateUserTitle says in the username's title which name an empty field
+// stands for.
+func (f *connectForm) updateUserTitle() {
+	title := i18n.Tr("Username")
+	if f.user.Text() == "" {
+		// TRANSLATORS: Title of the empty username field; %s is the name used then.
+		title = fmt.Sprintf(i18n.Tr("Username (empty: “%s”)"), noUsername)
 	}
-	if f.conflictCheck != nil {
-		f.conflictCheck()
+	if f.user.Title() != title {
+		f.user.SetTitle(title)
 	}
 }
 
-// keyFields are the fields that make up a saved connection's account.
-type keyFields struct{ host, port, user bool }
+// savedName is what the form's connection is saved as; before an address
+// is typed, a word stands in its place.
+func (f *connectForm) savedName() string {
+	host := strings.TrimSpace(f.host.Text())
+	if host == "" {
+		// TRANSLATORS: Stands for the server's address in "username@address"
+		// while none is typed.
+		return savedName(f.username(), i18n.Tr("address"), 0)
+	}
+	return savedName(f.username(), host, f.typedPort())
+}
 
 // setConflict shows whether the address and username belong to the other
-// saved connection other: Save Connection goes off and insensitive (and
-// back to how it was afterwards), a note names the other connection, and
-// the fields in mark show as wrong.
-func (f *connectForm) setConflict(on bool, other settings.ServerEntry, mark keyFields) {
-	f.markKeyFields(mark)
-	if on == f.conflict {
-		if on {
-			f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
-		}
-		return
-	}
+// saved connection other. That is no mistake (connecting works), so it is
+// a plain note.
+func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
 	f.conflict = on
 	if on {
-		f.saveBefore = f.saveRow.Active()
-		f.saveRow.SetActive(false)
-		f.saveRow.SetSensitive(false)
-		f.saveRow.SetSubtitle(i18n.Tr("Not possible: address and username are already saved"))
-		f.conflictNote.SetText(fmt.Sprintf(conflictText(), other.Name))
-		f.conflictNote.SetVisible(true)
-		return
+		// TRANSLATORS: %s is a saved connection, as username@address.
+		f.conflictNote.SetText(fmt.Sprintf(i18n.Tr("Already saved: %s. You can connect, but nothing will be saved."), other.Name))
 	}
-	f.saveRow.SetSensitive(true)
-	f.saveRow.SetActive(f.saveBefore)
-	f.conflictNote.SetVisible(false)
-	f.updateSaveName()
+	f.conflictNote.SetVisible(on)
 }
 
-// markKeyFields shows the fields in mark as wrong, the others not.
-func (f *connectForm) markKeyFields(mark keyFields) {
-	for _, x := range []struct {
-		w interface {
-			AddCSSClass(string)
-			RemoveCSSClass(string)
-		}
-		on bool
-	}{{f.host, mark.host}, {f.port, mark.port}, {f.user, mark.user}} {
-		if x.on {
-			x.w.AddCSSClass("error")
-		} else {
-			x.w.RemoveCSSClass("error")
-		}
-	}
-}
-
-// conflictText says which saved connection already has the address and
-// username.
-func conflictText() string {
-	// TRANSLATORS: %s is the other saved connection, as username@address.
-	return i18n.Tr("Another saved connection already uses this address and username: %s.")
-}
-
-// saveSubtitle says under "Save Connection" what the connection is saved
-// as (name, or the pattern while no address is typed) and where its
-// password goes.
-func saveSubtitle(state secrets.State, name string) string {
-	if name == "" {
-		switch state {
-		case secrets.NoKeyring:
-			return i18n.Tr("Saved as username@address, without the password")
-		case secrets.InFile:
-			return i18n.Tr("Saved as username@address, the password in an unencrypted file")
-		}
-		return i18n.Tr("Saved as username@address")
-	}
+// savedAsText says what the connection is saved as, and where its password
+// goes when that is not the keyring.
+func savedAsText(state secrets.State, name string) string {
 	switch state {
 	case secrets.NoKeyring:
-		return fmt.Sprintf(i18n.Tr("Saved as %s, without the password"), name)
+		return fmt.Sprintf(i18n.Tr("Will be saved as %s, without the password"), name)
 	case secrets.InFile:
-		return fmt.Sprintf(i18n.Tr("Saved as %s, the password in an unencrypted file"), name)
+		return fmt.Sprintf(i18n.Tr("Will be saved as %s, the password in an unencrypted file"), name)
 	}
-	return fmt.Sprintf(i18n.Tr("Saved as %s"), name)
+	return fmt.Sprintf(i18n.Tr("Will be saved as %s"), name)
+}
+
+// unusualStorage reports that passwords are not kept in a keyring.
+func unusualStorage(state secrets.State) bool {
+	return state == secrets.NoKeyring || state == secrets.InFile
 }
 
 // showUnreadable says in the password field's title why the saved password
@@ -425,7 +397,6 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.selectIdentity(e.IdentityID)
 	f.setPassword("")
 	f.showUnreadable("")
-	f.saveRow.SetActive(true)
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
 	f.avatarChanged = false
 	if f.passwords.State() == secrets.NoKeyring {
@@ -464,15 +435,14 @@ func (f *connectForm) clear() {
 	f.pwField.lookupDone(f.pwField.gen, true)
 	f.setPassword("")
 	f.showUnreadable("")
-	f.saveRow.SetActive(true)
 	f.avatarRow.SetData(nil)
 	f.avatarChanged = false
 }
 
-// connectFromForm saves what the form asks for and connects; it closes
-// dialog unless the form is incomplete or the selected certificate cannot
+// connectFromForm connects to what the form holds, and saves it with save;
+// it closes dialog unless the form is incomplete or the selected certificate cannot
 // be loaded.
-func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
+func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm, save bool) {
 	h := strings.TrimSpace(f.host.Text())
 	if h == "" {
 		f.host.AddCSSClass("error")
@@ -480,10 +450,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 		return
 	}
 	p := f.formPort()
-	user := strings.TrimSpace(f.user.Text())
-	if user == "" {
-		user = "Murmel"
-	}
+	user := f.username()
 	password := f.password.Text()
 
 	var identity *certs.Identity
@@ -505,7 +472,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 	}
 
 	texture := f.avatarRow.Data()
-	editing := f.hasEditing && f.saveRow.Active()
+	editing := f.hasEditing && save
 	var dropPassword secrets.Key
 	var hasDrop bool
 	switch {
@@ -521,7 +488,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 			d.pw = pwMove
 		}
 		c.storeEdit(d, func(text string, retry func()) { c.appBus.Emit(bus.PasswordProblem{Text: text, Retry: retry}) }, func(bool) {})
-	case f.saveRow.Active():
+	case save:
 		if f.avatarChanged || texture != nil {
 			if err := f.avatars.Save(avatarpick.AccountKey(h, p, user), texture); err != nil {
 				slog.Info("avatar not saved", "err", err)
@@ -550,7 +517,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm) {
 		// The password reaches the keyring only once the server
 		// accepted it, and not while the saved one is still loading; an
 		// edited entry stores only a typed one (a stored one moved along).
-		rememberPassword: f.saveRow.Active() && f.pwField.known() && (!editing || f.pwField.typed),
+		rememberPassword: save && f.pwField.known() && (!editing || f.pwField.typed),
 		dropPassword:     dropPassword,
 		hasDropPassword:  hasDrop,
 	}

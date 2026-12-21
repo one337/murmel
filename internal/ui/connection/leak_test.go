@@ -250,7 +250,7 @@ func TestGTKConnectDialogIsFreedAfterConnecting(t *testing.T) {
 			d, f = dialog, form
 		})
 		time.Sleep(300 * time.Millisecond) // shown, its saved list pinging
-		onMain(func() { c.connectFromForm(d, f) })
+		onMain(func() { c.connectFromForm(d, f, true) })
 		d, f = nil, nil
 		// The error dialog of the refused connection.
 		shown := false

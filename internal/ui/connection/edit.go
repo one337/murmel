@@ -21,10 +21,7 @@ func (f *connectForm) formEntry() (e settings.ServerEntry, ok bool) {
 		return e, false
 	}
 	p := f.formPort()
-	user := strings.TrimSpace(f.user.Text())
-	if user == "" {
-		user = "Murmel"
-	}
+	user := f.username()
 	identityID := ""
 	if sel := int(f.identityRow.Selected()); sel > 0 && sel-1 < len(f.idList) {
 		identityID = f.idList[sel-1].ID

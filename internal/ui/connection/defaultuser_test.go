@@ -25,15 +25,16 @@ func TestGTKDefaultUsernameFillsNewConnections(t *testing.T) {
 		c.settings.SetServers([]settings.ServerEntry{editA, editB})
 		c.settings.SetDefaultUsername(tt.def)
 		onMain(func() {
-			_, f, s := c.newConnectDialog(tt.req)
+			_, m := c.newManager(tt.req)
+			f := m.form
 			if got := f.user.Text(); got != tt.want {
 				t.Errorf("%s: username %q, want %q", tt.name, got, tt.want)
 			}
-			s.fill(editB)
+			m.openSaved(editB)
 			if got := f.user.Text(); got != editB.Username {
 				t.Errorf("%s: editing shows username %q, want %q", tt.name, got, editB.Username)
 			}
-			f.clear()
+			m.openNew()
 			if got := f.user.Text(); got != tt.def {
 				t.Errorf("%s: a new one after editing has username %q, want %q", tt.name, got, tt.def)
 			}

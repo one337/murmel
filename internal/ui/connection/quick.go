@@ -202,10 +202,10 @@ func (q *quickList) menu(r *serverRow, at gdk.Rectangle) {
 // editSaved opens the Server Manager editing the saved connection e and
 // returns its form.
 func (c *Controller) editSaved(e settings.ServerEntry) *connectForm {
-	dialog, form, saved := c.newConnectDialog(ui.ConnectRequest{})
-	saved.fill(e)
+	dialog, m := c.newManager(ui.ConnectRequest{Host: e.Host, Port: e.Port, Username: e.Username})
+	m.openSaved(e)
 	dialog.Present(c.win)
-	return form
+	return m.form
 }
 
 // connectSaved connects to the saved connection e as saved: its password

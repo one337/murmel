@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 17:29+0100\n"
+"POT-Creation-Date: 2026-12-21 18:34+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -345,12 +345,12 @@ msgid "_Ban"
 msgstr "_Bannen"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
-#: internal/ui/connection/editbar.go
+#: internal/ui/connection/manager.go
 msgid "Save"
 msgstr "Speichern"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/imagerefusal/imagerefusal.go
+#: internal/ui/connection/manager.go internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr "Schließen"
 
@@ -447,9 +447,9 @@ msgid "Permissions"
 msgstr "Rechte"
 
 #: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/shortcutsdialog.go internal/ui/startpage.go
+#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go internal/ui/shortcutsdialog.go
+#: internal/ui/startpage.go
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -1321,6 +1321,7 @@ msgid "Create sub-channel…"
 msgstr "Unterkanal erstellen …"
 
 #: internal/ui/channeltree/rows.go internal/ui/connection/quick.go
+#: internal/ui/connection/savedlist.go
 msgid "Edit…"
 msgstr "Bearbeiten …"
 
@@ -1917,13 +1918,11 @@ msgstr "Bezeichnung (optional)"
 msgid "Port"
 msgstr "Port"
 
-#: internal/ui/connection/connectform.go
-msgid "Account"
-msgstr "Konto"
-
-#: internal/ui/connection/connectform.go
-msgid "Username"
-msgstr "Benutzername"
+#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
+#. share one row at the bottom: one short word if possible.
+#: internal/ui/connection/connectform.go internal/ui/prefs/window.go
+msgid "Identity"
+msgstr "Identität"
 
 #: internal/ui/connection/connectform.go
 msgid "None (anonymous)"
@@ -1944,10 +1943,6 @@ msgstr ""
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 msgid "Create a new certificate"
 msgstr "Neues Zertifikat erstellen"
-
-#: internal/ui/connection/connectform.go
-msgid "Save Connection"
-msgstr "Verbindung speichern"
 
 #: internal/ui/connection/connectform.go
 msgid "Optional"
@@ -1973,45 +1968,41 @@ msgid "This certificate is already saved as “%s”."
 msgstr "Bereits als „%s“ gespeichert"
 
 #: internal/ui/connection/connectform.go
-msgid "Not possible: address and username are already saved"
-msgstr "Nicht möglich: Adresse und Benutzername sind schon gespeichert"
+msgid "Username"
+msgstr "Benutzername"
 
-#. TRANSLATORS: %s is the other saved connection, as username@address.
+#. TRANSLATORS: Title of the empty username field; %s is the name used then.
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Another saved connection already uses this address and username: %s."
-msgstr ""
-"Eine andere gespeicherte Verbindung nutzt schon diese Adresse und diesen "
-"Benutzernamen: %s."
+msgid "Username (empty: “%s”)"
+msgstr "Benutzername (leer: „%s“)"
 
+#. TRANSLATORS: Stands for the server's address in "username@address"
+#. while none is typed.
 #: internal/ui/connection/connectform.go
-msgid "Saved as username@address, without the password"
-msgstr "Gespeichert als benutzername@adresse, ohne Passwort"
+msgid "address"
+msgstr "adresse"
 
+#. TRANSLATORS: %s is a saved connection, as username@address.
 #: internal/ui/connection/connectform.go
-msgid "Saved as username@address, the password in an unencrypted file"
-msgstr ""
-"Gespeichert als benutzername@adresse, das Passwort in einer "
-"unverschlüsselten Datei"
-
-#: internal/ui/connection/connectform.go
-msgid "Saved as username@address"
-msgstr "Gespeichert als benutzername@adresse"
+#, go-format
+msgid "Already saved: %s. You can connect, but nothing will be saved."
+msgstr "Schon gespeichert: %s. Verbinden geht, gespeichert wird nichts."
 
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s, without the password"
-msgstr "Gespeichert als %s, ohne Passwort"
+msgid "Will be saved as %s, without the password"
+msgstr "Wird als %s gespeichert, ohne das Passwort"
 
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s, the password in an unencrypted file"
-msgstr "Gespeichert als %s, das Passwort in einer unverschlüsselten Datei"
+msgid "Will be saved as %s, the password in an unencrypted file"
+msgstr "Wird als %s gespeichert, das Passwort in einer unverschlüsselten Datei"
 
 #: internal/ui/connection/connectform.go
 #, go-format
-msgid "Saved as %s"
-msgstr "Gespeichert als %s"
+msgid "Will be saved as %s"
+msgstr "Wird als %s gespeichert"
 
 #: internal/ui/connection/connectform.go
 msgid "Server Password (not saved)"
@@ -2024,22 +2015,6 @@ msgstr "Serverpasswort"
 #: internal/ui/connection/connectform.go internal/ui/connection/quick.go
 msgid "This certificate could not be loaded."
 msgstr "Dieses Zertifikat konnte nicht geladen werden."
-
-#: internal/ui/connection/controller.go data/io.github.one337.murmel.desktop.in
-msgid "Server Manager"
-msgstr "Serververwaltung"
-
-#: internal/ui/connection/controller.go internal/ui/connection/quick.go
-#: internal/ui/connection/savedlist.go
-msgid "Connect"
-msgstr "Verbinden"
-
-#: internal/ui/connection/controller.go
-#, go-format
-msgid "Connected to %s. Connecting to another server ends this connection."
-msgstr ""
-"Verbunden mit %s. Beim Verbinden mit einem anderen Server wird diese "
-"Verbindung getrennt."
 
 #. TRANSLATORS: Name of Murmel's microphone stream in the system's
 #. volume controls.
@@ -2328,40 +2303,38 @@ msgstr "Avatar nicht gespeichert"
 msgid "Password not saved: keyring error"
 msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
 
-#: internal/ui/connection/editbar.go
-msgid "New"
-msgstr "Neu"
+#: internal/ui/connection/manager.go
+msgid "Open Link"
+msgstr "Link öffnen"
 
-#: internal/ui/connection/editbar.go
-msgid "Can’t save"
-msgstr "Speichern nicht möglich"
+#: internal/ui/connection/manager.go data/io.github.one337.murmel.desktop.in
+msgid "Server Manager"
+msgstr "Serververwaltung"
 
-#: internal/ui/connection/editbar.go
-msgid "You can connect, but your changes won’t be saved."
-msgstr ""
-"Du kannst dich verbinden, deine Änderungen werden aber nicht gespeichert."
-
-#: internal/ui/connection/editbar.go
-msgid "You can connect, but the connection won’t be saved."
-msgstr "Du kannst dich verbinden, die Verbindung wird aber nicht gespeichert."
-
-#. TRANSLATORS: %s is the name of the saved connection being edited.
-#: internal/ui/connection/editbar.go
-#, go-format
-msgid "Editing “%s”"
-msgstr "„%s“ bearbeiten"
-
-#: internal/ui/connection/editbar.go
-msgid "Save and Connect apply your changes"
-msgstr "Speichern und Verbinden übernehmen deine Änderungen"
-
-#: internal/ui/connection/editbar.go
-msgid "New connection"
+#: internal/ui/connection/manager.go
+msgid "New Connection"
 msgstr "Neue Verbindung"
 
-#: internal/ui/connection/editbar.go
-msgid "Save adds it to your saved connections"
-msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
+#. TRANSLATORS: Button: connect without saving the connection.
+#: internal/ui/connection/manager.go
+msgid "Connect Only"
+msgstr "Nur verbinden"
+
+#: internal/ui/connection/manager.go
+msgid "Save and Connect"
+msgstr "Speichern und verbinden"
+
+#: internal/ui/connection/manager.go internal/ui/connection/quick.go
+#: internal/ui/connection/savedlist.go
+msgid "Connect"
+msgstr "Verbinden"
+
+#: internal/ui/connection/manager.go
+#, go-format
+msgid "Connected to %s. Connecting to another server ends this connection."
+msgstr ""
+"Verbunden mit %s. Beim Verbinden mit einem anderen Server wird diese "
+"Verbindung getrennt."
 
 #: internal/ui/connection/micaccess.go internal/ui/devicehint.go
 #: internal/ui/levelmeter/levelmeter.go internal/ui/prefs/window.go
@@ -2440,10 +2413,6 @@ msgstr "Schlüsselbund-Fehler"
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
 msgstr "Gespeicherte Verbindungen"
-
-#: internal/ui/connection/savedlist.go
-msgid "Being edited"
-msgstr "Wird bearbeitet"
 
 #: internal/ui/connection/savedlist.go
 msgid "Drag to reorder"
@@ -3463,12 +3432,6 @@ msgstr "Klang auswählen"
 #: internal/ui/prefs/sounds.go
 msgid "Not a WAV or Ogg Vorbis sound"
 msgstr "Kein WAV- oder Ogg-Vorbis-Ton"
-
-#. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
-#. share one row at the bottom: one short word if possible.
-#: internal/ui/prefs/window.go
-msgid "Identity"
-msgstr "Identität"
 
 #: internal/ui/prefs/window.go
 msgid "Default avatar"
@@ -4819,6 +4782,74 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
 
+#~ msgid "Account"
+#~ msgstr "Konto"
+
+#~ msgid "Save Connection"
+#~ msgstr "Verbindung speichern"
+
+#~ msgid "Not possible: address and username are already saved"
+#~ msgstr "Nicht möglich: Adresse und Benutzername sind schon gespeichert"
+
+#, go-format
+#~ msgid "Another saved connection already uses this address and username: %s."
+#~ msgstr ""
+#~ "Eine andere gespeicherte Verbindung nutzt schon diese Adresse und diesen "
+#~ "Benutzernamen: %s."
+
+#~ msgid "Saved as username@address, without the password"
+#~ msgstr "Gespeichert als benutzername@adresse, ohne Passwort"
+
+#~ msgid "Saved as username@address, the password in an unencrypted file"
+#~ msgstr ""
+#~ "Gespeichert als benutzername@adresse, das Passwort in einer "
+#~ "unverschlüsselten Datei"
+
+#~ msgid "Saved as username@address"
+#~ msgstr "Gespeichert als benutzername@adresse"
+
+#, go-format
+#~ msgid "Saved as %s, without the password"
+#~ msgstr "Gespeichert als %s, ohne Passwort"
+
+#, go-format
+#~ msgid "Saved as %s, the password in an unencrypted file"
+#~ msgstr "Gespeichert als %s, das Passwort in einer unverschlüsselten Datei"
+
+#, go-format
+#~ msgid "Saved as %s"
+#~ msgstr "Gespeichert als %s"
+
+#~ msgid "New"
+#~ msgstr "Neu"
+
+#~ msgid "Can’t save"
+#~ msgstr "Speichern nicht möglich"
+
+#~ msgid "You can connect, but your changes won’t be saved."
+#~ msgstr ""
+#~ "Du kannst dich verbinden, deine Änderungen werden aber nicht gespeichert."
+
+#~ msgid "You can connect, but the connection won’t be saved."
+#~ msgstr ""
+#~ "Du kannst dich verbinden, die Verbindung wird aber nicht gespeichert."
+
+#, go-format
+#~ msgid "Editing “%s”"
+#~ msgstr "„%s“ bearbeiten"
+
+#~ msgid "Save and Connect apply your changes"
+#~ msgstr "Speichern und Verbinden übernehmen deine Änderungen"
+
+#~ msgid "New connection"
+#~ msgstr "Neue Verbindung"
+
+#~ msgid "Save adds it to your saved connections"
+#~ msgstr "Speichern fügt sie zu deinen gespeicherten Verbindungen hinzu"
+
+#~ msgid "Being edited"
+#~ msgstr "Wird bearbeitet"
+
 #, go-format
 #~ msgid "Listening in on the channel %s needs its password."
 #~ msgstr "Zum Mithören im Kanal %s wird sein Passwort gebraucht."
@@ -4868,9 +4899,6 @@ msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
 
 #~ msgid "Copy to File"
 #~ msgstr "In Datei kopieren"
-
-#~ msgid "Open Link"
-#~ msgstr "Link öffnen"
 
 #, go-format
 #~ msgid "The channel %s is protected by a password."

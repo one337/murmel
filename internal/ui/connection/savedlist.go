@@ -29,7 +29,7 @@ const (
 	savedAutoScrollStepPx = 12
 )
 
-// savedList is the "Saved Connections" group of the connect dialog. Its
+// savedList is the "Saved Connections" group of the Server Manager. Its
 // order is the user's: rows are dragged by their handle or moved with the
 // row menu, and every change is stored right away. It lives as long as the
 // dialog (weakref.Owned); the closures of its widgets reach it and its rows
@@ -37,16 +37,10 @@ const (
 type savedList struct {
 	self  weak.Pointer[savedList]
 	c     *Controller
-	fill  func(settings.ServerEntry)
+	edit  func(settings.ServerEntry) // opens the form for a saved connection
 	group *adw.PreferencesGroup
 	list  *gtk.ListBox
 	rows  []*savedRow // in list order, mirrors the setting
-
-	// editing is the account of the row being edited (hasEditing false:
-	// none); forgotEditing runs when that row is forgotten.
-	editing       secrets.Key
-	hasEditing    bool
-	forgotEditing func()
 
 	pingCtx context.Context // while the list is on screen, nil otherwise
 
@@ -57,10 +51,11 @@ type savedList struct {
 	// toast may still be up; closing the dialog finishes them.
 	pending []*forgotten
 
-	dragging *savedRow // the row being dragged, nil otherwise
-	scroll   *gtk.ScrolledWindow
-	speed    float64 // auto-scroll per frame while dragging near an edge
+	dragging *savedRow           // the row being dragged, nil otherwise
+	scroll   *gtk.ScrolledWindow // the page the list scrolls with
+	speed    float64             // auto-scroll per frame while dragging near an edge
 	ticking  bool
+	narrow   bool
 }
 
 // savedRow is a row of the list: a serverRow with a handle to drag it, a
@@ -73,10 +68,10 @@ type savedRow struct {
 }
 
 // savedServersGroup lists the saved connections of dialog; the group is
-// hidden while there are none. Activating a row calls fill.
-func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.ServerEntry)) *savedList {
+// hidden while there are none. Activating a row connects.
+func (c *Controller) savedServersGroup(dialog *adw.Dialog) *savedList {
 	servers := c.settings.Servers()
-	s := &savedList{c: c, fill: fill}
+	s := &savedList{c: c}
 	s.self = weakref.Owned(dialog, s)
 	s.dialog = weakref.New(dialog)
 	dialog.ConnectClosed(s.with((*savedList).finishPending))
@@ -84,48 +79,9 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 	s.group.SetTitle(i18n.Tr("Saved Connections"))
 	s.list = gtk.NewListBox()
 	s.list.AddCSSClass("boxed-list")
+	s.list.AddCSSClass("saved-connections")
 	s.list.SetSelectionMode(gtk.SelectionNone)
-	s.scroll = gtk.NewScrolledWindow()
-	s.scroll.SetChild(s.list)
-	s.scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
-	s.scroll.SetPropagateNaturalHeight(true)
-	s.scroll.SetMaxContentHeight(savedListMaxHeightPx)
-	s.scroll.SetMinContentHeight(int(min(float64(len(servers)), savedListMinRows) * savedRowPx))
-	s.scroll.AddCSSClass("saved-connections")
-	s.scroll.SetOverflow(gtk.OverflowHidden) // clip rows to the rounded card
-	// A permanent scrollbar and a fade over the last visible row show that
-	// the list continues.
-	s.scroll.SetOverlayScrolling(false)
-	fade := gtk.NewBox(gtk.OrientationVertical, 0)
-	fade.AddCSSClass("saved-connections-fade")
-	fade.SetVAlign(gtk.AlignEnd)
-	fade.SetCanTarget(false)
-	adj := s.scroll.VAdjustment()
-	adjRef, fadeRef := weakref.New(adj), weakref.New(fade)
-	updateFade := func() {
-		adj, ok1 := adjRef.Get()
-		fade, ok2 := fadeRef.Get()
-		if ok1 && ok2 {
-			fade.SetVisible(adj.Value()+adj.PageSize() < adj.Upper()-1)
-		}
-	}
-	adj.ConnectValueChanged(updateFade)
-	adj.ConnectChanged(updateFade)
-	overlay := gtk.NewOverlay()
-	overlay.SetChild(s.scroll)
-	overlay.AddOverlay(fade)
-	s.group.Add(overlay)
-
-	// A dragged row near the top or bottom edge scrolls the list.
-	motion := gtk.NewDropControllerMotion()
-	ws := s.self
-	motion.ConnectMotion(func(_, y float64) {
-		if s := ws.Value(); s != nil {
-			s.autoScroll(y)
-		}
-	})
-	motion.ConnectLeave(s.with(func(s *savedList) { s.speed = 0 }))
-	s.scroll.AddController(motion)
+	s.group.Add(s.list)
 
 	for _, e := range servers {
 		r := s.newRow(e)
@@ -152,6 +108,41 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog, fill func(settings.Se
 	return s
 }
 
+// scrollWith makes a row dragged near the top or bottom edge of scroll,
+// which the list is in, scroll it.
+func (s *savedList) scrollWith(scroll *gtk.ScrolledWindow) {
+	s.scroll = scroll
+	motion := gtk.NewDropControllerMotion()
+	ws := s.self
+	motion.ConnectMotion(func(_, y float64) {
+		if s := ws.Value(); s != nil {
+			s.autoScroll(y)
+		}
+	})
+	motion.ConnectLeave(s.with(func(s *savedList) { s.speed = 0 }))
+	scroll.AddController(motion)
+}
+
+// setNarrow puts the rows' user counts above their marks (narrow) or
+// beside them.
+func (s *savedList) setNarrow(narrow bool) {
+	s.narrow = narrow
+	for _, r := range s.rows {
+		r.setNarrow(narrow)
+	}
+}
+
+// keepClicks takes the clicks on handle, which drags its row, so that they
+// do not activate the row.
+func keepClicks(handle *gtk.Image) {
+	click := gtk.NewGestureClick()
+	ref := weakref.New(click)
+	click.ConnectReleased(func(int, float64, float64) {
+		ref.Do(func(g *gtk.GestureClick) { g.SetState(gtk.EventSequenceClaimed) })
+	})
+	handle.AddController(click)
+}
+
 // rowFor returns the row of the account k, or nil.
 func (s *savedList) rowFor(k secrets.Key) *savedRow {
 	for _, r := range s.rows {
@@ -160,26 +151,6 @@ func (s *savedList) rowFor(k secrets.Key) *savedRow {
 		}
 	}
 	return nil
-}
-
-// setEditing marks the row of the account k as the one being edited (ok
-// false: none): highlighted, and screen readers hear that it is being
-// edited. Its suffixes stay as in every other row.
-func (s *savedList) setEditing(k secrets.Key, ok bool) {
-	s.editing, s.hasEditing = k, ok
-	for _, r := range s.rows {
-		if ok && sameAccount(r.entry, k.Host, k.Port, k.Username) {
-			r.row.AddCSSClass("editing")
-			// The row describes itself by a relation, which would
-			// hide the description.
-			r.row.ResetRelation(gtk.AccessibleRelationDescribedBy)
-			r.row.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
-				[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Being edited"))})
-		} else {
-			r.row.RemoveCSSClass("editing")
-			r.row.ResetProperty(gtk.AccessiblePropertyDescription)
-		}
-	}
 }
 
 // replace shows e in the row of the account old; a changed address is
@@ -255,7 +226,7 @@ func (s *savedList) serverRows() []*serverRow {
 func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r := &savedRow{serverRow: newServerRow(e)}
 	r.row.SetActivatable(true)
-	r.row.ConnectActivated(s.withRow(r, func(s *savedList, r *savedRow) { s.fill(r.entry) }))
+	r.row.ConnectActivated(s.withRow(r, (*savedList).connect))
 
 	handle := gtk.NewImageFromIconName("list-drag-handle-symbolic")
 	handle.AddCSSClass("drag-handle")
@@ -263,12 +234,14 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	handle.SetCursorFromName("grab")
 	r.row.AddPrefix(handle)
 	s.dragSource(r, handle)
+	keepClicks(handle)
 	s.dropTarget(r)
 
 	r.active = gtk.NewImageFromIconName("object-select-symbolic")
 	r.active.SetTooltipText(i18n.Tr("Connected"))
 	r.active.SetVisible(false)
-	r.row.AddSuffix(r.active)
+	r.marks.Append(r.active)
+	r.setNarrow(s.narrow)
 
 	// Assistive technology runs a row's first action as its default action
 	// and gets only the actions of the row's own group: that group holds
@@ -290,6 +263,10 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	forget := gio.NewSimpleAction("forget", nil)
 	forgetRow := s.withRow(r, (*savedList).forget)
 	forget.ConnectActivate(func(*glib.Variant) { forgetRow() })
+	edit := gio.NewSimpleAction("edit", nil)
+	editRow := s.withRow(r, func(s *savedList, r *savedRow) { s.edit(r.entry) })
+	edit.ConnectActivate(func(*glib.Variant) { editRow() })
+	actions.AddAction(edit)
 	actions.AddAction(r.up)
 	actions.AddAction(r.down)
 	actions.AddAction(forget)
@@ -297,6 +274,7 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	menu := gio.NewMenu()
 	first := gio.NewMenu()
 	first.Append(i18n.Tr("Connect"), "row.connect")
+	first.Append(i18n.Tr("Edit…"), "saved.edit")
 	menu.AppendSection("", first)
 	order := gio.NewMenu()
 	order.Append(i18n.Tr("Move Up"), "saved.up")
@@ -526,9 +504,8 @@ func (s *savedList) forget(r *savedRow) {
 	s.toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(toast) })
 }
 
-// drop removes r from the list and ends editing it.
+// drop removes r from the list.
 func (s *savedList) drop(r *savedRow) {
-	e := r.entry
 	if i := s.index(r); i >= 0 {
 		s.rows = append(s.rows[:i:i], s.rows[i+1:]...)
 	}
@@ -537,12 +514,6 @@ func (s *savedList) drop(r *savedRow) {
 		s.group.SetVisible(false)
 	}
 	s.updateActions()
-	if s.hasEditing && sameAccount(e, s.editing.Host, s.editing.Port, s.editing.Username) {
-		s.setEditing(secrets.Key{}, false)
-		if s.forgotEditing != nil {
-			s.forgotEditing()
-		}
-	}
 }
 
 // insert shows the saved connection e at index at again (Undo).
