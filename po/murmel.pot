@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:29+0100\n"
+"POT-Creation-Date: 2026-12-20 18:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -144,13 +144,53 @@ msgid "Rules of This Channel"
 msgstr ""
 
 #: internal/ui/admin/aclpages.go
-msgid ""
-"Applied from top to bottom: a later rule overrides an earlier one. The "
-"password on the General page adds its own rules, which are not listed here."
+msgid "Applied from top to bottom: a later rule overrides an earlier one."
 msgstr ""
 
 #: internal/ui/admin/aclpages.go
 msgid "No rules in this channel"
+msgstr ""
+
+#. TRANSLATORS: Title of the ACL rule for users who gave the channel password.
+#: internal/ui/admin/aclpages.go
+msgid "With the password"
+msgstr ""
+
+#. TRANSLATORS: Title of the ACL rule for everyone, which the channel password lifts.
+#: internal/ui/admin/aclpages.go
+msgid "Everyone without the password"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Belongs to the channel password"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Changed and removed with the password on the General page"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Change Password"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Edit as Normal Rule"
+msgstr ""
+
+#. TRANSLATORS: Button at a rule of the channel password, which consists of two rules.
+#: internal/ui/admin/aclpages.go
+msgid "Edit Both as Normal Rules"
+msgstr ""
+
+#. TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it.
+#: internal/ui/admin/aclpages.go
+msgid "Channel password of a parent channel"
+msgstr ""
+
+#. TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it; %s is that channel's name.
+#: internal/ui/admin/aclpages.go
+#, go-format
+msgid "Channel password of “%s”"
 msgstr ""
 
 #. TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
@@ -192,6 +232,20 @@ msgstr ""
 msgid "Follows Enter when you allow or deny it; can be changed afterwards"
 msgstr ""
 
+#. TRANSLATORS: Below an ACL rule that stands before those of the channel password; %s is a comma-separated list of the permissions it allows.
+#: internal/ui/admin/aclpages.go
+#, go-format
+msgid "Before the password: %s only with the password"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Applies without the password too"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "After the password: applies without it too"
+msgstr ""
+
 #. TRANSLATORS: Note at an allowed permission of an ACL rule in a channel with a password.
 #: internal/ui/admin/aclpages.go
 msgid ""
@@ -215,6 +269,10 @@ msgstr ""
 #. TRANSLATORS: Note at the permission Traverse of an ACL rule.
 #: internal/ui/admin/aclpages.go
 msgid "Allowing it also opens the way into the sub-channels"
+msgstr ""
+
+#: internal/ui/admin/aclpages.go
+msgid "Applies here only with the password"
 msgstr ""
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
@@ -439,6 +497,15 @@ msgid "Also keep users without the password from listening in"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
+msgid "Those who may change this channel's permissions"
+msgstr ""
+
+#. TRANSLATORS: Button: goes to the rule in question on the Permissions page.
+#: internal/ui/admin/channeledit.go
+msgid "Show"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
 msgid "Listening in will be protected too when you save."
 msgstr ""
 
@@ -454,13 +521,77 @@ msgid ""
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
-msgid "Listening in is possible without this password."
+msgid ""
+"Those who do not know the password cannot enter the channel, listen in or "
+"reach its sub-channels. If they are moved into it anyway, they cannot speak, "
+"whisper or write there."
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
 msgid ""
-"Users need this password to enter the channel, listen in or reach its sub-"
-"channels. Leave it empty for an open channel."
+"Those who do not know the password cannot enter the channel. Its sub-"
+"channels stay within reach. If they are moved into it anyway, they cannot "
+"speak, whisper or write there."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"Those who do not know the password cannot enter the channel. Its sub-"
+"channels stay within reach. If they are moved into it anyway, they can speak "
+"and write there."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Those who do not know the password cannot enter the channel."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Leave it empty for a channel without a password."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "Listening in is possible without this password."
+msgstr ""
+
+#. TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+#: internal/ui/admin/channeledit.go
+msgid "can enter without the password, but cannot speak there at first"
+msgstr ""
+
+#. TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+#: internal/ui/admin/channeledit.go
+msgid "can enter without the password"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "No password set, but the channel is closed anyway"
+msgstr ""
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog, "Enter" the permission.
+#: internal/ui/admin/channeledit.go
+msgid "A rule on the Permissions page denies Enter to @all"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "There is a password rule, but it has no effect"
+msgstr ""
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+#: internal/ui/admin/channeledit.go
+msgid ""
+"A later rule on the Permissions page closes the channel to everyone, even "
+"with the password"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid "There is a password rule, but nothing is closed"
+msgstr ""
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+#: internal/ui/admin/channeledit.go
+msgid ""
+"The rule that closes the channel to everyone else is missing on the "
+"Permissions page"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go

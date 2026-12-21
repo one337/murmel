@@ -71,7 +71,7 @@ func TestGTKOlderPasswordHintAndProtect(t *testing.T) {
 		if !e.pwHint.Visible() || e.pwDone.Visible() {
 			t.Errorf("hint visible %v, note visible %v", e.pwHint.Visible(), e.pwDone.Visible())
 		}
-		if d := e.accessGroup.Description(); d != "Users need this password to enter the channel, listen in or reach its sub-channels. Leave it empty for an open channel." {
+		if d := e.accessGroup.Description(); d != "Those who do not know the password cannot enter the channel. Its sub-channels stay within reach. If they are moved into it anyway, they can speak and write there. Leave it empty for a channel without a password." {
 			t.Errorf("access description %q", d)
 		}
 		if !gtk.TestAccessibleHasProperty(e.password, gtk.AccessiblePropertyDescription) {
@@ -215,21 +215,23 @@ func visibleRules(e *channelEditor) (titles []string) {
 
 // Rules that close a channel, or a token rule, without making up a
 // password are listed on the Permissions page and can be deleted there,
-// while the password field is empty. Only a password's rules are left out.
+// while the password field is empty. A password's rules stand in their
+// place, named after whom they are for.
 func TestGTKRulesWithoutAPasswordAreListed(t *testing.T) {
 	needGTK(t)
 	p, q := pair("pw", permPassword), pair("zwei", permPassword)
+	const without, with = "Everyone without the password", "With the password"
 	for _, c := range []struct {
 		name  string
 		rules []bus.ACLRuleInfo
 		pw    string
 		want  []string
 	}{
-		{"password", p, "pw", nil},
+		{"password", p, "pw", []string{without, with}},
 		{"closed", p[:1], "", []string{"@all"}},
 		{"only Enter denied", []bus.ACLRuleInfo{pair("", permEnter)[0], groupRule("admin", permEnter, 0)}, "", []string{"@all", "@admin"}},
 		{"token rule before the deny", []bus.ACLRuleInfo{p[1], p[0]}, "", []string{"@#pw", "@all"}},
-		{"two pairs", []bus.ACLRuleInfo{p[0], p[1], q[0], q[1]}, "zwei", []string{"@all", "@#pw"}},
+		{"two pairs", []bus.ACLRuleInfo{p[0], p[1], q[0], q[1]}, "zwei", []string{"@all", "@#pw", without, with}},
 	} {
 		e, _, _ := passwordEditor(t, c.rules, true)
 		onMain(func() {
@@ -266,7 +268,7 @@ func TestGTKHintsStayAtTheirRules(t *testing.T) {
 	listen := groupRule("in", permListen, 0)
 	e, _, _ := passwordEditor(t, []bus.ACLRuleInfo{q[0], q[1], listen}, true)
 	header := func() (on bool) {
-		onMain(func() { img := headerWarning(e); on = img != nil && img.Visible() })
+		onMain(func() { img := headerWarning(e, "@in"); on = img != nil && img.Visible() })
 		return on
 	}
 	if !header() {
@@ -274,8 +276,13 @@ func TestGTKHintsStayAtTheirRules(t *testing.T) {
 	}
 	e, _, _ = passwordEditor(t, []bus.ACLRuleInfo{listen, p[0], p[1], q[0], q[1]}, true)
 	onMain(func() { e.password.SetText("") })
-	if !header() {
-		t.Error("the first password still closes the channel: no warning at the rule before it")
+	onMain(func() {
+		if got := ruleNamed(e, "@in").Subtitle(); got != "Allows Listen\nBefore the password: Listen only with the password" {
+			t.Errorf("the first password still closes the channel, the rule before it says %q", got)
+		}
+	})
+	if header() {
+		t.Error("a rule before the password shows a warning")
 	}
 	e, _, _ = passwordEditor(t, []bus.ACLRuleInfo{q[0], q[1], listen}, true)
 	onMain(func() { e.password.SetText("") })
@@ -317,7 +324,7 @@ func TestGTKRulesMovePastThePassword(t *testing.T) {
 	p := pair("pw", permPassword)
 	e, _, _ := passwordEditor(t, []bus.ACLRuleInfo{ownRule, p[0], p[1], denyMove}, true)
 	onMain(func() {
-		down := buttonWithTooltip(e.permsBox, "Move Down")
+		down := buttonWithTooltip(ruleNamed(e, "@auth"), "Move Down")
 		if down == nil {
 			t.Error("no button to move the rule")
 			return

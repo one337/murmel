@@ -124,9 +124,29 @@ func noteOf(row gtk.Widgetter) (note string, warn, icon, desc bool) {
 	return note, warn, icon, desc
 }
 
-// headerWarning is the warning icon in the header of the first rule.
-func headerWarning(e *channelEditor) *gtk.Image {
-	exp, _ := findType(e.permsBox, "AdwExpanderRow").(*adw.ExpanderRow)
+// ruleNamed is the first of the channel's own rules listed with this title.
+func ruleNamed(e *channelEditor, title string) *adw.ExpanderRow {
+	var found *adw.ExpanderRow
+	var walk func(w gtk.Widgetter)
+	walk = func(w gtk.Widgetter) {
+		for c := gtk.BaseWidget(w).FirstChild(); c != nil && found == nil; c = gtk.BaseWidget(c).NextSibling() {
+			if x, ok := c.(*adw.ExpanderRow); ok {
+				if x.Title() == title {
+					found = x
+				}
+				continue
+			}
+			walk(c)
+		}
+	}
+	walk(e.permsBox)
+	return found
+}
+
+// headerWarning is the warning icon in the header of the rule with this
+// title.
+func headerWarning(e *channelEditor, title string) *gtk.Image {
+	exp := ruleNamed(e, title)
 	if exp == nil {
 		return nil
 	}
@@ -168,7 +188,7 @@ func TestGTKPermissionHintsFollowThePassword(t *testing.T) {
 		onMain(func() {
 			s.note, s.warn, s.icon, s.desc = noteOf(rowTitled(e.permsBox, "Listen"))
 			s.traverse, _, _, s.traverseDesc = noteOf(rowTitled(e.permsBox, "Traverse"))
-			if img := headerWarning(e); img != nil {
+			if img := headerWarning(e, "@all"); img != nil {
 				s.header = img.Visible()
 				s.headerLabel = gtk.TestAccessibleHasProperty(img, gtk.AccessiblePropertyLabel) &&
 					img.TooltipText() == "Some allowed permissions have no effect here"
@@ -200,7 +220,7 @@ func TestGTKPermissionHintsFollowThePassword(t *testing.T) {
 		if note, _, icon, _ := noteOf(rowTitled(old.permsBox, "Listen")); note != "" || icon {
 			t.Errorf("older password form: note %q, icon %v", note, icon)
 		}
-		if img := headerWarning(old); img == nil || img.Visible() {
+		if img := headerWarning(old, "@all"); img == nil || img.Visible() {
 			t.Error("older password form: header warning shown or missing")
 		}
 	})

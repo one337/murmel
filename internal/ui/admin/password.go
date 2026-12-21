@@ -79,6 +79,14 @@ type passwordRules struct {
 // has reports whether the rule at i belongs to the password.
 func (p passwordRules) has(i int) bool { return i >= 0 && (i == p.deny || i == p.token) }
 
+// start is where the password begins: the rule that closes the channel.
+func (p passwordRules) start() int {
+	if p.deny >= 0 {
+		return p.deny
+	}
+	return p.closing
+}
+
 // findPassword finds the channel's password in its rules: the last token
 // rule, provided that a rule before it closes the channel and none after
 // it does. Otherwise the token opens nothing, and all rules stand for

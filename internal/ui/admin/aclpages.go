@@ -9,6 +9,7 @@ import (
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
@@ -23,7 +24,7 @@ import (
 type aclWork struct {
 	inherits       bool
 	groups         []bus.ACLGroupInfo
-	ownRules       []bus.ACLRuleInfo // including the password's rules (hidden)
+	ownRules       []bus.ACLRuleInfo // including the password's rules
 	inheritedRules []bus.ACLRuleInfo
 	users          map[uint32]string
 	dirty          bool
@@ -407,6 +408,48 @@ type permsPage struct {
 	// editor's rules among them; without places, or nil: the rules as
 	// they are.
 	saved func() ([]bus.ACLRuleInfo, []int)
+	// split: the password's rules are listed as ordinary ones, on the
+	// user's request, until the dialog closes.
+	split bool
+	// changed is told of every change to the rules.
+	changed func()
+	// changePassword shows the password on the General page.
+	changePassword func()
+	// password is whether the page shows a password's rules.
+	password bool
+	// inherited are the rows of the inherited password rules, by the
+	// rule's index; origin names the channel they come from ("" unknown).
+	inherited map[int]weakref.Ref[*adw.ActionRow]
+	origin    string
+	// rows are the channel's own rules on the page, by index.
+	rows map[int]weakref.Ref[*adw.ExpanderRow]
+}
+
+// current returns the rules as saving would write them and the place of
+// each of the editor's rules among them.
+func (p *permsPage) current() ([]bus.ACLRuleInfo, []int) {
+	rules, at := p.w.ownRules, []int(nil)
+	if p.saved != nil {
+		rules, at = p.saved()
+	}
+	if at == nil {
+		at = make([]int, len(p.w.ownRules))
+		for i := range at {
+			at[i] = i
+		}
+	}
+	return rules, at
+}
+
+// passwordChanged follows the password on the General page: a new one
+// brings its rules, an empty one takes them away.
+func (p *permsPage) passwordChanged() {
+	rules, _ := p.current()
+	if (findPassword(rules).token >= 0) != p.password {
+		p.render()
+		return
+	}
+	p.updateHints()
 }
 
 func newPermsPage(w *aclWork, box *gtk.Box, root, listeners, narrow bool) *permsPage {
@@ -452,6 +495,8 @@ func (p *permsPage) render() {
 	clearBox(p.box)
 	p.forms = nil
 	p.hints = map[int]func(rules []bus.ACLRuleInfo, at int, password bool){}
+	p.rows = map[int]weakref.Ref[*adw.ExpanderRow]{}
+	p.inherited = map[int]weakref.Ref[*adw.ActionRow]{}
 
 	inherit := adw.NewSwitchRow()
 	inherit.SetTitle(i18n.Tr("Inherit permissions from the parent channel"))
@@ -469,49 +514,165 @@ func (p *permsPage) render() {
 		inh := adw.NewPreferencesGroup()
 		inh.SetTitle(i18n.Tr("Inherited Rules"))
 		inh.SetDescription(i18n.Tr("Defined in parent channels; they apply before the rules below."))
-		for _, r := range p.w.inheritedRules {
+		passwords := inheritedPasswords(p.w.inheritedRules)
+		for i, r := range p.w.inheritedRules {
 			row := adw.NewActionRow()
 			row.SetUseMarkup(false)
-			row.SetTitle(ruleTarget(r, p.w.users))
-			row.SetSubtitle(ruleSummary(r))
-			row.SetSubtitleLines(2)
+			if passwords[i] {
+				row.SetTitle(passwordTitle(r))
+				row.AddPrefix(gtk.NewImageFromIconName("dialog-password-symbolic"))
+				p.inherited[i] = weakref.New(row)
+			} else {
+				row.SetTitle(ruleTarget(r, p.w.users))
+				row.SetSubtitle(ruleSummary(r))
+				row.SetSubtitleLines(2)
+			}
 			row.AddCSSClass("dimmed")
 			inh.Add(row)
 		}
 		p.box.Append(inh)
+		p.showOrigin(p.origin)
 	}
 
 	own := adw.NewPreferencesGroup()
 	own.SetTitle(i18n.Tr("Rules of This Channel"))
-	own.SetDescription(i18n.Tr("Applied from top to bottom: a later rule overrides an earlier one. The password on the General page adds its own rules, which are not listed here."))
-	visible := 0
-	pw := findPassword(p.w.ownRules)
-	for i := range p.w.ownRules {
-		if pw.has(i) {
+	own.SetDescription(i18n.Tr("Applied from top to bottom: a later rule overrides an earlier one."))
+	rules, at := p.current()
+	pw := findPassword(rules)
+	p.password = pw.token >= 0
+	addGroup, addUser := p.addRuleRows()
+	for i := range rules {
+		// New rules go before the password's (addRule), and the rows that
+		// add them stand where they go.
+		if p.password && i == pw.start() {
+			own.Add(addGroup)
+			own.Add(addUser)
+		}
+		mine := slices.Index(at, i)
+		if pw.has(i) && (mine < 0 || !p.split) {
+			own.Add(p.passwordRow(rules[i], mine >= 0, pw.deny >= 0))
 			continue
 		}
-		visible++
-		own.Add(p.ruleRow(i))
+		own.Add(p.ruleRow(mine))
 	}
-	if visible == 0 {
+	if len(rules) == 0 {
 		empty := adw.NewActionRow()
 		empty.SetTitle(i18n.Tr("No rules in this channel"))
 		empty.AddCSSClass("dimmed")
 		own.Add(empty)
 	}
-	addGroup, addUser := p.addRuleRows()
-	own.Add(addGroup)
-	own.Add(addUser)
+	if !p.password {
+		own.Add(addGroup)
+		own.Add(addUser)
+	}
 	p.box.Append(own)
 	p.updateHints()
 }
 
-// neighbour is the index of the next visible rule before (dir -1) or after
-// (dir 1) i, or -1.
+// passwordTitle says whom a rule of a channel password is for.
+func passwordTitle(r bus.ACLRuleInfo) string {
+	if isTokenGroup(r) {
+		// TRANSLATORS: Title of the ACL rule for users who gave the channel password.
+		return i18n.Tr("With the password")
+	}
+	// TRANSLATORS: Title of the ACL rule for everyone, which the channel password lifts.
+	return i18n.Tr("Everyone without the password")
+}
+
+// passwordRow lists r, a rule of the channel password, in its place. It
+// cannot be changed there; it leads to the password, and a rule that is
+// saved already (mine) can be listed as an ordinary one. both: the
+// password has two rules.
+func (p *permsPage) passwordRow(r bus.ACLRuleInfo, mine, both bool) *adw.ExpanderRow {
+	exp := adw.NewExpanderRow()
+	exp.SetUseMarkup(false)
+	exp.SetTitle(passwordTitle(r))
+	exp.SetSubtitle(ruleSummary(r))
+	exp.SetSubtitleLines(2)
+	exp.AddPrefix(gtk.NewImageFromIconName("dialog-password-symbolic"))
+	about := adw.NewActionRow()
+	about.SetTitle(i18n.Tr("Belongs to the channel password"))
+	about.SetSubtitle(i18n.Tr("Changed and removed with the password on the General page"))
+	exp.AddRow(about)
+	change := adw.NewButtonRow()
+	change.SetTitle(i18n.Tr("Change Password"))
+	change.SetStartIconName("dialog-password-symbolic")
+	change.ConnectActivated(p.on(func(p *permsPage) {
+		if p.changePassword != nil {
+			p.changePassword()
+		}
+	}))
+	exp.AddRow(change)
+	if mine {
+		edit := adw.NewButtonRow()
+		edit.SetTitle(i18n.Tr("Edit as Normal Rule"))
+		if both {
+			// TRANSLATORS: Button at a rule of the channel password, which consists of two rules.
+			edit.SetTitle(i18n.Tr("Edit Both as Normal Rules"))
+		}
+		edit.SetStartIconName("document-edit-symbolic")
+		edit.ConnectActivated(p.on(func(p *permsPage) {
+			p.split = true
+			p.render()
+			p.showRule(findPassword(p.w.ownRules).token)
+		}))
+		exp.AddRow(edit)
+	}
+	return exp
+}
+
+// showOrigin names the channel the inherited password rules come from
+// ("" while or if it is not known).
+func (p *permsPage) showOrigin(channel string) {
+	p.origin = channel
+	// TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it.
+	text := i18n.Tr("Channel password of a parent channel")
+	if channel != "" {
+		// TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it; %s is that channel's name.
+		text = fmt.Sprintf(i18n.Tr("Channel password of “%s”"), channel)
+	}
+	for i, ref := range p.inherited {
+		summary := ruleSummary(p.w.inheritedRules[i])
+		ref.Do(func(row *adw.ActionRow) { row.SetSubtitle(text + "\n" + summary) })
+	}
+}
+
+// showRule moves the focus to the header of the channel's own rule i, which
+// scrolls it into view, and shows the focus.
+func (p *permsPage) showRule(i int) {
+	ref, ok := p.rows[i]
+	if !ok {
+		return
+	}
+	ref.Do(func(exp *adw.ExpanderRow) {
+		// The page may just have come up: the focus finds the row, and the
+		// page scrolls to it, once it is laid out.
+		frames := 0
+		exp.AddTickCallback(func(w gtk.Widgetter, _ gdk.FrameClocker) bool {
+			if frames++; frames < 3 {
+				return true
+			}
+			exp := gtk.BaseWidget(w)
+			exp.ChildFocus(gtk.DirTabForward)
+			if win, ok := exp.Root().Cast().(interface{ SetFocusVisible(bool) }); ok {
+				win.SetFocusVisible(true)
+			}
+			return false
+		})
+	})
+}
+
+// listedAsPassword reports whether the own rule i is listed as part of the
+// password.
+func (p *permsPage) listedAsPassword(i int) bool {
+	return !p.split && findPassword(p.w.ownRules).has(i)
+}
+
+// neighbour is the index of the next rule before (dir -1) or after (dir 1)
+// i that can be moved, or -1.
 func (p *permsPage) neighbour(i, dir int) int {
-	pw := findPassword(p.w.ownRules)
 	for j := i + dir; j >= 0 && j < len(p.w.ownRules); j += dir {
-		if !pw.has(j) {
+		if !p.listedAsPassword(j) {
 			return j
 		}
 	}
@@ -527,6 +688,12 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	exp.SetSubtitleLines(2)
 	exp.SetExpanded(p.expanded[i])
 	expRef := weakref.New(exp)
+	p.rows[i] = expRef
+	// Shown with the note about the password (showNote).
+	info := gtk.NewImageFromIconName("dialog-information-symbolic")
+	info.SetVisible(false)
+	exp.AddPrefix(info)
+	infoRef := weakref.New(info)
 	// Shown while an allowed permission has no effect, so that it is seen
 	// with the rule collapsed too.
 	// TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
@@ -592,7 +759,10 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 	subs := adw.NewSwitchRow()
 	subs.SetTitle(i18n.Tr("Applies to sub-channels"))
 	subs.SetActive(r.AppliesChildren)
-	onActive(subs, p.onBool(func(p *permsPage, on bool) { p.w.ownRules[i].AppliesChildren = on; p.w.dirty = true }))
+	onActive(subs, p.onBool(func(p *permsPage, on bool) {
+		p.w.ownRules[i].AppliesChildren = on
+		p.w.dirty = true
+	}))
 	exp.AddRow(here)
 	exp.AddRow(subs)
 
@@ -608,7 +778,6 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 			}
 			setRuleState(&p.w.ownRules[i], bit, st)
 			p.w.dirty = true
-			expRef.Do(func(exp *adw.ExpanderRow) { exp.SetSubtitle(ruleSummary(p.w.ownRules[i])) })
 			if follow, ok := coupledListen(bit, st); ok && setListen != nil {
 				setListen(follow)
 			}
@@ -627,7 +796,16 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 		exp.AddRow(row)
 	}
 	p.hints[i] = func(rules []bus.ACLRuleInfo, at int, password bool) {
-		p.showHints(rules, at, password, warnRef, notes)
+		note := p.showHints(rules, at, password, warnRef, notes)
+		infoRef.Do(func(img *gtk.Image) { img.SetVisible(note != "") })
+		expRef.Do(func(exp *adw.ExpanderRow) {
+			text, lines := ruleSummary(p.w.ownRules[i]), 2
+			if note != "" {
+				text, lines = text+"\n"+note, 0
+			}
+			exp.SetSubtitle(text)
+			exp.SetSubtitleLines(lines)
+		})
 	}
 	return exp
 }
@@ -642,9 +820,25 @@ type permNote struct {
 // showHints marks the permissions rule at (in rules, as saving would
 // write them) allows that surely have no effect in this channel, with
 // the warning icon in the rule's header, and says at Traverse what
-// allowing it opens.
-func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, warn weakref.Ref[*gtk.Image], notes []permNote) {
-	dead := ineffective(rules, at)
+// allowing it opens. Permissions that only the password makes effective
+// are no fault: they get a plain note, and the note returned for the
+// rule's header names them.
+func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, warn weakref.Ref[*gtk.Image], notes []permNote) (header string) {
+	write := grantsWrite(rules, rules[at]) || p.w.inherits && grantsWrite(p.w.inheritedRules, rules[at])
+	kind, need := noteFor(rules, findPassword(rules), at, write)
+	switch kind {
+	case noteBefore:
+		// TRANSLATORS: Below an ACL rule that stands before those of the channel password; %s is a comma-separated list of the permissions it allows.
+		header = fmt.Sprintf(i18n.Tr("Before the password: %s only with the password"), permNames(need))
+	case noteBetween:
+		header = i18n.Tr("Applies without the password too")
+	case noteAfter:
+		header = i18n.Tr("After the password: applies without it too")
+	}
+	dead := 0
+	if !write {
+		dead = ineffective(rules, at) &^ need
+	}
 	opens := traverseOpens(rules, at)
 	var none, open string
 	if password {
@@ -660,6 +854,8 @@ func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, wa
 	}
 	for _, n := range notes {
 		switch {
+		case need&n.bit != 0:
+			n.set(i18n.Tr("Applies here only with the password"), false)
 		case dead&n.bit != 0:
 			n.set(none, true)
 		case n.bit == int(gumble.PermissionTraverse) && opens:
@@ -669,23 +865,21 @@ func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, wa
 		}
 	}
 	warn.Do(func(img *gtk.Image) { img.SetVisible(dead != 0) })
+	return header
 }
 
 // updateHints recomputes the notes of every rule, after a change to any
 // rule or to the password.
 func (p *permsPage) updateHints() {
-	rules, at := p.w.ownRules, []int(nil)
-	if p.saved != nil {
-		rules, at = p.saved()
-	}
+	rules, at := p.current()
 	password := channelPassword(rules) != ""
 	for i, f := range p.hints {
-		if at != nil {
-			i = at[i]
+		if i < len(at) && at[i] >= 0 && at[i] < len(rules) {
+			f(rules, at[i], password)
 		}
-		if i >= 0 && i < len(rules) {
-			f(rules, i, password)
-		}
+	}
+	if p.changed != nil {
+		p.changed()
 	}
 }
 
@@ -983,10 +1177,7 @@ func (p *permsPage) addRule(r bus.ACLRuleInfo) {
 	// password keeps the last word on entering it.
 	at := len(p.w.ownRules)
 	if pw := findPassword(p.w.ownRules); pw.token >= 0 {
-		at = pw.closing
-		if pw.deny >= 0 {
-			at = pw.deny
-		}
+		at = pw.start()
 	}
 	p.w.ownRules = slices.Insert(p.w.ownRules, at, r)
 	p.expanded = map[int]bool{at: true}

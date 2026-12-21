@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:29+0100\n"
+"POT-Creation-Date: 2026-12-20 18:16+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -149,17 +149,56 @@ msgid "Rules of This Channel"
 msgstr "Regeln dieses Kanals"
 
 #: internal/ui/admin/aclpages.go
-msgid ""
-"Applied from top to bottom: a later rule overrides an earlier one. The "
-"password on the General page adds its own rules, which are not listed here."
+msgid "Applied from top to bottom: a later rule overrides an earlier one."
 msgstr ""
 "Werden von oben nach unten angewendet: Eine spätere Regel hat Vorrang vor "
-"einer früheren. Das Passwort auf der Seite „Allgemein“ legt eigene Regeln "
-"an, die hier nicht aufgeführt sind."
+"einer früheren."
 
 #: internal/ui/admin/aclpages.go
 msgid "No rules in this channel"
 msgstr "Keine Regeln in diesem Kanal"
+
+#. TRANSLATORS: Title of the ACL rule for users who gave the channel password.
+#: internal/ui/admin/aclpages.go
+msgid "With the password"
+msgstr "Mit Passwort"
+
+#. TRANSLATORS: Title of the ACL rule for everyone, which the channel password lifts.
+#: internal/ui/admin/aclpages.go
+msgid "Everyone without the password"
+msgstr "Alle ohne Passwort"
+
+#: internal/ui/admin/aclpages.go
+msgid "Belongs to the channel password"
+msgstr "Gehört zum Kanalpasswort"
+
+#: internal/ui/admin/aclpages.go
+msgid "Changed and removed with the password on the General page"
+msgstr "Wird mit dem Passwort auf der Seite „Allgemein“ geändert und entfernt"
+
+#: internal/ui/admin/aclpages.go
+msgid "Change Password"
+msgstr "Passwort ändern"
+
+#: internal/ui/admin/aclpages.go
+msgid "Edit as Normal Rule"
+msgstr "Als normale Regel bearbeiten"
+
+#. TRANSLATORS: Button at a rule of the channel password, which consists of two rules.
+#: internal/ui/admin/aclpages.go
+msgid "Edit Both as Normal Rules"
+msgstr "Beide als normale Regeln bearbeiten"
+
+#. TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it.
+#: internal/ui/admin/aclpages.go
+msgid "Channel password of a parent channel"
+msgstr "Kanalpasswort eines übergeordneten Kanals"
+
+#. TRANSLATORS: Subtitle of the rules a channel inherits from the password of a channel above it; %s is that channel's name.
+#: internal/ui/admin/aclpages.go
+#, go-format
+msgid "Channel password of “%s”"
+msgstr "Kanalpasswort von „%s“"
 
 #. TRANSLATORS: Tooltip and screen reader text of a warning icon in the header of an ACL rule.
 #: internal/ui/admin/aclpages.go
@@ -202,6 +241,20 @@ msgstr ""
 "Folgt „Betreten“, wenn du es erlaubst oder verbietest; danach einzeln "
 "änderbar"
 
+#. TRANSLATORS: Below an ACL rule that stands before those of the channel password; %s is a comma-separated list of the permissions it allows.
+#: internal/ui/admin/aclpages.go
+#, go-format
+msgid "Before the password: %s only with the password"
+msgstr "Steht vor dem Passwort: %s nur mit Passwort"
+
+#: internal/ui/admin/aclpages.go
+msgid "Applies without the password too"
+msgstr "Gilt auch ohne Passwort"
+
+#: internal/ui/admin/aclpages.go
+msgid "After the password: applies without it too"
+msgstr "Steht nach dem Passwort: gilt auch ohne Passwort"
+
 #. TRANSLATORS: Note at an allowed permission of an ACL rule in a channel with a password.
 #: internal/ui/admin/aclpages.go
 msgid ""
@@ -230,6 +283,10 @@ msgstr ""
 #: internal/ui/admin/aclpages.go
 msgid "Allowing it also opens the way into the sub-channels"
 msgstr "Erlauben öffnet auch den Weg in die Unterkanäle"
+
+#: internal/ui/admin/aclpages.go
+msgid "Applies here only with the password"
+msgstr "Gilt hier nur mit dem Passwort"
 
 #. TRANSLATORS: Inherit, Allow, Deny: the three states of one permission in an ACL rule.
 #: internal/ui/admin/aclpages.go
@@ -454,6 +511,15 @@ msgid "Also keep users without the password from listening in"
 msgstr "Auch das Mithören ohne Passwort verhindern"
 
 #: internal/ui/admin/channeledit.go
+msgid "Those who may change this channel's permissions"
+msgstr "Wer die Rechte dieses Kanals ändern darf"
+
+#. TRANSLATORS: Button: goes to the rule in question on the Permissions page.
+#: internal/ui/admin/channeledit.go
+msgid "Show"
+msgstr "Anzeigen"
+
+#: internal/ui/admin/channeledit.go
 msgid "Listening in will be protected too when you save."
 msgstr "Beim Speichern wird auch das Mithören geschützt."
 
@@ -472,16 +538,90 @@ msgstr ""
 "Du hast keine Berechtigung, die Gruppen und Rechte dieses Kanals einzusehen."
 
 #: internal/ui/admin/channeledit.go
-msgid "Listening in is possible without this password."
-msgstr "Mithören ist ohne dieses Passwort möglich."
+msgid ""
+"Those who do not know the password cannot enter the channel, listen in or "
+"reach its sub-channels. If they are moved into it anyway, they cannot speak, "
+"whisper or write there."
+msgstr ""
+"Wer das Passwort nicht kennt, kann den Kanal nicht betreten, mithören oder "
+"seine Unterkanäle erreichen. Wer trotzdem hineinverschoben wird, kann dort "
+"nicht sprechen, flüstern oder schreiben."
 
 #: internal/ui/admin/channeledit.go
 msgid ""
-"Users need this password to enter the channel, listen in or reach its sub-"
-"channels. Leave it empty for an open channel."
+"Those who do not know the password cannot enter the channel. Its sub-"
+"channels stay within reach. If they are moved into it anyway, they cannot "
+"speak, whisper or write there."
 msgstr ""
-"Wer den Kanal betreten, mithören oder seine Unterkanäle erreichen will, "
-"braucht dieses Passwort. Leer lassen für einen offenen Kanal."
+"Wer das Passwort nicht kennt, kann den Kanal nicht betreten. Seine "
+"Unterkanäle bleiben erreichbar. Wer trotzdem hineinverschoben wird, kann "
+"dort nicht sprechen, flüstern oder schreiben."
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"Those who do not know the password cannot enter the channel. Its sub-"
+"channels stay within reach. If they are moved into it anyway, they can speak "
+"and write there."
+msgstr ""
+"Wer das Passwort nicht kennt, kann den Kanal nicht betreten. Seine "
+"Unterkanäle bleiben erreichbar. Wer trotzdem hineinverschoben wird, kann "
+"dort sprechen und schreiben."
+
+#: internal/ui/admin/channeledit.go
+msgid "Those who do not know the password cannot enter the channel."
+msgstr "Wer das Passwort nicht kennt, kann den Kanal nicht betreten."
+
+#: internal/ui/admin/channeledit.go
+msgid "Leave it empty for a channel without a password."
+msgstr "Leer lassen für einen Kanal ohne Passwort."
+
+#: internal/ui/admin/channeledit.go
+msgid "Listening in is possible without this password."
+msgstr "Mithören ist ohne dieses Passwort möglich."
+
+#. TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+#: internal/ui/admin/channeledit.go
+msgid "can enter without the password, but cannot speak there at first"
+msgstr "kommt auch ohne Passwort hinein, ist dort aber zunächst stumm"
+
+#. TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+#: internal/ui/admin/channeledit.go
+msgid "can enter without the password"
+msgstr "kommt auch ohne Passwort hinein"
+
+#: internal/ui/admin/channeledit.go
+msgid "No password set, but the channel is closed anyway"
+msgstr "Kein Passwort gesetzt, der Kanal ist trotzdem gesperrt"
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog, "Enter" the permission.
+#: internal/ui/admin/channeledit.go
+msgid "A rule on the Permissions page denies Enter to @all"
+msgstr "Eine Regel auf der Seite „Rechte“ verweigert @all das Betreten"
+
+#: internal/ui/admin/channeledit.go
+msgid "There is a password rule, but it has no effect"
+msgstr "Eine Passwort-Regel ist vorhanden, wirkt aber nicht"
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+#: internal/ui/admin/channeledit.go
+msgid ""
+"A later rule on the Permissions page closes the channel to everyone, even "
+"with the password"
+msgstr ""
+"Eine spätere Regel auf der Seite „Rechte“ sperrt den Kanal für alle, auch "
+"mit Passwort"
+
+#: internal/ui/admin/channeledit.go
+msgid "There is a password rule, but nothing is closed"
+msgstr "Eine Passwort-Regel ist vorhanden, sperrt aber nichts"
+
+#. TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+#: internal/ui/admin/channeledit.go
+msgid ""
+"The rule that closes the channel to everyone else is missing on the "
+"Permissions page"
+msgstr ""
+"Auf der Seite „Rechte“ fehlt die Regel, die den Kanal für alle anderen sperrt"
 
 #: internal/ui/admin/channeledit.go
 msgid "The Permissions Were Changed Elsewhere Meanwhile"
@@ -4587,6 +4727,22 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid ""
+#~ "Applied from top to bottom: a later rule overrides an earlier one. The "
+#~ "password on the General page adds its own rules, which are not listed "
+#~ "here."
+#~ msgstr ""
+#~ "Werden von oben nach unten angewendet: Eine spätere Regel hat Vorrang vor "
+#~ "einer früheren. Das Passwort auf der Seite „Allgemein“ legt eigene Regeln "
+#~ "an, die hier nicht aufgeführt sind."
+
+#~ msgid ""
+#~ "Users need this password to enter the channel, listen in or reach its sub-"
+#~ "channels. Leave it empty for an open channel."
+#~ msgstr ""
+#~ "Wer den Kanal betreten, mithören oder seine Unterkanäle erreichen will, "
+#~ "braucht dieses Passwort. Leer lassen für einen offenen Kanal."
 
 #~ msgid ""
 #~ "Message - Enter sends, Shift+Enter adds a line, Ctrl+B / Ctrl+I format"

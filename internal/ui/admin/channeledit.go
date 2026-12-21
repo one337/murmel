@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/ui/closeguard"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -65,6 +66,15 @@ type channelEditor struct {
 	pwProtect *gtk.Button
 	pwDone    *gtk.Label
 	protectPW bool
+	// pwAdmins says that those who may change the permissions need no
+	// password. pwNote says in a channel without a password that a rule
+	// closes it anyway, or that a password's rule does not work; pwShow
+	// leads to the rule at noteRule.
+	pwAdmins *adw.ActionRow
+	pwNote   *adw.ActionRow
+	pwIcon   *gtk.Image
+	pwShow   *gtk.Button
+	noteRule int
 
 	// Description page; desc is nil until the description is known.
 	desc     *descEditor
@@ -90,9 +100,12 @@ type channelEditor struct {
 	loadedMaxUsers uint32
 
 	// Groups and Permissions pages work on one copy of the ACL.
-	work       *aclWork
-	groups     *groupsPage
-	perms      *permsPage
+	work   *aclWork
+	groups *groupsPage
+	perms  *permsPage
+	// parents are the parent channels still to be asked for their rules
+	// (askParents).
+	parents    []uint32
 	groupsBox  *gtk.Box
 	permsBox   *gtk.Box
 	registered []bus.RegisteredUserInfo
@@ -195,6 +208,7 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 			e.checked(&ev)
 		}
 	})
+	subscribeWhileOpen(dialog, b, func(ev bus.ACLFetched) { e.parentACL(&ev) })
 	subscribeWhileOpen(dialog, b, func(ev bus.PermissionDenied) {
 		switch {
 		case e.acl == nil && !e.aclDenied:
@@ -232,14 +246,21 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	cancelIcon.ConnectClicked(closeDialog)
 	e.saveBtn.ConnectClicked(e.on((*channelEditor).save))
 	e.pwProtect.ConnectClicked(e.on((*channelEditor).protectListening))
+	e.pwShow.ConnectClicked(e.on(func(e *channelEditor) {
+		e.stack.SetVisibleChildName(PagePermissions)
+		if e.perms != nil {
+			e.perms.showRule(e.noteRule)
+		}
+	}))
 	// The pages are built before e.self is set: their signals that need the
 	// editor are connected here.
 	e.name.ConnectChanged(e.on(func(e *channelEditor) { e.name.RemoveCSSClass("error") }))
 	// The permission notes follow the password: it adds rules of its own.
 	e.password.ConnectChanged(e.on(func(e *channelEditor) {
 		if e.perms != nil {
-			e.perms.updateHints()
+			e.perms.passwordChanged()
 		}
+		e.updateAccess()
 	}))
 
 	// The description may still have to be fetched (only its hash known).
@@ -377,6 +398,20 @@ func (e *channelEditor) generalPage() gtk.Widgetter {
 	e.pwHint.AddSuffix(e.pwProtect)
 	e.pwHint.SetVisible(false)
 	access.Add(e.pwHint)
+	e.pwAdmins = adw.NewActionRow()
+	e.pwAdmins.SetTitle(i18n.Tr("Those who may change this channel's permissions"))
+	e.pwAdmins.AddPrefix(gtk.NewImageFromIconName("dialog-information-symbolic"))
+	e.pwAdmins.SetVisible(false)
+	access.Add(e.pwAdmins)
+	e.pwNote = adw.NewActionRow()
+	e.pwIcon = gtk.NewImageFromIconName("dialog-warning-symbolic")
+	e.pwNote.AddPrefix(e.pwIcon)
+	// TRANSLATORS: Button: goes to the rule in question on the Permissions page.
+	e.pwShow = gtk.NewButtonWithLabel(i18n.Tr("Show"))
+	e.pwShow.SetVAlign(gtk.AlignCenter)
+	e.pwNote.AddSuffix(e.pwShow)
+	e.pwNote.SetVisible(false)
+	access.Add(e.pwNote)
 	e.pwDone = gtk.NewLabel(i18n.Tr("Listening in will be protected too when you save."))
 	e.pwDone.SetWrap(true)
 	e.pwDone.SetXAlign(0)
@@ -408,11 +443,9 @@ func (e *channelEditor) aclLoaded() {
 		return
 	}
 	e.work = newACLWork(e.acl, userCatalog(e.acl, e.b.State().Users, e.registered))
-	// The hint and the note follow this ACL (also after a reload).
+	// The hints follow this ACL (also after a reload).
 	e.protectPW = false
-	e.pwHint.SetVisible(false)
 	e.pwDone.SetVisible(false)
-	e.password.ResetProperty(gtk.AccessiblePropertyDescription)
 	e.groups = newGroupsPage(e.work, e.groupsBox)
 	e.origPW = channelPassword(e.acl.Rules)
 	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
@@ -424,13 +457,135 @@ func (e *channelEditor) aclLoaded() {
 		}
 		return nil, nil
 	}
-	if e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules) {
-		e.pwHint.SetVisible(true)
-		e.describePassword(i18n.Tr("Listening in is possible without this password."))
-	}
+	e.perms.changed = e.on((*channelEditor).updateAccess)
+	e.perms.changePassword = e.on(func(e *channelEditor) {
+		e.stack.SetVisibleChildName(PageGeneral)
+		e.password.GrabFocus()
+	})
 	e.password.SetText(e.origPW)
 	e.password.SetSensitive(true)
-	e.accessGroup.SetDescription(i18n.Tr("Users need this password to enter the channel, listen in or reach its sub-channels. Leave it empty for an open channel."))
+	e.updateAccess()
+	e.askParents()
+}
+
+// updateAccess says below the password what it keeps others from, as
+// saving would leave the channel.
+func (e *channelEditor) updateAccess() {
+	if e.work == nil {
+		return
+	}
+	rules, at, _ := e.rulesToSave()
+	a := accessOf(rules)
+	const traverse = int(gumble.PermissionTraverse)
+	var text string
+	switch {
+	case !a.password || a.denied&traverse != 0:
+		text = i18n.Tr("Those who do not know the password cannot enter the channel, listen in or reach its sub-channels. If they are moved into it anyway, they cannot speak, whisper or write there.")
+	case a.denied&voicePerms == voicePerms:
+		text = i18n.Tr("Those who do not know the password cannot enter the channel. Its sub-channels stay within reach. If they are moved into it anyway, they cannot speak, whisper or write there.")
+	case a.denied&voicePerms == 0:
+		text = i18n.Tr("Those who do not know the password cannot enter the channel. Its sub-channels stay within reach. If they are moved into it anyway, they can speak and write there.")
+	default:
+		text = i18n.Tr("Those who do not know the password cannot enter the channel.")
+	}
+	e.accessGroup.SetDescription(text + " " + i18n.Tr("Leave it empty for a channel without a password."))
+
+	listen := !e.protectPW && e.b.State().ChannelListeners && listenUnprotected(rules)
+	e.pwHint.SetVisible(listen)
+	switch {
+	case listen:
+		e.describePassword(i18n.Tr("Listening in is possible without this password."))
+	case !e.protectPW:
+		e.password.ResetProperty(gtk.AccessiblePropertyDescription)
+	}
+
+	e.pwAdmins.SetVisible(a.password)
+	if a.denied&int(gumble.PermissionSpeak) != 0 {
+		// TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+		e.pwAdmins.SetSubtitle(i18n.Tr("can enter without the password, but cannot speak there at first"))
+	} else {
+		// TRANSLATORS: Subtitle of "Those who may change this channel's permissions".
+		e.pwAdmins.SetSubtitle(i18n.Tr("can enter without the password"))
+	}
+
+	icon := "dialog-warning-symbolic"
+	switch a.kind {
+	case accessClosed:
+		icon = "dialog-information-symbolic"
+		e.pwNote.SetTitle(i18n.Tr("No password set, but the channel is closed anyway"))
+		// TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog, "Enter" the permission.
+		e.pwNote.SetSubtitle(i18n.Tr("A rule on the Permissions page denies Enter to @all"))
+	case accessUseless:
+		e.pwNote.SetTitle(i18n.Tr("There is a password rule, but it has no effect"))
+		// TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+		e.pwNote.SetSubtitle(i18n.Tr("A later rule on the Permissions page closes the channel to everyone, even with the password"))
+	case accessOpen:
+		e.pwNote.SetTitle(i18n.Tr("There is a password rule, but nothing is closed"))
+		// TRANSLATORS: "Permissions" is the name of the page (tab) in the same dialog.
+		e.pwNote.SetSubtitle(i18n.Tr("The rule that closes the channel to everyone else is missing on the Permissions page"))
+	}
+	e.pwNote.SetVisible(a.kind != accessOK)
+	if a.kind != accessOK {
+		e.pwIcon.SetFromIconName(icon)
+		if a.kind == accessClosed {
+			e.pwIcon.RemoveCSSClass("warning")
+		} else {
+			e.pwIcon.AddCSSClass("warning")
+		}
+		e.noteRule = a.rule
+		if at != nil {
+			e.noteRule = slices.Index(at, a.rule)
+		}
+	}
+}
+
+// parentAskDelayMs is the pause before each request to a parent channel.
+const parentAskDelayMs = 1000
+
+// askParents asks, one after the other, for the rules of the parent
+// channels to learn which one an inherited password belongs to. The server
+// drops requests of these kinds that follow each other faster than about
+// one a second after a few; waiting before each leaves room for saving.
+func (e *channelEditor) askParents() {
+	e.parents = nil
+	if e.acl.Inherits && len(e.perms.inherited) > 0 {
+		e.parents = parentsToAsk(e.b.State(), e.info.ID)
+	}
+	e.askNextParent()
+}
+
+func (e *channelEditor) askNextParent() {
+	if len(e.parents) == 0 {
+		return
+	}
+	ws := e.self
+	id := e.parents[0]
+	coreglib.TimeoutAdd(parentAskDelayMs, func() bool {
+		if e := ws.Value(); e != nil && len(e.parents) > 0 && e.parents[0] == id {
+			e.b.Emit(bus.ACLRequested{ChannelID: id})
+		}
+		return false
+	})
+}
+
+// parentACL looks for the inherited password's rules in the ACL of the
+// parent channel asked for.
+func (e *channelEditor) parentACL(acl *bus.ACLFetched) {
+	if len(e.parents) == 0 || e.parents[0] != acl.ChannelID || e.perms == nil {
+		return
+	}
+	e.parents = e.parents[1:]
+	for i := range e.perms.inherited {
+		if definesInherited(acl, e.work.inheritedRules[i]) {
+			e.parents = nil
+			e.perms.showOrigin(e.b.State().Channels[acl.ChannelID].Name)
+			return
+		}
+	}
+	if !acl.Inherits {
+		e.parents = nil
+	}
+	e.askNextParent()
 }
 
 // protectListening has saving rewrite the password in the form that
@@ -440,7 +595,7 @@ func (e *channelEditor) protectListening() {
 	if e.perms != nil {
 		e.perms.updateHints()
 	}
-	e.pwHint.SetVisible(false)
+	e.updateAccess()
 	e.pwDone.SetVisible(true)
 	e.describePassword(e.pwDone.Label())
 	// The button is gone: the focus goes to the password, whose
