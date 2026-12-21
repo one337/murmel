@@ -23,7 +23,7 @@ import (
 type aclWork struct {
 	inherits       bool
 	groups         []bus.ACLGroupInfo
-	ownRules       []bus.ACLRuleInfo // including the password pair (hidden)
+	ownRules       []bus.ACLRuleInfo // including the password's rules (hidden)
 	inheritedRules []bus.ACLRuleInfo
 	users          map[uint32]string
 	dirty          bool
@@ -45,8 +45,6 @@ func newACLWork(acl *bus.ACLFetched, users map[uint32]string) *aclWork {
 	}
 	return w
 }
-
-func hiddenRule(r bus.ACLRuleInfo) bool { return isPasswordRule(r) || isPasswordDeny(r) }
 
 // --- shared widgets --------------------------------------------------------
 
@@ -401,12 +399,14 @@ type permsPage struct {
 	// forms switch the permission rows shown to the narrow (true) or
 	// wide form.
 	forms []func(narrow bool)
-	// hints update the notes of the rules shown, in their order, from
+	// hints update the notes of the rules shown, by the rule's index, from
 	// the rules as saving would write them (at: the rule's index there).
-	hints []func(rules []bus.ACLRuleInfo, at int, password bool)
+	hints map[int]func(rules []bus.ACLRuleInfo, at int, password bool)
 	// saved returns the rules as saving would write them, with the
-	// password from the General page; nil: the rules as they are.
-	saved func() []bus.ACLRuleInfo
+	// password from the General page, and the place of each of the
+	// editor's rules among them; without places, or nil: the rules as
+	// they are.
+	saved func() ([]bus.ACLRuleInfo, []int)
 }
 
 func newPermsPage(w *aclWork, box *gtk.Box, root, listeners, narrow bool) *permsPage {
@@ -451,7 +451,7 @@ func (p *permsPage) onBool(fn func(p *permsPage, on bool)) func(bool) {
 func (p *permsPage) render() {
 	clearBox(p.box)
 	p.forms = nil
-	p.hints = nil
+	p.hints = map[int]func(rules []bus.ACLRuleInfo, at int, password bool){}
 
 	inherit := adw.NewSwitchRow()
 	inherit.SetTitle(i18n.Tr("Inherit permissions from the parent channel"))
@@ -485,8 +485,9 @@ func (p *permsPage) render() {
 	own.SetTitle(i18n.Tr("Rules of This Channel"))
 	own.SetDescription(i18n.Tr("Applied from top to bottom: a later rule overrides an earlier one. The password on the General page adds its own rules, which are not listed here."))
 	visible := 0
-	for i, r := range p.w.ownRules {
-		if hiddenRule(r) {
+	pw := findPassword(p.w.ownRules)
+	for i := range p.w.ownRules {
+		if pw.has(i) {
 			continue
 		}
 		visible++
@@ -508,8 +509,9 @@ func (p *permsPage) render() {
 // neighbour is the index of the next visible rule before (dir -1) or after
 // (dir 1) i, or -1.
 func (p *permsPage) neighbour(i, dir int) int {
+	pw := findPassword(p.w.ownRules)
 	for j := i + dir; j >= 0 && j < len(p.w.ownRules); j += dir {
-		if !hiddenRule(p.w.ownRules[j]) {
+		if !pw.has(j) {
 			return j
 		}
 	}
@@ -624,9 +626,9 @@ func (p *permsPage) ruleRow(i int) *adw.ExpanderRow {
 		notes = append(notes, permNote{bit, setNote})
 		exp.AddRow(row)
 	}
-	p.hints = append(p.hints, func(rules []bus.ACLRuleInfo, at int, password bool) {
+	p.hints[i] = func(rules []bus.ACLRuleInfo, at int, password bool) {
 		p.showHints(rules, at, password, warnRef, notes)
-	})
+	}
 	return exp
 }
 
@@ -672,22 +674,17 @@ func (p *permsPage) showHints(rules []bus.ACLRuleInfo, at int, password bool, wa
 // updateHints recomputes the notes of every rule, after a change to any
 // rule or to the password.
 func (p *permsPage) updateHints() {
-	rules := p.w.ownRules
+	rules, at := p.w.ownRules, []int(nil)
 	if p.saved != nil {
-		rules = p.saved()
+		rules, at = p.saved()
 	}
 	password := channelPassword(rules) != ""
-	// The rules shown keep their order in what saving writes; only the
-	// hidden password rules differ.
-	var at []int
-	for j, r := range rules {
-		if !hiddenRule(r) {
-			at = append(at, j)
+	for i, f := range p.hints {
+		if at != nil {
+			i = at[i]
 		}
-	}
-	for k, f := range p.hints {
-		if k < len(at) {
-			f(rules, at[k], password)
+		if i >= 0 && i < len(rules) {
+			f(rules, i, password)
 		}
 	}
 }
@@ -982,13 +979,13 @@ func (p *permsPage) groupRulePopover() *gtk.Popover {
 }
 
 func (p *permsPage) addRule(r bus.ACLRuleInfo) {
-	// Before the password pair, so the password keeps the last word on
-	// entering the channel.
+	// Before the rule that closes the channel for the password, so the
+	// password keeps the last word on entering it.
 	at := len(p.w.ownRules)
-	for i, x := range p.w.ownRules {
-		if isPasswordDeny(x) || isPasswordRule(x) {
-			at = i
-			break
+	if pw := findPassword(p.w.ownRules); pw.token >= 0 {
+		at = pw.closing
+		if pw.deny >= 0 {
+			at = pw.deny
 		}
 	}
 	p.w.ownRules = slices.Insert(p.w.ownRules, at, r)

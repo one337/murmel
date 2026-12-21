@@ -417,12 +417,12 @@ func (e *channelEditor) aclLoaded() {
 	e.origPW = channelPassword(e.acl.Rules)
 	e.perms = newPermsPage(e.work, e.permsBox, e.info.ID == 0, e.b.State().ChannelListeners, e.narrow)
 	ws := e.self
-	e.perms.saved = func() []bus.ACLRuleInfo {
+	e.perms.saved = func() ([]bus.ACLRuleInfo, []int) {
 		if e := ws.Value(); e != nil {
-			rules, _ := e.rulesToSave()
-			return rules
+			rules, at, _ := e.rulesToSave()
+			return rules, at
 		}
-		return nil
+		return nil, nil
 	}
 	if e.b.State().ChannelListeners && listenUnprotected(e.acl.Rules) {
 		e.pwHint.SetVisible(true)
@@ -488,7 +488,7 @@ func (e *channelEditor) writesACL() bool {
 	if e.work == nil {
 		return false
 	}
-	_, rewrite := e.rulesToSave()
+	_, _, rewrite := e.rulesToSave()
 	return e.work.dirty || rewrite
 }
 
@@ -564,7 +564,7 @@ func (e *channelEditor) commit() {
 	}
 
 	if w := e.work; w != nil {
-		if rules, rewrite := e.rulesToSave(); w.dirty || rewrite {
+		if rules, _, rewrite := e.rulesToSave(); w.dirty || rewrite {
 			e.b.Emit(bus.ACLSaveRequested{
 				ChannelID: e.info.ID,
 				Inherits:  w.inherits,
@@ -589,7 +589,7 @@ func (e *channelEditor) unsaved() bool {
 		return true
 	}
 	if e.work != nil {
-		_, rewrite := e.rulesToSave()
+		_, _, rewrite := e.rulesToSave()
 		return e.work.dirty || rewrite
 	}
 	return false
@@ -650,17 +650,17 @@ func (e *channelEditor) settle(closed bool) {
 	}
 }
 
-// rulesToSave returns the channel's own rules as saving writes them, and
+// rulesToSave returns the channel's own rules as saving writes them, the
+// place of each of the editor's rules among them (-1: not there), and
 // whether the password rewrites them: only a password set, changed,
 // removed or protected does; other changes leave them as they are.
-func (e *channelEditor) rulesToSave() ([]bus.ACLRuleInfo, bool) {
-	rules := slices.Clone(e.work.ownRules)
+func (e *channelEditor) rulesToSave() (rules []bus.ACLRuleInfo, at []int, rewrite bool) {
 	pw := e.password.Text()
-	rewrite := pw != e.origPW || e.protectPW
-	if rewrite {
-		rules = withPassword(rules, pw)
+	if pw != e.origPW || e.protectPW {
+		rules, at = withPassword(e.work.ownRules, pw, e.protectPW)
+		return rules, at, true
 	}
-	return rules, rewrite
+	return slices.Clone(e.work.ownRules), nil, false
 }
 
 // ownGroups are the groups an ACL write must repeat: the server replaces

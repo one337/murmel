@@ -123,7 +123,7 @@ func traverseDenied(rules []bus.ACLRuleInfo, t bus.ACLRuleInfo, skip int) bool {
 	}
 	for j := last + 1; j < len(rules); j++ {
 		r := rules[j]
-		if j != skip && r.Granted&int(gumble.PermissionTraverse) != 0 && mayApply(r, t) && !isPasswordRule(r) {
+		if j != skip && r.Granted&int(gumble.PermissionTraverse) != 0 && mayApply(r, t) && !isPasswordToken(r) {
 			return false
 		}
 	}
