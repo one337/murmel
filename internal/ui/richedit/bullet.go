@@ -1,6 +1,7 @@
 package richedit
 
 import (
+	"math/bits"
 	"unicode/utf8"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -142,7 +143,9 @@ func (e *Editor) kindBefore(it *gtk.TextIter) *gtk.TextTag {
 // tidyPasted puts the line marks right once the user action that may have
 // brought some in is over: GTK pastes text with its marks, also parts of
 // items and headings. A line is an item if it starts with a bullet, and
-// has no other; it is a heading if all of it is one.
+// has no other; it is a heading if all of it is one, of the level all of it
+// has: text put into a heading has the heading's level besides its own
+// (afterInsert).
 func (e *Editor) tidyPasted() {
 	if !e.listIn || e.busy {
 		return
@@ -171,17 +174,23 @@ func (e *Editor) tidyLine(line int) bool {
 		it.ForwardChars(bulletLen)
 	}
 	stray, heading, other := false, false, false
+	all, some := ^0, 0 // the levels all and some of the heading text is marked with
 	for ; it.Compare(end) < 0; it.ForwardChar() {
 		if it.HasTag(e.bulletTag) {
 			stray = true
 			continue
 		}
 		stray = stray || !whole && it.HasTag(e.item)
-		if it.HasTag(e.heading) {
-			heading = true
-		} else {
+		if !it.HasTag(e.heading) {
 			other = true
+			continue
 		}
+		heading = true
+		marks := e.levelMarks(it)
+		all, some = all&marks, some|marks
+	}
+	if heading && !other && !item && all != some {
+		stray = true // the levels of what was put in
 	}
 	if !stray && (!heading || !item && !other) {
 		return false
@@ -190,11 +199,29 @@ func (e *Editor) tidyLine(line int) bool {
 	case item:
 		e.setKind(line, e.item, 0)
 	case heading && !other:
-		e.setKind(line, e.heading, e.headingLevel(line))
+		e.setKind(line, e.heading, levelOf(all))
 	default:
 		e.setKind(line, nil, 0)
 	}
 	return true
+}
+
+// levelMarks are the heading levels marked at it, as bits.
+func (e *Editor) levelMarks(it *gtk.TextIter) (marks int) {
+	for l, tag := range e.levels {
+		if tag != nil && it.HasTag(tag) {
+			marks |= 1 << l
+		}
+	}
+	return marks
+}
+
+// levelOf is the first level in marks, 0 if there is none.
+func levelOf(marks int) int {
+	if marks == 0 {
+		return 0
+	}
+	return bits.TrailingZeros(uint(marks))
 }
 
 // bulletEnd is the offset behind the bullet of it's line; ok is false if it

@@ -372,3 +372,54 @@ func TestGTKHeadingTextPutIntoOtherText(t *testing.T) {
 		})
 	}
 }
+
+// Text from a heading of another level put into a heading takes on that
+// heading's level; on a line of its own it keeps its own.
+func TestGTKHeadingTextPutIntoAnotherHeading(t *testing.T) {
+	needGTK(t)
+	const text = "Zwei\nDrei\nVier\nvor"
+	for _, c := range []struct {
+		copied, at, want string
+		levels           []int // of the headings then, as read from HTML
+	}{
+		{"Zwei\n|Drei|\nVier\nvor", "Zwei|\nDrei\nVier\nvor", "ZweiDrei\nDrei\nVier\nvor", []int{0, 3, 4}},
+		{"Zwei\n|Drei|\nVier\nvor", "|Zwei\nDrei\nVier\nvor", "DreiZwei\nDrei\nVier\nvor", []int{0, 3, 4}},
+		{"Zwei\nD|re|i\nVier\nvor", "Zwei\nDrei\nVi|er\nvor", "Zwei\nDrei\nVireer\nvor", []int{0, 3, 4}},
+		{"Zwei\nDrei\n|Vier|\nvor", "Zwei\n|Drei\nVier\nvor", "Zwei\nVierDrei\nVier\nvor", []int{0, 3, 4}},
+		{"Zwei\n|Drei|\nVier\nvor", "Zwei\nDrei\n|Vier\nvor", "Zwei\nDrei\nDreiVier\nvor", []int{0, 3, 4}},
+		{"|Zwei|\nDrei\nVier\nvor", "Zwei\nDrei|\nVier\nvor", "Zwei\nDreiZwei\nVier\nvor", []int{0, 3, 4}},
+		{"Zwei\n|Drei|\nVier\nvor", "Zwei\nDrei\nVier\n|vor|", "Zwei\nDrei\nVier\nDrei", []int{0, 3, 4, 3}},
+	} {
+		e := shown(t, "<h2>Zwei</h2><h3>Drei</h3><h4>Vier</h4><p>vor</p>")
+		onMain(func() {
+			place(t, e, c.copied)
+			e.view.Emit("copy-clipboard")
+		})
+		waitClipboard(t, e, strings.Split(c.copied, "|")[1])
+		onMain(func() {
+			place(t, e, c.at)
+			e.view.Emit("paste-clipboard")
+		})
+		waitText(t, e, c.want)
+		levels := func() (levels []int) {
+			for _, l := range lines(t, e) {
+				if l.Kind == HeadingLine {
+					levels = append(levels, l.Level)
+				}
+			}
+			return levels
+		}
+		if got := levels(); !slices.Equal(got, c.levels) {
+			t.Errorf("%q pasted at %q: levels %v, want %v", c.copied, c.at, got, c.levels)
+		}
+		onMain(func() { e.Undo() })
+		if got := levels(); !slices.Equal(got, []int{0, 3, 4}) {
+			t.Errorf("%q pasted at %q: after one undo levels %v", c.copied, c.at, got)
+		}
+		onMain(func() {
+			if got := bufferText(e); got != text {
+				t.Errorf("after one undo: %q", got)
+			}
+		})
+	}
+}
