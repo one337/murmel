@@ -2068,7 +2068,7 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "Account password"
-msgstr "Konto-Passwort"
+msgstr "Kontopasswort"
 
 #: internal/ui/connection/controller.go
 msgid "Name Already Registered"
