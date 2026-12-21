@@ -485,6 +485,7 @@ func describe(w *gtk.Widget, text string) {
 // tooltip's first line is the dot's name and desc its description (without
 // one GTK takes the whole tooltip, unless that is only the name).
 func (s *statusBar) setDot(connected bool, tooltip, desc string) {
+	s.dot.RemoveCSSClass("delayed")
 	if connected {
 		s.dot.RemoveCSSClass("disconnected")
 		s.dot.AddCSSClass("connected")
@@ -527,13 +528,23 @@ func (s *statusBar) setInfo(ev bus.ConnectionInfo) {
 		transport = i18n.Tr("TCP (UDP unavailable)")
 	}
 	lines = append(lines, fmt.Sprintf(i18n.Tr("Voice: %s"), transport))
+	desc := address
+	if ev.VoiceDelayed {
+		// The line in the channel chat says the same.
+		delayed := i18n.Tr("UDP does not get through. Voice goes over TCP and may be delayed.")
+		lines = append(lines, delayed)
+		desc += "\n" + delayed
+	}
 	if ev.Ping > 0 {
 		lines = append(lines, fmt.Sprintf(i18n.Tr("Ping: %d ms"), ev.Ping.Milliseconds()))
 	}
 	if ev.MaxBandwidth > 0 {
 		lines = append(lines, fmt.Sprintf(i18n.Tr("Bandwidth limit: %d kbit/s"), ev.MaxBandwidth/1000))
 	}
-	s.setDot(true, strings.Join(lines, "\n"), address)
+	s.setDot(true, strings.Join(lines, "\n"), desc)
+	if ev.VoiceDelayed {
+		s.dot.AddCSSClass("delayed")
+	}
 }
 
 // addressText is a server's address as a line of a tooltip or description.

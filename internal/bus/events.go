@@ -420,8 +420,11 @@ type ConnectionInfo struct {
 	Channel       string // the local user's channel
 	ServerVersion string
 	Transport     string // "udp" or "tcp" (voice)
-	Ping          time.Duration
-	MaxBandwidth  int // server per-user limit in bit/s (0 = unknown)
+	// VoiceDelayed: voice has settled on the TCP connection, where it can
+	// be delayed; short changes of Transport leave it as it is.
+	VoiceDelayed bool
+	Ping         time.Duration
+	MaxBandwidth int // server per-user limit in bit/s (0 = unknown)
 }
 
 // AudioDeviceProblem reports that the output device plays nothing while

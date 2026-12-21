@@ -159,6 +159,11 @@ menubutton.dropdown-arrow > button {
   background-color: var(--error-bg-color);
   box-shadow: 0 0 0 3px alpha(var(--error-bg-color), 0.2);
 }
+/* Connected, but voice goes over TCP. */
+.status-dot.connected.delayed {
+  background-color: var(--warning-bg-color);
+  box-shadow: 0 0 0 3px alpha(var(--warning-bg-color), 0.25);
+}
 /* A saved server not answered yet. */
 .status-dot.checking {
   background-color: alpha(currentColor, 0.25);

@@ -1190,6 +1190,7 @@ const connectionInfoInterval = 5 * time.Second
 func (c *Controller) reportConnectionInfo(ctx context.Context, client *gumble.Client, addr string) {
 	tick := time.NewTicker(connectionInfoInterval)
 	defer tick.Stop()
+	var settle voiceSettle
 	for {
 		info := bus.ConnectionInfo{
 			Address:       addr,
@@ -1198,6 +1199,7 @@ func (c *Controller) reportConnectionInfo(ctx context.Context, client *gumble.Cl
 			Ping:          client.TCPPing(),
 			MaxBandwidth:  client.MaxBandwidth(),
 		}
+		info.VoiceDelayed = settle.see(info.Transport != "udp", time.Now())
 		client.Do(func() {
 			if self := client.Self; self != nil {
 				info.Username = self.Name

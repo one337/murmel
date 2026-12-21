@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:49+0100\n"
+"POT-Creation-Date: 2026-12-21 16:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1824,6 +1824,14 @@ msgstr ""
 
 #: internal/ui/chat/view.go
 msgid "You may not send messages in this channel."
+msgstr ""
+
+#: internal/ui/chat/view.go
+msgid "Voice goes over UDP again."
+msgstr ""
+
+#: internal/ui/chat/view.go internal/ui/statusbar.go
+msgid "UDP does not get through. Voice goes over TCP and may be delayed."
 msgstr ""
 
 #. TRANSLATORS: Subtitle of a private conversation: the channel the person is in.

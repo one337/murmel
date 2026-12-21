@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:49+0100\n"
+"POT-Creation-Date: 2026-12-21 16:00+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1480,7 +1480,9 @@ msgid ""
 "Enter sends. Shift+Enter starts a new line, or a new item in a list; press "
 "it twice to end the list. Alt+Enter starts a new line within a list item."
 msgstr ""
-"Enter sendet. Umschalt+Enter beginnt eine neue Zeile, in einer Liste einen neuen Punkt; zweimal beendet die Liste. Alt+Enter beginnt eine neue Zeile im selben Listenpunkt."
+"Enter sendet. Umschalt+Enter beginnt eine neue Zeile, in einer Liste einen "
+"neuen Punkt; zweimal beendet die Liste. Alt+Enter beginnt eine neue Zeile im "
+"selben Listenpunkt."
 
 #: internal/ui/chat/composer.go
 msgid "[image]"
@@ -1865,6 +1867,15 @@ msgstr "Nicht verbunden."
 #: internal/ui/chat/view.go
 msgid "You may not send messages in this channel."
 msgstr "In diesem Kanal darfst du nicht schreiben."
+
+#: internal/ui/chat/view.go
+msgid "Voice goes over UDP again."
+msgstr "Die Sprache läuft wieder über UDP."
+
+#: internal/ui/chat/view.go internal/ui/statusbar.go
+msgid "UDP does not get through. Voice goes over TCP and may be delayed."
+msgstr ""
+"UDP kommt nicht durch. Die Sprache läuft über TCP und kann sich verzögern."
 
 #. TRANSLATORS: Subtitle of a private conversation: the channel the person is in.
 #: internal/ui/chat/view.go

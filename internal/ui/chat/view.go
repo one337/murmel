@@ -52,6 +52,9 @@ type View struct {
 	// requestedPermission remembers channels whose permissions were asked
 	// for and have not arrived yet.
 	requestedPermission map[uint32]bool
+	// voiceDelayed: the last line about voice says it goes over TCP;
+	// voiceFaulty: one told that a faulty packet ended UDP.
+	voiceDelayed, voiceFaulty bool
 	// silentLine: a line says that one may not speak in channel silentIn,
 	// where one still is.
 	silentLine bool
@@ -275,6 +278,7 @@ func (v *View) trackWindow() {
 func (v *View) subscribe(ctx context.Context) {
 	bus.SubscribeCtx(ctx, v.bus, v.onTextMessage)
 	bus.SubscribeCtx(ctx, v.bus, func(bus.VoiceFallback) {
+		v.voiceFaulty = true
 		v.channel.append(rowStyle{kind: rowLog, at: time.Now(),
 			content: i18n.Tr("Voice now goes over TCP because a UDP packet from the server was faulty.")})
 	})
@@ -343,12 +347,14 @@ func (v *View) subscribe(ctx context.Context) {
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ConnectionInfo) {
 		v.server = serverPlace(ev.Label, ev.Address)
+		v.showVoiceDelay(ev.VoiceDelayed)
 		for _, save := range v.early {
 			save()
 		}
 		v.early = nil
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(bus.Disconnected) {
+		v.voiceDelayed, v.voiceFaulty = false, false
 		v.silentLine = false
 		v.nav.PopToTag(channelTag)
 		v.refreshTitles()
@@ -623,6 +629,25 @@ func (v *View) refreshDescription(st bus.State) {
 		v.bus.Emit(bus.ChannelDescriptionRequested{ChannelID: id})
 	}
 	v.channel.info.set(ch.Description)
+}
+
+// showVoiceDelay writes a line into the channel chat when voice has
+// settled on TCP, unless a line has told why already (VoiceFallback), and
+// when it has settled on UDP again.
+func (v *View) showVoiceDelay(delayed bool) {
+	if delayed == v.voiceDelayed {
+		return
+	}
+	v.voiceDelayed = delayed
+	text := i18n.Tr("Voice goes over UDP again.")
+	if delayed {
+		if v.voiceFaulty {
+			return
+		}
+		// The status dot's tooltip says the same.
+		text = i18n.Tr("UDP does not get through. Voice goes over TCP and may be delayed.")
+	}
+	v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: text})
 }
 
 func (v *View) refreshDM(key convKey, c *conversation) {
