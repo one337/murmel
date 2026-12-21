@@ -3,6 +3,7 @@ package pipeline
 import (
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 	"time"
 )
@@ -140,18 +141,20 @@ func TestVADPreRollBuffer(t *testing.T) {
 	if preroll == nil {
 		t.Fatal("no Start within loud burst")
 	}
-	if len(preroll) != 5 {
-		t.Fatalf("pre-roll frames = %d, want 5", len(preroll))
+	if len(preroll) != 10 {
+		t.Fatalf("pre-roll frames = %d, want 10", len(preroll))
 	}
 	for i, f := range preroll {
 		if len(f) != FrameSize {
 			t.Fatalf("pre-roll frame %d len = %d", i, len(f))
 		}
 	}
-	// 5 pre-roll frames + the Start frame = 60 ms of episode audio
-	total := (len(preroll) + 1) * 10
-	if total < 50 {
-		t.Fatalf("pre-roll coverage %d ms < 50 ms", total)
+	// Four of them are above the threshold like the Start frame; the six
+	// before are what was heard before the threshold was reached.
+	for i, f := range preroll {
+		if loud := RMS(f) > 200; loud != (i >= 6) {
+			t.Fatalf("pre-roll frame %d: RMS %.0f, want the first six quiet and the last four loud", i, RMS(f))
+		}
 	}
 	// pre-roll must end exactly at the Start frame's audio
 	last := preroll[len(preroll)-1]
@@ -159,6 +162,64 @@ func TestVADPreRollBuffer(t *testing.T) {
 		t.Fatalf("pre-roll tail RMS %.0f: episode lead-in missing", RMS(last))
 	}
 	_ = startFrame
+}
+
+// A phrase that begins right after another one ended gets only audio from
+// after that end as its pre-roll, nothing that was sent or heard before.
+func TestVADPreRollAfterAnEpisodeHoldsOnlyNewFrames(t *testing.T) {
+	for _, pause := range []int{0, 1, 3, 20} {
+		v := NewVAD(VADConfig{})
+		v.SetOpenThresholdDB(-40)
+		n := int16(0) // every frame has its own number as its last sample
+		var sent []int16
+		sample := func(level int16) Decision {
+			n++
+			f := make([]int16, FrameSize)
+			for i := range f {
+				f[i] = level * int16(1-2*(i%2))
+			}
+			f[FrameSize-1] = n
+			d := v.Sample(f)
+			if d == Start {
+				for _, p := range v.PreRoll() {
+					sent = append(sent, p[FrameSize-1])
+				}
+			}
+			if d.Voice() {
+				sent = append(sent, n)
+			}
+			return d
+		}
+		for range 30 {
+			sample(10)
+		}
+		for range 20 {
+			sample(3000)
+		}
+		for i := 0; sample(10) != Stop; i++ {
+			if i > 100 {
+				t.Fatal("no Stop")
+			}
+		}
+		stop := n
+		for range pause {
+			sample(10)
+		}
+		for range 5 {
+			sample(3000)
+		}
+		for i := 1; i < len(sent); i++ {
+			if sent[i] <= sent[i-1] {
+				t.Fatalf("pause of %d frames: frame %d is sent after frame %d", pause, sent[i], sent[i-1])
+			}
+		}
+		// The Stop frame, the pause and the opening frames were not sent
+		// with the first phrase: as many of them as fit begin the second.
+		first := max(stop, n-10)
+		if i := slices.Index(sent, first); i < 0 || sent[i-1] >= stop || sent[len(sent)-1] != n {
+			t.Fatalf("pause of %d frames: the second phrase should begin with frame %d and end with %d: %v", pause, first, n, sent)
+		}
+	}
 }
 
 func TestVADPreRollRingIsVADOwned(t *testing.T) {

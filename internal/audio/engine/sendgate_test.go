@@ -469,13 +469,13 @@ func voiceActivationPackets(t *testing.T, mutedBefore bool) int {
 }
 
 // The pre-roll sent at the start of speech holds only frames taken while
-// the microphone was not muted: the silent frame before the first loud
-// one was taken while muted and stays here.
+// the microphone was not muted: the six silent frames before the first loud
+// one were taken while muted and stay here.
 func TestPreRollLeavesOutMutedFrames(t *testing.T) {
 	free := voiceActivationPackets(t, false)
 	unmuted := voiceActivationPackets(t, true)
-	if unmuted != free-1 {
-		t.Fatalf("%d packets after unmuting, %d without muting: want exactly one less", unmuted, free)
+	if unmuted != free-6 {
+		t.Fatalf("%d packets after unmuting, %d without muting: want exactly six less", unmuted, free)
 	}
 }
 

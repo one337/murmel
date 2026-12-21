@@ -52,7 +52,7 @@ func speechBurst(rng *rand.Rand, noiseLevel, level float64, leadFrames, syllable
 }
 
 // TestVADTiming verifies the two exact timing properties from the spec:
-// pre-roll ≥ 50 ms of episode audio at Start, and Stop ~300 ms
+// 100 ms of pre-roll at Start, and Stop ~300 ms
 // (±1 frame) after the speech signal ends.
 func TestVADTiming(t *testing.T) {
 	v := NewVAD(VADConfig{})
@@ -66,6 +66,7 @@ func TestVADTiming(t *testing.T) {
 
 	var startIdx, stopIdx = -1, -1
 	lastVoiceIdx := -1
+	var preroll [][]int16
 	for i, f := range frames {
 		d := v.Sample(f)
 		switch d {
@@ -74,6 +75,7 @@ func TestVADTiming(t *testing.T) {
 				t.Fatalf("second Start at %d", i)
 			}
 			startIdx = i
+			preroll = v.PreRoll()
 		case Continue:
 			lastVoiceIdx = i
 		case Stop:
@@ -84,14 +86,9 @@ func TestVADTiming(t *testing.T) {
 		t.Fatal("no Start on speech burst")
 	}
 
-	// --- pre-roll: ≥ 50 ms of episode audio available at Start ---
-	preroll := v.PreRoll()
-	if len(preroll) != 5 {
-		t.Fatalf("pre-roll = %d frames, want 5 (50 ms)", len(preroll))
-	}
-	prerollDur := time.Duration(len(preroll)) * FrameDuration
-	if prerollDur < 50*time.Millisecond {
-		t.Fatalf("pre-roll %v < 50 ms", prerollDur)
+	// --- pre-roll: 100 ms available at Start ---
+	if d := time.Duration(len(preroll)) * FrameDuration; d != 100*time.Millisecond {
+		t.Fatalf("pre-roll %v, want 100 ms", d)
 	}
 	// pre-roll + Start frame must cover from the episode's logical start:
 	// the oldest pre-roll frame is at/near the first above-threshold
@@ -129,6 +126,6 @@ func TestVADTiming(t *testing.T) {
 		t.Fatalf("Stop %d must follow the last Continue %d", stopIdx, lastVoiceIdx)
 	}
 
-	t.Logf("timing: start=%d (open delay %d frames), preroll=%d frames (50 ms), last-above=%d, stop=%d (hangover %d frames)",
+	t.Logf("timing: start=%d (open delay %d frames), preroll=%d frames, last-above=%d, stop=%d (hangover %d frames)",
 		startIdx, startIdx-lead, len(preroll), lastAbove, stopIdx, stopIdx-lastAbove)
 }

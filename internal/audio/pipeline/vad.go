@@ -56,8 +56,7 @@ type VADConfig struct {
 	// noise floor estimate. Default 0.20.
 	NoisePercentile float64
 	// OpenDelay (≈50 ms): frames of sustained above-threshold audio
-	// required before Start fires; the pre-roll buffer covers it so no
-	// speech onset is clipped. Default 50 ms.
+	// required before Start fires; the pre-roll covers it. Default 50 ms.
 	OpenDelay time.Duration
 	// CloseDelay (~300 ms): hangover below the close threshold before
 	// Stop. Default 300 ms.
@@ -65,10 +64,15 @@ type VADConfig struct {
 	// MinSpeech: an episode is held open at least this long before Stop
 	// fires (suppresses flapping on marginal audio). Default 100 ms.
 	MinSpeech time.Duration
-	// PreRollFrames is the pre-roll ring capacity in frames
-	// (≈50 ms = 5). Default OpenDelay worth of frames.
+	// PreRollFrames is the pre-roll ring capacity in frames. Default
+	// OpenDelay and the 50 ms before it (10 frames): a phrase often
+	// begins more quietly than the threshold.
 	PreRollFrames int
 }
+
+// leadIn is how much of the audio before the first frame above the open
+// threshold the default pre-roll holds.
+const leadIn = 50 * time.Millisecond
 
 func (c VADConfig) withDefaults() VADConfig {
 	if c.OpenMargin == 0 {
@@ -96,14 +100,14 @@ func (c VADConfig) withDefaults() VADConfig {
 		c.MinSpeech = 100 * time.Millisecond
 	}
 	if c.PreRollFrames == 0 {
-		c.PreRollFrames = int((c.OpenDelay + FrameDuration - 1) / FrameDuration)
+		c.PreRollFrames = int((c.OpenDelay + leadIn + FrameDuration - 1) / FrameDuration)
 	}
 	return c
 }
 
 // VAD is an energy-based voice activity detector: per-frame RMS in dBFS,
 // adaptive noise-floor threshold (running percentile), open/close
-// hysteresis, 50 ms open-delay with pre-roll, 300 ms close hangover,
+// hysteresis, 50 ms open-delay with 100 ms pre-roll, 300 ms close hangover,
 // minimum speech duration. Pure logic, allocation-free per Sample, not
 // goroutine-safe (call from one goroutine, e.g. as a pipeline tap).
 //
@@ -221,6 +225,10 @@ func (v *VAD) Sample(frame []int16) Decision {
 		}
 		v.state = 0
 		v.aboveRun = 0
+		// What the ring still holds is older than this episode. A new one
+		// may begin before fresh frames have replaced all of it.
+		v.preN = 0
+		v.pushPreroll(frame)
 		return Stop
 	}
 	return Continue
@@ -263,8 +271,8 @@ func (v *VAD) minSpeechFrames() int {
 }
 
 // PreRoll returns the buffered episode lead-in frames, oldest first, so
-// the consumer can transmit ≥OpenDelay worth of audio before the Start
-// frame. The returned slices alias VAD-owned buffers valid until the next
+// the consumer can transmit them before the Start frame: PreRollFrames of
+// them, fewer soon after the start or the end of an episode. The returned slices alias VAD-owned buffers valid until the next
 // Sample call.
 func (v *VAD) PreRoll() [][]int16 {
 	out := make([][]int16, v.preN)
