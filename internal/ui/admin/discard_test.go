@@ -555,9 +555,9 @@ func TestGTKSettleReportsTheOutcome(t *testing.T) {
 		{"Discard", false, false, []string{"_Discard"}, true},
 		{"Save", false, false, []string{"_Save"}, true},
 		{"Save without a name", false, true, []string{"_Save"}, false},
-		{"Save, Keep Editing", true, false, []string{"_Save", "Keep Editing"}, false},
-		{"Save, Reload", true, false, []string{"_Save", "Reload"}, false},
-		{"Save, Save Anyway", true, false, []string{"_Save", "Save Anyway"}, true},
+		{"Save, Keep Editing", true, false, []string{"_Save", "_Keep Editing"}, false},
+		{"Save, Reload", true, false, []string{"_Save", "_Reload"}, false},
+		{"Save, Save Anyway", true, false, []string{"_Save", "_Save Anyway"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: "<b>Welcome</b>"}, 1000)

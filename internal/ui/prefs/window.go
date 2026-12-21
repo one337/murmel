@@ -451,8 +451,8 @@ func (c *certList) confirmDelete(meta certs.IdentityMeta) {
 	ws := c.self
 	alert := adw.NewAlertDialog(fmt.Sprintf(i18n.Tr("Delete “%s”?"), meta.Name),
 		i18n.Tr("Servers on which you registered with this certificate will no longer recognize you. Export it first if you might need it again. This cannot be undone."))
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("delete", i18n.Tr("Delete"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("delete", i18n.Tr("_Delete"))
 	alert.SetResponseAppearance("delete", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

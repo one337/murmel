@@ -26,9 +26,9 @@ func ShowKick(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
 		i18n.Tr("The user will be disconnected and may reconnect immediately."),
 	)
 	alert.SetExtraChild(list)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
 	// TRANSLATORS: Button: kick (remove) the user from the server.
-	alert.AddResponse("kick", i18n.Tr("Kick"))
+	alert.AddResponse("kick", i18n.Tr("_Kick"))
 	alert.SetResponseAppearance("kick", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

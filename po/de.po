@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 13:40+0100\n"
+"POT-Creation-Date: 2026-12-21 15:38+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -332,20 +332,17 @@ msgid "The user will be permanently banned from the server."
 msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
-#: internal/ui/admin/channeledit.go internal/ui/admin/kick.go
-#: internal/ui/channeltree/move.go internal/ui/connection/controller.go
-#: internal/ui/connection/search.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/shortcutsdialog.go
-#: internal/ui/startpage.go internal/ui/window.go
-msgid "Cancel"
-msgstr "Abbrechen"
+#: internal/ui/admin/kick.go internal/ui/connection/controller.go
+#: internal/ui/connection/search.go internal/ui/prefs/passwords.go
+#: internal/ui/prefs/window.go internal/ui/richedit/linkdialog.go
+#: internal/ui/richtext/links.go internal/ui/window.go
+msgid "_Cancel"
+msgstr "_Abbrechen"
 
 #. TRANSLATORS: Button: ban the user from the server.
-#: internal/ui/admin/ban.go internal/ui/permname/permname.go
-msgid "Ban"
-msgstr "Bannen"
+#: internal/ui/admin/ban.go
+msgid "_Ban"
+msgstr "_Bannen"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
 #: internal/ui/connection/editbar.go
@@ -411,9 +408,9 @@ msgstr "Wird automatisch entfernt, wenn der letzte Benutzer ihn verlässt"
 msgid "Create Sub-channel"
 msgstr "Unterkanal erstellen"
 
-#: internal/ui/admin/channel.go internal/ui/identities/create.go
-msgid "Create"
-msgstr "Erstellen"
+#: internal/ui/admin/channel.go
+msgid "C_reate"
+msgstr "_Erstellen"
 
 #: internal/ui/admin/channel.go
 #, go-format
@@ -425,8 +422,8 @@ msgid "This channel and all its sub-channels will be permanently removed."
 msgstr "Dieser Kanal und alle seine Unterkanäle werden dauerhaft entfernt."
 
 #: internal/ui/admin/channel.go
-msgid "Remove"
-msgstr "Entfernen"
+msgid "_Remove"
+msgstr "_Entfernen"
 
 #. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
 #. share one row at the bottom: one short word if possible.
@@ -448,6 +445,13 @@ msgstr "Beschreibung"
 #: internal/ui/admin/channeledit.go
 msgid "Permissions"
 msgstr "Rechte"
+
+#: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
+#: internal/ui/connection/controller.go internal/ui/identities/create.go
+#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/shortcutsdialog.go internal/ui/startpage.go
+msgid "Cancel"
+msgstr "Abbrechen"
 
 #: internal/ui/admin/channeledit.go
 msgid "Edit Channel"
@@ -637,18 +641,18 @@ msgstr ""
 
 #. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
 #: internal/ui/admin/channeledit.go
-msgid "Keep Editing"
-msgstr "Weiter bearbeiten"
+msgid "_Keep Editing"
+msgstr "_Weiter bearbeiten"
 
 #. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
 #: internal/ui/admin/channeledit.go
-msgid "Reload"
-msgstr "Neu laden"
+msgid "_Reload"
+msgstr "_Neu laden"
 
 #. TRANSLATORS: Button of the same question: replace the other changes with yours.
 #: internal/ui/admin/channeledit.go
-msgid "Save Anyway"
-msgstr "Trotzdem speichern"
+msgid "_Save Anyway"
+msgstr "_Trotzdem speichern"
 
 #: internal/ui/admin/channeledit.go
 msgid "Save Changes?"
@@ -734,9 +738,9 @@ msgid "The user will be disconnected and may reconnect immediately."
 msgstr "Der Benutzer wird getrennt und kann sich sofort wieder verbinden."
 
 #. TRANSLATORS: Button: kick (remove) the user from the server.
-#: internal/ui/admin/kick.go internal/ui/permname/permname.go
-msgid "Kick"
-msgstr "Rauswerfen"
+#: internal/ui/admin/kick.go
+msgid "_Kick"
+msgstr "_Rauswerfen"
 
 #: internal/ui/admin/reply.go internal/ui/admin/stats.go
 msgid "You do not have permission to view this on this server."
@@ -1300,18 +1304,15 @@ msgid "Volume for you: %d%%"
 msgstr "Lautstärke für dich: %d %%"
 
 #. TRANSLATORS: Context menu entry: move yourself into this channel.
-#. TRANSLATORS: Button: join the channel with the password entered.
-#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
+#: internal/ui/channeltree/rows.go
 msgid "Join"
 msgstr "Betreten"
 
 #. TRANSLATORS: Context menu entry: listen in on this channel
 #. without joining it.
-#. TRANSLATORS: Button: listen in on the channel with the password entered.
 #. TRANSLATORS: Permission: listen in on the channel without being
 #. in it.
-#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
-#: internal/ui/permname/permname.go
+#: internal/ui/channeltree/rows.go internal/ui/permname/permname.go
 msgid "Listen"
 msgstr "Mithören"
 
@@ -2075,12 +2076,12 @@ msgid "Name Already Registered"
 msgstr "Name bereits registriert"
 
 #: internal/ui/connection/controller.go
-msgid "Change Name or Certificate…"
-msgstr "Name oder Zertifikat ändern …"
+msgid "Change _Name or Certificate…"
+msgstr "_Name oder Zertifikat ändern …"
 
 #: internal/ui/connection/controller.go
-msgid "Log In with Password"
-msgstr "Mit Passwort anmelden"
+msgid "_Log In with Password"
+msgstr "_Mit Passwort anmelden"
 
 #: internal/ui/connection/controller.go
 msgid "Password Required"
@@ -2103,6 +2104,10 @@ msgstr "Falsches Passwort"
 msgid "The server did not accept the password. Please try again."
 msgstr ""
 "Der Server hat das Passwort nicht akzeptiert. Bitte versuche es erneut."
+
+#: internal/ui/connection/controller.go
+msgid "C_onnect"
+msgstr "_Verbinden"
 
 #: internal/ui/connection/controller.go
 msgid "Remember Password"
@@ -2133,8 +2138,8 @@ msgstr ""
 "registrieren. Jetzt eines erstellen? Murmel verbindet sich dann damit neu."
 
 #: internal/ui/connection/controller.go
-msgid "Create Certificate…"
-msgstr "Zertifikat erstellen …"
+msgid "C_reate Certificate…"
+msgstr "_Zertifikat erstellen …"
 
 #: internal/ui/connection/controller.go
 msgid "Wrong password"
@@ -2148,10 +2153,20 @@ msgstr ""
 "Du darfst den Kanal %s nicht betreten. Falls er ein Passwort hat, gib es "
 "hier ein."
 
+#. TRANSLATORS: Button: join the channel with the password entered.
+#: internal/ui/connection/controller.go
+msgid "_Join"
+msgstr "_Betreten"
+
 #: internal/ui/connection/controller.go
 #, go-format
 msgid "Listening in on the channel %s needs its password."
 msgstr "Zum Mithören im Kanal %s wird sein Passwort gebraucht."
+
+#. TRANSLATORS: Button: listen in on the channel with the password entered.
+#: internal/ui/connection/controller.go
+msgid "_Listen"
+msgstr "_Mithören"
 
 #: internal/ui/connection/controller.go
 msgid "Channel Password"
@@ -2206,13 +2221,13 @@ msgstr ""
 "Vertrauen und verbinden?"
 
 #: internal/ui/connection/controller.go
-msgid "Trust and Connect"
-msgstr "Vertrauen und verbinden"
+msgid "_Trust and Connect"
+msgstr "_Vertrauen und verbinden"
 
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/files.go
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
 
 #: internal/ui/connection/controller.go
 msgid "Authentication Failed"
@@ -2496,9 +2511,9 @@ msgstr "Server wechseln?"
 msgid "Connecting to “%s” ends the connection to “%s”."
 msgstr "Beim Verbinden mit „%s“ wird die Verbindung zu „%s“ getrennt."
 
-#: internal/ui/connection/search.go internal/ui/searchnotice.go
-msgid "Switch"
-msgstr "Wechseln"
+#: internal/ui/connection/search.go
+msgid "_Switch"
+msgstr "_Wechseln"
 
 #: internal/ui/connection/serverrow.go
 msgid "Checking the server…"
@@ -2618,6 +2633,10 @@ msgstr ""
 "für die Server sichtbar, mit denen du dich verbindest."
 
 #: internal/ui/identities/create.go
+msgid "Create"
+msgstr "Erstellen"
+
+#: internal/ui/identities/create.go
 msgid "New Certificate"
 msgstr "Neues Zertifikat"
 
@@ -2664,12 +2683,12 @@ msgstr ""
 
 #. TRANSLATORS: Button: back up the new certificate later.
 #: internal/ui/identities/create.go
-msgid "Later"
-msgstr "Später"
+msgid "_Later"
+msgstr "_Später"
 
 #: internal/ui/identities/create.go
-msgid "Back Up…"
-msgstr "Sichern …"
+msgid "_Back Up…"
+msgstr "Si_chern …"
 
 #: internal/ui/identities/create.go
 msgid "Backup Failed"
@@ -3043,7 +3062,7 @@ msgid "Mute/Deafen"
 msgstr "Stumm-/Taubschalten"
 
 #. TRANSLATORS: Permission: move other users between channels.
-#: internal/ui/permname/permname.go internal/ui/prefs/passwords.go
+#: internal/ui/permname/permname.go
 msgid "Move"
 msgstr "Verschieben"
 
@@ -3062,6 +3081,14 @@ msgstr "Kanal verknüpfen"
 #: internal/ui/permname/permname.go
 msgid "Text Message"
 msgstr "Textnachricht"
+
+#: internal/ui/permname/permname.go
+msgid "Kick"
+msgstr "Rauswerfen"
+
+#: internal/ui/permname/permname.go
+msgid "Ban"
+msgstr "Bannen"
 
 #: internal/ui/permname/permname.go
 msgid "Register User"
@@ -3250,17 +3277,16 @@ msgstr ""
 "ebenso jeder mit Zugriff auf deine Dateien oder Sicherungen."
 
 #: internal/ui/prefs/passwords.go
-msgid "Save Unencrypted"
-msgstr "Unverschlüsselt speichern"
+msgid "_Save Unencrypted"
+msgstr "_Unverschlüsselt speichern"
 
 #: internal/ui/prefs/passwords.go
 msgid "Delete Saved Passwords?"
 msgstr "Gespeicherte Passwörter löschen?"
 
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richedit/menu.go
-msgid "Delete"
-msgstr "Löschen"
+msgid "_Delete"
+msgstr "_Löschen"
 
 #: internal/ui/prefs/passwords.go
 #, go-format
@@ -3296,6 +3322,10 @@ msgid "Move Passwords to Your Keyring?"
 msgstr "Passwörter in den Schlüsselbund verschieben?"
 
 #: internal/ui/prefs/passwords.go
+msgid "_Move"
+msgstr "_Verschieben"
+
+#: internal/ui/prefs/passwords.go
 msgid "Copy Passwords to an Unencrypted File?"
 msgstr "Passwörter in eine unverschlüsselte Datei kopieren?"
 
@@ -3312,8 +3342,8 @@ msgstr ""
 "ebenso alle, die Zugriff auf deine Dateien oder Sicherungen haben."
 
 #: internal/ui/prefs/passwords.go
-msgid "Copy to File"
-msgstr "In Datei kopieren"
+msgid "Copy to _File"
+msgstr "In _Datei kopieren"
 
 #: internal/ui/prefs/sounds.go
 msgid "Connected to a server"
@@ -4093,10 +4123,6 @@ msgid "Edit Link"
 msgstr "Link bearbeiten"
 
 #: internal/ui/richedit/linkdialog.go
-msgid "_Cancel"
-msgstr "_Abbrechen"
-
-#: internal/ui/richedit/linkdialog.go
 msgid "Link Text"
 msgstr "Linktext"
 
@@ -4115,6 +4141,10 @@ msgstr "Einfügen"
 #: internal/ui/richedit/menu.go
 msgid "Paste Without Formatting"
 msgstr "Einfügen ohne Formatierung"
+
+#: internal/ui/richedit/menu.go
+msgid "Delete"
+msgstr "Löschen"
 
 #: internal/ui/richedit/menu.go
 msgid "Select All"
@@ -4267,8 +4297,8 @@ msgstr ""
 "%s"
 
 #: internal/ui/richtext/links.go
-msgid "Open Link"
-msgstr "Link öffnen"
+msgid "_Open Link"
+msgstr "_Link öffnen"
 
 #. TRANSLATORS: Toast when a chat image could not be handed to another app.
 #: internal/ui/richtext/openwith.go
@@ -4283,6 +4313,10 @@ msgstr "Bild nicht angezeigt"
 #: internal/ui/richtext/widget.go
 msgid "Open Image"
 msgstr "Bild öffnen"
+
+#: internal/ui/searchnotice.go
+msgid "Switch"
+msgstr "Wechseln"
 
 #: internal/ui/searchprovider/results.go
 msgid "Connected · Show window"
@@ -4340,7 +4374,7 @@ msgstr "Zwischen Kanalliste und Nachrichtenfeld wechseln"
 msgid "Move to the sidebar's edge and back, to change its width"
 msgstr "Zum Rand der Seitenleiste und zurück, um ihre Breite zu ändern"
 
-#: internal/ui/shortcutsdialog.go internal/ui/window.go
+#: internal/ui/shortcutsdialog.go
 msgid "Quit"
 msgstr "Beenden"
 
@@ -4641,6 +4675,10 @@ msgstr ""
 "Du bist noch mit einem Server verbunden. Beenden trennt die Verbindung."
 
 #: internal/ui/window.go
+msgid "_Quit"
+msgstr "_Beenden"
+
+#: internal/ui/window.go
 msgid "Connect to a server to browse its channels."
 msgstr "Verbinde dich mit einem Server, um seine Kanäle zu sehen."
 
@@ -4744,6 +4782,48 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Remove"
+#~ msgstr "Entfernen"
+
+#~ msgid "Keep Editing"
+#~ msgstr "Weiter bearbeiten"
+
+#~ msgid "Reload"
+#~ msgstr "Neu laden"
+
+#~ msgid "Save Anyway"
+#~ msgstr "Trotzdem speichern"
+
+#~ msgid "Change Name or Certificate…"
+#~ msgstr "Name oder Zertifikat ändern …"
+
+#~ msgid "Log In with Password"
+#~ msgstr "Mit Passwort anmelden"
+
+#~ msgid "Create Certificate…"
+#~ msgstr "Zertifikat erstellen …"
+
+#~ msgid "Trust and Connect"
+#~ msgstr "Vertrauen und verbinden"
+
+#~ msgid "OK"
+#~ msgstr "OK"
+
+#~ msgid "Later"
+#~ msgstr "Später"
+
+#~ msgid "Back Up…"
+#~ msgstr "Sichern …"
+
+#~ msgid "Save Unencrypted"
+#~ msgstr "Unverschlüsselt speichern"
+
+#~ msgid "Copy to File"
+#~ msgstr "In Datei kopieren"
+
+#~ msgid "Open Link"
+#~ msgstr "Link öffnen"
 
 #, go-format
 #~ msgid "The channel %s is protected by a password."

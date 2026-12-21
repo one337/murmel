@@ -262,8 +262,8 @@ func openLink(from gtk.Widgetter, href string, links []Link) {
 // ask shows a question with Cancel and Open Link; yes runs on Open Link.
 func ask(from gtk.Widgetter, heading, body string, yes func()) {
 	d := adw.NewAlertDialog(heading, body)
-	d.AddResponse("cancel", i18n.Tr("Cancel"))
-	d.AddResponse("open", i18n.Tr("Open Link"))
+	d.AddResponse("cancel", i18n.Tr("_Cancel"))
+	d.AddResponse("open", i18n.Tr("_Open Link"))
 	d.SetResponseAppearance("open", adw.ResponseSuggested)
 	d.SetDefaultResponse("open")
 	d.SetCloseResponse("cancel")

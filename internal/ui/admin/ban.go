@@ -26,9 +26,9 @@ func ShowBan(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
 		i18n.Tr("The user will be permanently banned from the server."),
 	)
 	alert.SetExtraChild(list)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
 	// TRANSLATORS: Button: ban the user from the server.
-	alert.AddResponse("ban", i18n.Tr("Ban"))
+	alert.AddResponse("ban", i18n.Tr("_Ban"))
 	alert.SetResponseAppearance("ban", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

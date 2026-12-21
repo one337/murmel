@@ -104,7 +104,7 @@ func importFile(owner gtk.Widgetter, m *certs.Manager, file *gio.File, done func
 // importFailed tells over owner why a file could not be imported.
 func importFailed(owner gtk.Widgetter, msg string) {
 	alert := adw.NewAlertDialog(i18n.Tr("Certificate Import Failed"), msg)
-	alert.AddResponse("ok", i18n.Tr("OK"))
+	alert.AddResponse("ok", i18n.Tr("_OK"))
 	alert.SetDefaultResponse("ok")
 	alert.SetCloseResponse("ok")
 	alert.Present(owner)
@@ -183,7 +183,7 @@ func saveBackup(owner gtk.Widgetter, meta certs.IdentityMeta, data []byte, done 
 func WarnExposedBackup(parent gtk.Widgetter) {
 	alert := adw.NewAlertDialog(i18n.Tr("Backup May Be Readable by Others"),
 		i18n.Tr("The backup contains your private key. Murmel could not restrict access to the file at this location. Keep it where only you have access."))
-	alert.AddResponse("ok", i18n.Tr("OK"))
+	alert.AddResponse("ok", i18n.Tr("_OK"))
 	alert.SetDefaultResponse("ok")
 	alert.SetCloseResponse("ok")
 	alert.Present(parent)

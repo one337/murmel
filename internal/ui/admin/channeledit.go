@@ -661,11 +661,11 @@ func (e *channelEditor) checked(now *bus.ACLFetched) {
 	q := adw.NewAlertDialog(i18n.Tr("The Permissions Were Changed Elsewhere Meanwhile"),
 		i18n.Tr("“Reload” shows the new state and discards your changes to the permissions. “Save Anyway” replaces the new state with yours."))
 	// TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
-	q.AddResponse("keep", i18n.Tr("Keep Editing"))
+	q.AddResponse("keep", i18n.Tr("_Keep Editing"))
 	// TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
-	q.AddResponse("reload", i18n.Tr("Reload"))
+	q.AddResponse("reload", i18n.Tr("_Reload"))
 	// TRANSLATORS: Button of the same question: replace the other changes with yours.
-	q.AddResponse("save", i18n.Tr("Save Anyway"))
+	q.AddResponse("save", i18n.Tr("_Save Anyway"))
 	q.SetResponseAppearance("save", adw.ResponseDestructive)
 	q.SetDefaultResponse("keep")
 	q.SetCloseResponse("keep")

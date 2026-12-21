@@ -1020,9 +1020,9 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 
 	alert := adw.NewAlertDialog(i18n.Tr("Name Already Registered"), body)
 	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("change", i18n.Tr("Change Name or Certificate…"))
-	alert.AddResponse("password", i18n.Tr("Log In with Password"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("change", i18n.Tr("Change _Name or Certificate…"))
+	alert.AddResponse("password", i18n.Tr("_Log In with Password"))
 	alert.SetResponseAppearance("password", adw.ResponseSuggested)
 	alert.SetResponseEnabled("password", false)
 	alert.SetDefaultResponse("change")
@@ -1088,8 +1088,8 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 
 	alert := adw.NewAlertDialog(heading, body)
 	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("connect", i18n.Tr("Connect"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("connect", i18n.Tr("C_onnect"))
 	alert.SetResponseAppearance("connect", adw.ResponseSuggested)
 	alert.SetDefaultResponse("connect")
 	alert.SetCloseResponse("cancel")
@@ -1792,8 +1792,8 @@ func (c *Controller) promptMissingCertificate() {
 	}
 	alert := adw.NewAlertDialog(i18n.Tr("Certificate Required"),
 		i18n.Tr("The server needs a certificate for this, for example to register your account. Create one now? Murmel then reconnects with it."))
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("create", i18n.Tr("Create Certificate…"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("create", i18n.Tr("C_reate Certificate…"))
 	alert.SetResponseAppearance("create", adw.ResponseSuggested)
 	alert.SetDefaultResponse("create")
 	alert.SetCloseResponse("cancel")
@@ -1852,15 +1852,15 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 	// TRANSLATORS: %s is a channel.
 	body := fmt.Sprintf(i18n.Tr("You may not enter the channel %s. If it has a password, enter it here."), name)
 	// TRANSLATORS: Button: join the channel with the password entered.
-	button := i18n.Tr("Join")
+	button := i18n.Tr("_Join")
 	if listen {
 		body = fmt.Sprintf(i18n.Tr("Listening in on the channel %s needs its password."), name)
 		// TRANSLATORS: Button: listen in on the channel with the password entered.
-		button = i18n.Tr("Listen")
+		button = i18n.Tr("_Listen")
 	}
 	alert := adw.NewAlertDialog(i18n.Tr("Channel Password"), body)
 	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
 	alert.AddResponse("ok", button)
 	alert.SetResponseAppearance("ok", adw.ResponseSuggested)
 	alert.SetDefaultResponse("ok")
@@ -2160,8 +2160,8 @@ func (c *Controller) showTOFUDialog(a attempt, stored *certs.ServerEntry, presen
 	}
 
 	alert := adw.NewAlertDialog(heading, body)
-	alert.AddResponse("abort", i18n.Tr("Cancel"))
-	alert.AddResponse("trust", i18n.Tr("Trust and Connect"))
+	alert.AddResponse("abort", i18n.Tr("_Cancel"))
+	alert.AddResponse("trust", i18n.Tr("_Trust and Connect"))
 	alert.SetCloseResponse("abort")
 	if changed {
 		// Enter must not accept a changed certificate.
@@ -2207,7 +2207,7 @@ func channelName(ch *gumble.Channel) string {
 func (c *Controller) showErrorDialog(class errorClass, err error) {
 	heading, body := errorText(class, err)
 	alert := adw.NewAlertDialog(heading, body)
-	alert.AddResponse("ok", i18n.Tr("OK"))
+	alert.AddResponse("ok", i18n.Tr("_OK"))
 	alert.SetDefaultResponse("ok")
 	alert.SetCloseResponse("ok")
 	alert.Present(c.win)

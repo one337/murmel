@@ -143,7 +143,7 @@ func TestGTKLinkClicksGoThroughMurmel(t *testing.T) {
 	if len(rec.all()) != 1 {
 		t.Fatalf("misleading link opened before the answer: %q", rec.all())
 	}
-	answer("Open Link")
+	answer("_Open Link")
 	if got := rec.all(); len(got) != 2 || got[1] != "https://evil.example/" {
 		t.Fatalf("after Open Link: launched %q", got)
 	}
@@ -153,7 +153,7 @@ func TestGTKLinkClicksGoThroughMurmel(t *testing.T) {
 	if d := dialog(); d == nil || !strings.Contains(d.Body(), "steam://run/1") {
 		t.Fatalf("steam link: no question showing the whole link")
 	}
-	answer("Cancel")
+	answer("_Cancel")
 	if got := rec.all(); len(got) != 2 {
 		t.Fatalf("steam link opened after Cancel: %q", got)
 	}

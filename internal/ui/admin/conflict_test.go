@@ -222,7 +222,7 @@ func TestGTKChangedElsewhereAsks(t *testing.T) {
 		if q.Heading() != "The Permissions Were Changed Elsewhere Meanwhile" {
 			t.Errorf("heading %q", q.Heading())
 		}
-		for id, label := range map[string]string{"keep": "Keep Editing", "reload": "Reload", "save": "Save Anyway"} {
+		for id, label := range map[string]string{"keep": "_Keep Editing", "reload": "_Reload", "save": "_Save Anyway"} {
 			if got := q.ResponseLabel(id); got != label {
 				t.Errorf("response %s: %q, want %q", id, got, label)
 			}
@@ -281,7 +281,7 @@ func TestGTKSaveAnywayWrites(t *testing.T) {
 	c.changeAndSave()
 	q := c.waitQuestion(t)
 	onMain(func() {
-		if b := findButton(q, "Save Anyway"); b != nil {
+		if b := findButton(q, "_Save Anyway"); b != nil {
 			b.Emit("clicked")
 		} else {
 			t.Error("no Save Anyway button")
@@ -320,7 +320,7 @@ func TestGTKReloadShowsTheNewState(t *testing.T) {
 	c.changeAndSave()
 	q := c.waitQuestion(t)
 	onMain(func() {
-		if b := findButton(q, "Reload"); b != nil {
+		if b := findButton(q, "_Reload"); b != nil {
 			b.Emit("clicked")
 		} else {
 			t.Error("no Reload button")
@@ -409,7 +409,7 @@ func TestGTKReloadHidesTheOldHint(t *testing.T) {
 	c.changeAndSave()
 	q := c.waitQuestion(t)
 	onMain(func() {
-		if b := findButton(q, "Reload"); b != nil {
+		if b := findButton(q, "_Reload"); b != nil {
 			b.Emit("clicked")
 		} else {
 			t.Error("no Reload button")

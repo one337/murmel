@@ -288,8 +288,8 @@ func (c *Controller) confirmSwitch(e settings.ServerEntry, shown string) {
 		// TRANSLATORS: The first %s is the server chosen in the GNOME search,
 		// the second the server Murmel is connected to.
 		fmt.Sprintf(i18n.Tr("Connecting to “%s” ends the connection to “%s”."), target, shown))
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("switch", i18n.Tr("Switch"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("switch", i18n.Tr("_Switch"))
 	alert.SetResponseAppearance("switch", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

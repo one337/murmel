@@ -117,7 +117,7 @@ func TestGTKSearchResultAsksBeforeSwitchingAndCancelKeeps(t *testing.T) {
 		if a.Heading() != "Switch Server?" || !strings.Contains(a.Body(), "“North Group”") || !strings.Contains(a.Body(), "“Game Night”") {
 			t.Errorf("question %q / %q, want it to name both servers", a.Heading(), a.Body())
 		}
-		if a.DefaultResponse() != "cancel" || a.CloseResponse() != "cancel" || a.ResponseLabel("switch") != "Switch" {
+		if a.DefaultResponse() != "cancel" || a.CloseResponse() != "cancel" || a.ResponseLabel("switch") != "_Switch" {
 			t.Errorf("default %q, close %q, switch %q: want Cancel as default and close, a Switch button",
 				a.DefaultResponse(), a.CloseResponse(), a.ResponseLabel("switch"))
 		}

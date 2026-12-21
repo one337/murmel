@@ -28,8 +28,8 @@ func ShowCreateSub(parent gtk.Widgetter, b *bus.Bus, parentID uint32) {
 
 	alert := adw.NewAlertDialog(i18n.Tr("Create Sub-channel"), "")
 	alert.SetExtraChild(list)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("create", i18n.Tr("Create"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("create", i18n.Tr("C_reate"))
 	alert.SetResponseAppearance("create", adw.ResponseSuggested)
 	alert.SetDefaultResponse("create")
 	alert.SetCloseResponse("cancel")
@@ -57,8 +57,8 @@ func ShowDelete(parent gtk.Widgetter, b *bus.Bus, channelID uint32, name string)
 		fmt.Sprintf(i18n.Tr("Remove %s?"), name),
 		i18n.Tr("This channel and all its sub-channels will be permanently removed."),
 	)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("delete", i18n.Tr("Remove"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("delete", i18n.Tr("_Remove"))
 	alert.SetResponseAppearance("delete", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

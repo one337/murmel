@@ -281,7 +281,7 @@ func passwordStorageText(s secrets.State, sandboxed bool) (title, subtitle strin
 // tells answer whether the action was chosen. Tests replace it to answer.
 var confirm = func(parent gtk.Widgetter, heading, body, action string, appearance adw.ResponseAppearance, answer func(bool)) {
 	alert := adw.NewAlertDialog(heading, body)
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
 	alert.AddResponse("ok", action)
 	alert.SetResponseAppearance("ok", appearance)
 	alert.SetDefaultResponse("cancel")
@@ -346,11 +346,11 @@ func confirmPasswordFile(parent gtk.Widgetter, info secrets.FileInfo, answer fun
 	info = shownFile(info)
 	confirm(parent, i18n.Tr("Save Passwords Unencrypted?"),
 		fmt.Sprintf(i18n.Tr("Passwords will be saved as plain text in %s. Only your user account can open the file, but every program you run can read it, and so can anyone with access to your files or backups."), info.Path),
-		i18n.Tr("Save Unencrypted"), adw.ResponseDestructive, answer)
+		i18n.Tr("_Save Unencrypted"), adw.ResponseDestructive, answer)
 }
 
 func confirmDeletePasswordFile(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
-	confirm(parent, i18n.Tr("Delete Saved Passwords?"), deletePasswordFileBody(info), i18n.Tr("Delete"), adw.ResponseDestructive, answer)
+	confirm(parent, i18n.Tr("Delete Saved Passwords?"), deletePasswordFileBody(info), i18n.Tr("_Delete"), adw.ResponseDestructive, answer)
 }
 
 // deletePasswordFileBody says what switching the file off deletes: the file
@@ -374,14 +374,14 @@ func confirmMovePasswords(parent gtk.Widgetter, info secrets.FileInfo, answer fu
 	if len(info.Damaged) > 0 {
 		body += "\n\n" + i18n.Tr("These damaged copies will be deleted as well:") + "\n" + strings.Join(info.Damaged, "\n")
 	}
-	confirm(parent, i18n.Tr("Move Passwords to Your Keyring?"), body, i18n.Tr("Move"), adw.ResponseSuggested, answer)
+	confirm(parent, i18n.Tr("Move Passwords to Your Keyring?"), body, i18n.Tr("_Move"), adw.ResponseSuggested, answer)
 }
 
 func confirmCopyToFile(parent gtk.Widgetter, info secrets.FileInfo, answer func(bool)) {
 	info = shownFile(info)
 	confirm(parent, i18n.Tr("Copy Passwords to an Unencrypted File?"),
 		fmt.Sprintf(i18n.Tr("The passwords of your saved connections are copied from your keyring to %s and used from there, also where there is no keyring. Every program you run can read the file, and so can anyone with access to your files or backups."), info.Path),
-		i18n.Tr("Copy to File"), adw.ResponseDestructive, answer)
+		i18n.Tr("Copy to _File"), adw.ResponseDestructive, answer)
 }
 
 // savedKeys are the password keys of the saved connections.

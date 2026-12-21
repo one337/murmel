@@ -79,7 +79,7 @@ func TestGTKListeningAsksForTheChannelPassword(t *testing.T) {
 		if body := alert.Body(); body != "Listening in on the channel Locked needs its password." {
 			t.Errorf("body %q", body)
 		}
-		if label := alert.ResponseLabel("ok"); label != "Listen" {
+		if label := alert.ResponseLabel("ok"); label != "_Listen" {
 			t.Errorf("button %q", label)
 		}
 		entry := findPasswordEntry(alert)
@@ -250,7 +250,7 @@ func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
 	const body = "You may not enter the channel Locked. If it has a password, enter it here."
 	promptTitled(t, s, "Password")
 	onMain(func() {
-		if label := shownAlertNow(s).ResponseLabel("ok"); label != "Join" {
+		if label := shownAlertNow(s).ResponseLabel("ok"); label != "_Join" {
 			t.Errorf("button %q", label)
 		}
 		if got := shownAlertNow(s).Body(); got != body {

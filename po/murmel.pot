@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 13:40+0100\n"
+"POT-Creation-Date: 2026-12-21 15:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -319,19 +319,16 @@ msgid "The user will be permanently banned from the server."
 msgstr ""
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
-#: internal/ui/admin/channeledit.go internal/ui/admin/kick.go
-#: internal/ui/channeltree/move.go internal/ui/connection/controller.go
-#: internal/ui/connection/search.go internal/ui/identities/create.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
-#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richtext/links.go internal/ui/shortcutsdialog.go
-#: internal/ui/startpage.go internal/ui/window.go
-msgid "Cancel"
+#: internal/ui/admin/kick.go internal/ui/connection/controller.go
+#: internal/ui/connection/search.go internal/ui/prefs/passwords.go
+#: internal/ui/prefs/window.go internal/ui/richedit/linkdialog.go
+#: internal/ui/richtext/links.go internal/ui/window.go
+msgid "_Cancel"
 msgstr ""
 
 #. TRANSLATORS: Button: ban the user from the server.
-#: internal/ui/admin/ban.go internal/ui/permname/permname.go
-msgid "Ban"
+#: internal/ui/admin/ban.go
+msgid "_Ban"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
@@ -398,8 +395,8 @@ msgstr ""
 msgid "Create Sub-channel"
 msgstr ""
 
-#: internal/ui/admin/channel.go internal/ui/identities/create.go
-msgid "Create"
+#: internal/ui/admin/channel.go
+msgid "C_reate"
 msgstr ""
 
 #: internal/ui/admin/channel.go
@@ -412,7 +409,7 @@ msgid "This channel and all its sub-channels will be permanently removed."
 msgstr ""
 
 #: internal/ui/admin/channel.go
-msgid "Remove"
+msgid "_Remove"
 msgstr ""
 
 #. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
@@ -434,6 +431,13 @@ msgstr ""
 #. share one row at the bottom: one short word if possible.
 #: internal/ui/admin/channeledit.go
 msgid "Permissions"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
+#: internal/ui/connection/controller.go internal/ui/identities/create.go
+#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/shortcutsdialog.go internal/ui/startpage.go
+msgid "Cancel"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
@@ -606,17 +610,17 @@ msgstr ""
 
 #. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
 #: internal/ui/admin/channeledit.go
-msgid "Keep Editing"
+msgid "_Keep Editing"
 msgstr ""
 
 #. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
 #: internal/ui/admin/channeledit.go
-msgid "Reload"
+msgid "_Reload"
 msgstr ""
 
 #. TRANSLATORS: Button of the same question: replace the other changes with yours.
 #: internal/ui/admin/channeledit.go
-msgid "Save Anyway"
+msgid "_Save Anyway"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
@@ -701,8 +705,8 @@ msgid "The user will be disconnected and may reconnect immediately."
 msgstr ""
 
 #. TRANSLATORS: Button: kick (remove) the user from the server.
-#: internal/ui/admin/kick.go internal/ui/permname/permname.go
-msgid "Kick"
+#: internal/ui/admin/kick.go
+msgid "_Kick"
 msgstr ""
 
 #: internal/ui/admin/reply.go internal/ui/admin/stats.go
@@ -1265,18 +1269,15 @@ msgid "Volume for you: %d%%"
 msgstr ""
 
 #. TRANSLATORS: Context menu entry: move yourself into this channel.
-#. TRANSLATORS: Button: join the channel with the password entered.
-#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
+#: internal/ui/channeltree/rows.go
 msgid "Join"
 msgstr ""
 
 #. TRANSLATORS: Context menu entry: listen in on this channel
 #. without joining it.
-#. TRANSLATORS: Button: listen in on the channel with the password entered.
 #. TRANSLATORS: Permission: listen in on the channel without being
 #. in it.
-#: internal/ui/channeltree/rows.go internal/ui/connection/controller.go
-#: internal/ui/permname/permname.go
+#: internal/ui/channeltree/rows.go internal/ui/permname/permname.go
 msgid "Listen"
 msgstr ""
 
@@ -2018,11 +2019,11 @@ msgid "Name Already Registered"
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Change Name or Certificate…"
+msgid "Change _Name or Certificate…"
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Log In with Password"
+msgid "_Log In with Password"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2044,6 +2045,10 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "The server did not accept the password. Please try again."
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "C_onnect"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2073,7 +2078,7 @@ msgid ""
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Create Certificate…"
+msgid "C_reate Certificate…"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2086,9 +2091,19 @@ msgstr ""
 msgid "You may not enter the channel %s. If it has a password, enter it here."
 msgstr ""
 
+#. TRANSLATORS: Button: join the channel with the password entered.
+#: internal/ui/connection/controller.go
+msgid "_Join"
+msgstr ""
+
 #: internal/ui/connection/controller.go
 #, go-format
 msgid "Listening in on the channel %s needs its password."
+msgstr ""
+
+#. TRANSLATORS: Button: listen in on the channel with the password entered.
+#: internal/ui/connection/controller.go
+msgid "_Listen"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2129,12 +2144,12 @@ msgid ""
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Trust and Connect"
+msgid "_Trust and Connect"
 msgstr ""
 
 #: internal/ui/connection/controller.go internal/ui/identities/create.go
 #: internal/ui/identities/files.go
-msgid "OK"
+msgid "_OK"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2411,8 +2426,8 @@ msgstr ""
 msgid "Connecting to “%s” ends the connection to “%s”."
 msgstr ""
 
-#: internal/ui/connection/search.go internal/ui/searchnotice.go
-msgid "Switch"
+#: internal/ui/connection/search.go
+msgid "_Switch"
 msgstr ""
 
 #: internal/ui/connection/serverrow.go
@@ -2525,6 +2540,10 @@ msgid ""
 msgstr ""
 
 #: internal/ui/identities/create.go
+msgid "Create"
+msgstr ""
+
+#: internal/ui/identities/create.go
 msgid "New Certificate"
 msgstr ""
 
@@ -2564,11 +2583,11 @@ msgstr ""
 
 #. TRANSLATORS: Button: back up the new certificate later.
 #: internal/ui/identities/create.go
-msgid "Later"
+msgid "_Later"
 msgstr ""
 
 #: internal/ui/identities/create.go
-msgid "Back Up…"
+msgid "_Back Up…"
 msgstr ""
 
 #: internal/ui/identities/create.go
@@ -2909,7 +2928,7 @@ msgid "Mute/Deafen"
 msgstr ""
 
 #. TRANSLATORS: Permission: move other users between channels.
-#: internal/ui/permname/permname.go internal/ui/prefs/passwords.go
+#: internal/ui/permname/permname.go
 msgid "Move"
 msgstr ""
 
@@ -2927,6 +2946,14 @@ msgstr ""
 
 #: internal/ui/permname/permname.go
 msgid "Text Message"
+msgstr ""
+
+#: internal/ui/permname/permname.go
+msgid "Kick"
+msgstr ""
+
+#: internal/ui/permname/permname.go
+msgid "Ban"
 msgstr ""
 
 #: internal/ui/permname/permname.go
@@ -3105,7 +3132,7 @@ msgid ""
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
-msgid "Save Unencrypted"
+msgid "_Save Unencrypted"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
@@ -3113,8 +3140,7 @@ msgid "Delete Saved Passwords?"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
-#: internal/ui/richedit/menu.go
-msgid "Delete"
+msgid "_Delete"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
@@ -3149,6 +3175,10 @@ msgid "Move Passwords to Your Keyring?"
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
+msgid "_Move"
+msgstr ""
+
+#: internal/ui/prefs/passwords.go
 msgid "Copy Passwords to an Unencrypted File?"
 msgstr ""
 
@@ -3161,7 +3191,7 @@ msgid ""
 msgstr ""
 
 #: internal/ui/prefs/passwords.go
-msgid "Copy to File"
+msgid "Copy to _File"
 msgstr ""
 
 #: internal/ui/prefs/sounds.go
@@ -3904,10 +3934,6 @@ msgid "Edit Link"
 msgstr ""
 
 #: internal/ui/richedit/linkdialog.go
-msgid "_Cancel"
-msgstr ""
-
-#: internal/ui/richedit/linkdialog.go
 msgid "Link Text"
 msgstr ""
 
@@ -3925,6 +3951,10 @@ msgstr ""
 
 #: internal/ui/richedit/menu.go
 msgid "Paste Without Formatting"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Delete"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
@@ -4073,7 +4103,7 @@ msgid ""
 msgstr ""
 
 #: internal/ui/richtext/links.go
-msgid "Open Link"
+msgid "_Open Link"
 msgstr ""
 
 #. TRANSLATORS: Toast when a chat image could not be handed to another app.
@@ -4088,6 +4118,10 @@ msgstr ""
 #. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
 #: internal/ui/richtext/widget.go
 msgid "Open Image"
+msgstr ""
+
+#: internal/ui/searchnotice.go
+msgid "Switch"
 msgstr ""
 
 #: internal/ui/searchprovider/results.go
@@ -4146,7 +4180,7 @@ msgstr ""
 msgid "Move to the sidebar's edge and back, to change its width"
 msgstr ""
 
-#: internal/ui/shortcutsdialog.go internal/ui/window.go
+#: internal/ui/shortcutsdialog.go
 msgid "Quit"
 msgstr ""
 
@@ -4436,6 +4470,10 @@ msgstr ""
 
 #: internal/ui/window.go
 msgid "You are still connected to a server. Quitting ends the connection."
+msgstr ""
+
+#: internal/ui/window.go
+msgid "_Quit"
 msgstr ""
 
 #: internal/ui/window.go

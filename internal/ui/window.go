@@ -426,8 +426,8 @@ func (w *Window) confirmQuit(forward bool) {
 	}
 	alert := adw.NewAlertDialog(i18n.Tr("Quit Murmel?"),
 		i18n.Tr("You are still connected to a server. Quitting ends the connection."))
-	alert.AddResponse("cancel", i18n.Tr("Cancel"))
-	alert.AddResponse("quit", i18n.Tr("Quit"))
+	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
+	alert.AddResponse("quit", i18n.Tr("_Quit"))
 	alert.SetResponseAppearance("quit", adw.ResponseDestructive)
 	alert.SetDefaultResponse("cancel")
 	alert.SetCloseResponse("cancel")

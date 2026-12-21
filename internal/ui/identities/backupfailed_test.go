@@ -50,7 +50,7 @@ func TestGTKBackupFailedResponses(t *testing.T) {
 	var backUp *gtk.Button
 	waitMain(t, "the offer to back up", func() bool {
 		if a := shownAlert(win); a != nil && a.Heading() == i18n.Tr("Certificate Created") {
-			backUp = buttonLabelled(a, i18n.Tr("Back Up…"))
+			backUp = buttonLabelled(a, i18n.Tr("_Back Up…"))
 		}
 		return backUp != nil
 	})

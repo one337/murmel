@@ -162,8 +162,8 @@ func offerBackup(parent gtk.Widgetter, m *certs.Manager, meta certs.IdentityMeta
 		fmt.Sprintf(i18n.Tr("Save a backup of “%s” now? Without it you cannot use your registered accounts on another computer or after reinstalling."), meta.Name)+
 			"\n\n"+i18n.Tr("The backup contains your private key. Keep it in a safe place."))
 	// TRANSLATORS: Button: back up the new certificate later.
-	alert.AddResponse("later", i18n.Tr("Later"))
-	alert.AddResponse("backup", i18n.Tr("Back Up…"))
+	alert.AddResponse("later", i18n.Tr("_Later"))
+	alert.AddResponse("backup", i18n.Tr("_Back Up…"))
 	alert.SetResponseAppearance("backup", adw.ResponseSuggested)
 	alert.SetDefaultResponse("backup")
 	alert.SetCloseResponse("later")
@@ -175,7 +175,7 @@ func offerBackup(parent gtk.Widgetter, m *certs.Manager, meta certs.IdentityMeta
 			if err != nil {
 				slog.Info("identity backup failed", "err", logerr.Cause(err))
 				failed := adw.NewAlertDialog(i18n.Tr("Backup Failed"), err.Error())
-				failed.AddResponse("ok", i18n.Tr("OK"))
+				failed.AddResponse("ok", i18n.Tr("_OK"))
 				failed.SetDefaultResponse("ok")
 				failed.SetCloseResponse("ok")
 				failed.Present(parent)
