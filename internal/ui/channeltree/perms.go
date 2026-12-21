@@ -76,7 +76,7 @@ func channelMenuPerms(m *treeModel, id uint32) channelMenuState {
 	}
 	write := m.allowed(id, gumble.PermissionWrite)
 	st := channelMenuState{
-		join:      !here && (m.allowed(id, gumble.PermissionEnter) || m.passwordNeeded(id)),
+		join:      !here && (m.allowed(id, gumble.PermissionEnter) || m.passwordNeeded(id) || m.passwordNeededAbove(id)),
 		createSub: m.allowed(id, gumble.PermissionMakeChannel, gumble.PermissionMakeTemporaryChannel),
 		edit:      write,
 		remove:    write && id != 0, // the root channel cannot be removed
@@ -109,6 +109,23 @@ func listenMenu(m *treeModel, id uint32, here bool) (listenEntry, bool) {
 func (m *treeModel) passwordNeeded(id uint32) bool {
 	n, ok := m.channels[id]
 	return ok && n.info.PasswordNeeded
+}
+
+// passwordNeededAbove reports whether the user may not enter one of the
+// channels above this one for want of its password: that closes this one
+// too, and the password opens it.
+func (m *treeModel) passwordNeededAbove(id uint32) bool {
+	for range m.channels { // no longer way up than there are channels
+		n, ok := m.channels[id]
+		if !ok || id == m.root {
+			return false
+		}
+		id = n.info.ParentID
+		if m.passwordNeeded(id) {
+			return true
+		}
+	}
+	return false
 }
 
 // userMenuState is which user menu entries are enabled.

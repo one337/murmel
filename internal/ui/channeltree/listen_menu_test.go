@@ -80,6 +80,75 @@ func TestMenuEntriesWherePasswordIsMissing(t *testing.T) {
 	}
 }
 
+// lockedAbove is listenModel's server with Den (4) in Quiet and Nook (5)
+// in Den, where one may do nothing; Quiet needs its password.
+func lockedAbove() []bus.ChannelInfo {
+	chs := listenChannels(p())
+	chs[3].PasswordNeeded = true
+	den, nook := ch(4, 3, "Den", 0), ch(5, 4, "Nook", 0)
+	den.Permissions, nook.Permissions = p(), p()
+	return append(chs, den, nook)
+}
+
+// Joining a channel below one that needs its password stays offered, as
+// there; it greys out once the password is given and the rights are
+// still missing, and where no channel above needs one.
+func TestJoinBelowAChannelThatNeedsItsPassword(t *testing.T) {
+	m := newTreeModel()
+	m.apply(bus.Connected{SelfSession: 1, ChannelListeners: true, Channels: lockedAbove(),
+		Users: []bus.UserInfo{{Session: 1, Name: "me", Channel: 1}}})
+	for _, id := range []uint32{3, 4, 5} {
+		if !channelMenuPerms(m, id).join {
+			t.Errorf("channel %d: Join greyed, want it offered", id)
+		}
+	}
+	if channelMenuPerms(m, 2).join {
+		t.Error("a channel elsewhere without Enter: Join offered")
+	}
+	if channelMenuPerms(m, 9).join {
+		t.Error("an unknown channel: Join offered")
+	}
+	quiet := m.channels[3].info
+	quiet.PasswordNeeded = false
+	m.apply(bus.ChannelUpdated{Channel: quiet, Changed: bus.ChannelChangeEnter})
+	for _, id := range []uint32{3, 4, 5} {
+		if channelMenuPerms(m, id).join {
+			t.Errorf("channel %d with the password given and no Enter: Join offered", id)
+		}
+	}
+}
+
+// Channels a server puts below each other in a circle end the search for
+// a channel that needs its password.
+func TestJoinBelowEndsInACircle(t *testing.T) {
+	m := newTreeModel()
+	m.apply(bus.Connected{SelfSession: 1, Channels: lockedAbove(),
+		Users: []bus.UserInfo{{Session: 1, Name: "me", Channel: 1}}})
+	m.channels[4].info.ParentID = 5
+	if channelMenuPerms(m, 5).join {
+		t.Error("Join offered in a circle where no channel needs a password")
+	}
+}
+
+// The menu's "Join" on a channel below one that needs its password asks
+// to join, like a double-click there.
+func TestGTKJoinBelowAChannelThatNeedsItsPassword(t *testing.T) {
+	needGTK(t)
+	tree, b := listenTree(t, p(), true)
+	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true, Channels: lockedAbove(),
+		Users: []bus.UserInfo{{Session: 1, Name: "me", Channel: 1}}})
+	waitFor(t, "the channel below", func() bool {
+		return tree.channelRows[4] != nil && !tree.rebuildPending && !tree.rebuildScheduled
+	})
+	joins := record[bus.ChannelJoinRequested](t, b)
+	pop, _ := channelMenuOf(t, tree, 4)
+	onMain(func() { pop.ActivateAction("ctx.join", nil) })
+	if got := joins(1); len(got) != 1 || got[0].ChannelID != 4 {
+		t.Errorf("Join sent %+v, want channel 4", got)
+	}
+	closeMenu(t, tree, pop)
+}
+
 // Before the own user is known, nothing is offered.
 func TestListenMenuEntryNeedsSelf(t *testing.T) {
 	m := newTreeModel()
