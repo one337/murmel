@@ -37,6 +37,8 @@ type connectForm struct {
 	port     *adw.SpinRow
 	password *adw.PasswordEntryRow
 	user     *adw.EntryRow
+	// defaultUser is filled in as the username of a new connection.
+	defaultUser string
 
 	// pwField says whether the field may update the keyring; text set by
 	// the form itself (setPassword) does not count as the user's edit.
@@ -134,6 +136,10 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.account.SetTitle(i18n.Tr("Account"))
 	f.user = adw.NewEntryRow()
 	f.user.SetTitle(i18n.Tr("Username"))
+	f.defaultUser = c.settings.DefaultUsername()
+	if req.Username == "" {
+		req.Username = f.defaultUser
+	}
 	f.user.SetText(req.Username)
 
 	// Certificate picker: "None" + stored idList. The import row below
@@ -453,7 +459,7 @@ func (f *connectForm) clear() {
 	f.label.SetText("")
 	f.host.SetText("")
 	f.port.SetValue(float64(ui.DefaultPort))
-	f.user.SetText("")
+	f.user.SetText(f.defaultUser)
 	f.pwField.startLookup()
 	f.pwField.lookupDone(f.pwField.gen, true)
 	f.setPassword("")

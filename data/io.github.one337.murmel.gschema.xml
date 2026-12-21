@@ -11,6 +11,11 @@
       <summary>Last used certificate identity</summary>
       <description>Identifier of the certificate identity that was used for the most recent connection attempt. Empty means no identity has been used yet.</description>
     </key>
+    <key name="default-username" type="s">
+      <default>''</default>
+      <summary>Default username</summary>
+      <description>Username filled in for new connections; saved connections keep theirs. Empty means none.</description>
+    </key>
     <key name="audio-input-device" type="s">
       <default>''</default>
       <summary>Audio input device</summary>

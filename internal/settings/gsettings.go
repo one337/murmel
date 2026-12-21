@@ -38,7 +38,10 @@ func (g *GSettings) FirstRun() bool           { return g.gs.Boolean("first-run")
 func (g *GSettings) SetFirstRun(v bool)       { g.gs.SetBoolean("first-run", v) }
 func (g *GSettings) LastIdentity() string     { return g.gs.String("last-identity") }
 func (g *GSettings) SetLastIdentity(v string) { g.gs.SetString("last-identity", v) }
-func (g *GSettings) AudioInputDevice() string { return g.gs.String("audio-input-device") }
+
+func (g *GSettings) DefaultUsername() string     { return g.gs.String("default-username") }
+func (g *GSettings) SetDefaultUsername(v string) { g.gs.SetString("default-username", v) }
+func (g *GSettings) AudioInputDevice() string    { return g.gs.String("audio-input-device") }
 func (g *GSettings) SetAudioInputDevice(v string) {
 	g.gs.SetString("audio-input-device", v)
 }

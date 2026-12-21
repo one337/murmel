@@ -12,6 +12,7 @@ func memoryDefaults() map[string]any {
 	return map[string]any{
 		"first-run":                    true,
 		"last-identity":                "",
+		"default-username":             "",
 		"audio-input-device":           "",
 		"audio-output-device":          "",
 		"vad-threshold":                0.35,
@@ -111,7 +112,10 @@ func (m *Memory) FirstRun() bool           { return m.get("first-run").(bool) }
 func (m *Memory) SetFirstRun(v bool)       { m.set("first-run", v) }
 func (m *Memory) LastIdentity() string     { return m.get("last-identity").(string) }
 func (m *Memory) SetLastIdentity(v string) { m.set("last-identity", v) }
-func (m *Memory) AudioInputDevice() string { return m.get("audio-input-device").(string) }
+
+func (m *Memory) DefaultUsername() string     { return m.get("default-username").(string) }
+func (m *Memory) SetDefaultUsername(v string) { m.set("default-username", v) }
+func (m *Memory) AudioInputDevice() string    { return m.get("audio-input-device").(string) }
 func (m *Memory) SetAudioInputDevice(v string) {
 	m.set("audio-input-device", v)
 }

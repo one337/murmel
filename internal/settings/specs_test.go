@@ -85,6 +85,11 @@ var keySpecs = map[string]keySpec{
 		get: func(s Base) any { return s.LastIdentity() },
 		set: func(s Base, v any) { s.SetLastIdentity(v.(string)) },
 	},
+	"default-username": {
+		key: "default-username", gtype: "s", def: "", sample: "Jörg",
+		get: func(s Base) any { return s.DefaultUsername() },
+		set: func(s Base, v any) { s.SetDefaultUsername(v.(string)) },
+	},
 	"audio-input-device": {
 		key: "audio-input-device", gtype: "s", def: "", sample: "alsa_input.usb-Yeti",
 		get: func(s Base) any { return s.AudioInputDevice() },

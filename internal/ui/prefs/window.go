@@ -182,10 +182,27 @@ func identityPage(st settings.Settings, m *certs.Manager, pw *adw.PreferencesDia
 			}
 		})
 	avatarRow.SetData(avatars.Load(avatarpick.DefaultKey))
-	avatarGroup := adw.NewPreferencesGroup()
-	avatarGroup.SetTitle(i18n.Tr("Avatar"))
-	avatarRow.AddTo(avatarGroup)
-	page.Add(avatarGroup)
+
+	name := adw.NewEntryRow()
+	name.SetTitle(i18n.Tr("Default username (optional)"))
+	name.SetText(st.DefaultUsername())
+	avatarRow.SetName(st.DefaultUsername())
+	nameRef := weakref.New(name)
+	name.ConnectChanged(func() {
+		nameRef.Do(func(name *adw.EntryRow) {
+			v := strings.TrimSpace(name.Text())
+			st.SetDefaultUsername(v)
+			avatarRow.SetName(v)
+		})
+	})
+
+	profile := adw.NewPreferencesGroup()
+	// TRANSLATORS: Group of the preferences with the default username and avatar.
+	profile.SetTitle(i18n.Tr("Profile"))
+	profile.SetDescription(i18n.Tr("The username is filled in for new connections. Saved connections keep theirs."))
+	profile.Add(name)
+	avatarRow.AddTo(profile)
+	page.Add(profile)
 
 	c := &certList{st: st, m: m, pw: weakref.New(pw)}
 	c.self = weakref.Owned(pw, c)

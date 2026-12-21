@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 16:24+0100\n"
+"POT-Creation-Date: 2026-12-21 17:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1912,7 +1912,7 @@ msgstr ""
 msgid "Optional - otherwise your default avatar is used"
 msgstr ""
 
-#: internal/ui/connection/connectform.go internal/ui/prefs/window.go
+#: internal/ui/connection/connectform.go
 msgid "Avatar"
 msgstr ""
 
@@ -3321,6 +3321,20 @@ msgstr ""
 
 #: internal/ui/prefs/window.go
 msgid "Optional - sent to servers for connections without their own avatar"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid "Default username (optional)"
+msgstr ""
+
+#. TRANSLATORS: Group of the preferences with the default username and avatar.
+#: internal/ui/prefs/window.go
+msgid "Profile"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid ""
+"The username is filled in for new connections. Saved connections keep theirs."
 msgstr ""
 
 #: internal/ui/prefs/window.go

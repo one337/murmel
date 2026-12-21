@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 16:24+0100\n"
+"POT-Creation-Date: 2026-12-21 17:29+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1957,7 +1957,7 @@ msgstr "Optional"
 msgid "Optional - otherwise your default avatar is used"
 msgstr "Optional - sonst wird dein Standard-Avatar verwendet"
 
-#: internal/ui/connection/connectform.go internal/ui/prefs/window.go
+#: internal/ui/connection/connectform.go
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3478,6 +3478,22 @@ msgstr "Standard-Avatar"
 msgid "Optional - sent to servers for connections without their own avatar"
 msgstr ""
 "Optional - wird bei Verbindungen ohne eigenen Avatar an Server gesendet"
+
+#: internal/ui/prefs/window.go
+msgid "Default username (optional)"
+msgstr "Standard-Benutzername (optional)"
+
+#. TRANSLATORS: Group of the preferences with the default username and avatar.
+#: internal/ui/prefs/window.go
+msgid "Profile"
+msgstr "Profil"
+
+#: internal/ui/prefs/window.go
+msgid ""
+"The username is filled in for new connections. Saved connections keep theirs."
+msgstr ""
+"Der Benutzername wird bei neuen Verbindungen eingetragen. Gespeicherte "
+"Verbindungen behalten ihren."
 
 #: internal/ui/prefs/window.go
 msgid "Default identity"

@@ -68,6 +68,11 @@ type Base interface {
 	LastIdentity() string
 	SetLastIdentity(v string)
 
+	// DefaultUsername is filled in as the username of new connections ("":
+	// none).
+	DefaultUsername() string
+	SetDefaultUsername(v string)
+
 	AudioInputDevice() string
 	SetAudioInputDevice(v string)
 

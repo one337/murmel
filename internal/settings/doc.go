@@ -49,6 +49,7 @@
 //	Schema key           Typed accessors                            Preferences widget
 //	first-run            FirstRun / SetFirstRun                     (none: first-run flow)
 //	last-identity        LastIdentity / SetLastIdentity             identity picker
+//	default-username     DefaultUsername / SetDefaultUsername       default username entry
 //	audio-input-device   AudioInputDevice / SetAudioInputDevice     input device combo
 //	audio-output-device  AudioOutputDevice / SetAudioOutputDevice   output device combo
 //	vad-threshold        VADThreshold / SetVADThreshold             sensitivity scale
