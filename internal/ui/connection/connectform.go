@@ -47,6 +47,7 @@ type connectForm struct {
 	pwField         passwordField
 	settingPassword bool
 	unreadable      string // why the saved password could not be read, or ""
+	refused         bool   // the user did not unlock the keyring for it
 
 	idList        []certs.IdentityMeta
 	listed        bool // the stored certificates could be read
@@ -399,6 +400,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.showUnreadable("")
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
 	f.avatarChanged = false
+	f.refused = false
 	if f.passwords.State() == secrets.NoKeyring {
 		return // nothing saved, nothing to wait for
 	}
@@ -415,6 +417,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 			if f.ctx.Err() != nil || f.host.Text() != e.Host || f.user.Text() != e.Username {
 				return false
 			}
+			f.refused = secrets.KindOf(err) == secrets.Refused
 			if f.pwField.lookupDone(gen, err == nil) {
 				f.setPassword(pw)
 			} else if unreadable != "" && f.pwField.pending && f.pwField.gen == gen {
@@ -437,6 +440,7 @@ func (f *connectForm) clear() {
 	f.showUnreadable("")
 	f.avatarRow.SetData(nil)
 	f.avatarChanged = false
+	f.refused = false
 }
 
 // connectFromForm connects to what the form holds, and saves it with save;
@@ -521,6 +525,7 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm, save bo
 		// Where the saved password could not be read (or is still loading),
 		// those of the channels are only read once one is needed.
 		skipChannels:    !f.pwField.known(),
+		refused:         f.refused,
 		dropPassword:    dropPassword,
 		hasDropPassword: hasDrop,
 	}

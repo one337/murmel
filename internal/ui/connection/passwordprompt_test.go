@@ -147,7 +147,7 @@ func TestGTKServerPasswordPrompt(t *testing.T) {
 		if got := c.sentPassword(); got != "geheim" {
 			t.Errorf("the server got %q", got)
 		}
-		store := s.ctrl.passwords.(*memStore)
+		store := s.ctrl.passwords.(connPasswords).Passwords.(*memStore)
 		key := accountOf(testerAt(m, ""))
 		if tt.saved || tt.switched {
 			waitUntil(t, "the password to be remembered", func() bool {

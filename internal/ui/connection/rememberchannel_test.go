@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/secrets"
 )
 
@@ -30,7 +31,7 @@ const (
 func lockedServer(t *testing.T, kept ...secrets.ChannelPassword) (s *session, m *murmur, store *memStore, key secrets.Key) {
 	t.Helper()
 	s, m = newSession(t), startMurmur(t)
-	store = s.ctrl.passwords.(*memStore)
+	store = s.ctrl.passwords.(connPasswords).Passwords.(*memStore)
 	e := testerAt(m, "Demo")
 	key = accountOf(e)
 	if len(kept) > 0 {
@@ -360,44 +361,135 @@ func TestGTKChannelPasswordWithALockedKeyring(t *testing.T) {
 	})
 }
 
-// Passwords that could not be read at the login are tried before the user
-// is asked. While the keyring stays locked, that is tried once.
-func TestGTKKeptPasswordsAreReadLater(t *testing.T) {
+// Whoever did not unlock the keyring when connecting is not asked again when
+// entering a channel, however they connected: Murmel asks for the channel's
+// password right away. Once something could be saved, the keyring is open,
+// and what is kept there is used.
+func TestGTKRefusedKeyringIsLeftAlone(t *testing.T) {
+	needGTK(t)
+	for _, how := range []string{"dialled", "from the list", "from the form", "from the form, typed"} {
+		s, m, store, key := lockedServer(t, chpw("geheim", "Locked"))
+		reads := func() int { store.mu.Lock(); defer store.mu.Unlock(); return store.reads + store.lookups }
+		store.lock(false)
+		switch how {
+		case "dialled":
+			connectLocked(t, s, m, 7)
+		case "from the list":
+			s.trust(t, m)
+			onMain(func() { s.ctrl.connectSaved(s.st.Servers()[0]) })
+		default:
+			s.trust(t, m)
+			x := &managerFixture{c: s.ctrl}
+			onMain(func() {
+				e := s.st.Servers()[0]
+				x.dialog, x.mgr = s.ctrl.newManager(ui.ConnectRequest{Host: e.Host, Port: e.Port, Username: e.Username})
+				x.f = x.mgr.form
+				x.mgr.openSaved(e)
+				x.dialog.Present(s.ctrl.win)
+			})
+			waitUntil(t, "the refusal", func() (ok bool) { onMain(func() { ok = x.f.unreadable != "" }); return ok })
+			if how == "from the form, typed" {
+				onMain(func() { x.f.password.SetText("typed") })
+			}
+			x.click(connectButton)
+		}
+		if how != "dialled" {
+			m.next(t).waitSynced(t)
+			s.waitConnected(t)
+			waitUntil(t, "the channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
+		}
+		time.Sleep(50 * time.Millisecond)
+		before := reads()
+		if before != 1 {
+			t.Errorf("%s: read %d times to connect, want once", how, before)
+		}
+		for range 2 {
+			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+			waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
+			onMain(func() { shownAlertNow(s).ForceClose() })
+			waitUntil(t, "the prompt to go", func() bool { return shownAlert(s) == nil })
+		}
+		if got := reads() - before; got != 0 {
+			t.Errorf("%s: read %d times more after the refusal", how, got)
+		}
+
+		store.lock(true) // now the user unlocks it, for saving
+		onMain(func() { s.ctrl.savePassword(key, "server-secret") })
+		waitUntil(t, "the server password saved", func() bool { pw, _ := store.stored(key); return pw == "server-secret" })
+		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+		if shownAlert(s) != nil {
+			t.Errorf("%s: asked for a password that is kept", how)
+		}
+	}
+}
+
+// The refusal belongs to the connection: the next one looks again.
+func TestGTKRefusalEndsWithTheConnection(t *testing.T) {
 	needGTK(t)
 	s, m, store, _ := lockedServer(t, chpw("geheim", "Locked"))
 	store.lock(false)
 	connectLocked(t, s, m, 7)
-	reads := func() int { store.mu.Lock(); defer store.mu.Unlock(); return store.reads }
-	atLogin := reads()
-	for range 2 {
-		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-		waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
-		onMain(func() { shownAlertNow(s).ForceClose() })
-		waitUntil(t, "the prompt to go", func() bool { return shownAlert(s) == nil })
-	}
-	if got := reads() - atLogin; got != 1 {
-		t.Errorf("read %d times while locked, want once", got)
-	}
-
 	store.mu.Lock()
 	store.locked = false
 	store.mu.Unlock()
-	connectAgain := connectLocked(t, s, m, 7)
-	if got := connectAgain.login; !slices.Equal(got, []string{"geheim"}) {
+	if got := connectLocked(t, s, m, 7).login; !slices.Equal(got, []string{"geheim"}) {
 		t.Errorf("logged in with %q", got)
 	}
+}
 
-	// Unlocked after the login.
-	s, m, store, _ = lockedServer(t, chpw("geheim", "Locked"))
-	store.lock(false)
-	connectLocked(t, s, m, 7)
-	store.mu.Lock()
-	store.locked = false
-	store.mu.Unlock()
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-	waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
-	if shownAlert(s) != nil {
-		t.Error("asked for a password that is kept")
+// What saving, reading and unlocking say about the keyring: every refusal
+// counts; only something saved shows that it is open again.
+func TestKeyringRefusalIsNoted(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		call func(connPasswords) error
+		// noted after success, from a refusal before
+		after bool
+	}{
+		{"unlock", func(s connPasswords) error { return s.Unlock() }, true},
+		{"lookup", func(s connPasswords) error { _, err := s.Lookup(accountOf(editA)); return err }, true},
+		{"channels", func(s connPasswords) error { _, err := s.Channels(accountOf(editA)); return err }, true},
+		{"save", func(s connPasswords) error { return s.Save(accountOf(editA), "x") }, false},
+		{"save channels", func(s connPasswords) error { return s.SaveChannels(accountOf(editA), nil) }, false},
+	} {
+		c := &Controller{}
+		m := &memStore{}
+		s := connPasswords{m, c}
+		if err := tt.call(s); err != nil { // no connection yet
+			t.Errorf("%s: %v", tt.name, err)
+		}
+		c.lastDial = &dialParams{}
+		m.lock(false)
+		if err := tt.call(s); secrets.KindOf(err) != secrets.Refused || !c.keyringRefused() {
+			t.Errorf("%s refused: error %v, noted %v", tt.name, err, c.keyringRefused())
+		}
+		m.locked = false
+		if err := tt.call(s); err != nil || c.keyringRefused() != tt.after {
+			t.Errorf("%s done: error %v, noted %v, want %v", tt.name, err, c.keyringRefused(), tt.after)
+		}
+	}
+	// Another failure says nothing.
+	for _, before := range []bool{false, true} {
+		c := &Controller{lastDial: &dialParams{refused: before}}
+		if err := (connPasswords{&memStore{err: errOther}, c}).Save(accountOf(editA), "x"); err == nil || c.keyringRefused() != before {
+			t.Errorf("another error: %v, noted %v, want %v", err, c.keyringRefused(), before)
+		}
+	}
+}
+
+// Connecting without a password tidies up a stored one, but not after the
+// user refused to unlock the keyring: that could ask once more.
+func TestNoTidyingUpAfterARefusal(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		m := &memStore{}
+		c := &Controller{settings: settings.NewMemory(), appBus: bus.New(nil), lastDial: &dialParams{refused: refused}}
+		c.passwords = connPasswords{m, c}
+		c.saveServer(testEntry, "")
+		c.removals.Wait()
+		if want := map[bool]int{false: 1, true: 0}[refused]; m.lookups != want {
+			t.Errorf("refused %v: %d lookups, want %d", refused, m.lookups, want)
+		}
 	}
 }
 

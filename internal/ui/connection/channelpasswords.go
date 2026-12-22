@@ -51,6 +51,65 @@ func (c *Controller) entryFor(p *dialParams) (entry settings.ServerEntry, saved,
 	return entry, false, true
 }
 
+// A connection whose user did not unlock the keyring (dialParams.refused)
+// does not look into it again: some keyrings would ask each time. Saving
+// still asks, and once something could be saved, the keyring is open and the
+// connection looks into it again.
+
+// connPasswords is where the controller keeps passwords; it notes for the
+// current connection whether the user unlocked the keyring.
+type connPasswords struct {
+	secrets.Passwords
+	c *Controller
+}
+
+// Unlock implements secrets.Store.
+func (s connPasswords) Unlock() error { return s.note(s.Passwords.Unlock(), false) }
+
+// Lookup implements secrets.Store.
+func (s connPasswords) Lookup(k secrets.Key) (string, error) {
+	pw, err := s.Passwords.Lookup(k)
+	return pw, s.note(err, false)
+}
+
+// Channels implements secrets.Store.
+func (s connPasswords) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
+	list, err := s.Passwords.Channels(k)
+	return list, s.note(err, false)
+}
+
+// Save implements secrets.Store.
+func (s connPasswords) Save(k secrets.Key, password string) error {
+	return s.note(s.Passwords.Save(k, password), true)
+}
+
+// SaveChannels implements secrets.Store.
+func (s connPasswords) SaveChannels(k secrets.Key, list []secrets.ChannelPassword) error {
+	return s.note(s.Passwords.SaveChannels(k, list), true)
+}
+
+// note notes what a call returned (saved: it saved something), and returns
+// it.
+func (s connPasswords) note(err error, saved bool) error {
+	refused := secrets.KindOf(err) == secrets.Refused
+	if refused || err == nil && saved {
+		s.c.mu.Lock()
+		if s.c.lastDial != nil {
+			s.c.lastDial.refused = refused
+		}
+		s.c.mu.Unlock()
+	}
+	return err
+}
+
+// keyringRefused reports whether the user did not unlock the keyring for the
+// current connection.
+func (c *Controller) keyringRefused() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastDial != nil && c.lastDial.refused
+}
+
 // readChannels reads the channel passwords kept for p's account into its
 // tokens; more says whether there are any the server was not given yet.
 // Not on the main loop: the keyring may ask to be unlocked.
@@ -60,9 +119,6 @@ func (c *Controller) readChannels(p *dialParams) (more bool) {
 		if !errors.Is(err, secrets.ErrNoKeyring) {
 			slog.Info("keyring: channel passwords not read", "err", err)
 		}
-		c.mu.Lock()
-		p.channelsRefused = secrets.KindOf(err) == secrets.Refused
-		c.mu.Unlock()
 		return false
 	}
 	c.mu.Lock()
@@ -91,19 +147,17 @@ func (p *dialParams) keeps(token string) bool {
 }
 
 // tryKept looks for passwords kept for the account that the server was not
-// given at the login (the keyring was locked then, say) and asks again to
-// be let into channelID with them; without any it runs ask. ask does not
-// run when the connection ended or the user asked for another channel
-// meanwhile. Main loop only.
+// given at the login (they were not read then, or saved since) and asks
+// again to be let into channelID with them; without any, and where the user
+// did not unlock the keyring, it runs ask. ask does not run when the
+// connection ended or the user asked for another channel meanwhile. Main
+// loop only.
 func (c *Controller) tryKept(channelID uint32, listen bool, ask func()) {
 	c.mu.Lock()
 	p := c.lastDial
-	locked := p != nil && p.channelsRefused && p.channelsAsked
-	if p != nil {
-		p.channelsAsked = true
-	}
+	refused := p != nil && p.refused
 	c.mu.Unlock()
-	if p == nil || locked {
+	if p == nil || refused {
 		ask()
 		return
 	}

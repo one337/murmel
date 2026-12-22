@@ -168,9 +168,11 @@ type dialParams struct {
 	account secrets.Key
 	saved   []secrets.ChannelPassword
 	// skipChannels: they are not read at the login; channelsRead: they
-	// were. channelsRefused: the keyring stayed locked the last time;
-	// channelsAsked: they were asked for again after the login.
-	skipChannels, channelsRead, channelsRefused, channelsAsked bool
+	// were, or could not be.
+	skipChannels, channelsRead bool
+	// refused: the user did not unlock the keyring for this connection, so
+	// it does not look into it again (see connPasswords).
+	refused bool
 }
 
 // joinAttempt is the user's latest channel join (or listen) request.
@@ -200,16 +202,16 @@ func (c *Controller) avatarStore() *avatarpick.Store {
 // devices opens the microphone and speakers of a connection.
 func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st settings.Settings, m *certs.Manager, pw secrets.Passwords, devices device.Opener) *Controller {
 	c := &Controller{
-		win:       win,
-		appBus:    appBus,
-		settings:  st,
-		certs:     m,
-		passwords: pw,
-		devices:   devices,
-		appCtx:    ctx,
+		win:      win,
+		appBus:   appBus,
+		settings: st,
+		certs:    m,
+		devices:  devices,
+		appCtx:   ctx,
 
 		recordAllowed: device.CaptureAllowed,
 	}
+	c.passwords = connPasswords{pw, c}
 	// The mute and deafen choice from the last run applies from the first
 	// connection on, also one started right away (mumble:// link).
 	last := settings.ParseSelfMute(st.SelfMuteState())
@@ -351,7 +353,10 @@ func (c *Controller) saveServer(e settings.ServerEntry, password string) {
 	}
 	// Removing is only tidying up here (no password given): the user
 	// hears about a failed save only, and is not asked to unlock a keyring
-	// that may hold nothing for this account.
+	// that may hold nothing for this account, nor again after refusing.
+	if c.keyringRefused() {
+		return
+	}
 	c.remove(func() {
 		pw, err := c.passwords.Lookup(key)
 		if err == nil && pw != "" {
@@ -437,7 +442,7 @@ func (c *Controller) switchAttempt(p *dialParams) attempt {
 
 func (c *Controller) dial(p *dialParams, a attempt) {
 	c.mu.Lock()
-	read := !p.channelsRead && !p.skipChannels
+	read := !p.channelsRead && !p.skipChannels && !p.refused
 	p.channelsRead = true
 	c.mu.Unlock()
 	if read {

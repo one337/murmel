@@ -231,7 +231,7 @@ func (c *Controller) connectSaved(e settings.ServerEntry) {
 				texture:  texture,
 				// Asked to unlock the keyring for the password, the user
 				// is not asked again for those of the channels.
-				skipChannels: secrets.KindOf(err) == secrets.Refused,
+				refused: secrets.KindOf(err) == secrets.Refused,
 			})
 			return false
 		})
