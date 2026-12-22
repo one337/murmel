@@ -473,20 +473,26 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	if !marked() {
 		t.Fatal("the connected account is not marked")
 	}
-	save := func(change func()) {
+	save := func(at int, change func()) {
+		t.Helper()
+		// Saving goes back to the list a moment later.
+		eventually(t, "the list", func() (ok bool) {
+			onMain(func() { ok = mgr.nav.VisiblePageTag() == listPageTag })
+			return ok
+		})
 		onMain(func() {
-			r := list.rowFor(accountOf(s.st.Servers()[1]))
+			r := list.rowFor(accountOf(s.st.Servers()[at]))
 			rowMenu(r).ActivateAction("saved.edit", nil)
 			change()
 			mgr.plain.Emit("clicked")
 		})
 	}
-	save(func() { f.label.SetText("Home") })
+	save(1, func() { f.label.SetText("Home") })
 	eventually(t, "the label saved", func() bool { return s.st.Servers()[1].Label == "Home" })
 	if !marked() {
 		t.Error("the mark went with a changed label")
 	}
-	save(func() { f.password.SetText("new-secret") })
+	save(1, func() { f.password.SetText("new-secret") })
 	onMain(func() {
 		list.startMove(list.rowFor(accountOf(s.st.Servers()[1])))
 		list.stepMove(-1)
@@ -496,12 +502,7 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	if !marked() {
 		t.Error("the mark went with a changed password or place")
 	}
-	onMain(func() {
-		r := list.rowFor(accountOf(s.st.Servers()[0]))
-		rowMenu(r).ActivateAction("saved.edit", nil)
-		f.user.SetText("Renamed")
-		mgr.plain.Emit("clicked")
-	})
+	save(0, func() { f.user.SetText("Renamed") })
 	eventually(t, "the name saved", func() bool { return s.st.Servers()[0].Username == "Renamed" })
 	if !unmarked() {
 		t.Error("the mark stayed on an entry with another name")
