@@ -1,0 +1,378 @@
+package connection
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/secrets"
+)
+
+const askLocked = "You may not enter the channel Locked. If it has a password, enter it here."
+
+// lockedServer is a session with a server whose channel 7, "Locked", needs
+// the password "geheim"; its account is saved with the channel passwords
+// kept.
+func lockedServer(t *testing.T, kept ...secrets.ChannelPassword) (s *session, m *murmur, store *memStore, key secrets.Key) {
+	t.Helper()
+	s, m = newSession(t), startMurmur(t)
+	store = s.ctrl.passwords.(*memStore)
+	e := testerAt(m, "Demo")
+	key = accountOf(e)
+	if len(kept) > 0 {
+		s.st.SetServers([]settings.ServerEntry{e})
+		if err := store.SaveChannels(key, kept); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.then(connMode{locked: 7, lockToken: "geheim", below: 8}, connMode{locked: 7, lockToken: "geheim", below: 8})
+	return s, m, store, key
+}
+
+// connectLocked connects and waits until the window knows channel id.
+func connectLocked(t *testing.T, s *session, m *murmur, id uint32) *murmurConn {
+	t.Helper()
+	c := s.connect(t, m)
+	c.waitSynced(t)
+	s.waitConnected(t)
+	waitUntil(t, "the channel", func() bool { _, ok := s.b.State().Channels[id]; return ok })
+	return c
+}
+
+func (m *memStore) kept(k secrets.Key) []secrets.ChannelPassword {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.channels[k])
+}
+
+func sameKept(a, b []secrets.ChannelPassword) bool {
+	return slices.EqualFunc(a, b, func(x, y secrets.ChannelPassword) bool {
+		return x.Password == y.Password && slices.Equal(x.Channels, y.Channels)
+	})
+}
+
+func chpw(password string, channels ...string) secrets.ChannelPassword {
+	return secrets.ChannelPassword{Password: password, Channels: channels}
+}
+
+// promptShown is what a channel password prompt shows.
+type promptShown struct {
+	body, field, sub  string
+	switchable, saves bool
+}
+
+// rememberSwitch is the switch in the alert's extra child.
+func rememberSwitch(alert *adw.AlertDialog) (row *adw.SwitchRow) {
+	var walk func(w gtk.Widgetter)
+	walk = func(w gtk.Widgetter) {
+		if r, ok := coreglib.BaseObject(w).Cast().(*adw.SwitchRow); ok {
+			row = r
+		}
+		for c := gtk.BaseWidget(w).FirstChild(); c != nil && row == nil; c = gtk.BaseWidget(c).NextSibling() {
+			walk(c)
+		}
+	}
+	walk(alert.ExtraChild())
+	return row
+}
+
+// waitPrompt waits for a prompt that shows want.
+func waitPrompt(t *testing.T, s *session, want promptShown) {
+	t.Helper()
+	var got promptShown
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		onMain(func() {
+			a := shownAlertNow(s)
+			if a == nil {
+				return
+			}
+			e, r := findPasswordEntry(a), rememberSwitch(a)
+			if e == nil || r == nil {
+				return
+			}
+			got = promptShown{a.Body(), e.Title(), r.Subtitle(), r.Sensitive(), r.Active()}
+		})
+		if got == want {
+			return
+		}
+	}
+	t.Fatalf("the prompt shows\n%+v, want\n%+v", got, want)
+}
+
+func (s *session) inChannel(id uint32) bool {
+	st := s.b.State()
+	return st.Users[st.SelfSession].Channel == id
+}
+
+// A password remembered at the prompt is kept once the server lets the user
+// in, for joining and for listening in, with the connection; the next login
+// brings it along, and nothing is asked.
+func TestGTKChannelPasswordIsRemembered(t *testing.T) {
+	needGTK(t)
+	for _, listen := range []bool{false, true} {
+		s, m, store, key := lockedServer(t)
+		connectLocked(t, s, m, 7)
+		body := askLocked
+		if listen {
+			s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
+			body = "You may not listen in on the channel Locked. If it has a password, enter it here."
+		} else {
+			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		}
+		waitPrompt(t, s, promptShown{body, "Password", "Stored in your keyring", true, true})
+		answerPrompt(t, s, "geheim")
+		waitUntil(t, "the password to be kept", func() bool {
+			return sameKept(store.kept(key), []secrets.ChannelPassword{chpw("geheim", "Locked")})
+		})
+		if got := s.st.Servers(); len(got) != 1 || accountOf(got[0]) != key {
+			t.Errorf("saved connections %+v", got)
+		}
+		if _, there := store.stored(key); there {
+			t.Error("a server password was stored")
+		}
+
+		c := connectLocked(t, s, m, 7)
+		c.mu.Lock()
+		login := c.login
+		c.mu.Unlock()
+		if !slices.Equal(login, []string{"geheim"}) {
+			t.Errorf("logged in with %q", login)
+		}
+		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+		if shownAlert(s) != nil {
+			t.Error("asked for the password")
+		}
+	}
+}
+
+// What the server refuses is never kept; the right one after it is. The
+// prompt that asks again keeps the choice not to remember.
+func TestGTKRefusedChannelPasswordIsNotKept(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		second string
+		off    bool
+		want   []secrets.ChannelPassword
+	}{
+		{"auch falsch", false, nil},
+		{"geheim", false, []secrets.ChannelPassword{chpw("geheim", "Locked")}},
+		{"geheim", true, nil},
+	} {
+		s, m, store, key := lockedServer(t)
+		connectLocked(t, s, m, 7)
+		wrong := wrongPasswords(t, s)
+		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+		if tt.off {
+			onMain(func() { rememberSwitch(shownAlertNow(s)).SetActive(false) })
+		}
+		answerPrompt(t, s, "falsch")
+		waitPrompt(t, s, promptShown{askLocked, "Not accepted", "Stored in your keyring", true, !tt.off})
+		if got := store.kept(key); got != nil {
+			t.Errorf("a refused password was kept: %+v", got)
+		}
+		answerPrompt(t, s, tt.second)
+		waitUntil(t, "the end", func() bool { return s.inChannel(7) || len(wrong()) == 1 })
+		if tt.want != nil {
+			waitUntil(t, "the password to be kept", func() bool { return sameKept(store.kept(key), tt.want) })
+			continue
+		}
+		time.Sleep(100 * time.Millisecond) // a wrong save would be there
+		if got := store.kept(key); got != nil || len(s.st.Servers()) != 0 {
+			t.Errorf("then %q, off %v: kept %+v, saved %+v", tt.second, tt.off, got, s.st.Servers())
+		}
+	}
+}
+
+// Where a kept password no longer lets the user in, the prompt says so, and
+// the new one takes its place; the others stay. A channel below the closed
+// one is the same case.
+func TestGTKKeptChannelPasswordNoLongerAccepted(t *testing.T) {
+	needGTK(t)
+	const body = "The server no longer accepts the saved password for Locked."
+	for _, channel := range []uint32{7, 8} {
+		s, m, store, key := lockedServer(t, chpw("alt", "Locked"), chpw("zwei", "Den", "Locked"), chpw("drei"))
+		c := connectLocked(t, s, m, 8)
+		if channel == 7 {
+			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		} else {
+			s.b.Emit(bus.ListeningStartRequested{ChannelID: 8})
+		}
+		waitPrompt(t, s, promptShown{body, "New password", "Replaces the saved password", true, true})
+		// A kept password that is refused here stays with the connection:
+		// another channel may need it.
+		answerPrompt(t, s, "ALT")
+		waitPrompt(t, s, promptShown{body, "Not accepted", "Replaces the saved password", true, true})
+		answerPrompt(t, s, "geheim")
+		want := []secrets.ChannelPassword{chpw("zwei", "Den"), chpw("drei"), chpw("geheim", "Locked")}
+		waitUntil(t, "the password to be replaced", func() bool { return sameKept(store.kept(key), want) })
+		for _, tokens := range c.tokenLists() {
+			if !slices.Contains(tokens, "alt") {
+				t.Errorf("a kept password left the connection: %q", tokens)
+			}
+		}
+	}
+}
+
+// Where several channels have the name, the note does not say whose
+// password it is: the prompt does not claim that it is out of date, and the
+// new one does not take its place.
+func TestGTKKeptPasswordOfAnotherChannelWithTheName(t *testing.T) {
+	needGTK(t)
+	s, m, store, key := lockedServer(t, chpw("alt", "Locked"))
+	c := connectLocked(t, s, m, 7)
+	c.send(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(9), Parent: proto.Uint32(0), Name: proto.String("Locked")})
+	waitUntil(t, "the other channel", func() bool { _, ok := s.b.State().Channels[9]; return ok })
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+	answerPrompt(t, s, "geheim")
+	want := []secrets.ChannelPassword{chpw("alt", "Locked"), chpw("geheim", "Locked")}
+	waitUntil(t, "both passwords", func() bool { return sameKept(store.kept(key), want) })
+}
+
+// The prompt says where the password goes, and offers nothing without a
+// keyring; joining works all the same.
+func TestGTKChannelPromptNamesThePlace(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		state      secrets.State
+		sub        string
+		switchable bool
+	}{
+		{secrets.NoKeyring, "No keyring found, see Preferences", false},
+		{secrets.InFile, "Stored in an unencrypted file", true},
+	} {
+		s, m, store, key := lockedServer(t)
+		store.mu.Lock()
+		store.state = tt.state
+		store.mu.Unlock()
+		connectLocked(t, s, m, 7)
+		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		waitPrompt(t, s, promptShown{askLocked, "Password", tt.sub, tt.switchable, tt.switchable})
+		answerPrompt(t, s, "geheim")
+		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+		if tt.switchable {
+			waitUntil(t, "the password to be kept", func() bool { return len(store.kept(key)) == 1 })
+			continue
+		}
+		time.Sleep(100 * time.Millisecond)
+		if got := store.kept(key); got != nil || len(s.st.Servers()) != 0 {
+			t.Errorf("without a keyring: kept %+v, saved %+v", got, s.st.Servers())
+		}
+	}
+}
+
+// With the keyring locked nothing that is kept gets lost: the password is
+// not stored, a message says so, and its retry adds it to the others.
+func TestGTKChannelPasswordWithALockedKeyring(t *testing.T) {
+	needGTK(t)
+	s, m, store, key := lockedServer(t, chpw("alt", "Den"))
+	connectLocked(t, s, m, 7)
+	problems := make(chan bus.PasswordProblem, 4)
+	t.Cleanup(bus.Subscribe(s.b, func(ev bus.PasswordProblem) { problems <- ev }))
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+	store.lock(false)
+	answerPrompt(t, s, "geheim")
+	var ev bus.PasswordProblem
+	select {
+	case ev = <-problems:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no message")
+	}
+	if ev.Text != passwordProblem(errRefused, false) || ev.Retry == nil {
+		t.Errorf("message %q, retry %v", ev.Text, ev.Retry != nil)
+	}
+	if got := store.kept(key); !sameKept(got, []secrets.ChannelPassword{chpw("alt", "Den")}) {
+		t.Errorf("kept while locked: %+v", got)
+	}
+	store.lock(true)
+	onMain(ev.Retry)
+	waitUntil(t, "both passwords", func() bool {
+		return sameKept(store.kept(key), []secrets.ChannelPassword{chpw("alt", "Den"), chpw("geheim", "Locked")})
+	})
+}
+
+// Passwords that could not be read at the login are tried before the user
+// is asked. While the keyring stays locked, that is tried once.
+func TestGTKKeptPasswordsAreReadLater(t *testing.T) {
+	needGTK(t)
+	s, m, store, _ := lockedServer(t, chpw("geheim", "Locked"))
+	store.lock(false)
+	connectLocked(t, s, m, 7)
+	reads := func() int { store.mu.Lock(); defer store.mu.Unlock(); return store.reads }
+	atLogin := reads()
+	for range 2 {
+		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+		onMain(func() { shownAlertNow(s).ForceClose() })
+		waitUntil(t, "the prompt to go", func() bool { return shownAlert(s) == nil })
+	}
+	if got := reads() - atLogin; got != 1 {
+		t.Errorf("read %d times while locked, want once", got)
+	}
+
+	store.mu.Lock()
+	store.locked = false
+	store.mu.Unlock()
+	connectAgain := connectLocked(t, s, m, 7)
+	if got := connectAgain.login; !slices.Equal(got, []string{"geheim"}) {
+		t.Errorf("logged in with %q", got)
+	}
+
+	// Unlocked after the login.
+	s, m, store, _ = lockedServer(t, chpw("geheim", "Locked"))
+	store.lock(false)
+	connectLocked(t, s, m, 7)
+	store.mu.Lock()
+	store.locked = false
+	store.mu.Unlock()
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+	if shownAlert(s) != nil {
+		t.Error("asked for a password that is kept")
+	}
+}
+
+// Whoever did not unlock the keyring for the server password is not asked
+// a second time for the channels' when connecting.
+func TestGTKLockedKeyringIsAskedOnceToConnect(t *testing.T) {
+	needGTK(t)
+	s, m, store, _ := lockedServer(t, chpw("geheim", "Locked"))
+	s.trust(t, m)
+	store.lock(false)
+	onMain(func() { s.ctrl.connectSaved(s.st.Servers()[0]) })
+	m.next(t).waitSynced(t)
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if store.lookups != 1 || store.reads != 0 {
+		t.Errorf("%d reads of the server password, %d of the channels'", store.lookups, store.reads)
+	}
+}
+
+// Only being let into the channel asked for counts: moved elsewhere
+// meanwhile, the user has not shown that the password is right.
+func TestGTKMovedElsewhereKeepsNoChannelPassword(t *testing.T) {
+	needGTK(t)
+	s, m, store, key := lockedServer(t)
+	c := connectLocked(t, s, m, 8)
+	s.b.Emit(bus.AccessTokenAdded{Token: "geheim", ChannelID: 99, Remember: true}) // no such channel: no answer
+	waitUntil(t, "the password to reach the server", func() bool { return len(c.tokenLists()) == 1 })
+	c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(8), ListeningChannelAdd: []uint32{7}})
+	waitUntil(t, "the move", func() bool { return s.inChannel(8) })
+	onMain(func() {})
+	time.Sleep(100 * time.Millisecond) // a wrong save would be there
+	if got := store.kept(key); got != nil || len(s.st.Servers()) != 0 {
+		t.Errorf("kept %+v, saved %+v", got, s.st.Servers())
+	}
+}

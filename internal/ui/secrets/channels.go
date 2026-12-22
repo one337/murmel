@@ -34,6 +34,23 @@ func MergeChannels(a, b []ChannelPassword) []ChannelPassword {
 	return out
 }
 
+// NoteChannel returns list with password noted for channel. With replace
+// another password noted for channel loses that note, and goes when it was
+// its only one: channel has a new password. Without it (other channels have
+// the name too) the others stay as they are.
+func NoteChannel(list []ChannelPassword, password, channel string, replace bool) []ChannelPassword {
+	var out []ChannelPassword
+	for _, p := range cloneChannels(list) {
+		if i := slices.Index(p.Channels, channel); replace && i >= 0 && !strings.EqualFold(p.Password, password) {
+			if p.Channels = slices.Delete(p.Channels, i, i+1); len(p.Channels) == 0 {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return MergeChannels(out, []ChannelPassword{{Password: password, Channels: []string{channel}}})
+}
+
 func cloneChannels(list []ChannelPassword) []ChannelPassword {
 	out := slices.Clone(list)
 	for i := range out {

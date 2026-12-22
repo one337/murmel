@@ -120,6 +120,7 @@ type murmurConn struct {
 	voice    int                      // voice packets received
 	closed   bool
 	tokens   []string   // the access tokens the client gave last
+	login    []string   // those it logged in with
 	tokenLog [][]string // every list of access tokens the client gave
 	joined   uint32     // the channel the client last moved into
 	stopped  []uint32   // the channels the client stopped listening to
@@ -227,6 +228,8 @@ func (c *murmurConn) serve() {
 			c.mu.Lock()
 			c.password = auth.GetPassword()
 			c.username = auth.GetUsername()
+			c.tokens = auth.GetTokens()
+			c.login = c.tokens
 			c.mu.Unlock()
 			break
 		}
@@ -261,7 +264,7 @@ func (c *murmurConn) serve() {
 	if l := c.mode.locked; l != 0 {
 		if err := c.conn.WriteProto(&MumbleProto.ChannelState{
 			ChannelId: proto.Uint32(l), Parent: proto.Uint32(0), Name: proto.String("Locked"),
-			IsEnterRestricted: proto.Bool(true), CanEnter: proto.Bool(false),
+			IsEnterRestricted: proto.Bool(true), CanEnter: proto.Bool(slices.Contains(c.login, c.mode.lockToken)),
 		}); err != nil {
 			return
 		}

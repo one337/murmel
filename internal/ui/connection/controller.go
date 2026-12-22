@@ -94,6 +94,10 @@ type Controller struct {
 	dialTimeout     time.Duration
 	reconnectDelays []time.Duration
 
+	// channelsMu lets one change of the kept channel passwords finish
+	// before the next one reads them.
+	channelsMu sync.Mutex
+
 	lastJoin   joinAttempt // for the channel password prompt
 	lastListen joinAttempt // the same for listening in
 
@@ -155,19 +159,34 @@ type dialParams struct {
 	// droppedPassword: this attempt left out the form's password after
 	// the server refused a registered name with it (see onDialError).
 	droppedPassword bool
-	// tokens are access tokens (channel passwords) given this session;
-	// a reconnect sends them again.
+	// tokens are the access tokens (channel passwords) of the connection:
+	// those kept for the account and those given this session; a reconnect
+	// sends them again.
 	tokens []string
+	// account is where the passwords of the account are kept, saved the
+	// channel passwords read from there.
+	account secrets.Key
+	saved   []secrets.ChannelPassword
+	// skipChannels: they are not read at the login; channelsRead: they
+	// were. channelsRefused: the keyring stayed locked the last time;
+	// channelsAsked: they were asked for again after the login.
+	skipChannels, channelsRead, channelsRefused, channelsAsked bool
 }
 
 // joinAttempt is the user's latest channel join (or listen) request.
 type joinAttempt struct {
 	id uint32
 	at time.Time
-	// token is the password given for it from the prompt ("" = none);
-	// again: the prompt already said the password was wrong.
-	token string
-	again bool
+	// token is the password given for it from the prompt ("" = none), to
+	// keep once it is accepted (remember) with a note of the channel
+	// keepFor ("" = the one of id); again: the prompt already said that a
+	// password was not accepted; kept: asked for again with the passwords
+	// kept for the account.
+	token    string
+	remember bool
+	keepFor  string
+	again    bool
+	kept     bool
 }
 
 // avatarStore holds the user's own avatars next to the certificates.
@@ -217,6 +236,7 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	bus.SubscribeCtx(ctx, appBus, c.onChannelDeleteRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onChannelEditRequested)
 	bus.SubscribeCtx(ctx, appBus, c.onAccessTokenAdded)
+	bus.SubscribeCtx(ctx, appBus, c.onOwnChannels)
 	bus.SubscribeCtx(ctx, appBus, c.onPermissionDenied)
 	bus.SubscribeCtx(ctx, appBus, c.onDisconnectRequested)
 	bus.SubscribeCtx(ctx, appBus, c.searchConnectionEnded)
@@ -373,6 +393,9 @@ func (c *Controller) pickCertificateFile(parent *adw.Dialog, onImported func(met
 // --- Dial ------------------------------------------------------------------
 
 func (c *Controller) startDial(p *dialParams) {
+	if entry, _, ok := c.entryFor(p); ok {
+		p.account = accountOf(entry)
+	}
 	a := c.switchAttempt(p)
 	go c.dial(p, a)
 }
@@ -413,10 +436,19 @@ func (c *Controller) switchAttempt(p *dialParams) attempt {
 }
 
 func (c *Controller) dial(p *dialParams, a attempt) {
+	c.mu.Lock()
+	read := !p.channelsRead && !p.skipChannels
+	p.channelsRead = true
+	c.mu.Unlock()
+	if read {
+		c.readChannels(p)
+	}
 	cfg := gumble.NewConfig()
 	cfg.Username = p.username
 	cfg.Password = p.password
-	cfg.Tokens = gumble.AccessTokens(p.tokens)
+	c.mu.Lock()
+	cfg.Tokens = gumble.AccessTokens(slices.Clone(p.tokens))
+	c.mu.Unlock()
 	cfg.UDPVoice = true
 	// The own mute and deafen state goes with the login, so the server
 	// never lists the user as speaking or hearing against their choice.
@@ -816,22 +848,12 @@ func rememberRow(s secrets.State) *adw.SwitchRow {
 // and the connection in the saved list (keeping an existing entry's
 // certificate choice and label).
 func (c *Controller) rememberAccepted(p *dialParams) {
-	host, portStr, err := net.SplitHostPort(p.addr)
-	if err != nil {
+	entry, ok := p.newEntry()
+	if !ok {
 		return
 	}
-	port, _ := strconv.Atoi(portStr)
-	entry := settings.ServerEntry{
-		Name:     savedName(p.username, host, port),
-		Host:     host,
-		Port:     port,
-		Username: p.username,
-	}
-	if p.identity != nil {
-		entry.IdentityID = p.identity.Meta.ID
-	}
 	for _, e := range c.settings.Servers() {
-		if !sameAccount(e, host, port, p.username) {
+		if !sameAccount(e, entry.Host, entry.Port, entry.Username) {
 			continue
 		}
 		if entry.IdentityID == "" {
@@ -1411,16 +1433,14 @@ func (c *Controller) onPermissionDenied(ev bus.PermissionDenied) {
 
 // passwordRefused answers the server's refusal to let the user join
 // channelID (or, with listen, listen in on it) if it is the answer to the
-// user's own request: it asks for the channel password. A password given
+// user's own request: it asks for the channel password, unless one kept for
+// the account that the server does not know yet may help. A password given
 // at the prompt that the server refuses leaves the tokens of the
-// connection, and the prompt asks once more, saying it was wrong; after a
-// second wrong one the chat says so, and nothing asks again.
+// connection, and the prompt asks once more, saying so; after a second one
+// the chat says so, and nothing asks again. A refused one is never kept.
 func (c *Controller) passwordRefused(channelID uint32, listen bool) {
 	c.mu.Lock()
-	last := &c.lastJoin
-	if listen {
-		last = &c.lastListen
-	}
+	last := c.lastRequest(listen)
 	a := *last
 	*last = joinAttempt{}
 	c.mu.Unlock()
@@ -1428,7 +1448,12 @@ func (c *Controller) passwordRefused(channelID uint32, listen bool) {
 		return
 	}
 	if a.token == "" {
-		c.promptChannelPassword(channelID, listen, false)
+		ask := func() { c.promptChannelPassword(channelID, listen, false, false) }
+		if a.kept {
+			ask()
+		} else {
+			c.tryKept(channelID, listen, ask)
+		}
 		return
 	}
 	c.dropToken(a.token)
@@ -1439,7 +1464,7 @@ func (c *Controller) passwordRefused(channelID uint32, listen bool) {
 	c.mu.Lock()
 	*last = joinAttempt{id: channelID, again: true}
 	c.mu.Unlock()
-	c.promptChannelPassword(channelID, listen, true)
+	c.promptChannelPassword(channelID, listen, true, !a.remember)
 }
 
 // promptMissingCertificate offers to create a certificate when the server
@@ -1499,13 +1524,18 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 		}
 		c.setServers(servers)
 	}
+	c.mu.Lock()
 	retry := *p
+	c.mu.Unlock()
 	retry.identity = ident
 	retry.rememberPassword = false
 	c.startDial(&retry)
 }
 
-func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool) {
+// promptChannelPassword asks for the password of a channel to join (or,
+// with listen, to listen in on). wrong: the server did not accept the one
+// just given; forget: the user did not want that one remembered.
+func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, forget bool) {
 	name := ""
 	if ch, ok := c.appBus.State().Channels[channelID]; ok {
 		name = ch.Name
@@ -1521,15 +1551,33 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 		// TRANSLATORS: Button: listen in on the channel with the password entered.
 		button = i18n.Tr("_Listen")
 	}
+	field := i18n.Tr("Password")
+	remember := rememberRow(c.passwords.State())
+	refused := c.refusedName(channelID)
+	if refused != "" {
+		// TRANSLATORS: %s is a channel.
+		body = fmt.Sprintf(i18n.Tr("The server no longer accepts the saved password for %s."), refused)
+		field = i18n.Tr("New password")
+		if remember.Sensitive() {
+			remember.SetSubtitle(i18n.Tr("Replaces the saved password"))
+		}
+	}
+	remember.SetActive(remember.Active() && !forget)
 	prompt := newPasswordPrompt(i18n.Tr("Channel Password"), body, response{"ok", button})
 	alert, entry := prompt.alert, prompt.entry
+	prompt.group.Add(remember)
 	if wrong {
-		entry.SetTitle(i18n.Tr("Wrong password"))
+		// TRANSLATORS: Title of the password field after the server did not
+		// accept the password.
+		field = i18n.Tr("Not accepted")
 		entry.AddCSSClass("error")
 	}
+	entry.SetTitle(field)
 	alert.ConnectResponse(func(response string) {
 		if response == "ok" {
-			c.appBus.Emit(bus.AccessTokenAdded{Token: entry.Text(), ChannelID: channelID, Listen: listen})
+			c.appBus.Emit(bus.AccessTokenAdded{
+				Token: entry.Text(), ChannelID: channelID, Listen: listen, Remember: remember.Active(), KeepFor: refused,
+			})
 		}
 	})
 	alert.Present(c.win)
@@ -1543,49 +1591,37 @@ func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
 	c.mu.Lock()
 	var tokens []string
 	if p := c.lastDial; p != nil {
-		if !slices.Contains(p.tokens, ev.Token) {
-			p.tokens = append(p.tokens, ev.Token)
-		}
+		p.addToken(ev.Token)
 		tokens = slices.Clone(p.tokens)
 	} else {
 		tokens = []string{ev.Token}
 	}
 	if ev.ChannelID != 0 {
-		last := &c.lastJoin
-		if ev.Listen {
-			last = &c.lastListen
-		}
+		last := c.lastRequest(ev.Listen)
 		again := last.id == ev.ChannelID && last.again
-		*last = joinAttempt{id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again}
+		*last = joinAttempt{
+			id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again, remember: ev.Remember, keepFor: ev.KeepFor,
+		}
 	}
 	c.mu.Unlock()
-	c.withClient(func(client *gumble.Client) {
-		client.Send(gumble.AccessTokens(tokens))
-		if ev.ChannelID == 0 || client.Self == nil {
-			return
-		}
-		ch := client.Channels[ev.ChannelID]
-		switch {
-		case ch == nil:
-		case ev.Listen:
-			client.Self.Listen(ch)
-		default:
-			client.Self.Move(ch)
-		}
-	})
+	c.sendTokens(tokens, ev.ChannelID, ev.Listen)
 }
 
 // dropToken takes token out of the connection's access tokens and tells
-// the server.
+// the server. One kept for the account stays: other channels may need it.
 func (c *Controller) dropToken(token string) {
 	c.mu.Lock()
 	var tokens []string
 	if p := c.lastDial; p != nil {
-		p.tokens = slices.DeleteFunc(p.tokens, func(t string) bool { return t == token })
+		if p.keeps(token) {
+			c.mu.Unlock()
+			return
+		}
+		p.tokens = slices.DeleteFunc(p.tokens, func(t string) bool { return strings.EqualFold(t, token) })
 		tokens = slices.Clone(p.tokens)
 	}
 	c.mu.Unlock()
-	c.withClient(func(client *gumble.Client) { client.Send(gumble.AccessTokens(tokens)) })
+	c.sendTokens(tokens, 0, false)
 }
 
 // onDisconnectRequested leaves the server on the user's request: no

@@ -192,11 +192,15 @@ type ChannelEditRequested struct {
 
 // AccessTokenAdded gives the server an access token (a channel password)
 // and, if ChannelID is set, retries joining that channel with it, or with
-// Listen listening in on it.
+// Listen listening in on it. With Remember the token is kept for the
+// account once the server lets the user in with it; KeepFor names the
+// channel to note for it when that is not the one of ChannelID.
 type AccessTokenAdded struct {
 	Token     string
 	ChannelID uint32
 	Listen    bool
+	Remember  bool
+	KeepFor   string
 }
 
 // ACLRequested asks the controller to fetch a channel's ACL from the server.

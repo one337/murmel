@@ -33,6 +33,7 @@ type memStore struct {
 	channels    map[secrets.Key][]secrets.ChannelPassword
 	channelsErr error
 	lookups     int
+	reads       int // calls of Channels
 	file        secrets.FileInfo
 	// locked: reading fails as refused, and so does writing unless the
 	// user, asked to unlock it (counted), does so (opens).
@@ -149,6 +150,7 @@ func (m *memStore) Delete(k secrets.Key) error {
 func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.reads++
 	if m.locked {
 		return nil, errRefused
 	}

@@ -537,8 +537,11 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm, save bo
 		// accepted it, and not while the saved one is still loading; an
 		// edited entry stores only a typed one (a stored one moved along).
 		rememberPassword: save && f.pwField.known() && (!editing || f.pwField.typed),
-		dropPassword:     dropPassword,
-		hasDropPassword:  hasDrop,
+		// Where the saved password could not be read (or is still loading),
+		// those of the channels are only read once one is needed.
+		skipChannels:    !f.pwField.known(),
+		dropPassword:    dropPassword,
+		hasDropPassword: hasDrop,
 	}
 	// A link's channel applies only to the server the link named.
 	if strings.EqualFold(h, f.req.Host) && p == f.reqPort {

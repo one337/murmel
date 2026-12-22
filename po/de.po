@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:50+0100\n"
+"POT-Creation-Date: 2026-12-22 08:41+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -486,8 +486,9 @@ msgstr "Maximale Benutzerzahl"
 msgid "0 = no limit beyond the server's own"
 msgstr "0 = keine Grenze außer der des Servers"
 
-#: internal/ui/admin/channeledit.go internal/ui/connection/passwordprompt.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/admin/channeledit.go internal/ui/connection/controller.go
+#: internal/ui/connection/passwordprompt.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go
 msgid "Password"
 msgstr "Passwort"
 
@@ -2155,13 +2156,29 @@ msgstr ""
 msgid "_Listen"
 msgstr "_Mithören"
 
+#. TRANSLATORS: %s is a channel.
+#: internal/ui/connection/controller.go
+#, go-format
+msgid "The server no longer accepts the saved password for %s."
+msgstr "Der Server nimmt das gespeicherte Passwort für %s nicht mehr an."
+
+#: internal/ui/connection/controller.go
+msgid "New password"
+msgstr "Neues Passwort"
+
+#: internal/ui/connection/controller.go
+msgid "Replaces the saved password"
+msgstr "Ersetzt das gespeicherte Passwort"
+
 #: internal/ui/connection/controller.go
 msgid "Channel Password"
 msgstr "Kanalpasswort"
 
+#. TRANSLATORS: Title of the password field after the server did not
+#. accept the password.
 #: internal/ui/connection/controller.go
-msgid "Wrong password"
-msgstr "Falsches Passwort"
+msgid "Not accepted"
+msgstr "Nicht angenommen"
 
 #: internal/ui/connection/controller.go
 msgid "Server Certificate Changed"
@@ -4788,6 +4805,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Wrong password"
+#~ msgstr "Falsches Passwort"
 
 #~ msgid "Account"
 #~ msgstr "Konto"

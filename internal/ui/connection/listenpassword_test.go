@@ -200,7 +200,7 @@ func TestGTKListeningWrongPasswordAsksOnceMore(t *testing.T) {
 				}
 			})
 		}
-		return title == "Wrong password"
+		return title == "Not accepted"
 	})
 	answerPrompt(t, s, "auch falsch")
 	want := [][]string{{"falsch"}, nil, {"auch falsch"}, nil}
@@ -252,7 +252,7 @@ func TestGTKListeningBelowAsksForTheChannelPassword(t *testing.T) {
 		}
 	})
 	answerPrompt(t, s, "falsch")
-	promptTitled(t, s, "Wrong password")
+	promptTitled(t, s, "Not accepted")
 	answerPrompt(t, s, "geheim")
 	waitUntil(t, "the client to listen in", func() bool {
 		u, ok := s.b.State().Users[murmurSession]
@@ -283,7 +283,7 @@ func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
 		}
 	})
 	answerPrompt(t, s, "falsch")
-	promptTitled(t, s, "Wrong password")
+	promptTitled(t, s, "Not accepted")
 	onMain(func() {
 		if got := shownAlertNow(s).Body(); got != body {
 			t.Errorf("body after a wrong password %q, want %q", got, body)
@@ -314,7 +314,7 @@ func TestGTKJoiningRightPasswordAfterAWrongOne(t *testing.T) {
 	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
 	promptTitled(t, s, "Password")
 	answerPrompt(t, s, "falsch")
-	promptTitled(t, s, "Wrong password")
+	promptTitled(t, s, "Not accepted")
 	answerPrompt(t, s, "geheim")
 	waitUntil(t, "the user to be in the channel", func() bool {
 		u, ok := s.b.State().Users[murmurSession]

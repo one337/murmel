@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:50+0100\n"
+"POT-Creation-Date: 2026-12-22 08:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -472,8 +472,9 @@ msgstr ""
 msgid "0 = no limit beyond the server's own"
 msgstr ""
 
-#: internal/ui/admin/channeledit.go internal/ui/connection/passwordprompt.go
-#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/admin/channeledit.go internal/ui/connection/controller.go
+#: internal/ui/connection/passwordprompt.go internal/ui/identities/exportdlg.go
+#: internal/ui/identities/importdlg.go
 msgid "Password"
 msgstr ""
 
@@ -2095,12 +2096,28 @@ msgstr ""
 msgid "_Listen"
 msgstr ""
 
+#. TRANSLATORS: %s is a channel.
+#: internal/ui/connection/controller.go
+#, go-format
+msgid "The server no longer accepts the saved password for %s."
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "New password"
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "Replaces the saved password"
+msgstr ""
+
 #: internal/ui/connection/controller.go
 msgid "Channel Password"
 msgstr ""
 
+#. TRANSLATORS: Title of the password field after the server did not
+#. accept the password.
 #: internal/ui/connection/controller.go
-msgid "Wrong password"
+msgid "Not accepted"
 msgstr ""
 
 #: internal/ui/connection/controller.go

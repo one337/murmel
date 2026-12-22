@@ -27,6 +27,29 @@ func TestMergeChannels(t *testing.T) {
 	}
 }
 
+func TestNoteChannel(t *testing.T) {
+	list := []ChannelPassword{cp("old", "VIP"), cp("both", "Den", "VIP"), cp("bare"), cp("other", "Office")}
+	before := cloneChannels(list)
+	for _, tt := range []struct {
+		name     string
+		password string
+		replace  bool
+		want     []ChannelPassword
+	}{
+		{"new password", "new", true, []ChannelPassword{cp("both", "Den"), cp("bare"), cp("other", "Office"), cp("new", "VIP")}},
+		{"other channels have the name", "new", false, append(cloneChannels(list), cp("new", "VIP"))},
+		{"password of another channel", "other", true, []ChannelPassword{cp("both", "Den"), cp("bare"), cp("other", "Office", "VIP")}},
+		{"the same one", "OLD", true, []ChannelPassword{cp("old", "VIP"), cp("both", "Den"), cp("bare"), cp("other", "Office")}},
+	} {
+		if got := NoteChannel(list, tt.password, "VIP", tt.replace); !sameChannels(got, tt.want) {
+			t.Errorf("%s: %+v, want %+v", tt.name, got, tt.want)
+		}
+	}
+	if !sameChannels(list, before) {
+		t.Errorf("the input changed: %+v", list)
+	}
+}
+
 // What the keyring returns is read back as saved; anything else is an
 // error that does not repeat the secret.
 func TestDecodeChannels(t *testing.T) {

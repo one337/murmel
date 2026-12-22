@@ -1,0 +1,286 @@
+package connection
+
+import (
+	"errors"
+	"log/slog"
+	"net"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+
+	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/protocol/gumble"
+	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/secrets"
+)
+
+// Channel passwords are access tokens: the server checks all it was given
+// against every channel. Those kept for the account go with the login; one
+// typed at the prompt is kept, with "Remember Password", once it let the
+// user in.
+
+// newEntry is a saved connection for p's account (ok false: p has no valid
+// address).
+func (p *dialParams) newEntry() (entry settings.ServerEntry, ok bool) {
+	host, portStr, err := net.SplitHostPort(p.addr)
+	if err != nil {
+		return entry, false
+	}
+	port, _ := strconv.Atoi(portStr)
+	entry = settings.ServerEntry{Name: savedName(p.username, host, port), Host: host, Port: port, Username: p.username}
+	if p.identity != nil {
+		entry.IdentityID = p.identity.Meta.ID
+	}
+	return entry, true
+}
+
+// entryFor is the saved connection of p's account, or a new one for it.
+func (c *Controller) entryFor(p *dialParams) (entry settings.ServerEntry, saved, ok bool) {
+	entry, ok = p.newEntry()
+	if !ok {
+		return entry, false, false
+	}
+	for _, e := range c.settings.Servers() {
+		if sameAccount(e, entry.Host, entry.Port, entry.Username) {
+			return e, true, true
+		}
+	}
+	return entry, false, true
+}
+
+// readChannels reads the channel passwords kept for p's account into its
+// tokens; more says whether there are any the server was not given yet.
+// Not on the main loop: the keyring may ask to be unlocked.
+func (c *Controller) readChannels(p *dialParams) (more bool) {
+	list, err := c.passwords.Channels(p.account)
+	if err != nil {
+		if !errors.Is(err, secrets.ErrNoKeyring) {
+			slog.Info("keyring: channel passwords not read", "err", err)
+		}
+		c.mu.Lock()
+		p.channelsRefused = secrets.KindOf(err) == secrets.Refused
+		c.mu.Unlock()
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p.saved = list
+	for _, s := range list {
+		more = p.addToken(s.Password) || more
+	}
+	return more
+}
+
+// addToken adds token to p's access tokens; false when they have it (the
+// server does not tell upper from lower case). With c.mu held.
+func (p *dialParams) addToken(token string) bool {
+	if slices.ContainsFunc(p.tokens, func(t string) bool { return strings.EqualFold(t, token) }) {
+		return false
+	}
+	p.tokens = append(p.tokens, token)
+	return true
+}
+
+// keeps reports whether token is one of the passwords kept for the account.
+// With c.mu held.
+func (p *dialParams) keeps(token string) bool {
+	return slices.ContainsFunc(p.saved, func(s secrets.ChannelPassword) bool { return strings.EqualFold(s.Password, token) })
+}
+
+// tryKept looks for passwords kept for the account that the server was not
+// given at the login (the keyring was locked then, say) and asks again to
+// be let into channelID with them; without any it runs ask. ask does not
+// run when the connection ended or the user asked for another channel
+// meanwhile. Main loop only.
+func (c *Controller) tryKept(channelID uint32, listen bool, ask func()) {
+	c.mu.Lock()
+	p := c.lastDial
+	locked := p != nil && p.channelsRefused && p.channelsAsked
+	if p != nil {
+		p.channelsAsked = true
+	}
+	c.mu.Unlock()
+	if p == nil || locked {
+		ask()
+		return
+	}
+	go func() {
+		more := c.readChannels(p)
+		glib.IdleAdd(func() bool {
+			c.mu.Lock()
+			last := c.lastRequest(listen)
+			current := c.lastDial == p && last.id == 0
+			var tokens []string
+			if current && more {
+				*last = joinAttempt{id: channelID, at: time.Now(), kept: true}
+				tokens = slices.Clone(p.tokens)
+			}
+			c.mu.Unlock()
+			switch {
+			case !current:
+			case more:
+				c.sendTokens(tokens, channelID, listen)
+			default:
+				ask()
+			}
+			return false
+		})
+	}()
+}
+
+// lastRequest is the user's latest request to join a channel, or to listen
+// in on one. With c.mu held.
+func (c *Controller) lastRequest(listen bool) *joinAttempt {
+	if listen {
+		return &c.lastListen
+	}
+	return &c.lastJoin
+}
+
+// sendTokens gives the server the access tokens and, with a channelID,
+// joins that channel or listens in on it.
+func (c *Controller) sendTokens(tokens []string, channelID uint32, listen bool) {
+	c.withClient(func(client *gumble.Client) {
+		client.Send(gumble.AccessTokens(tokens))
+		if channelID == 0 || client.Self == nil {
+			return
+		}
+		ch := client.Channels[channelID]
+		switch {
+		case ch == nil:
+		case listen:
+			client.Self.Listen(ch)
+		default:
+			client.Self.Move(ch)
+		}
+	})
+}
+
+// refusedName is the channel whose kept password no longer lets the user
+// into channelID: the channel itself or the closest one above it that a
+// password was kept for ("" when there is none). The server does not say
+// which password it wants; a name that several channels have tells nothing.
+func (c *Controller) refusedName(channelID uint32) string {
+	st := c.appBus.State()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastDial == nil {
+		return ""
+	}
+	for range st.Channels {
+		ch, ok := st.Channels[channelID]
+		if !ok || channelID == 0 {
+			return ""
+		}
+		kept := slices.ContainsFunc(c.lastDial.saved, func(s secrets.ChannelPassword) bool { return slices.Contains(s.Channels, ch.Name) })
+		if kept && oneOfAKind(st, ch.Name) {
+			return ch.Name
+		}
+		channelID = ch.ParentID
+	}
+	return ""
+}
+
+// oneOfAKind reports whether only one channel of the server has this name.
+func oneOfAKind(st bus.State, name string) bool {
+	n := 0
+	for _, ch := range st.Channels {
+		if ch.Name == name {
+			n++
+		}
+	}
+	return n == 1
+}
+
+// onOwnChannels keeps a password typed at the prompt once the server let
+// the user into the channel with it, or listen in on it.
+func (c *Controller) onOwnChannels(ev bus.UserUpdated) {
+	joined, listens := ev.Changed.Has(bus.UserChangeChannel), ev.Changed.Has(bus.UserChangeListening)
+	if !joined && !listens {
+		return
+	}
+	st := c.appBus.State()
+	if ev.User.Session != st.SelfSession {
+		return
+	}
+	if joined {
+		c.passwordAccepted(st, false, func(id uint32) bool { return ev.User.Channel == id })
+	}
+	if listens {
+		c.passwordAccepted(st, true, func(id uint32) bool { return slices.Contains(ev.User.Listening, id) })
+	}
+}
+
+// passwordAccepted keeps the password of the latest request if it is to be
+// remembered and in says that the user is now where they asked to be.
+func (c *Controller) passwordAccepted(st bus.State, listen bool, in func(id uint32) bool) {
+	c.mu.Lock()
+	last, p := c.lastRequest(listen), c.lastDial
+	a := *last
+	if p == nil || a.token == "" || !a.remember || !in(a.id) || time.Since(a.at) >= joinPromptWindow {
+		c.mu.Unlock()
+		return
+	}
+	last.remember = false
+	c.mu.Unlock()
+	entry, saved, ok := c.entryFor(p)
+	if !ok {
+		return
+	}
+	if !saved {
+		c.saveServerEntry(entry)
+	}
+	name := a.keepFor
+	if name == "" {
+		name = st.Channels[a.id].Name
+	}
+	c.keepChannelPassword(p, accountOf(entry), a.token, name, oneOfAKind(st, name))
+}
+
+// keepChannelPassword stores password for the account key with a note of
+// the channel it is for; with replace in the place of another one noted
+// for it. A failure is reported; one the keyring refused can be retried
+// from there.
+func (c *Controller) keepChannelPassword(p *dialParams, key secrets.Key, password, channel string, replace bool) {
+	go func() {
+		list, err := c.changeChannels(key, func(list []secrets.ChannelPassword) []secrets.ChannelPassword {
+			return secrets.NoteChannel(list, password, channel, replace)
+		})
+		if err != nil {
+			slog.Info("keyring: channel password not saved", "err", err)
+			if text := passwordProblem(err, false); text != "" {
+				ev := bus.PasswordProblem{Text: text}
+				if saveRetryable(err) {
+					ev.Retry = func() { c.keepChannelPassword(p, key, password, channel, replace) }
+				}
+				c.appBus.Emit(ev)
+			}
+			return
+		}
+		slog.Info("channel password remembered")
+		c.mu.Lock()
+		p.saved = list
+		c.mu.Unlock()
+	}()
+}
+
+// changeChannels changes the channel passwords kept for the account key
+// and returns the new ones. They are only written after the old ones could
+// be read, so none is lost while the keyring is locked. Not on the main
+// loop.
+func (c *Controller) changeChannels(key secrets.Key, change func([]secrets.ChannelPassword) []secrets.ChannelPassword) ([]secrets.ChannelPassword, error) {
+	c.channelsMu.Lock()
+	defer c.channelsMu.Unlock()
+	if err := c.passwords.Unlock(); err != nil {
+		return nil, err
+	}
+	list, err := c.passwords.Channels(key)
+	if err != nil {
+		return nil, err
+	}
+	list = change(list)
+	return list, c.passwords.SaveChannels(key, list)
+}

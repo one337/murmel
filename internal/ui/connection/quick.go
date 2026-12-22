@@ -20,6 +20,7 @@ import (
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/rowmenu"
+	"github.com/one337/murmel/internal/ui/secrets"
 )
 
 // quickListWidthPx is the width the start page gives its quick
@@ -228,6 +229,9 @@ func (c *Controller) connectSaved(e settings.ServerEntry) {
 				password: pw,
 				identity: identity,
 				texture:  texture,
+				// Asked to unlock the keyring for the password, the user
+				// is not asked again for those of the channels.
+				skipChannels: secrets.KindOf(err) == secrets.Refused,
 			})
 			return false
 		})
