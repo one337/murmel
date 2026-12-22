@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:15+0100\n"
+"POT-Creation-Date: 2026-12-21 21:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -320,9 +320,10 @@ msgstr ""
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/kick.go internal/ui/connection/controller.go
-#: internal/ui/connection/search.go internal/ui/prefs/passwords.go
-#: internal/ui/prefs/window.go internal/ui/richedit/linkdialog.go
-#: internal/ui/richtext/links.go internal/ui/window.go
+#: internal/ui/connection/passwordprompt.go internal/ui/connection/search.go
+#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+#: internal/ui/richedit/linkdialog.go internal/ui/richtext/links.go
+#: internal/ui/window.go
 msgid "_Cancel"
 msgstr ""
 
@@ -337,7 +338,8 @@ msgid "Save"
 msgstr ""
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/connection/manager.go internal/ui/imagerefusal/imagerefusal.go
+#: internal/ui/connection/dialogpage.go
+#: internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr ""
 
@@ -470,7 +472,7 @@ msgstr ""
 msgid "0 = no limit beyond the server's own"
 msgstr ""
 
-#: internal/ui/admin/channeledit.go internal/ui/connection/controller.go
+#: internal/ui/admin/channeledit.go internal/ui/connection/passwordprompt.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 msgid "Password"
 msgstr ""
@@ -2000,11 +2002,11 @@ msgid ""
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Account password"
+msgid "Name Already Registered"
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "Name Already Registered"
+msgid "_Log In with Password"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2012,7 +2014,7 @@ msgid "Change _Name or Certificate…"
 msgstr ""
 
 #: internal/ui/connection/controller.go
-msgid "_Log In with Password"
+msgid "Account password"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2070,10 +2072,6 @@ msgstr ""
 msgid "C_reate Certificate…"
 msgstr ""
 
-#: internal/ui/connection/controller.go
-msgid "Wrong password"
-msgstr ""
-
 #. TRANSLATORS: %s is a channel.
 #: internal/ui/connection/controller.go
 #, go-format
@@ -2099,6 +2097,10 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "Channel Password"
+msgstr ""
+
+#: internal/ui/connection/controller.go
+msgid "Wrong password"
 msgstr ""
 
 #: internal/ui/connection/controller.go

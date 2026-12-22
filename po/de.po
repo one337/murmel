@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:15+0100\n"
+"POT-Creation-Date: 2026-12-21 21:50+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -333,9 +333,10 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/kick.go internal/ui/connection/controller.go
-#: internal/ui/connection/search.go internal/ui/prefs/passwords.go
-#: internal/ui/prefs/window.go internal/ui/richedit/linkdialog.go
-#: internal/ui/richtext/links.go internal/ui/window.go
+#: internal/ui/connection/passwordprompt.go internal/ui/connection/search.go
+#: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
+#: internal/ui/richedit/linkdialog.go internal/ui/richtext/links.go
+#: internal/ui/window.go
 msgid "_Cancel"
 msgstr "_Abbrechen"
 
@@ -350,7 +351,8 @@ msgid "Save"
 msgstr "Speichern"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/connection/manager.go internal/ui/imagerefusal/imagerefusal.go
+#: internal/ui/connection/dialogpage.go
+#: internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr "Schließen"
 
@@ -484,7 +486,7 @@ msgstr "Maximale Benutzerzahl"
 msgid "0 = no limit beyond the server's own"
 msgstr "0 = keine Grenze außer der des Servers"
 
-#: internal/ui/admin/channeledit.go internal/ui/connection/controller.go
+#: internal/ui/admin/channeledit.go internal/ui/connection/passwordprompt.go
 #: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
 msgid "Password"
 msgstr "Passwort"
@@ -2053,20 +2055,20 @@ msgstr ""
 "es eines hat."
 
 #: internal/ui/connection/controller.go
-msgid "Account password"
-msgstr "Kontopasswort"
-
-#: internal/ui/connection/controller.go
 msgid "Name Already Registered"
 msgstr "Name bereits registriert"
+
+#: internal/ui/connection/controller.go
+msgid "_Log In with Password"
+msgstr "_Mit Passwort anmelden"
 
 #: internal/ui/connection/controller.go
 msgid "Change _Name or Certificate…"
 msgstr "_Name oder Zertifikat ändern …"
 
 #: internal/ui/connection/controller.go
-msgid "_Log In with Password"
-msgstr "_Mit Passwort anmelden"
+msgid "Account password"
+msgstr "Kontopasswort"
 
 #: internal/ui/connection/controller.go
 msgid "Password Required"
@@ -2126,10 +2128,6 @@ msgstr ""
 msgid "C_reate Certificate…"
 msgstr "_Zertifikat erstellen …"
 
-#: internal/ui/connection/controller.go
-msgid "Wrong password"
-msgstr "Falsches Passwort"
-
 #. TRANSLATORS: %s is a channel.
 #: internal/ui/connection/controller.go
 #, go-format
@@ -2160,6 +2158,10 @@ msgstr "_Mithören"
 #: internal/ui/connection/controller.go
 msgid "Channel Password"
 msgstr "Kanalpasswort"
+
+#: internal/ui/connection/controller.go
+msgid "Wrong password"
+msgstr "Falsches Passwort"
 
 #: internal/ui/connection/controller.go
 msgid "Server Certificate Changed"

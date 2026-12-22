@@ -1,9 +1,9 @@
 package connection
 
 import (
-	"context"
 	"log/slog"
 	"net"
+	"slices"
 	"strconv"
 	"weak"
 
@@ -40,12 +40,11 @@ type quickHost interface {
 // list follows the saved connections and the setting, and pings its
 // servers while it is on screen. Main loop only.
 type quickList struct {
-	c    *Controller
-	host quickHost
-	list *gtk.ListBox
-	rows []*serverRow
-
-	pingCtx context.Context // while the list is on screen, nil otherwise
+	c     *Controller
+	host  quickHost
+	list  *gtk.ListBox
+	rows  []*serverRow
+	pings *pinger
 }
 
 // AttachQuickConnections puts the quick connections on the start page of
@@ -70,22 +69,11 @@ func (c *Controller) AttachQuickConnections(host quickHost) {
 	})
 	q.list.AddController(keys)
 
-	var stop context.CancelFunc
-	q.list.ConnectMap(func() {
+	q.pings = c.pingWhileShown(q.list, func() []*serverRow {
 		if q := wq.Value(); q != nil {
-			var ctx context.Context
-			ctx, stop = context.WithCancel(context.Background()) //nolint:gosec // stop runs on unmap
-			q.pingCtx = ctx
-			go pingLoop(ctx, q.c.pingSlots(), q.serverRows)
+			return slices.Clone(q.rows)
 		}
-	})
-	q.list.ConnectUnmap(func() {
-		if q := wq.Value(); q != nil {
-			q.pingCtx = nil
-		}
-		if stop != nil {
-			stop()
-		}
+		return nil
 	})
 
 	clamp := adw.NewClamp()
@@ -125,14 +113,10 @@ func (q *quickList) rebuild() {
 		r := q.newRow(e)
 		q.rows = append(q.rows, r)
 		q.list.Append(r.row)
-		if q.pingCtx != nil {
-			go pingRow(q.pingCtx, q.c.pingSlots(), r)
-		}
+		q.pings.ping(r)
 	}
 	q.host.SetQuickConnectionCount(len(q.rows))
 }
-
-func (q *quickList) serverRows() []*serverRow { return append([]*serverRow(nil), q.rows...) }
 
 func (q *quickList) newRow(e settings.ServerEntry) *serverRow {
 	r := newServerRow(e)

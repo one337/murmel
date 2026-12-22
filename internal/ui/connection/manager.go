@@ -183,51 +183,18 @@ func (m *manager) with(fn func(m *manager)) func() {
 	}
 }
 
-// closeButton closes the dialog; it stands where the back button stands on
-// a page one can go back from.
-func (m *manager) closeButton() *gtk.Button {
-	b := gtk.NewButtonFromIconName("window-close-symbolic")
-	b.SetTooltipText(i18n.Tr("Close"))
-	b.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel},
-		[]coreglib.Value{*coreglib.NewValue(i18n.Tr("Close"))})
-	b.ConnectClicked(m.with((*manager).close))
-	return b
-}
-
 func (m *manager) close() { m.dialog.Do(func(d *adw.Dialog) { d.Close() }) }
 
-// newPage builds a page of the dialog: its header bar with the button to
-// close the dialog, the banner about the connection, and the groups, which
-// scroll when the screen is too small.
-func (m *manager) newPage(tag, title string, closeBtn *gtk.Button, groups ...gtk.Widgetter) (*adw.NavigationPage, *adw.ToolbarView, *gtk.ScrolledWindow) {
-	box := gtk.NewBox(gtk.OrientationVertical, 18)
-	box.SetMarginTop(12)
-	box.SetMarginBottom(18)
-	box.SetMarginStart(18)
-	box.SetMarginEnd(18)
-	for _, g := range groups {
-		box.Append(g)
-	}
-	scroll := gtk.NewScrolledWindow()
-	scroll.SetChild(box)
-	scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
-	scroll.SetPropagateNaturalHeight(true)
-
-	hdr := adw.NewHeaderBar()
-	hdr.SetShowStartTitleButtons(false)
-	hdr.SetShowEndTitleButtons(false)
-	hdr.PackStart(closeBtn)
+// newPage builds a page of the dialog with the banner about the
+// connection above its groups.
+func (m *manager) newPage(tag, title string, closeBtn *gtk.Button, groups ...gtk.Widgetter) dialogPage {
+	page := newDialogPage(title, closeBtn, groups...)
+	page.SetTag(tag)
 	banner := adw.NewBanner("")
 	banner.SetUseMarkup(false) // label and host are the user's text
 	m.banners = append(m.banners, banner)
-
-	view := adw.NewToolbarView()
-	view.AddTopBar(hdr)
-	view.AddTopBar(banner)
-	view.SetContent(scroll)
-	page := adw.NewNavigationPage(view, title)
-	page.SetTag(tag)
-	return page, view, scroll
+	page.view.AddTopBar(banner)
+	return page
 }
 
 func (m *manager) newListPage() *adw.NavigationPage {
@@ -240,15 +207,15 @@ func (m *manager) newListPage() *adw.NavigationPage {
 	}))
 	add := adw.NewPreferencesGroup()
 	add.Add(m.newRow)
-	page, _, scroll := m.newPage(listPageTag, i18n.Tr("Server Manager"), m.closeButton(), add, m.list.group)
-	m.list.scrollWith(scroll)
-	return page
+	page := m.newPage(listPageTag, i18n.Tr("Server Manager"), newCloseButton(m.dialog), add, m.list.group)
+	m.list.scrollWith(page.scroll)
+	return page.NavigationPage
 }
 
 func (m *manager) newFormPage() *adw.NavigationPage {
 	f := m.form
-	m.formClose = m.closeButton()
-	page, view, _ := m.newPage(formPageTag, "", m.formClose, f.who, f.conflictNote, f.server, f.account)
+	m.formClose = newCloseButton(m.dialog)
+	page := m.newPage(formPageTag, "", m.formClose, f.who, f.conflictNote, f.server, f.account)
 
 	m.savedAs = gtk.NewLabel("")
 	m.savedAs.SetWrap(true)
@@ -278,8 +245,8 @@ func (m *manager) newFormPage() *adw.NavigationPage {
 	foot.SetMarginEnd(18)
 	foot.Append(m.savedAs)
 	foot.Append(m.buttons)
-	view.AddBottomBar(foot)
-	return page
+	page.view.AddBottomBar(foot)
+	return page.NavigationPage
 }
 
 // openNew makes the form hold a new connection.

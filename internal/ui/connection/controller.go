@@ -30,7 +30,6 @@ import (
 	"github.com/one337/murmel/internal/ui/clock"
 	"github.com/one337/murmel/internal/ui/identities"
 	"github.com/one337/murmel/internal/ui/secrets"
-	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // Controller manages the gumble connection lifecycle:
@@ -733,36 +732,11 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 	if p.identity != nil {
 		body = fmt.Sprintf(i18n.Tr("The name %s is registered on this server with a different certificate than %s. Connect with the certificate the name was registered with, choose another name, or enter the account's password if it has one."), p.username, p.identity.Meta.Name)
 	}
-	entry := adw.NewPasswordEntryRow()
+	prompt := newPasswordPrompt(i18n.Tr("Name Already Registered"), body,
+		response{"password", i18n.Tr("_Log In with Password")},
+		response{"change", i18n.Tr("Change _Name or Certificate…")})
+	alert, entry := prompt.alert, prompt.entry
 	entry.SetTitle(i18n.Tr("Account password"))
-	group := adw.NewPreferencesGroup()
-	group.Add(entry)
-
-	alert := adw.NewAlertDialog(i18n.Tr("Name Already Registered"), body)
-	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
-	alert.AddResponse("change", i18n.Tr("Change _Name or Certificate…"))
-	alert.AddResponse("password", i18n.Tr("_Log In with Password"))
-	alert.SetResponseAppearance("password", adw.ResponseSuggested)
-	alert.SetResponseEnabled("password", false)
-	alert.SetDefaultResponse("change")
-	alert.SetCloseResponse("cancel")
-	entryRef, alertRef := weakref.New(entry), weakref.New(alert)
-	entry.ConnectChanged(func() {
-		entry, ok1 := entryRef.Get()
-		alert, ok2 := alertRef.Get()
-		if !ok1 || !ok2 {
-			return
-		}
-		on := entry.Text() != ""
-		alert.SetResponseEnabled("password", on)
-		if on {
-			alert.SetDefaultResponse("password")
-		} else {
-			alert.SetDefaultResponse("change")
-		}
-	})
-	entry.SetActivatesDefault(true)
 	alert.ConnectResponse(func(r string) {
 		switch r {
 		case "password":
@@ -799,23 +773,10 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 		body = i18n.Tr("The server did not accept the password. Please try again.")
 	}
 
-	entry := adw.NewPasswordEntryRow()
-	entry.SetTitle(i18n.Tr("Password"))
+	prompt := newPasswordPrompt(heading, body, response{"connect", i18n.Tr("C_onnect")})
+	alert, entry := prompt.alert, prompt.entry
 	remember := rememberRow(c.passwords.State())
-	group := adw.NewPreferencesGroup()
-	group.Add(entry)
-	group.Add(remember)
-
-	alert := adw.NewAlertDialog(heading, body)
-	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
-	alert.AddResponse("connect", i18n.Tr("C_onnect"))
-	alert.SetResponseAppearance("connect", adw.ResponseSuggested)
-	alert.SetDefaultResponse("connect")
-	alert.SetCloseResponse("cancel")
-	alert.SetResponseEnabled("connect", false)
-	enableWhenFilled(entry, alert, "connect")
-	entry.SetActivatesDefault(true) // Enter connects
+	prompt.group.Add(remember)
 	alert.ConnectResponse(func(response string) {
 		if response != "connect" {
 			return
@@ -849,18 +810,6 @@ func rememberRow(s secrets.State) *adw.SwitchRow {
 	}
 	remember.SetActive(true)
 	return remember
-}
-
-// enableWhenFilled enables alert's response only while entry is not empty.
-func enableWhenFilled(entry *adw.PasswordEntryRow, alert *adw.AlertDialog, response string) {
-	entryRef, alertRef := weakref.New(entry), weakref.New(alert)
-	entry.ConnectChanged(func() {
-		entry, ok1 := entryRef.Get()
-		alert, ok2 := alertRef.Get()
-		if ok1 && ok2 {
-			alert.SetResponseEnabled(response, entry.Text() != "")
-		}
-	})
 }
 
 // rememberAccepted stores the password of a successful dial in the keyring
@@ -1561,15 +1510,6 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 	if ch, ok := c.appBus.State().Channels[channelID]; ok {
 		name = ch.Name
 	}
-	entry := adw.NewPasswordEntryRow()
-	entry.SetTitle(i18n.Tr("Password"))
-	if wrong {
-		entry.SetTitle(i18n.Tr("Wrong password"))
-		entry.AddCSSClass("error")
-	}
-	group := adw.NewPreferencesGroup()
-	group.Add(entry)
-
 	// The server does not say whether a password would let the user in.
 	// TRANSLATORS: %s is a channel.
 	body := fmt.Sprintf(i18n.Tr("You may not enter the channel %s. If it has a password, enter it here."), name)
@@ -1581,16 +1521,12 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong bool)
 		// TRANSLATORS: Button: listen in on the channel with the password entered.
 		button = i18n.Tr("_Listen")
 	}
-	alert := adw.NewAlertDialog(i18n.Tr("Channel Password"), body)
-	alert.SetExtraChild(group)
-	alert.AddResponse("cancel", i18n.Tr("_Cancel"))
-	alert.AddResponse("ok", button)
-	alert.SetResponseAppearance("ok", adw.ResponseSuggested)
-	alert.SetDefaultResponse("ok")
-	alert.SetCloseResponse("cancel")
-	alert.SetResponseEnabled("ok", false)
-	enableWhenFilled(entry, alert, "ok")
-	entry.SetActivatesDefault(true)
+	prompt := newPasswordPrompt(i18n.Tr("Channel Password"), body, response{"ok", button})
+	alert, entry := prompt.alert, prompt.entry
+	if wrong {
+		entry.SetTitle(i18n.Tr("Wrong password"))
+		entry.AddCSSClass("error")
+	}
 	alert.ConnectResponse(func(response string) {
 		if response == "ok" {
 			c.appBus.Emit(bus.AccessTokenAdded{Token: entry.Text(), ChannelID: channelID, Listen: listen})

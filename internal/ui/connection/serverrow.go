@@ -46,14 +46,12 @@ type serverRow struct {
 }
 
 func newServerRow(e settings.ServerEntry) *serverRow {
-	r := &serverRow{entry: e, row: adw.NewActionRow()}
+	r := &serverRow{row: adw.NewActionRow()}
 	r.row.SetUseMarkup(false) // the name and host are the user's text
-	title, subtitle := rowTitles(e)
-	r.row.SetTitle(title)
 	// Long names and addresses wrap to a second line before they are cut.
 	r.row.SetTitleLines(2)
-	r.row.SetSubtitle(subtitle)
 	r.row.SetSubtitleLines(2)
+	r.setEntry(e)
 
 	r.users = gtk.NewLabel("")
 	r.users.AddCSSClass("caption")
@@ -74,6 +72,14 @@ func newServerRow(e settings.ServerEntry) *serverRow {
 	r.status.SetTooltipText(i18n.Tr("Checking the server…"))
 	r.row.AddSuffix(r.status)
 	return r
+}
+
+// setEntry shows the name and address of the saved connection e.
+func (r *serverRow) setEntry(e settings.ServerEntry) {
+	r.entry = e
+	title, subtitle := rowTitles(e)
+	r.row.SetTitle(title)
+	r.row.SetSubtitle(subtitle)
 }
 
 // setNarrow puts the users above the marks (narrow) or beside them.
@@ -123,6 +129,45 @@ type pingSlots chan struct{}
 func (c *Controller) pingSlots() pingSlots {
 	c.pingOnce.Do(func() { c.pings = make(pingSlots, savedPingLimit) })
 	return c.pings
+}
+
+// pinger pings the servers of a list of saved connections while the list
+// is on screen. Main loop only.
+type pinger struct {
+	slots pingSlots
+	rows  func() []*serverRow
+	ctx   context.Context // while the list is on screen, nil otherwise
+	stop  context.CancelFunc
+}
+
+// pingWhileShown pings the servers of rows while list is on screen. The
+// signals of list hold rows, so rows must not hold list.
+func (c *Controller) pingWhileShown(list gtk.Widgetter, rows func() []*serverRow) *pinger {
+	p := &pinger{slots: c.pingSlots(), rows: rows}
+	w := gtk.BaseWidget(list)
+	w.ConnectMap(p.start)
+	w.ConnectUnmap(p.end)
+	return p
+}
+
+func (p *pinger) start() {
+	p.ctx, p.stop = context.WithCancel(context.Background())
+	go pingLoop(p.ctx, p.slots, p.rows)
+}
+
+func (p *pinger) end() {
+	if p.stop != nil {
+		p.stop()
+	}
+	p.ctx, p.stop = nil, nil
+}
+
+// ping pings the server of r, new in the list or with a new address, if
+// the list is on screen.
+func (p *pinger) ping(r *serverRow) {
+	if p.ctx != nil {
+		go pingRow(p.ctx, p.slots, r)
+	}
 }
 
 // pingLoop pings the servers of the rows that rows returns (called on the

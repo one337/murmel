@@ -1,7 +1,6 @@
 package connection
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"weak"
@@ -43,7 +42,7 @@ type savedList struct {
 	list  *gtk.ListBox
 	rows  []*savedRow // in list order, mirrors the setting
 
-	pingCtx context.Context // while the list is on screen, nil otherwise
+	pings *pinger
 
 	toasts    weakref.Ref[*adw.ToastOverlay] // the dialog's
 	hasToasts bool
@@ -93,20 +92,13 @@ func (c *Controller) savedServersGroup(dialog *adw.Dialog) *savedList {
 	s.updateActions()
 	s.group.SetVisible(len(s.rows) > 0)
 
-	// Ping while the list is on screen.
-	var stop context.CancelFunc
-	s.group.ConnectMap(s.with(func(s *savedList) {
-		var ctx context.Context
-		ctx, stop = context.WithCancel(context.Background()) //nolint:gosec // stop runs on unmap
-		s.pingCtx = ctx
-		go pingLoop(ctx, s.c.pingSlots(), s.serverRows)
-	}))
-	s.group.ConnectUnmap(s.with(func(s *savedList) {
-		s.pingCtx = nil
-		if stop != nil {
-			stop()
+	ws := s.self
+	s.pings = c.pingWhileShown(s.group, func() []*serverRow {
+		if s := ws.Value(); s != nil {
+			return s.serverRows()
 		}
-	}))
+		return nil
+	})
 	return s
 }
 
@@ -163,16 +155,11 @@ func (s *savedList) replace(old secrets.Key, e settings.ServerEntry) {
 		return
 	}
 	moved := !strings.EqualFold(r.entry.Host, e.Host) || r.entry.Port != e.Port
-	r.entry = e
-	title, subtitle := rowTitles(e)
-	r.row.SetTitle(title)
-	r.row.SetSubtitle(subtitle)
+	r.setEntry(e)
 	if moved {
 		r.version.Store(0)
 		r.checking()
-		if s.pingCtx != nil {
-			go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
-		}
+		s.pings.ping(r.serverRow)
 	}
 }
 
@@ -183,9 +170,7 @@ func (s *savedList) add(e settings.ServerEntry) {
 	s.list.Append(r.row)
 	s.updateActions()
 	s.group.SetVisible(true)
-	if s.pingCtx != nil {
-		go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
-	}
+	s.pings.ping(r.serverRow)
 }
 
 // with returns a callback that runs fn with the list while it exists.
@@ -526,9 +511,7 @@ func (s *savedList) insert(e settings.ServerEntry, at int) {
 	s.list.Insert(r.row, at)
 	s.updateActions()
 	s.group.SetVisible(true)
-	if s.pingCtx != nil {
-		go pingRow(s.pingCtx, s.c.pingSlots(), r.serverRow)
-	}
+	s.pings.ping(r.serverRow)
 }
 
 // finishPending ends the Undo time of the rows forgotten in this dialog.

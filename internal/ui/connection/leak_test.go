@@ -342,21 +342,14 @@ func TestGTKConnectDialogIsFreedWhileAPingWaits(t *testing.T) {
 	}
 }
 
-// enableWhenFilled still works after the Go side collected everything it
-// could: the prompt stays open, the test keeps no reference to it.
-func TestGTKEnableWhenFilledWorksAfterGC(t *testing.T) {
+// The password prompt still enables its button after the Go side collected
+// everything it could: the prompt stays open, the test keeps no reference
+// to it.
+func TestGTKPasswordPromptWorksAfterGC(t *testing.T) {
 	needGTK(t)
 	win := testWindow(t)
 	onMain(func() {
-		entry := adw.NewPasswordEntryRow()
-		group := adw.NewPreferencesGroup()
-		group.Add(entry)
-		alert := adw.NewAlertDialog("Password", "")
-		alert.SetExtraChild(group)
-		alert.AddResponse("connect", "Connect")
-		alert.SetResponseEnabled("connect", false)
-		enableWhenFilled(entry, alert, "connect")
-		alert.Present(win)
+		newPasswordPrompt("Password", "", response{"connect", "Connect"}).alert.Present(win)
 	})
 	for range 12 {
 		runtime.GC()
@@ -366,19 +359,7 @@ func TestGTKEnableWhenFilledWorksAfterGC(t *testing.T) {
 	var enabled bool
 	onMain(func() {
 		alert := coreglib.BaseObject(win.VisibleDialog()).Cast().(*adw.AlertDialog)
-		group := coreglib.BaseObject(alert.ExtraChild()).Cast().(*adw.PreferencesGroup)
-		var entry *adw.PasswordEntryRow
-		var walk func(w gtk.Widgetter)
-		walk = func(w gtk.Widgetter) {
-			if e, ok := coreglib.BaseObject(w).Cast().(*adw.PasswordEntryRow); ok {
-				entry = e
-				return
-			}
-			for c := gtk.BaseWidget(w).FirstChild(); c != nil && entry == nil; c = gtk.BaseWidget(c).NextSibling() {
-				walk(c)
-			}
-		}
-		walk(group)
+		entry := findPasswordEntry(alert)
 		if entry == nil {
 			t.Error("entry not found")
 			return
