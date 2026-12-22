@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 20:15+0100\n"
+"POT-Creation-Date: 2026-12-22 23:09+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -351,7 +351,6 @@ msgid "Save"
 msgstr "Speichern"
 
 #: internal/ui/admin/banlist.go internal/ui/admin/userlist.go
-#: internal/ui/connection/dialogpage.go
 #: internal/ui/imagerefusal/imagerefusal.go
 msgid "Close"
 msgstr "Schließen"

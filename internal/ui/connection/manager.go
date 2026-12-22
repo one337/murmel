@@ -53,10 +53,7 @@ type manager struct {
 	form     *connectForm
 	formPage *adw.NavigationPage
 	newRow   *adw.ButtonRow
-	// formClose closes the dialog from the form when there is no page to go
-	// back to.
-	formClose *gtk.Button
-	banners   []*adw.Banner
+	banners  []*adw.Banner
 
 	// foot is the form's bottom bar: what the connection is saved as, over
 	// the buttons. plain saves, or connects once (once); suggested connects,
@@ -155,7 +152,6 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	}
 	m.nav.Add(first) // the first page added is the one shown
 	m.nav.Add(second)
-	m.formClose.SetVisible(first == m.formPage)
 	coreglib.BaseObject(m.nav).NotifyProperty("visible-page", m.with((*manager).setDefault))
 
 	// Problems with what the dialog does show above its pages.
@@ -217,8 +213,8 @@ func (m *manager) close() { m.dialog.Do(func(d *adw.Dialog) { d.Close() }) }
 
 // newPage builds a page of the dialog with the banner about the
 // connection above its groups.
-func (m *manager) newPage(tag, title string, closeBtn *gtk.Button, groups ...gtk.Widgetter) dialogPage {
-	page := newDialogPage(title, closeBtn, groups...)
+func (m *manager) newPage(tag, title string, groups ...gtk.Widgetter) dialogPage {
+	page := newDialogPage(title, groups...)
 	page.SetTag(tag)
 	banner := adw.NewBanner("")
 	banner.SetUseMarkup(false) // label and host are the user's text
@@ -237,7 +233,7 @@ func (m *manager) newListPage() *adw.NavigationPage {
 	}))
 	add := adw.NewPreferencesGroup()
 	add.Add(m.newRow)
-	page := m.newPage(listPageTag, i18n.Tr("Server Manager"), newCloseButton(m.dialog), add, m.list.group)
+	page := m.newPage(listPageTag, i18n.Tr("Server Manager"), add, m.list.group)
 	m.list.scrollWith(page.scroll)
 	bar := m.list.newMoveBar()
 	page.view.AddBottomBar(bar.Widget())
@@ -247,8 +243,7 @@ func (m *manager) newListPage() *adw.NavigationPage {
 
 func (m *manager) newFormPage() *adw.NavigationPage {
 	f := m.form
-	m.formClose = newCloseButton(m.dialog)
-	page := m.newPage(formPageTag, "", m.formClose, f.who, f.conflictNote, f.server, f.account)
+	page := m.newPage(formPageTag, "", f.who, f.conflictNote, f.server, f.account)
 
 	m.savedAs = gtk.NewLabel("")
 	m.savedAs.SetWrap(true)
@@ -309,7 +304,6 @@ func (m *manager) edit(e settings.ServerEntry) {
 
 // push goes from the list to the form.
 func (m *manager) push() {
-	m.formClose.SetVisible(false)
 	m.nav.PushByTag(formPageTag)
 	m.form.focusAddress()
 }
@@ -317,7 +311,7 @@ func (m *manager) push() {
 // openPasswords goes from the form to the saved passwords, those of the
 // edited connection first.
 func (m *manager) openPasswords() *passwordPage {
-	page, p := m.c.newPasswordPage(m.toasts, nil)
+	page, p := m.c.newPasswordPage(m.toasts)
 	page.scroll.SetPropagateNaturalHeight(false) // the dialog stays as it is
 	p.start, p.hasStart = accountOf(m.form.editing), true
 	wm := m.self

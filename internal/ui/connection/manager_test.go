@@ -56,9 +56,6 @@ func TestGTKManagerStartPage(t *testing.T) {
 		}
 		eventually(t, tt.name+": the focus where one goes on", func() bool { return x.focusIn(focus) })
 		onMain(func() {
-			if got := x.mgr.formClose.Visible(); got != (tt.page == formPageTag) {
-				t.Errorf("%s: the form has a button to close: %v", tt.name, got)
-			}
 			for w := x.s.list.Parent(); w != nil && !sameWidget(w, x.s.scroll); w = gtk.BaseWidget(w).Parent() {
 				if _, ok := w.(*gtk.ScrolledWindow); ok {
 					t.Errorf("%s: the list scrolls in itself", tt.name)
@@ -87,9 +84,6 @@ func TestGTKManagerFormAndBack(t *testing.T) {
 			t.Errorf("Enter presses %q", got)
 		}
 		onMain(func() {
-			if x.mgr.formClose.Visible() {
-				t.Error("a button to close beside the one to go back")
-			}
 			if !x.mgr.nav.Pop() {
 				t.Error("no way back from the form")
 			}
@@ -389,7 +383,7 @@ func TestGTKFirstConnectionSavedShowsTheList(t *testing.T) {
 	})
 	x.clickNew()
 	onMain(func() {
-		if x.f.host.Text() != "" || x.mgr.formClose.Visible() {
+		if x.f.host.Text() != "" {
 			t.Error("the form is not ready for another connection")
 		}
 	})

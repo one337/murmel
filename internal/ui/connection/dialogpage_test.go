@@ -3,6 +3,8 @@ package connection
 import (
 	"testing"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/settings"
@@ -20,6 +22,96 @@ func buttonWithTooltip(w gtk.Widgetter, tooltip string) *gtk.Button {
 		}
 	}
 	return nil
+}
+
+// closeButtons are the buttons on screen below w that close its window, and
+// for each whether it stands in the right half of w.
+func closeButtons(w gtk.Widgetter) (buttons []*gtk.Button, right []bool) {
+	walkButtons(w, func(b *gtk.Button) {
+		if !b.Mapped() || !b.HasCSSClass("close") {
+			return
+		}
+		if bounds, ok := b.ComputeBounds(w); ok {
+			buttons = append(buttons, b)
+			right = append(right, bounds.X() > float32(gtk.BaseWidget(w).Width())/2)
+		}
+	})
+	return buttons, right
+}
+
+// Every page has one button to close the dialog, where the desktop puts it
+// in windows, also beside the button to go back.
+func TestGTKCloseButtonWhereTheDesktopPutsIt(t *testing.T) {
+	needGTK(t)
+	pages := []struct {
+		name string
+		open func() (d *adw.Dialog, nav gtk.Widgetter)
+	}{
+		{"list", func() (*adw.Dialog, gtk.Widgetter) {
+			x := openManager(t, editA)
+			return x.dialog, x.mgr.nav
+		}},
+		{"new connection", func() (*adw.Dialog, gtk.Widgetter) {
+			x := openManager(t, editA)
+			x.clickNew()
+			return x.dialog, x.mgr.nav
+		}},
+		{"link", func() (*adw.Dialog, gtk.Widgetter) {
+			x := openManagerFor(t, ui.ConnectRequest{Host: "127.0.0.1", Port: 9, Username: "x"}, editA)
+			return x.dialog, x.mgr.nav
+		}},
+		{"passwords of a connection", func() (*adw.Dialog, gtk.Widgetter) {
+			x := openManager(t, editA)
+			x.choose(t, editA)
+			onMain(func() { x.f.channels.Activate() })
+			return x.dialog, x.mgr.nav
+		}},
+		{"saved passwords", func() (*adw.Dialog, gtk.Widgetter) {
+			x := openPasswords(t)
+			return x.dialog, x.dialog.Child()
+		}},
+	}
+	for _, layout := range []struct {
+		name, value string
+		right       bool
+	}{
+		{"right", "appmenu:close", true},
+		{"left", "close,maximize:", false},
+	} {
+		decorationLayout(t, layout.value)
+		for _, p := range pages {
+			d, nav := p.open()
+			closed := false
+			onMain(func() { d.ConnectClosed(func() { closed = true }) })
+			var button *gtk.Button
+			eventually(t, p.name+": one button to close, "+layout.name, func() (ok bool) {
+				onMain(func() {
+					// While a page comes in, the one before it shows as well.
+					buttons, right := closeButtons(nav)
+					if ok = len(buttons) == 1 && right[0] == layout.right; ok {
+						button = buttons[0]
+					}
+				})
+				return ok
+			})
+			onMain(func() { button.Activate() })
+			waitUntil(t, p.name+": the dialog to close", func() (gone bool) {
+				onMain(func() { gone = closed })
+				return gone
+			})
+		}
+	}
+}
+
+// decorationLayout sets which buttons windows have, and where, for the test.
+func decorationLayout(t *testing.T, layout string) {
+	t.Helper()
+	onMain(func() {
+		s := coreglib.BaseObject(gtk.SettingsGetDefault())
+		before := s.ObjectProperty("gtk-decoration-layout")
+		s.SetObjectProperty("gtk-decoration-layout", layout)
+		t.Cleanup(func() { onMain(func() { s.SetObjectProperty("gtk-decoration-layout", before) }) })
+	})
 }
 
 // Both pages of the Server Manager have a button that closes it, show the
@@ -57,8 +149,8 @@ func TestGTKManagerPages(t *testing.T) {
 				if gone = closed; gone {
 					return
 				}
-				if b := buttonWithTooltip(x.mgr.nav.VisiblePage(), "Close"); b != nil {
-					b.Activate()
+				if b, _ := closeButtons(x.mgr.nav.VisiblePage()); len(b) == 1 {
+					b[0].Activate()
 				}
 			})
 			return gone

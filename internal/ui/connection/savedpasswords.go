@@ -92,7 +92,7 @@ func (c *Controller) newPasswordDialog() (*adw.Dialog, *passwordPage) {
 	dialog.SetContentHeight(passwordsHeightPx)
 	dialog.SetSizeRequest(managerMinWidthPx, managerMinHeightPx)
 	toasts := adw.NewToastOverlay()
-	page, p := c.newPasswordPage(toasts, newCloseButton(weakref.New(dialog)))
+	page, p := c.newPasswordPage(toasts)
 	nav := adw.NewNavigationView()
 	nav.Add(page.NavigationPage)
 	toasts.SetChild(nav)
@@ -101,13 +101,12 @@ func (c *Controller) newPasswordDialog() (*adw.Dialog, *passwordPage) {
 	return dialog, p
 }
 
-// newPasswordPage builds the page with start in its header bar; problems
-// show in toasts. load fills it.
-func (c *Controller) newPasswordPage(toasts *adw.ToastOverlay, start gtk.Widgetter) (dialogPage, *passwordPage) {
+// newPasswordPage builds the page; problems show in toasts. load fills it.
+func (c *Controller) newPasswordPage(toasts *adw.ToastOverlay) (dialogPage, *passwordPage) {
 	about := adw.NewPreferencesGroup()
 	about.SetDescription(i18n.Tr("Murmel sends the server password and the channel passwords of a connection to its server each time it connects. Whoever may edit the permissions of a channel there can see its password."))
 	p := &passwordPage{c: c, toasts: weakref.New(toasts), content: gtk.NewBox(gtk.OrientationVertical, 18)}
-	page := newDialogPage(i18n.Tr("Saved Passwords"), start, about, p.content)
+	page := newDialogPage(i18n.Tr("Saved Passwords"), about, p.content)
 	p.scroll = page.scroll
 	p.self = weakref.Owned(page.NavigationPage, p)
 	return page, p
