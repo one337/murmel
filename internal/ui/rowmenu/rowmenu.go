@@ -5,6 +5,7 @@
 package rowmenu
 
 import (
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -17,8 +18,10 @@ import (
 // click. The long press claims the touch, so it does not also count as a
 // tap. The row does not claim a popup for assistive technologies: that
 // would say activating it opens one. The menu opens with the Menu key or
-// Shift+F10 too (see IsMenuKey), as context menus do.
-func Attach(row gtk.Widgetter, menu func(x, y float64)) {
+// Shift+F10 too (see IsMenuKey), as context menus do. A long press on one
+// of drags, the parts of the row that drag it, opens no menu and is left to
+// the drag.
+func Attach(row gtk.Widgetter, menu func(x, y float64), drags ...gtk.Widgetter) {
 	g := gtk.NewGestureClick()
 	g.SetButton(gdk.BUTTON_SECONDARY)
 	g.ConnectPressed(func(_ int, x, y float64) { menu(x, y) })
@@ -26,12 +29,36 @@ func Attach(row gtk.Widgetter, menu func(x, y float64)) {
 
 	hold := gtk.NewGestureLongPress()
 	hold.SetTouchOnly(true)
-	self := weakref.New(hold)
+	self, r := weakref.New(hold), weakref.New(gtk.BaseWidget(row))
+	var handles []weakref.Ref[*gtk.Widget]
+	for _, d := range drags {
+		handles = append(handles, weakref.New(gtk.BaseWidget(d)))
+	}
 	hold.ConnectPressed(func(x, y float64) {
+		if onHandle(r, handles, x, y) {
+			return
+		}
 		self.Do(func(hold *gtk.GestureLongPress) { hold.SetState(gtk.EventSequenceClaimed) })
 		menu(x, y)
 	})
 	gtk.BaseWidget(row).AddController(hold)
+}
+
+// onHandle reports whether the point x, y of row is on one of handles.
+func onHandle(row weakref.Ref[*gtk.Widget], handles []weakref.Ref[*gtk.Widget], x, y float64) (on bool) {
+	row.Do(func(row *gtk.Widget) {
+		picked := row.Pick(x, y, gtk.PickDefault)
+		if picked == nil {
+			return
+		}
+		p := gtk.BaseWidget(picked)
+		for _, h := range handles {
+			h.Do(func(h *gtk.Widget) {
+				on = on || coreglib.BaseObject(p).Native() == coreglib.BaseObject(h).Native() || p.IsAncestor(h)
+			})
+		}
+	})
+	return on
 }
 
 // AttachText opens a text view's own context menu in place of the one GTK

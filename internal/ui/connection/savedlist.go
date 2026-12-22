@@ -281,7 +281,7 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	more.SetTooltipText(i18n.Tr("More"))
 	more.SetPopover(&r.newMenu().Popover)
 	r.row.AddSuffix(more)
-	r.contextMenu()
+	r.contextMenu(handle)
 	return r
 }
 
@@ -293,14 +293,15 @@ func (r *savedRow) newMenu() *gtk.PopoverMenu {
 }
 
 // contextMenu opens the menu of r with a right click or a long press
-// where it is, and with the Menu key or Shift+F10, pointing at the row.
-func (r *savedRow) contextMenu() {
+// where it is, and with the Menu key or Shift+F10, pointing at the row. A
+// long press on handle only drags the row.
+func (r *savedRow) contextMenu(handle *gtk.Image) {
 	wr := weak.Make(r)
 	rowmenu.Attach(r.row, func(x, y float64) {
 		if r := wr.Value(); r != nil {
 			rowmenu.PopupAt(r.row, r.newMenu(), gdk.NewRectangle(int(x), int(y), 1, 1))
 		}
-	})
+	}, handle)
 	keys := gtk.NewEventControllerKey()
 	keys.SetPropagationPhase(gtk.PhaseCapture)
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
