@@ -183,6 +183,10 @@ type ChannelInfo struct {
 	// EnterRestricted: one of the channel's own rules keeps some users
 	// from entering, whether or not the local user is one of them.
 	EnterRestricted bool
+	// EnterDenied: the server does not let the local user in, by the
+	// channel's own rules or by those of a channel above. The server does
+	// not say so anew when the rules above change.
+	EnterDenied bool
 }
 
 // ChannelAdded is emitted when a channel appears in the server tree
@@ -208,7 +212,7 @@ const (
 	ChannelChangePosition
 	ChannelChangePermission
 	ChannelChangeMaxUsers
-	ChannelChangeEnter // PasswordNeeded, EnterRestricted
+	ChannelChangeEnter // PasswordNeeded, EnterRestricted, EnterDenied
 )
 
 // Has reports whether c contains all bits of other.

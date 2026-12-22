@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 13:19+0100\n"
+"POT-Creation-Date: 2026-12-22 19:44+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1065,6 +1065,13 @@ msgstr[0] "davon %d hört mit"
 msgstr[1] "davon %d hören mit"
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name: one may not enter the channel. Also the
+#. tooltip of its lock, there with a capital first letter.
+#: internal/ui/channeltree/announce.go
+msgid "no entry"
+msgstr "kein Zutritt"
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after the name of a closed channel: one is in one of the
 #. channels below it.
 #: internal/ui/channeltree/announce.go
@@ -1135,6 +1142,12 @@ msgstr "nimmt nicht mehr auf"
 #: internal/ui/channeltree/announce.go
 msgid "unmuted for you"
 msgstr "für dich nicht mehr stummgeschaltet"
+
+#. TRANSLATORS: Screen readers say this when one may enter the
+#. channel that has the keyboard focus after all.
+#: internal/ui/channeltree/announce.go
+msgid "entry allowed"
+msgstr "Zutritt erlaubt"
 
 #. TRANSLATORS: Screen readers say this when one leaves the channel
 #. that has the keyboard focus.

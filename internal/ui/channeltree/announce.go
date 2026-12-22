@@ -87,7 +87,11 @@ func iconTooltip(states ...stateIf) string {
 			parts = append(parts, s.state.text())
 		}
 	}
-	text := strings.Join(parts, ", ")
+	return upperFirst(strings.Join(parts, ", "))
+}
+
+// upperFirst is text with a capital first letter.
+func upperFirst(text string) string {
 	first, size := utf8.DecodeRuneInString(text)
 	if size == 0 {
 		return ""
@@ -119,6 +123,7 @@ const (
 	keyBelow          = "below"
 	keyBelowHere      = "below-here"
 	keyBelowListening = "below-listening"
+	keyNoEntry        = "no-entry"
 )
 
 // userParts lists a user's state for assistive technologies. Being
@@ -253,6 +258,14 @@ func overviewParts(o channelOverview, kids bool) []part {
 	return parts
 }
 
+// noEntryPart says that the server does not let one into the channel.
+func noEntryPart() part {
+	// TRANSLATORS: Part of a comma-separated list that screen readers
+	// read after a channel's name: one may not enter the channel. Also the
+	// tooltip of its lock, there with a capital first letter.
+	return part{keyNoEntry, i18n.Tr("no entry")}
+}
+
 // belowHerePart says that one is in a channel below a closed one.
 func belowHerePart() part {
 	// TRANSLATORS: Part of a comma-separated list that screen readers
@@ -310,8 +323,9 @@ func changeText(old, now []part) string {
 		}
 		return part{}, false
 	}
-	// implied names, for a state, the state that includes it.
-	implied := map[string]string{keySelfMuted: keySelfDeafened, keyServerMuted: keyServerDeafened}
+	// implied names, for a state, the state that includes it. That a closed
+	// channel is open to the one who is in it goes without saying.
+	implied := map[string]string{keySelfMuted: keySelfDeafened, keyServerMuted: keyServerDeafened, keyNoEntry: keyHere}
 	// absorbed names, for a state, the state that tells it when both are
 	// set: a volume set for a user one also muted is told with the mute.
 	absorbed := map[string]string{keyLocalVolume: keyLocalMuted}
@@ -385,6 +399,10 @@ func endedText(key string) string {
 		return i18n.Tr("unmuted for you")
 	case keyLocalVolume:
 		return localVolumeText(100)
+	case keyNoEntry:
+		// TRANSLATORS: Screen readers say this when one may enter the
+		// channel that has the keyboard focus after all.
+		return i18n.Tr("entry allowed")
 	case keyHere:
 		// TRANSLATORS: Screen readers say this when one leaves the channel
 		// that has the keyboard focus.

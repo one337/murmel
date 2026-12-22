@@ -37,6 +37,9 @@ const (
 	// The emblem on a mute or deafen icon when the server keeps the user
 	// from speaking or hearing.
 	emblemServer = "changes-prevent-symbolic"
+	// The server does not let the user into the channel. It says nothing
+	// about a password.
+	iconNoEntry = "changes-prevent-symbolic"
 	// A state icon is a 20 px square: the 16 px icon in its upper left
 	// corner, the 9 px emblem in its lower right one, so the emblem covers
 	// only the icon's outermost corner.
@@ -58,6 +61,7 @@ type channelRowWidgets struct {
 	root    *gtk.ListBoxRow
 	chevron *gtk.Button
 	here    *gtk.Image
+	lock    *gtk.Image // shown where one may not enter
 	name    *gtk.Label
 	count   *gtk.Label
 	badge   *unreadBadge
@@ -72,6 +76,7 @@ type channelRowWidgets struct {
 
 	users   int  // users in the channel
 	current bool // one is in this channel oneself
+	noEntry bool // see treeModel.noEntry
 	// selfBelow: one's own channel is hidden in this closed channel (see
 	// treeModel.selfBelow).
 	selfBelow bool
@@ -325,12 +330,18 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	r.here.AddCSSClass("here-icon")
 	r.here.SetTooltipText(i18n.Tr("You are in this channel"))
 
+	r.lock = gtk.NewImageFromIconName(iconNoEntry)
+	r.lock.AddCSSClass("dimmed")
+	r.lock.SetVisible(false)
+	newHoverTip(r.lock).set(upperFirst(noEntryPart().text))
+
 	box := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	box.Append(r.chevron)
 	box.Append(r.name)
 	box.Append(r.badge.Label)
 	box.Append(expander())
 	box.Append(r.blocked)
+	box.Append(r.lock)
 	box.Append(r.here)
 	box.Append(r.count)
 	r.stack = newUserStack()
@@ -581,6 +592,9 @@ func (r *channelRowWidgets) parts() []part {
 	if r.selfBelow && !slices.ContainsFunc(parts, func(p part) bool { return p.key == keyBelowHere }) {
 		parts = append(parts, belowHerePart())
 	}
+	if r.noEntry {
+		parts = append([]part{noEntryPart()}, parts...)
+	}
 	if p, ok := r.move.part(); ok {
 		parts = append([]part{p}, parts...)
 	}
@@ -594,6 +608,16 @@ func (r *channelRowWidgets) setSelfBelow(on bool) {
 	}
 	r.selfBelow = on
 	setClass(r.root, "self-below", on)
+	r.announce()
+}
+
+// setNoEntry shows whether one may not enter the channel.
+func (r *channelRowWidgets) setNoEntry(on bool) {
+	if r.noEntry == on {
+		return
+	}
+	r.noEntry = on
+	r.lock.SetVisible(on)
 	r.announce()
 }
 

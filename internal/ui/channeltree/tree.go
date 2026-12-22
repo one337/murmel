@@ -464,6 +464,7 @@ func (t *Tree) rebuild() {
 	t.refreshDragHandles()
 	t.refreshLines()
 	t.refreshSelfBelow()
+	t.refreshNoEntry()
 	t.applyUnread()
 	t.restoreListState(state)
 	if t.moving != nil {
@@ -739,6 +740,8 @@ func (t *Tree) updateInPlace(ev bus.Event) {
 				t.showOverview(e.Channel.ID, r)
 			}
 		}
+		// The channels below may be closed with it.
+		t.refreshNoEntry()
 		// Permission answers arrive as channel updates.
 		t.refreshDragHandles()
 		t.refreshDropHover()
@@ -783,6 +786,7 @@ func (t *Tree) setExpanded(id uint32, expanded bool) {
 	t.refreshDragHandles()
 	t.refreshLines()
 	t.refreshSelfBelow()
+	t.refreshNoEntry()
 	t.applyUnread()
 	if t.moving != nil {
 		t.refreshMoveMarks()
@@ -795,6 +799,13 @@ func (t *Tree) refreshSelfBelow() {
 	below, ok := t.model.selfBelow()
 	for id, r := range t.channelRows {
 		r.setSelfBelow(ok && id == below)
+	}
+}
+
+// refreshNoEntry marks the channels one may not enter.
+func (t *Tree) refreshNoEntry() {
+	for id, r := range t.channelRows {
+		r.setNoEntry(t.model.noEntry(id))
 	}
 }
 

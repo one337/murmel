@@ -101,6 +101,10 @@ func TestChangeText(t *testing.T) {
 		{"channel fills", channelParts(0, false, false), channelParts(1, true, false), "1 user"},
 		{"user count", channelParts(2, true, false), channelParts(3, true, false), "3 users"},
 		{"one leaves", channelParts(2, true, true), channelParts(1, true, false), "you are no longer in this channel, 1 user"},
+		{"closed", channelParts(1, true, false), append([]part{noEntryPart()}, channelParts(1, true, false)...), "no entry"},
+		{"opened", append([]part{noEntryPart()}, channelParts(1, true, false)...), channelParts(1, true, false), "entry allowed"},
+		{"one enters a closed one", append([]part{noEntryPart()}, channelParts(0, true, false)...), channelParts(1, true, true), "1 user, you are here"},
+		{"one leaves a closed one", channelParts(1, true, true), append([]part{noEntryPart()}, channelParts(0, true, false)...), "you are no longer in this channel"},
 		{"one enters", channelParts(1, true, false), channelParts(2, true, true), "2 users, you are here"},
 	} {
 		if got := changeText(c.old, c.now); got != c.want {

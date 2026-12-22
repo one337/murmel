@@ -111,6 +111,17 @@ func (m *treeModel) passwordMissing(id uint32) bool {
 	return m.passwordNeeded(id) || m.passwordNeededAbove(id)
 }
 
+// noEntry reports whether the server keeps the user out of the channel, by
+// its own rules or by those of a channel above it that is closed too. The
+// channel one is in is open, however one got there.
+func (m *treeModel) noEntry(id uint32) bool {
+	n, ok := m.channels[id]
+	if !ok || m.hasSelf() && id == m.selfChannel() {
+		return false
+	}
+	return n.info.PasswordNeeded || n.info.EnterDenied && m.passwordNeededAbove(id)
+}
+
 // passwordNeeded reports whether the user may not enter the channel for
 // want of its own password.
 func (m *treeModel) passwordNeeded(id uint32) bool {

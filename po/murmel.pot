@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 13:19+0100\n"
+"POT-Creation-Date: 2026-12-22 19:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1030,6 +1030,13 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Part of a comma-separated list that screen readers
+#. read after a channel's name: one may not enter the channel. Also the
+#. tooltip of its lock, there with a capital first letter.
+#: internal/ui/channeltree/announce.go
+msgid "no entry"
+msgstr ""
+
+#. TRANSLATORS: Part of a comma-separated list that screen readers
 #. read after the name of a closed channel: one is in one of the
 #. channels below it.
 #: internal/ui/channeltree/announce.go
@@ -1099,6 +1106,12 @@ msgstr ""
 #. keyboard focus ends a state; several are joined by commas.
 #: internal/ui/channeltree/announce.go
 msgid "unmuted for you"
+msgstr ""
+
+#. TRANSLATORS: Screen readers say this when one may enter the
+#. channel that has the keyboard focus after all.
+#: internal/ui/channeltree/announce.go
+msgid "entry allowed"
 msgstr ""
 
 #. TRANSLATORS: Screen readers say this when one leaves the channel
