@@ -186,7 +186,7 @@ func TestGTKWrongPasswordIsAQuietLine(t *testing.T) {
 	onMain(func() {
 		items := v.channel.hist.items
 		_, classes, labels := rowShape(items[len(items)-1].row)
-		if len(labels) == 0 || labels[len(labels)-1] != "Listening in on Quiet was refused: wrong password." {
+		if len(labels) == 0 || labels[len(labels)-1] != "Listening in on Quiet was refused: password not accepted." {
 			t.Errorf("labels %q", labels)
 		}
 		if !slices.Contains(classes, "log-line") || slices.Contains(classes, "error") {

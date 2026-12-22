@@ -92,9 +92,9 @@ func TestWrongPasswordText(t *testing.T) {
 		ev   bus.ChannelPasswordWrong
 		want string
 	}{
-		{bus.ChannelPasswordWrong{ChannelID: 5}, "Entering Locked was refused: wrong password."},
-		{bus.ChannelPasswordWrong{ChannelID: 5, Listen: true}, "Listening in on Locked was refused: wrong password."},
-		{bus.ChannelPasswordWrong{ChannelID: 99, Listen: true}, "Listening in on another channel was refused: wrong password."},
+		{bus.ChannelPasswordWrong{ChannelID: 5}, "Entering Locked was refused: password not accepted."},
+		{bus.ChannelPasswordWrong{ChannelID: 5, Listen: true}, "Listening in on Locked was refused: password not accepted."},
+		{bus.ChannelPasswordWrong{ChannelID: 99, Listen: true}, "Listening in on another channel was refused: password not accepted."},
 	} {
 		if got := wrongPasswordText(tt.ev, denyState()); got != tt.want {
 			t.Errorf("%+v: %q, want %q", tt.ev, got, tt.want)

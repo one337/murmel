@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 08:41+0100\n"
+"POT-Creation-Date: 2026-12-22 09:31+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1566,13 +1566,13 @@ msgstr "einen anderen Kanal"
 
 #: internal/ui/chat/deny.go
 #, go-format
-msgid "Listening in on %s was refused: wrong password."
-msgstr "Mithören in %s abgelehnt: falsches Passwort."
+msgid "Listening in on %s was refused: password not accepted."
+msgstr "Mithören in %s abgelehnt: Passwort nicht angenommen."
 
 #: internal/ui/chat/deny.go
 #, go-format
-msgid "Entering %s was refused: wrong password."
-msgstr "Betreten von %s abgelehnt: falsches Passwort."
+msgid "Entering %s was refused: password not accepted."
+msgstr "Betreten von %s abgelehnt: Passwort nicht angenommen."
 
 #: internal/ui/chat/deny.go
 #, go-format
@@ -4805,6 +4805,14 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "Listening in on %s was refused: wrong password."
+#~ msgstr "Mithören in %s abgelehnt: falsches Passwort."
+
+#, go-format
+#~ msgid "Entering %s was refused: wrong password."
+#~ msgstr "Betreten von %s abgelehnt: falsches Passwort."
 
 #~ msgid "Wrong password"
 #~ msgstr "Falsches Passwort"

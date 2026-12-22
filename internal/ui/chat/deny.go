@@ -64,9 +64,9 @@ func wrongPasswordText(ev bus.ChannelPasswordWrong, st bus.State) string {
 		channel = ch.Name
 	}
 	if ev.Listen {
-		return fmt.Sprintf(i18n.Tr("Listening in on %s was refused: wrong password."), channel)
+		return fmt.Sprintf(i18n.Tr("Listening in on %s was refused: password not accepted."), channel)
 	}
-	return fmt.Sprintf(i18n.Tr("Entering %s was refused: wrong password."), channel)
+	return fmt.Sprintf(i18n.Tr("Entering %s was refused: password not accepted."), channel)
 }
 
 // permissionText explains a missing permission: one's own, or another
