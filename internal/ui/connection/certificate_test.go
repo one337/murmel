@@ -20,14 +20,14 @@ func TestGTKUnreadableCertificateStays(t *testing.T) {
 	needGTK(t)
 	const unread, note = "Couldn't read certificate", "This certificate could not be loaded."
 	folder := func(c *Controller) string { return filepath.Join(c.certs.DataDir(), "identities") }
-	chmod := func(t *testing.T, path string, mode os.FileMode) {
-		if err := os.Chmod(path, mode); err != nil {
+	// A file in the folder's place: unlike permissions, that also stops root.
+	whole := func(t *testing.T, c *Controller, _ string) {
+		if err := os.Rename(folder(c), folder(c)+".away"); err != nil {
 			t.Fatal(err)
 		}
-	}
-	whole := func(t *testing.T, c *Controller, _ string) {
-		chmod(t, folder(c), 0)
-		t.Cleanup(func() { chmod(t, folder(c), 0o700) })
+		if err := os.WriteFile(folder(c), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	one := func(t *testing.T, c *Controller, id string) {
 		if err := os.WriteFile(filepath.Join(folder(c), id, "identity.json"), []byte("{"), 0o600); err != nil {
