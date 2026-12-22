@@ -299,29 +299,8 @@ func TestGTKClickOnASavedConnection(t *testing.T) {
 	x := openManager(t)
 	started := make(chan struct{}, 4)
 	bus.SubscribeCtx(t.Context(), x.c.appBus, func(bus.ConnectionStarting) { started <- struct{}{} })
-	click := func(name string) {
-		t.Helper()
-		var px, py int
-		eventually(t, name+" on screen", func() (ok bool) {
-			onMain(func() {
-				r := x.s.rowFor(accountOf(editB)).row
-				var w gtk.Widgetter = labelOf(r, "Bee")
-				if name == "the handle" {
-					w = findImage(r, "list-drag-handle-symbolic")
-				}
-				var nx, ny int
-				nx, ny, ok = clicktest.Center(w)
-				ok = ok && nx == px && ny == py // the dialog stands still
-				px, py = nx, ny
-			})
-			time.Sleep(50 * time.Millisecond)
-			return ok
-		})
-		if err := clicktest.Click(px, py); err != nil {
-			t.Fatal(err)
-		}
-	}
-	click("the handle")
+	row := func() *adw.ActionRow { return x.s.rowFor(accountOf(editB)).row }
+	clickOn(t, "the handle", func() gtk.Widgetter { return findImage(row(), "list-drag-handle-symbolic") })
 	waitFrames(t, x.dialog)
 	time.Sleep(200 * time.Millisecond) // longer than a click takes to connect
 	select {
@@ -329,7 +308,7 @@ func TestGTKClickOnASavedConnection(t *testing.T) {
 		t.Fatal("a click on the handle connects")
 	default:
 	}
-	click("the name")
+	clickOn(t, "the name", func() gtk.Widgetter { return labelOf(row(), "Bee") })
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -337,6 +316,31 @@ func TestGTKClickOnASavedConnection(t *testing.T) {
 	}
 	if s := x.servers(); !slices.Equal(s, []settings.ServerEntry{editA, editB, editC}) {
 		t.Errorf("the list changed: %+v", s)
+	}
+}
+
+// standsStill waits until the widget stands still on screen and returns its
+// middle there.
+func standsStill(t *testing.T, name string, widget func() gtk.Widgetter) (px, py int) {
+	t.Helper()
+	eventually(t, name+" on screen", func() (ok bool) {
+		onMain(func() {
+			var nx, ny int
+			nx, ny, ok = clicktest.Center(widget())
+			ok = ok && nx == px && ny == py
+			px, py = nx, ny
+		})
+		time.Sleep(50 * time.Millisecond)
+		return ok
+	})
+	return px, py
+}
+
+// clickOn clicks the widget once it stands still on screen.
+func clickOn(t *testing.T, name string, widget func() gtk.Widgetter) {
+	t.Helper()
+	if err := clicktest.Click(standsStill(t, name, widget)); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -7,6 +7,7 @@ package movebar
 import (
 	"strings"
 
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -16,8 +17,10 @@ import (
 
 // Bar is the bar. It is hidden until Show.
 type Bar struct {
-	root  *gtk.Box
-	title *gtk.Label
+	root     *gtk.Box
+	title    *gtk.Label
+	cancel   *gtk.Button
+	up, down *gtk.Button // nil without AddButtons
 }
 
 // New builds the bar. hints are the parts of its hint; each stays on one
@@ -36,15 +39,69 @@ func New(hints []string, cancel func()) *Bar {
 	text.SetHExpand(true)
 	text.Append(b.title)
 	text.Append(hint)
-	btn := gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
-	btn.SetVAlign(gtk.AlignCenter)
-	btn.ConnectClicked(cancel)
+	b.cancel = gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
+	b.cancel.SetVAlign(gtk.AlignCenter)
+	b.cancel.ConnectClicked(cancel)
 	b.root = gtk.NewBox(gtk.OrientationHorizontal, 8)
 	b.root.AddCSSClass("move-bar")
 	b.root.Append(text)
-	b.root.Append(btn)
+	b.root.Append(b.cancel)
 	b.root.SetVisible(false)
 	return b
+}
+
+// Buttons are the bar's buttons besides Cancel, for the pointer and touch.
+type Buttons struct {
+	UpName, DownName string // tooltips and names of the arrows
+	Up, Down, Done   func()
+}
+
+// AddButtons gives the bar arrows and a Done button. They go below the
+// text, on two lines where one is too narrow. A click on an arrow leaves
+// the keyboard focus where it is.
+func (b *Bar) AddButtons(buttons Buttons) {
+	arrow := func(icon, name string, clicked func()) *gtk.Button {
+		btn := gtk.NewButtonFromIconName(icon)
+		btn.SetTooltipText(name)
+		btn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(name)})
+		btn.SetFocusOnClick(false)
+		btn.ConnectClicked(clicked)
+		return btn
+	}
+	b.up = arrow("go-up-symbolic", buttons.UpName, buttons.Up)
+	b.down = arrow("go-down-symbolic", buttons.DownName, buttons.Down)
+	arrows := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	arrows.Append(b.up)
+	arrows.Append(b.down)
+
+	// TRANSLATORS: Button: keep the place something was moved to.
+	done := gtk.NewButtonWithLabel(i18n.Tr("Done"))
+	done.AddCSSClass("suggested-action")
+	done.ConnectClicked(buttons.Done)
+	b.root.Remove(b.cancel)
+	ends := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	ends.Append(b.cancel)
+	ends.Append(done)
+
+	wrap := adw.NewWrapBox()
+	wrap.SetChildSpacing(6)
+	wrap.SetLineSpacing(6)
+	wrap.SetAlign(1)
+	wrap.Append(arrows)
+	wrap.Append(ends)
+	b.root.SetOrientation(gtk.OrientationVertical)
+	b.root.Append(wrap)
+}
+
+// SetEnds turns off the arrow up at the first place and the arrow down at
+// the last one. If that arrow has the keyboard focus, leave runs before, to
+// take the focus elsewhere.
+func (b *Bar) SetEnds(first, last bool, leave func()) {
+	if first && b.up.HasFocus() || last && b.down.HasFocus() {
+		leave()
+	}
+	b.up.SetSensitive(!first)
+	b.down.SetSensitive(!last)
 }
 
 // hintText joins the parts of the hint; the spaces inside a part do not

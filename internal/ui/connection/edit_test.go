@@ -488,7 +488,9 @@ func TestGTKEditingTheConnectedEntry(t *testing.T) {
 	}
 	save(func() { f.password.SetText("new-secret") })
 	onMain(func() {
-		rowMenu(list.rowFor(accountOf(s.st.Servers()[1]))).ActivateAction("saved.up", nil)
+		list.startMove(list.rowFor(accountOf(s.st.Servers()[1])))
+		list.stepMove(-1)
+		list.commitMove()
 	})
 	eventually(t, "moved up", func() bool { return s.st.Servers()[0].Username == "Tester" })
 	if !marked() {

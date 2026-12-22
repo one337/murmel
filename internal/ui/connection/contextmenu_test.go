@@ -72,12 +72,7 @@ func TestGTKSavedContextMenu(t *testing.T) {
 		{"right click", "saved.edit", func(x *managerFixture, _ bool) bool {
 			return x.shows() == formPageTag && x.formShown().title == "Bee"
 		}},
-		{"long press", "saved.down", func(x *managerFixture, _ bool) bool {
-			return slices.Equal(x.servers(), []settings.ServerEntry{editA, editC, editB})
-		}},
-		{"right click", "saved.up", func(x *managerFixture, _ bool) bool {
-			return slices.Equal(x.servers(), []settings.ServerEntry{editB, editA, editC})
-		}},
+		{"long press", "saved.move", func(x *managerFixture, _ bool) bool { return x.moving() }},
 		{"Menu key", "saved.forget", func(x *managerFixture, _ bool) bool {
 			return slices.Equal(x.servers(), []settings.ServerEntry{editA, editC})
 		}},
@@ -98,7 +93,7 @@ func TestGTKSavedContextMenu(t *testing.T) {
 					t.Error("no menu")
 					return
 				}
-				if got, want := entryLabels(pm), menuLabels(r); len(got) != 3 || !reflect.DeepEqual(got, want) {
+				if got, want := entryLabels(pm), menuLabels(r); len(got) != 2 || !reflect.DeepEqual(got, want) {
 					t.Errorf("menu %q, More offers %q", got, want)
 				}
 				if !pm.ActivateAction(tt.action, nil) {
@@ -116,30 +111,6 @@ func TestGTKSavedContextMenu(t *testing.T) {
 			})
 		})
 	}
-}
-
-// The menu greys moving the first row up and the last one down.
-func TestGTKSavedContextMenuGreysTheEnds(t *testing.T) {
-	needGTK(t)
-	x := openManager(t)
-	onMain(func() {
-		for i, want := range [][2]bool{{false, true}, {true, true}, {true, false}} {
-			pm := openContextMenu(x.s.rows[i], "right click")
-			if pm == nil {
-				t.Errorf("row %d: no menu", i)
-				continue
-			}
-			up, down := labelOf(pm, "Move Up"), labelOf(pm, "Move Down")
-			if up == nil || down == nil {
-				t.Errorf("row %d: no entries to move it", i)
-				continue
-			}
-			if got := [2]bool{up.IsSensitive(), down.IsSensitive()}; got != want {
-				t.Errorf("row %d: up and down can be chosen: %v, want %v", i, got, want)
-			}
-			pm.Popdown()
-		}
-	})
 }
 
 // Rows are freed after their menu was used, and with it open.

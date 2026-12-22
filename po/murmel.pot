@@ -198,11 +198,11 @@ msgstr ""
 msgid "Some allowed permissions have no effect here"
 msgstr ""
 
-#: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
+#: internal/ui/admin/aclpages.go internal/ui/connection/savedmove.go
 msgid "Move Up"
 msgstr ""
 
-#: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
+#: internal/ui/admin/aclpages.go internal/ui/connection/savedmove.go
 msgid "Move Down"
 msgstr ""
 
@@ -1175,7 +1175,7 @@ msgstr ""
 msgid "Cannot be moved here"
 msgstr ""
 
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedlist.go
 msgid "Being moved"
 msgstr ""
 
@@ -1191,31 +1191,31 @@ msgid "Enter moves"
 msgstr ""
 
 #. TRANSLATORS: Part of the hint shown while moving a user.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Escape cancels"
 msgstr ""
 
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 #, go-format
 msgid "Move %s"
 msgstr ""
 
 #. TRANSLATORS: Said by screen readers when moving a user starts;
 #. %s is the user's name, the hint's parts follow.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 #, go-format
 msgid "Moving %s."
 msgstr ""
 
 #. TRANSLATORS: Said by screen readers when moving a user is
 #. cancelled.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Moving cancelled"
 msgstr ""
 
 #. TRANSLATORS: Said by screen readers when Enter is pressed on
 #. the channel the user being moved is in already.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Not moved"
 msgstr ""
 
@@ -1327,7 +1327,7 @@ msgstr ""
 
 #. TRANSLATORS: User menu entry: then the arrow keys pick the channel
 #. in the channel list, Enter moves the user there.
-#: internal/ui/channeltree/rows.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/savedlist.go
 msgid "Move…"
 msgstr ""
 
@@ -2381,6 +2381,33 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+#. TRANSLATORS: Part of the hint shown while moving a saved
+#. connection up or down in the list; the parts are joined with
+#. " · " and each is kept on one line.
+#: internal/ui/connection/savedmove.go
+msgid "Arrow keys move"
+msgstr ""
+
+#. TRANSLATORS: Part of the hint shown while moving a saved
+#. connection: Enter keeps the new place.
+#: internal/ui/connection/savedmove.go
+msgid "Enter keeps the place"
+msgstr ""
+
+#. TRANSLATORS: Said by screen readers while a saved connection is moved
+#. in the list, for example "Place 3 of 7".
+#: internal/ui/connection/savedmove.go
+#, go-format
+msgid "Place %[1]d of %[2]d"
+msgstr ""
+
+#. TRANSLATORS: Said by screen readers after a saved connection was
+#. moved: its name, then its place, for example "Place 3 of 7".
+#: internal/ui/connection/savedmove.go
+#, go-format
+msgid "%[1]s moved. %[2]s"
+msgstr ""
+
 #. TRANSLATORS: Notification title; %s is the server chosen in the
 #. GNOME search.
 #: internal/ui/connection/search.go
@@ -2856,6 +2883,11 @@ msgstr ""
 #: internal/ui/listenhint.go
 #, go-format
 msgid "You are listening in on: %s"
+msgstr ""
+
+#. TRANSLATORS: Button: keep the place something was moved to.
+#: internal/ui/movebar/movebar.go
+msgid "Done"
 msgstr ""
 
 #: internal/ui/notifications.go

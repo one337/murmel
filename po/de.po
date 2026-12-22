@@ -205,11 +205,11 @@ msgstr "Kanalpasswort von „%s“"
 msgid "Some allowed permissions have no effect here"
 msgstr "Einige erlaubte Rechte wirken hier nicht"
 
-#: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
+#: internal/ui/admin/aclpages.go internal/ui/connection/savedmove.go
 msgid "Move Up"
 msgstr "Nach oben"
 
-#: internal/ui/admin/aclpages.go internal/ui/connection/savedlist.go
+#: internal/ui/admin/aclpages.go internal/ui/connection/savedmove.go
 msgid "Move Down"
 msgstr "Nach unten"
 
@@ -1210,7 +1210,7 @@ msgstr "gesperrt"
 msgid "Cannot be moved here"
 msgstr "Hierhin nicht verschiebbar"
 
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedlist.go
 msgid "Being moved"
 msgstr "Wird verschoben"
 
@@ -1226,31 +1226,31 @@ msgid "Enter moves"
 msgstr "Enter verschiebt"
 
 #. TRANSLATORS: Part of the hint shown while moving a user.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Escape cancels"
 msgstr "Escape bricht ab"
 
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 #, go-format
 msgid "Move %s"
 msgstr "%s verschieben"
 
 #. TRANSLATORS: Said by screen readers when moving a user starts;
 #. %s is the user's name, the hint's parts follow.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 #, go-format
 msgid "Moving %s."
 msgstr "%s verschieben."
 
 #. TRANSLATORS: Said by screen readers when moving a user is
 #. cancelled.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Moving cancelled"
 msgstr "Verschieben abgebrochen"
 
 #. TRANSLATORS: Said by screen readers when Enter is pressed on
 #. the channel the user being moved is in already.
-#: internal/ui/channeltree/move.go
+#: internal/ui/channeltree/move.go internal/ui/connection/savedmove.go
 msgid "Not moved"
 msgstr "Nicht verschoben"
 
@@ -1362,7 +1362,7 @@ msgstr "Für mich stummschalten"
 
 #. TRANSLATORS: User menu entry: then the arrow keys pick the channel
 #. in the channel list, Enter moves the user there.
-#: internal/ui/channeltree/rows.go
+#: internal/ui/channeltree/rows.go internal/ui/connection/savedlist.go
 msgid "Move…"
 msgstr "Verschieben …"
 
@@ -2466,6 +2466,33 @@ msgstr "Verbindung vergessen"
 msgid "Undo"
 msgstr "Rückgängig"
 
+#. TRANSLATORS: Part of the hint shown while moving a saved
+#. connection up or down in the list; the parts are joined with
+#. " · " and each is kept on one line.
+#: internal/ui/connection/savedmove.go
+msgid "Arrow keys move"
+msgstr "Pfeiltasten verschieben"
+
+#. TRANSLATORS: Part of the hint shown while moving a saved
+#. connection: Enter keeps the new place.
+#: internal/ui/connection/savedmove.go
+msgid "Enter keeps the place"
+msgstr "Enter übernimmt"
+
+#. TRANSLATORS: Said by screen readers while a saved connection is moved
+#. in the list, for example "Place 3 of 7".
+#: internal/ui/connection/savedmove.go
+#, go-format
+msgid "Place %[1]d of %[2]d"
+msgstr "Platz %[1]d von %[2]d"
+
+#. TRANSLATORS: Said by screen readers after a saved connection was
+#. moved: its name, then its place, for example "Place 3 of 7".
+#: internal/ui/connection/savedmove.go
+#, go-format
+msgid "%[1]s moved. %[2]s"
+msgstr "%[1]s verschoben. %[2]s"
+
 #. TRANSLATORS: Notification title; %s is the server chosen in the
 #. GNOME search.
 #: internal/ui/connection/search.go
@@ -2991,6 +3018,11 @@ msgstr "In allen Kanälen beenden"
 #, go-format
 msgid "You are listening in on: %s"
 msgstr "Du hörst mit in: %s"
+
+#. TRANSLATORS: Button: keep the place something was moved to.
+#: internal/ui/movebar/movebar.go
+msgid "Done"
+msgstr "Fertig"
 
 #: internal/ui/notifications.go
 #, go-format

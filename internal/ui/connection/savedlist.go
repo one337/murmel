@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/dragicon"
+	"github.com/one337/murmel/internal/ui/movebar"
 	"github.com/one337/murmel/internal/ui/rowmenu"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
@@ -31,8 +32,8 @@ const (
 )
 
 // savedList is the "Saved Connections" group of the Server Manager. Its
-// order is the user's: rows are dragged by their handle or moved with the
-// row menu, and every change is stored right away. It lives as long as the
+// order is the user's: rows are dragged by their handle or moved with their
+// menu, and a new place is stored right away. It lives as long as the
 // dialog (weakref.Owned); the closures of its widgets reach it and its rows
 // through weak pointers.
 type savedList struct {
@@ -58,6 +59,11 @@ type savedList struct {
 	speed    float64             // auto-scroll per frame while dragging near an edge
 	ticking  bool
 	narrow   bool
+
+	// moving is the connection being moved without dragging, nil otherwise;
+	// moveBar shows meanwhile (see savedmove.go).
+	moving  *rowMove
+	moveBar *movebar.Bar
 }
 
 // savedRow is a row of the list: a serverRow with a handle to drag it, a
@@ -65,11 +71,13 @@ type savedList struct {
 type savedRow struct {
 	*serverRow
 	// menu is what its More button and a right click offer, actions what
-	// the entries do; up and down are two of them.
-	menu     *gio.Menu
-	actions  *gio.SimpleActionGroup
-	up, down *gio.SimpleAction
-	active   *gtk.Image // shown on the account connected right now
+	// the entries do; move is one of them.
+	menu    *gio.Menu
+	actions *gio.SimpleActionGroup
+	move    *gio.SimpleAction
+	more    *gtk.MenuButton
+	active  *gtk.Image // shown on the account connected right now
+	badge   *gtk.Image // shown while the connection is being moved
 }
 
 // savedServersGroup lists the saved connections of dialog; the group is
@@ -169,6 +177,7 @@ func (s *savedList) replace(old secrets.Key, e settings.ServerEntry) {
 
 // add appends a row for e and pings its server.
 func (s *savedList) add(e settings.ServerEntry) {
+	s.cancelMove(false)
 	r := s.newRow(e)
 	s.rows = append(s.rows, r)
 	s.list.Append(r.row)
@@ -217,7 +226,7 @@ func (s *savedList) serverRows() []*serverRow {
 func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r := &savedRow{serverRow: newServerRow(e)}
 	r.row.SetActivatable(true)
-	r.row.ConnectActivated(s.withRow(r, (*savedList).connect))
+	r.row.ConnectActivated(s.withRow(r, (*savedList).activated))
 
 	handle := gtk.NewImageFromIconName("list-drag-handle-symbolic")
 	handle.AddCSSClass("drag-handle")
@@ -245,12 +254,9 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	r.row.InsertActionGroup("row", rowActions)
 
 	r.actions = gio.NewSimpleActionGroup()
-	r.up = gio.NewSimpleAction("up", nil)
-	up := s.withRow(r, func(s *savedList, r *savedRow) { s.move(r, s.index(r)-1) })
-	r.up.ConnectActivate(func(*glib.Variant) { up() })
-	r.down = gio.NewSimpleAction("down", nil)
-	down := s.withRow(r, func(s *savedList, r *savedRow) { s.move(r, s.index(r)+1) })
-	r.down.ConnectActivate(func(*glib.Variant) { down() })
+	r.move = gio.NewSimpleAction("move", nil)
+	move := s.withRow(r, (*savedList).moveSoon)
+	r.move.ConnectActivate(func(*glib.Variant) { move() })
 	forget := gio.NewSimpleAction("forget", nil)
 	forgetRow := s.withRow(r, (*savedList).forget)
 	forget.ConnectActivate(func(*glib.Variant) { forgetRow() })
@@ -258,30 +264,31 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	editRow := s.withRow(r, func(s *savedList, r *savedRow) { s.edit(r.entry) })
 	edit.ConnectActivate(func(*glib.Variant) { editRow() })
 	r.actions.AddAction(edit)
-	r.actions.AddAction(r.up)
-	r.actions.AddAction(r.down)
+	r.actions.AddAction(r.move)
 	r.actions.AddAction(forget)
 
 	r.menu = gio.NewMenu()
 	first := gio.NewMenu()
 	first.Append(i18n.Tr("Connect"), "row.connect")
 	first.Append(i18n.Tr("Edit…"), "saved.edit")
+	first.Append(i18n.Tr("Move…"), "saved.move")
 	r.menu.AppendSection("", first)
-	order := gio.NewMenu()
-	order.Append(i18n.Tr("Move Up"), "saved.up")
-	order.Append(i18n.Tr("Move Down"), "saved.down")
-	r.menu.AppendSection("", order)
 	remove := gio.NewMenu()
 	remove.Append(i18n.Tr("Forget Connection"), "saved.forget")
 	r.menu.AppendSection("", remove)
-	more := gtk.NewMenuButton()
-	more.SetIconName("view-more-symbolic")
-	more.AddCSSClass("flat")
-	more.SetVAlign(gtk.AlignCenter)
-	more.SetTooltipText(i18n.Tr("More"))
-	more.SetPopover(&r.newMenu().Popover)
-	r.row.AddSuffix(more)
-	r.contextMenu(handle)
+	r.more = gtk.NewMenuButton()
+	r.more.SetIconName("view-more-symbolic")
+	r.more.AddCSSClass("flat")
+	r.more.SetVAlign(gtk.AlignCenter)
+	r.more.SetTooltipText(i18n.Tr("More"))
+	r.more.SetPopover(&r.newMenu().Popover)
+	r.row.AddSuffix(r.more)
+	r.badge = gtk.NewImageFromIconName("mail-forward-symbolic")
+	r.badge.AddCSSClass("move-badge")
+	r.badge.SetTooltipText(i18n.Tr("Being moved"))
+	r.badge.SetVisible(false)
+	r.row.AddSuffix(r.badge)
+	s.contextMenu(r, handle)
 	return r
 }
 
@@ -294,23 +301,27 @@ func (r *savedRow) newMenu() *gtk.PopoverMenu {
 
 // contextMenu opens the menu of r with a right click or a long press
 // where it is, and with the Menu key or Shift+F10, pointing at the row. A
-// long press on handle only drags the row.
-func (r *savedRow) contextMenu(handle *gtk.Image) {
-	wr := weak.Make(r)
-	rowmenu.Attach(r.row, func(x, y float64) {
-		if r := wr.Value(); r != nil {
-			rowmenu.PopupAt(r.row, r.newMenu(), gdk.NewRectangle(int(x), int(y), 1, 1))
+// long press on handle only drags the row. A menu ends moving a row.
+func (s *savedList) contextMenu(r *savedRow, handle *gtk.Image) {
+	ws, wr := s.self, weak.Make(r)
+	popup := func(at func(r *savedRow) gdk.Rectangle) bool {
+		s, r := ws.Value(), wr.Value()
+		if s == nil || r == nil {
+			return false
 		}
+		s.cancelMove(false)
+		rowmenu.PopupAt(r.row, r.newMenu(), at(r))
+		return true
+	}
+	rowmenu.Attach(r.row, func(x, y float64) {
+		popup(func(*savedRow) gdk.Rectangle { return gdk.NewRectangle(int(x), int(y), 1, 1) })
 	}, handle)
 	keys := gtk.NewEventControllerKey()
 	keys.SetPropagationPhase(gtk.PhaseCapture)
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
-		r := wr.Value()
-		if r == nil || !rowmenu.IsMenuKey(keyval, state) {
-			return false
-		}
-		rowmenu.PopupAt(r.row, r.newMenu(), gdk.NewRectangle(0, 0, r.row.Width(), r.row.Height()))
-		return true
+		return rowmenu.IsMenuKey(keyval, state) && popup(func(r *savedRow) gdk.Rectangle {
+			return gdk.NewRectangle(0, 0, r.row.Width(), r.row.Height())
+		})
 	})
 	r.row.AddController(keys)
 }
@@ -332,6 +343,7 @@ func (s *savedList) dragSource(r *savedRow, handle *gtk.Image) {
 		if p, ok := handle.ComputePoint(r.row, graphene.NewPointAlloc().Init(float32(x), float32(y))); ok {
 			hotX, hotY = float64(p.X()), float64(p.Y())
 		}
+		s.cancelMove(false)
 		s.dragging = r
 		return gdk.NewContentProviderForValue(coreglib.NewValue(r.entry.Name))
 	})
@@ -418,7 +430,8 @@ func (s *savedList) dropTarget(r *savedRow) {
 		if from < pos {
 			pos-- // the dragged row no longer counts above pos
 		}
-		s.move(src, pos)
+		s.place(src, pos)
+		s.store(src, from)
 		return true
 	})
 	r.row.AddController(target)
@@ -469,25 +482,43 @@ func (s *savedList) index(r *savedRow) int {
 	return -1
 }
 
-// move puts r at index to (in the list and the setting).
-func (s *savedList) move(r *savedRow, to int) {
+// place puts r at index to in the list. The rows it passes are the ones
+// taken out and put in again, so that r keeps the focus.
+func (s *savedList) place(r *savedRow, to int) {
 	from := s.index(r)
-	if from < 0 || to < 0 || to >= len(s.rows) || from == to {
+	if from < 0 || to < 0 || to >= len(s.rows) {
 		return
 	}
-	stored := s.c.settings.Servers()
-	if i := serverIndex(stored, r.entry.Host, r.entry.Port, r.entry.Username); i >= 0 {
-		// The setting may hold entries the dialog does not show yet (saved
-		// meanwhile); move relative to the shown target row.
-		target := s.rows[to].entry
-		if j := serverIndex(stored, target.Host, target.Port, target.Username); j >= 0 {
-			s.c.setServers(moveServer(stored, i, j))
-		}
+	for i := from; i < to; i++ {
+		s.list.Remove(s.rows[i+1].row)
+		s.list.Insert(s.rows[i+1].row, i)
+		s.rows = moveRows(s.rows, i+1, i)
 	}
-	s.rows = moveRows(s.rows, from, to)
-	s.list.Remove(r.row)
-	s.list.Insert(r.row, to)
-	s.updateActions()
+	for i := from; i > to; i-- {
+		s.list.Remove(s.rows[i-1].row)
+		s.list.Insert(s.rows[i-1].row, i)
+		s.rows = moveRows(s.rows, i-1, i)
+	}
+}
+
+// store keeps the place of r, which was at index from before.
+func (s *savedList) store(r *savedRow, from int) {
+	at := s.index(r)
+	if at < 0 || at == from {
+		return
+	}
+	// The setting may hold entries the dialog does not show yet (saved
+	// meanwhile); move relative to the row whose place r took.
+	other := s.rows[max(at-1, 0)].entry
+	if at < from {
+		other = s.rows[at+1].entry
+	}
+	stored := s.c.settings.Servers()
+	i := serverIndex(stored, r.entry.Host, r.entry.Port, r.entry.Username)
+	j := serverIndex(stored, other.Host, other.Port, other.Username)
+	if i >= 0 && j >= 0 {
+		s.c.setServers(moveServer(stored, i, j))
+	}
 }
 
 func moveRows(rows []*savedRow, from, to int) []*savedRow {
@@ -501,6 +532,7 @@ func moveRows(rows []*savedRow, from, to int) []*savedRow {
 // password and avatar go when the toast goes, the dialog closes or Murmel
 // ends (Controller.forgetLater).
 func (s *savedList) forget(r *savedRow) {
+	s.cancelMove(false)
 	at := s.index(r)
 	f := s.c.forgetLater(r.entry)
 	s.drop(r)
@@ -526,6 +558,7 @@ func (s *savedList) forget(r *savedRow) {
 
 // drop removes r from the list.
 func (s *savedList) drop(r *savedRow) {
+	s.cancelMove(false)
 	if i := s.index(r); i >= 0 {
 		s.rows = append(s.rows[:i:i], s.rows[i+1:]...)
 	}
@@ -538,6 +571,7 @@ func (s *savedList) drop(r *savedRow) {
 
 // insert shows the saved connection e at index at again (Undo).
 func (s *savedList) insert(e settings.ServerEntry, at int) {
+	s.cancelMove(false)
 	r := s.newRow(e)
 	at = min(max(at, 0), len(s.rows))
 	s.rows = slices.Insert(s.rows, at, r)
@@ -550,6 +584,7 @@ func (s *savedList) insert(e settings.ServerEntry, at int) {
 // finishPending ends the Undo time of the rows forgotten in this dialog.
 func (s *savedList) finishPending() {
 	s.closed = true
+	s.cancelMove(false)
 	report := s.reporter()
 	for _, f := range s.pending {
 		s.c.finishForgetting(f, report)
@@ -573,6 +608,15 @@ func (s *savedList) reporter() func(string) {
 	}
 }
 
+// activated is a click on r, or Enter: it connects, but not while r is
+// being moved.
+func (s *savedList) activated(r *savedRow) {
+	if s.moving != nil {
+		return
+	}
+	s.connect(r)
+}
+
 // connect closes the dialog and connects to r's saved connection.
 func (s *savedList) connect(r *savedRow) {
 	e, c := r.entry, s.c
@@ -580,11 +624,9 @@ func (s *savedList) connect(r *savedRow) {
 	c.connectSaved(e)
 }
 
-// updateActions disables "Move Up" on the first row and "Move Down" on
-// the last.
+// updateActions turns "Move…" off while there is nothing to move past.
 func (s *savedList) updateActions() {
-	for i, r := range s.rows {
-		r.up.SetEnabled(i > 0)
-		r.down.SetEnabled(i < len(s.rows)-1)
+	for _, r := range s.rows {
+		r.move.SetEnabled(len(s.rows) > 1)
 	}
 }

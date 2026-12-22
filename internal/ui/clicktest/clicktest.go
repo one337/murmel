@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -35,7 +36,14 @@ func Center(w gtk.Widgetter) (x, y int, ok bool) {
 
 // Click moves the pointer to x, y on the screen and presses and releases
 // its first button there.
-func Click(x, y int) error {
+func Click(x, y int) error { return send(x, y, y) }
+
+// Drag presses the first button at x, y, moves the pointer straight down to
+// toY and releases the button there.
+func Drag(x, y, toY int) error { return send(x, y, toY) }
+
+// send presses the first button at x, y and releases it at x, toY.
+func send(x, y, toY int) error {
 	c, err := dial(os.Getenv("DISPLAY"))
 	if err != nil {
 		return err
@@ -46,9 +54,23 @@ func Click(x, y int) error {
 		return err
 	}
 	const press, release, motion = 4, 5, 6
-	for _, ev := range [][2]byte{{motion, 0}, {press, 1}, {release, 1}} {
-		if _, err := c.Write(fakeInput(opcode, ev[0], ev[1], x, y)); err != nil {
+	type event struct {
+		kind, button byte
+		y            int
+	}
+	events := []event{{motion, 0, y}, {press, 1, y}}
+	for at, step := y, 5; at != toY; {
+		if at += step; at > toY {
+			at = toY
+		}
+		events = append(events, event{motion, 0, at})
+	}
+	for _, ev := range append(events, event{release, 1, toY}) {
+		if _, err := c.Write(fakeInput(opcode, ev.kind, ev.button, x, ev.y)); err != nil {
 			return err
+		}
+		if toY != y {
+			time.Sleep(20 * time.Millisecond) // a drag takes its time
 		}
 	}
 	// The answer to a request comes after everything before it is done.

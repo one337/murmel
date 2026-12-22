@@ -138,7 +138,7 @@ func TestGTKSavedMenuStartsWithConnect(t *testing.T) {
 	x := openManager(t)
 	var got [][]string
 	onMain(func() { got = menuLabels(x.s.rowFor(accountOf(editB))) })
-	want := [][]string{{"Connect", "Edit…"}, {"Move Up", "Move Down"}, {"Forget Connection"}}
+	want := [][]string{{"Connect", "Edit…", "Move…"}, {"Forget Connection"}}
 	if len(got) != len(want) {
 		t.Fatalf("menu %q, want %q", got, want)
 	}

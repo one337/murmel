@@ -556,6 +556,13 @@ separator.overview-separator {
 .saved-connections row.dragged {
   opacity: 0.4;
 }
+.saved-connections row.moving {
+  background-color: alpha(var(--accent-bg-color), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-color);
+}
+.saved-connections row.moving .move-badge {
+  margin: 0 9px;
+}
 /* Moving users by drag and drop in the channel tree: the handle left of
    the avatar shows on hover (and on the selected row, for touch) when the
    user can be moved; the target channel lights up, faintly where only the
@@ -597,7 +604,7 @@ row.moving-user > box {
   outline-offset: -1px;
   border-radius: 8px;
 }
-row.moving-user .move-badge {
+.move-badge {
   color: var(--accent-color);
 }
 row.move-yes:focus {

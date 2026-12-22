@@ -209,6 +209,9 @@ func (m *manager) newListPage() *adw.NavigationPage {
 	add.Add(m.newRow)
 	page := m.newPage(listPageTag, i18n.Tr("Server Manager"), newCloseButton(m.dialog), add, m.list.group)
 	m.list.scrollWith(page.scroll)
+	bar := m.list.newMoveBar()
+	page.view.AddBottomBar(bar.Widget())
+	m.list.moveWith(page.view, bar)
 	return page.NavigationPage
 }
 
