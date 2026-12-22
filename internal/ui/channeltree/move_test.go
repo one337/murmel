@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
-	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
+	"github.com/one337/murmel/internal/ui/clicktest"
 )
 
 // Channel and user ids of the move tree.
@@ -31,7 +31,7 @@ const (
 //	  Quiet (permissions not known yet)
 //
 // with Move, Enter and Write everywhere else, in a window with an entry
-// below the tree; the focus is on Anna's row.
+// and a label below the tree; the focus is on Anna's row.
 func moveTree(t *testing.T) (*Tree, *bus.Bus, *gtk.Entry, keys) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -48,6 +48,7 @@ func moveTree(t *testing.T) (*Tree, *bus.Bus, *gtk.Entry, keys) {
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
 		box.Append(tree.Root())
 		box.Append(entry)
+		box.Append(gtk.NewLabel("beside"))
 		win.SetChild(box)
 		win.Present()
 	})
@@ -122,8 +123,8 @@ func TestGTKMoveStartsOnTheUsersChannel(t *testing.T) {
 		t.Errorf("the focus is on channel %d, want Anna's channel Lobby", got)
 	}
 	onMain(func() {
-		if !tree.moveBar.root.IsVisible() || tree.moveBar.title.Text() != "Move Anna" {
-			t.Errorf("bar visible %v with %q, want it to name Anna", tree.moveBar.root.IsVisible(), tree.moveBar.title.Text())
+		if !tree.moveBar.Widget().IsVisible() || tree.moveBar.Title() != "Move Anna" {
+			t.Errorf("bar visible %v with %q, want it to name Anna", tree.moveBar.Widget().IsVisible(), tree.moveBar.Title())
 		}
 		if r := tree.userRows[mvAnna]; !r.root.HasCSSClass("moving-user") || !r.moveBadge.IsVisible() {
 			t.Error("Anna's row is not marked as being moved")
@@ -249,7 +250,7 @@ func TestGTKMoveEnterOnLockedAndCurrent(t *testing.T) {
 	onMain(func() { tree.channelRows[mvLobby].root.GrabFocus() })
 	onMain(func() { press(keys, gdk.KEY_KP_Enter, 0) })
 	onMain(func() {
-		if tree.moving != nil || tree.moveBar.root.IsVisible() {
+		if tree.moving != nil || tree.moveBar.Widget().IsVisible() {
 			t.Error("Enter on Anna's own channel did not end the move")
 		}
 	})
@@ -291,7 +292,7 @@ func TestGTKMoveEnterMovesAndFollows(t *testing.T) {
 		t.Fatalf("moves sent %+v, want Anna to Strategy", got)
 	}
 	onMain(func() {
-		if tree.moving != nil || tree.moveBar.root.IsVisible() {
+		if tree.moving != nil || tree.moveBar.Widget().IsVisible() {
 			t.Error("the move mode is still on after Enter")
 		}
 	})
@@ -401,7 +402,7 @@ func TestGTKMoveCancels(t *testing.T) {
 
 	startMoving(t, tree, mvAnna)
 	onMain(func() {
-		btn, ok := find[*gtk.Button](tree.moveBar.root)
+		btn, ok := find[*gtk.Button](tree.moveBar.Widget())
 		if !ok {
 			t.Fatal("the bar has no button")
 		}
@@ -413,7 +414,7 @@ func TestGTKMoveCancels(t *testing.T) {
 
 	startMoving(t, tree, mvAnna)
 	onMain(func() { entry.GrabFocus() })
-	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.root.IsVisible() })
+	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.Widget().IsVisible() })
 	if got := moves(0); len(got) != 0 {
 		t.Errorf("moves sent: %+v", got)
 	}
@@ -441,7 +442,7 @@ func TestGTKMoveUserLeaves(t *testing.T) {
 	tree, b, _, _ := moveTree(t)
 	startMoving(t, tree, mvAnna)
 	b.Emit(bus.UserRemoved{Session: mvAnna})
-	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.root.IsVisible() })
+	waitFor(t, "the move to end", func() bool { return tree.moving == nil && !tree.moveBar.Widget().IsVisible() })
 }
 
 // Changes during the move keep it going: a new channel gets its mark, the
@@ -481,47 +482,43 @@ func TestGTKMovePermissionsArrive(t *testing.T) {
 	waitFor(t, "Quiet as a sure target", func() bool { return tree.channelRows[mvQuiet].move == moveYes })
 }
 
-// The hint keeps each part on one line: only the separators break.
-func TestMoveHintBreaksBetweenParts(t *testing.T) {
-	h := moveHint()
-	parts := strings.Split(h, " · ")
-	if len(parts) != 3 {
-		t.Fatalf("hint %q has %d parts, want 3", h, len(parts))
-	}
-	for _, p := range parts {
-		if strings.Contains(p, " ") {
-			t.Errorf("part %q can break inside", p)
-		}
-		if !strings.Contains(p, " ") {
-			t.Errorf("part %q has no protected space", p)
-		}
-	}
-}
-
-// A click outside the tree cancels the move; one inside keeps it.
-func TestGTKMoveClickOutsideCancels(t *testing.T) {
+// A click on a channel picks it as the target and moves nobody yet; a click
+// outside the tree cancels the move, also where nothing takes the focus.
+func TestGTKMoveClicks(t *testing.T) {
 	needGTK(t)
-	tree, _, entry, _ := moveTree(t)
+	tree, b, entry, _ := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
 	startMoving(t, tree, mvAnna)
-	press := func(w gtk.Widgetter) {
-		var x, y float64
-		onMain(func() {
-			p, ok := gtk.BaseWidget(w).ComputePoint(tree.moving.root, graphene.NewPointAlloc().Init(5, 5))
-			if !ok {
-				t.Fatal("no point for the click")
-			}
-			x, y = float64(p.X()), float64(p.Y())
-			tree.moving.click.Emit("pressed", 1, x, y)
+	click := func(w gtk.Widgetter) {
+		t.Helper()
+		var x, y int
+		waitFor(t, "the widget to stand still", func() (ok bool) {
+			nx, ny, ok := clicktest.Center(w)
+			ok = ok && nx == x && ny == y
+			x, y = nx, ny
+			return ok
 		})
-		time.Sleep(rebuildInterval)
+		if err := clicktest.Click(x, y); err != nil {
+			t.Fatal(err)
+		}
 	}
-	press(tree.channelRows[mvGames].root)
+	for _, id := range []uint32{mvStrategy, mvShooter, mvGames} {
+		click(tree.channelRows[id].root)
+		waitFor(t, "the target to be picked", func() bool {
+			row := tree.focusInTree()
+			return row != nil && sameRow(row, tree.channelRows[id].root)
+		})
+	}
+	time.Sleep(rebuildInterval)
 	onMain(func() {
 		if tree.moving == nil {
-			t.Fatal("a click on a channel cancelled the move")
+			t.Error("a click on a channel ended the move")
 		}
 	})
-	press(entry)
+	if got := moves(0); len(got) != 0 {
+		t.Errorf("clicks moved %+v", got)
+	}
+	click(entry.NextSibling())
 	waitFor(t, "the move to end", func() bool { return tree.moving == nil })
 }
 

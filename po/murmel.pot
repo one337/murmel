@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 10:57+0100\n"
+"POT-Creation-Date: 2026-12-22 11:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -435,9 +435,9 @@ msgstr ""
 msgid "Permissions"
 msgstr ""
 
-#: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
-#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
-#: internal/ui/identities/importdlg.go internal/ui/shortcutsdialog.go
+#: internal/ui/admin/channeledit.go internal/ui/identities/create.go
+#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/movebar/movebar.go internal/ui/shortcutsdialog.go
 #: internal/ui/startpage.go
 msgid "Cancel"
 msgstr ""

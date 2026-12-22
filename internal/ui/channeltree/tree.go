@@ -15,6 +15,7 @@ import (
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/admin"
 	"github.com/one337/murmel/internal/ui/avatars"
+	"github.com/one337/murmel/internal/ui/movebar"
 	"github.com/one337/murmel/internal/ui/rowmenu"
 )
 
@@ -73,7 +74,7 @@ type Tree struct {
 	// for (see move.go).
 	moving   *moving
 	moveWait *moveWaiting
-	moveBar  *moveBar
+	moveBar  *movebar.Bar
 
 	// localAudio is the volume and mute set for oneself, by session.
 	localAudio map[uint32]localAudio
@@ -217,10 +218,10 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	// The list's width decides how many avatars a channel row shows.
 	coreglib.BaseObject(t.root.HAdjustment()).NotifyProperty("page-size", t.onListWidth)
 
-	t.moveBar = newMoveBar(func() { t.cancelMove(true) })
+	t.moveBar = movebar.New(moveHintParts(), func() { t.cancelMove(true) })
 	t.outer = gtk.NewBox(gtk.OrientationVertical, 0)
 	t.outer.Append(t.root)
-	t.outer.Append(t.moveBar.root)
+	t.outer.Append(t.moveBar.Widget())
 	// Escape also cancels a move from the bar's button.
 	escape := gtk.NewEventControllerKey()
 	escape.SetPropagationPhase(gtk.PhaseCapture)

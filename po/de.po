@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 09:31+0100\n"
+"POT-Creation-Date: 2026-12-22 11:01+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -448,9 +448,9 @@ msgstr "Beschreibung"
 msgid "Permissions"
 msgstr "Rechte"
 
-#: internal/ui/admin/channeledit.go internal/ui/channeltree/move.go
-#: internal/ui/identities/create.go internal/ui/identities/exportdlg.go
-#: internal/ui/identities/importdlg.go internal/ui/shortcutsdialog.go
+#: internal/ui/admin/channeledit.go internal/ui/identities/create.go
+#: internal/ui/identities/exportdlg.go internal/ui/identities/importdlg.go
+#: internal/ui/movebar/movebar.go internal/ui/shortcutsdialog.go
 #: internal/ui/startpage.go
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -2111,7 +2111,8 @@ msgstr "In einer unverschlüsselten Datei gespeichert"
 
 #: internal/ui/connection/controller.go
 msgid "Also saves the connection, the password in an unencrypted file"
-msgstr "Speichert auch die Verbindung, das Passwort in einer unverschlüsselten Datei"
+msgstr ""
+"Speichert auch die Verbindung, das Passwort in einer unverschlüsselten Datei"
 
 #: internal/ui/connection/controller.go
 msgid "Stored in your keyring"

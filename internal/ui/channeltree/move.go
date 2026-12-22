@@ -13,6 +13,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/movebar"
 )
 
 // Users are moved with the keyboard as well: "Move…" in a user's menu
@@ -100,9 +101,7 @@ func (r *userRowWidgets) setMoving(on bool) {
 type moving struct {
 	session uint32
 	name    string // the user's name, for when they left
-	// click watches for clicks outside the tree on root.
-	click *gtk.GestureClick
-	root  *gtk.Widget
+	stop    func() // ends the watch for the user turning to something else
 }
 
 // moveWaiting is a move sent to the server whose answer the focus waits
@@ -112,13 +111,7 @@ type moveWaiting struct {
 	timer            glib.SourceHandle
 }
 
-// moveBar is the bar below the list while a user is being moved.
-type moveBar struct {
-	root  *gtk.Box
-	title *gtk.Label
-}
-
-// moveHintParts are the parts of the bar's hint; each stays on one line.
+// moveHintParts are the parts of the bar's hint.
 func moveHintParts() []string {
 	return []string{
 		// TRANSLATORS: Part of the hint shown while moving a user; the
@@ -129,41 +122,6 @@ func moveHintParts() []string {
 		// TRANSLATORS: Part of the hint shown while moving a user.
 		i18n.Tr("Escape cancels"),
 	}
-}
-
-// moveHint joins the hint's parts; the spaces inside a part do not break,
-// so a narrow bar wraps only between the parts.
-func moveHint() string {
-	parts := moveHintParts()
-	for i, p := range parts {
-		parts[i] = strings.ReplaceAll(p, " ", " ")
-	}
-	return strings.Join(parts, " · ")
-}
-
-func newMoveBar(cancel func()) *moveBar {
-	b := &moveBar{}
-	b.title = gtk.NewLabel("")
-	b.title.AddCSSClass("heading")
-	b.title.SetXAlign(0)
-	b.title.SetWrap(true)
-	hint := gtk.NewLabel(moveHint())
-	hint.AddCSSClass("caption")
-	hint.SetXAlign(0)
-	hint.SetWrap(true)
-	text := gtk.NewBox(gtk.OrientationVertical, 2)
-	text.SetHExpand(true)
-	text.Append(b.title)
-	text.Append(hint)
-	btn := gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
-	btn.SetVAlign(gtk.AlignCenter)
-	btn.ConnectClicked(cancel)
-	b.root = gtk.NewBox(gtk.OrientationHorizontal, 8)
-	b.root.AddCSSClass("move-bar")
-	b.root.Append(text)
-	b.root.Append(btn)
-	b.root.SetVisible(false)
-	return b
 }
 
 // startMove starts choosing the channel to move session to: the focus goes
@@ -188,9 +146,10 @@ func (t *Tree) startMove(session uint32) {
 		ids = append(ids, id)
 	}
 	t.askPermissions(ids...)
-	t.moveBar.title.SetText(fmt.Sprintf(i18n.Tr("Move %s"), u.Name))
-	t.moveBar.root.SetVisible(true)
-	t.watchMoveClicks()
+	t.moveBar.Show(fmt.Sprintf(i18n.Tr("Move %s"), u.Name))
+	t.moving.stop = movebar.Outside(t.list, func(w gtk.Widgetter) bool {
+		return gtk.BaseWidget(w).IsAncestor(t.outer)
+	}, func() { t.cancelMove(false) })
 	t.refreshMoveMarks()
 	if r, ok := t.channelRows[u.Channel]; ok {
 		// TRANSLATORS: Said by screen readers when moving a user starts;
@@ -207,10 +166,8 @@ func (t *Tree) endMove() {
 		return
 	}
 	t.moving = nil
-	if m.click != nil && m.root != nil {
-		m.root.RemoveController(m.click)
-	}
-	t.moveBar.root.SetVisible(false)
+	m.stop()
+	t.moveBar.Hide()
 	t.refreshMoveMarks()
 }
 
@@ -552,39 +509,4 @@ func (t *Tree) focusInTreeOrNone() bool {
 	}
 	f := root.Focus()
 	return f == nil || gtk.BaseWidget(f).IsAncestor(t.outer) || t.focusInTree() != nil
-}
-
-// moveFocusMoved cancels the move when the focus went outside the tree
-// (the list and the bar below it).
-func (t *Tree) moveFocusMoved() {
-	if t.moving == nil || t.focusRoot == nil {
-		return
-	}
-	f := t.focusRoot.Focus()
-	if f == nil || gtk.BaseWidget(f).IsAncestor(t.outer) {
-		return
-	}
-	t.cancelMove(false)
-}
-
-// watchMoveClicks cancels the move on a click outside the tree.
-func (t *Tree) watchMoveClicks() {
-	root := t.list.Root()
-	if root == nil || t.moving == nil {
-		return
-	}
-	w := gtk.BaseWidget(root)
-	click := gtk.NewGestureClick()
-	click.SetButton(0)
-	click.SetPropagationPhase(gtk.PhaseCapture)
-	click.ConnectPressed(func(_ int, x, y float64) {
-		picked := w.Pick(x, y, gtk.PickDefault)
-		if picked != nil && gtk.BaseWidget(picked).IsAncestor(t.outer) {
-			return
-		}
-		// The click goes on to what it was for.
-		glib.IdleAdd(func() { t.cancelMove(false) })
-	})
-	w.AddController(click)
-	t.moving.click, t.moving.root = click, w
 }
