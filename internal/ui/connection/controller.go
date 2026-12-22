@@ -176,6 +176,22 @@ type dialParams struct {
 	// refused: the user did not unlock the keyring for this connection, so
 	// it does not look into it again (see connPasswords).
 	refused bool
+	// What changing the connection after a failure starts with
+	// (changeConnection): the password when it is not the saved one (nil:
+	// it is), the avatar when the user chose it in the form, and whether
+	// they connected without saving.
+	given        *givenPassword
+	avatar       []byte
+	avatarChosen bool
+	unsaved      bool
+}
+
+// givenPassword is a password the user typed for a connection ("": they
+// emptied the field), or one a link brought. It stays when the attempt goes
+// on without it (see withoutPassword).
+type givenPassword struct {
+	text  string
+	typed bool
 }
 
 // joinAttempt is the user's latest channel join (or listen) request.
@@ -782,14 +798,10 @@ func (c *Controller) promptRegisteredName(p *dialParams, a attempt) {
 		case "password":
 			retry := *p
 			retry.password = entry.Text()
+			retry.given = &givenPassword{text: retry.password, typed: retry.rememberPassword}
 			c.startDial(&retry)
 		case "change":
-			host, portStr, err := net.SplitHostPort(p.addr)
-			if err != nil {
-				host = p.addr
-			}
-			port, _ := strconv.Atoi(portStr)
-			c.changeConnection(ui.ConnectRequest{Host: host, Port: port, Username: p.username, Password: p.password})
+			c.changeConnection(p)
 		}
 	})
 	closeWhenSuperseded(a, &alert.Dialog)
@@ -827,6 +839,7 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 		retry := *p
 		retry.password = entry.Text()
 		retry.rememberPassword = remember.Active()
+		retry.given = &givenPassword{text: retry.password, typed: retry.rememberPassword}
 		c.startDial(&retry)
 	})
 	closeWhenSuperseded(a, &alert.Dialog)
@@ -876,8 +889,7 @@ func rememberRow(s secrets.State, saved bool) *adw.SwitchRow {
 }
 
 // rememberAccepted stores the password of a successful dial in the keyring
-// and the connection in the saved list (keeping an existing entry's
-// certificate choice and label).
+// and the connection in the saved list; an existing entry stays as it is.
 func (c *Controller) rememberAccepted(p *dialParams) {
 	entry, ok := p.newEntry()
 	if !ok {
@@ -887,10 +899,7 @@ func (c *Controller) rememberAccepted(p *dialParams) {
 		if !sameAccount(e, entry.Host, entry.Port, entry.Username) {
 			continue
 		}
-		if entry.IdentityID == "" {
-			entry.IdentityID = e.IdentityID
-		}
-		entry.Label = e.Label
+		entry = e
 	}
 	c.saveServer(entry, p.password)
 	slog.Info("password remembered", "addr", net.JoinHostPort(entry.Host, strconv.Itoa(entry.Port)))

@@ -3,6 +3,8 @@ package connection
 import (
 	"context"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"weak"
 
@@ -79,10 +81,34 @@ func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
 	dialog.Present(c.win)
 }
 
-// changeConnection opens the Server Manager to change a connection that
-// failed, as a saved or as a new one.
-func (c *Controller) changeConnection(req ui.ConnectRequest) {
-	dialog, _ := c.newManager(req)
+// changeConnection opens the Server Manager to change the connection of p,
+// which failed, as a saved or as a new one. The form holds what the user
+// chose for it, and else what is saved. An attempt that was not to be saved
+// leaves that choice open once more.
+func (c *Controller) changeConnection(p *dialParams) {
+	host, portStr, err := net.SplitHostPort(p.addr)
+	if err != nil {
+		host = p.addr
+	}
+	port, _ := strconv.Atoi(portStr)
+	dialog, m := c.newManager(ui.ConnectRequest{Host: host, Port: port, Username: p.username, Password: p.password})
+	f := m.form
+	identityID := ""
+	if p.identity != nil {
+		identityID = p.identity.Meta.ID
+	}
+	f.selectIdentity(identityID)
+	if p.given != nil {
+		f.bring(p.given.text, p.given.typed)
+	}
+	if p.avatarChosen {
+		f.avatarRow.SetData(p.avatar)
+		f.avatarChanged = true
+	}
+	if p.unsaved {
+		m.once = true
+		m.update()
+	}
 	dialog.Present(c.win)
 }
 
@@ -152,15 +178,17 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	bus.SubscribeCtx(ctx, c.appBus, func(bus.ConnectError) { m.with((*manager).showConnection)() })
 	bus.SubscribeCtx(ctx, c.appBus, func(bus.ConnectionInfo) { m.with((*manager).showConnection)() }) // the label
 
-	// A request for a saved account edits that entry with the request's
-	// values.
+	// A request for a saved account edits that entry; only a password it
+	// brought stands in the place of the saved one.
 	m.formPage.SetTitle(i18n.Tr("New Connection"))
 	if req.Host != "" {
 		m.single, m.once = true, true
 		if e, ok := m.form.formEntry(); ok {
 			if r := m.list.rowFor(accountOf(e)); r != nil {
-				m.form.label.SetText(r.entry.Label)
-				m.edit(r.entry)
+				m.openSaved(r.entry)
+				if req.Password != "" {
+					m.form.bring(req.Password, false)
+				}
 			}
 		}
 	}

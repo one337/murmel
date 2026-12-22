@@ -384,7 +384,6 @@ func TestGTKRefusedKeyringIsLeftAlone(t *testing.T) {
 				e := s.st.Servers()[0]
 				x.dialog, x.mgr = s.ctrl.newManager(ui.ConnectRequest{Host: e.Host, Port: e.Port, Username: e.Username})
 				x.f = x.mgr.form
-				x.mgr.openSaved(e)
 				x.dialog.Present(s.ctrl.win)
 			})
 			waitUntil(t, "the refusal", func() (ok bool) { onMain(func() { ok = x.f.unreadable != "" }); return ok })

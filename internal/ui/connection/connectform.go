@@ -258,6 +258,16 @@ func (f *connectForm) setPassword(pw string) {
 	f.settingPassword = false
 }
 
+// bring puts a password into the field that is not the saved one: a link
+// brought it, or the attempt before used it. typed: it counts as typed here.
+func (f *connectForm) bring(password string, typed bool) {
+	f.setPassword(password)
+	f.pwField.edited()
+	f.pwField.typed = typed
+	f.filled = false
+	f.showUnreadable("")
+}
+
 // identityNote shows problem as the Identity group's description, or
 // (problem "") that the stored certificates could not be read, if so.
 func (f *connectForm) identityNote(problem string) {
@@ -604,6 +614,12 @@ func (c *Controller) connectFromForm(dialog *adw.Dialog, f *connectForm, save bo
 		refused:         f.refused,
 		dropPassword:    dropPassword,
 		hasDropPassword: hasDrop,
+		unsaved:         !save,
+		avatar:          f.avatarRow.Data(),
+		avatarChosen:    f.avatarChanged,
+	}
+	if f.pwField.typed || (!f.filled && password != "") {
+		params.given = &givenPassword{text: password, typed: f.pwField.typed}
 	}
 	// A link's channel applies only to the server the link named.
 	if strings.EqualFold(h, f.req.Host) && p == f.reqPort {

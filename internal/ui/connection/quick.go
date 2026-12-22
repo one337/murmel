@@ -188,7 +188,9 @@ func (q *quickList) menu(r *serverRow, at gdk.Rectangle) {
 // returns its form.
 func (c *Controller) editSaved(e settings.ServerEntry) *connectForm {
 	dialog, m := c.newManager(ui.ConnectRequest{Host: e.Host, Port: e.Port, Username: e.Username})
-	m.openSaved(e)
+	if !m.form.hasEditing { // no longer saved
+		m.openSaved(e)
+	}
 	dialog.Present(c.win)
 	return m.form
 }

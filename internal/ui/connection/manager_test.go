@@ -1,7 +1,9 @@
 package connection
 
 import (
+	"net"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -516,7 +518,9 @@ func TestGTKLinkTitle(t *testing.T) {
 	}{
 		{"link", (*Controller).OnConnectRequest, "x", "Open Link"},
 		{"link to a saved one", (*Controller).OnConnectRequest, "b", "Bee"},
-		{"failed", (*Controller).changeConnection, "x", "New Connection"},
+		{"failed", func(c *Controller, req ui.ConnectRequest) {
+			c.changeConnection(&dialParams{addr: net.JoinHostPort(req.Host, strconv.Itoa(req.Port)), username: req.Username})
+		}, "x", "New Connection"},
 	} {
 		c, _ := newPasswordTestController(t)
 		c.settings.SetServers([]settings.ServerEntry{editB})
