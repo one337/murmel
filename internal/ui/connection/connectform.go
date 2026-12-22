@@ -2,9 +2,12 @@ package connection
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -50,7 +53,9 @@ type connectForm struct {
 	refused         bool   // the user did not unlock the keyring for it
 
 	idList        []certs.IdentityMeta
-	listed        bool // the stored certificates could be read
+	certs         *certs.Manager
+	unread        string // the id in idList that selectSaved put there ("": none)
+	listed        bool   // the stored certificates could be read
 	identityStore *gtk.StringList
 	identityRow   *adw.ComboRow
 
@@ -90,7 +95,7 @@ type connectForm struct {
 // newConnectForm builds the form for req inside dialog (the parent of the
 // certificate dialogs it opens); ctx ends when the dialog closes.
 func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req ui.ConnectRequest) *connectForm {
-	f := &connectForm{ctx: ctx, req: req, reqPort: req.Port, passwords: c.passwords}
+	f := &connectForm{ctx: ctx, req: req, reqPort: req.Port, passwords: c.passwords, certs: c.certs}
 	if f.reqPort == 0 {
 		f.reqPort = ui.DefaultPort
 	}
@@ -295,6 +300,41 @@ func (f *connectForm) selectIdentity(id string) {
 	}
 }
 
+// selectSaved selects the certificate id of a saved connection or of an
+// attempt. One that is there but cannot be read gets an item that says so:
+// saving then keeps it, and connecting does not go on without it.
+func (f *connectForm) selectSaved(id string) {
+	f.dropUnread()
+	f.selectIdentity(id)
+	if id == "" || f.identityRow.Selected() != 0 {
+		return
+	}
+	identity, err := f.certs.Load(id)
+	switch {
+	case err == nil: // only the list could not be read
+		f.addIdentity(identity.Meta)
+	case !errors.Is(err, fs.ErrNotExist): // else it was deleted
+		slog.Warn("connect: saved certificate not read", "id", id, "err", err)
+		f.unread = id
+		f.addIdentity(certs.IdentityMeta{ID: id, Name: i18n.Tr("Couldn't read certificate")})
+	}
+}
+
+// dropUnread takes away the item for a certificate that could not be read.
+func (f *connectForm) dropUnread() {
+	i := slices.IndexFunc(f.idList, func(m certs.IdentityMeta) bool { return f.unread != "" && m.ID == f.unread })
+	f.unread = ""
+	if i < 0 {
+		return
+	}
+	selected := f.identityRow.Selected() == uint(i+1)
+	f.idList = slices.Delete(f.idList, i, i+1)
+	f.identityStore.Remove(uint(i + 1))
+	if selected { // else the row stays with what is selected
+		f.identityRow.SetSelected(0)
+	}
+}
+
 // importedIdentity adds an imported certificate and selects it, or
 // selects the stored one and says so when it was imported before.
 func (f *connectForm) importedIdentity(meta certs.IdentityMeta, existing bool) {
@@ -428,7 +468,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.host.SetText(e.Host)
 	f.port.SetValue(float64(e.Port))
 	f.user.SetText(e.Username)
-	f.selectIdentity(e.IdentityID)
+	f.selectSaved(e.IdentityID)
 	f.setPassword("")
 	f.showUnreadable("")
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
@@ -519,6 +559,7 @@ func (f *connectForm) clear() {
 	f.host.SetText("")
 	f.port.SetValue(float64(ui.DefaultPort))
 	f.user.SetText(f.defaultUser)
+	f.dropUnread()
 	f.pwField.startLookup()
 	f.pwField.lookupDone(f.pwField.gen, true)
 	f.setPassword("")

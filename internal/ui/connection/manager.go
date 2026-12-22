@@ -97,7 +97,7 @@ func (c *Controller) changeConnection(p *dialParams) {
 	if p.identity != nil {
 		identityID = p.identity.Meta.ID
 	}
-	f.selectIdentity(identityID)
+	f.selectSaved(identityID)
 	if p.given != nil {
 		f.bring(p.given.text, p.given.typed)
 	}
