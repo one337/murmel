@@ -14,7 +14,7 @@
     <key name="default-username" type="s">
       <default>''</default>
       <summary>Default username</summary>
-      <description>Username filled in for new connections; saved connections keep theirs. Empty means none.</description>
+      <description>Username filled in for new connections; saved connections keep theirs. Empty means Murmel.</description>
     </key>
     <key name="audio-input-device" type="s">
       <default>''</default>

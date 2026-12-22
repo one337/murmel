@@ -289,7 +289,7 @@ func TestGTKSaveAddsANewConnection(t *testing.T) {
 	})
 }
 
-// New after editing: the form is empty again, and saving adds a connection
+// New after editing: the form is as new again, and saving adds a connection
 // instead of changing the one edited before.
 func TestGTKNewAfterEditing(t *testing.T) {
 	needGTK(t)
@@ -298,7 +298,7 @@ func TestGTKNewAfterEditing(t *testing.T) {
 	onMain(func() { x.mgr.nav.Pop() })
 	x.clickNew()
 	onMain(func() {
-		if x.f.host.Text() != "" || x.f.label.Text() != "" || x.f.user.Text() != "" || x.f.hasEditing {
+		if x.f.host.Text() != "" || x.f.label.Text() != "" || x.f.user.Text() != "Murmel" || x.f.hasEditing {
 			t.Error("the form still holds B")
 		}
 		if got := x.mgr.formPage.Title(); got != "New Connection" {

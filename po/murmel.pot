@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 11:01+0100\n"
+"POT-Creation-Date: 2026-12-22 11:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1871,6 +1871,10 @@ msgid "You"
 msgstr ""
 
 #: internal/ui/connection/connectform.go
+msgid "Username"
+msgstr ""
+
+#: internal/ui/connection/connectform.go
 msgid "Label (optional)"
 msgstr ""
 
@@ -1923,16 +1927,6 @@ msgstr ""
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
 #, go-format
 msgid "This certificate is already saved as “%s”."
-msgstr ""
-
-#: internal/ui/connection/connectform.go
-msgid "Username"
-msgstr ""
-
-#. TRANSLATORS: Title of the empty username field; %s is the name used then.
-#: internal/ui/connection/connectform.go
-#, go-format
-msgid "Username (empty: “%s”)"
 msgstr ""
 
 #. TRANSLATORS: Stands for the server's address in "username@address"
@@ -3356,7 +3350,7 @@ msgid "Optional - sent to servers for connections without their own avatar"
 msgstr ""
 
 #: internal/ui/prefs/window.go
-msgid "Default username (optional)"
+msgid "Default username"
 msgstr ""
 
 #. TRANSLATORS: Group of the preferences with the default username and avatar.

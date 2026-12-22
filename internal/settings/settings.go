@@ -69,7 +69,7 @@ type Base interface {
 	SetLastIdentity(v string)
 
 	// DefaultUsername is filled in as the username of new connections ("":
-	// none).
+	// none chosen, Murmel fills in its own name).
 	DefaultUsername() string
 	SetDefaultUsername(v string)
 

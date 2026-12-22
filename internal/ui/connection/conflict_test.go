@@ -101,7 +101,7 @@ func TestGTKConflictWhileEditing(t *testing.T) {
 }
 
 // A new connection with a saved address and username cannot be saved
-// either; an empty username counts as the name used then.
+// either; that goes for the name filled in as well.
 func TestGTKConflictForANewConnection(t *testing.T) {
 	needGTK(t)
 	unnamed := settings.ServerEntry{Name: "Murmel@127.0.0.1:3", Host: "127.0.0.1", Port: 3, Username: "Murmel"}
@@ -115,9 +115,9 @@ func TestGTKConflictForANewConnection(t *testing.T) {
 	if got := x.formShown(); got.note != alreadyC || got.plainOn || !got.suggOn || got.marked || got.title != "New Connection" {
 		t.Errorf("conflict shown as %+v", got)
 	}
-	onMain(func() { x.f.user.SetText("") })
+	onMain(func() { x.f.user.SetText("Murmel") })
 	if got := x.formShown(); got.note != "Already saved: Murmel@127.0.0.1:3. You can connect, but nothing will be saved." || got.plainOn {
-		t.Errorf("conflict without a username shown as %+v", got)
+		t.Errorf("conflict with the name filled in shown as %+v", got)
 	}
 }
 

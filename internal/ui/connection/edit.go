@@ -14,14 +14,13 @@ import (
 )
 
 // formEntry is the saved connection the form describes; ok is false while
-// no address is typed.
+// no address or username is typed.
 func (f *connectForm) formEntry() (e settings.ServerEntry, ok bool) {
-	h := strings.TrimSpace(f.host.Text())
-	if h == "" {
+	h, user := strings.TrimSpace(f.host.Text()), f.username()
+	if h == "" || user == "" {
 		return e, false
 	}
 	p := f.formPort()
-	user := f.username()
 	identityID := ""
 	if sel := int(f.identityRow.Selected()); sel > 0 && sel-1 < len(f.idList) {
 		identityID = f.idList[sel-1].ID

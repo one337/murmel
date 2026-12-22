@@ -301,7 +301,8 @@ func (m *manager) setDefault() {
 
 // update shows what the buttons do with the connection in the form, what
 // it is saved as, and whether another saved connection has its address and
-// username: then connecting works, but saves nothing.
+// username: then connecting works, but saves nothing. Without a username
+// neither works.
 func (m *manager) update() {
 	f := m.form
 	other, conflict := m.c.conflictFor(f)
@@ -314,12 +315,13 @@ func (m *manager) update() {
 		m.plain.SetLabel(i18n.Tr("Save"))
 		m.suggested.SetLabel(i18n.Tr("Connect"))
 	}
-	m.plain.SetSensitive(m.once || !conflict)
-	m.suggested.SetSensitive(!m.once || !conflict)
+	named := f.username() != ""
+	m.plain.SetSensitive(named && (m.once || !conflict))
+	m.suggested.SetSensitive(named && (!m.once || !conflict))
 
 	state := f.passwords.State()
 	m.savedAs.SetText(savedAsText(state, f.savedName()))
-	m.savedAs.SetVisible(!conflict) // then nothing is saved
+	m.savedAs.SetVisible(named && !conflict) // else nothing is saved
 	m.layoutButtons()
 	m.setDefault()
 }

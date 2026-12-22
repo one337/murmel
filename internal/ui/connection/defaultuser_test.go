@@ -5,6 +5,7 @@ import (
 
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
+	"github.com/one337/murmel/internal/ui/standardname"
 )
 
 // A new connection starts with the default username, also one from a link
@@ -17,7 +18,8 @@ func TestGTKDefaultUsernameFillsNewConnections(t *testing.T) {
 		want      string
 	}{
 		{"new", "Alex", ui.ConnectRequest{}, "Alex"},
-		{"new, no default", "", ui.ConnectRequest{}, ""},
+		{"new, no default", "", ui.ConnectRequest{}, "Murmel"},
+		{"link without a username, no default", "", ui.ConnectRequest{Host: "one.localhost"}, "Murmel"},
 		{"link without a username", "Alex", ui.ConnectRequest{Host: "one.localhost"}, "Alex"},
 		{"link with a username", "Alex", ui.ConnectRequest{Host: "one.localhost", Username: "ben"}, "ben"},
 	} {
@@ -35,8 +37,8 @@ func TestGTKDefaultUsernameFillsNewConnections(t *testing.T) {
 				t.Errorf("%s: editing shows username %q, want %q", tt.name, got, editB.Username)
 			}
 			m.openNew()
-			if got := f.user.Text(); got != tt.def {
-				t.Errorf("%s: a new one after editing has username %q, want %q", tt.name, got, tt.def)
+			if got, want := f.user.Text(), standardname.Or(tt.def); got != want {
+				t.Errorf("%s: a new one after editing has username %q, want %q", tt.name, got, want)
 			}
 		})
 		if s := c.settings.Servers(); len(s) != 2 || s[0] != editA || s[1] != editB {

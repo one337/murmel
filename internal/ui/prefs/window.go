@@ -37,6 +37,7 @@ import (
 	"github.com/one337/murmel/internal/ui/levelmeter"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/shortcuts"
+	"github.com/one337/murmel/internal/ui/standardname"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -184,15 +185,25 @@ func identityPage(st settings.Settings, m *certs.Manager, pw *adw.PreferencesDia
 	avatarRow.SetData(avatars.Load(avatarpick.DefaultKey))
 
 	name := adw.NewEntryRow()
-	name.SetTitle(i18n.Tr("Default username (optional)"))
-	name.SetText(st.DefaultUsername())
-	avatarRow.SetName(st.DefaultUsername())
+	name.SetTitle(i18n.Tr("Default username"))
+	name.SetText(standardname.Or(st.DefaultUsername()))
+	avatarRow.SetName(name.Text())
 	nameRef := weakref.New(name)
 	name.ConnectChanged(func() {
 		nameRef.Do(func(name *adw.EntryRow) {
 			v := strings.TrimSpace(name.Text())
-			st.SetDefaultUsername(v)
 			avatarRow.SetName(v)
+			if v == standardname.Name {
+				v = "" // none chosen
+			}
+			st.SetDefaultUsername(v)
+		})
+	})
+	standardname.Attach(name, func() {
+		nameRef.Do(func(name *adw.EntryRow) {
+			if strings.TrimSpace(name.Text()) == "" {
+				name.SetText(standardname.Name)
+			}
 		})
 	})
 

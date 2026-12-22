@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 11:01+0100\n"
+"POT-Creation-Date: 2026-12-22 11:57+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1914,6 +1914,10 @@ msgid "You"
 msgstr "Du"
 
 #: internal/ui/connection/connectform.go
+msgid "Username"
+msgstr "Benutzername"
+
+#: internal/ui/connection/connectform.go
 msgid "Label (optional)"
 msgstr "Bezeichnung (optional)"
 
@@ -1969,16 +1973,6 @@ msgstr "Deine Zertifikate konnten nicht gelesen werden."
 #, go-format
 msgid "This certificate is already saved as “%s”."
 msgstr "Bereits als „%s“ gespeichert"
-
-#: internal/ui/connection/connectform.go
-msgid "Username"
-msgstr "Benutzername"
-
-#. TRANSLATORS: Title of the empty username field; %s is the name used then.
-#: internal/ui/connection/connectform.go
-#, go-format
-msgid "Username (empty: “%s”)"
-msgstr "Benutzername (leer: „%s“)"
 
 #. TRANSLATORS: Stands for the server's address in "username@address"
 #. while none is typed.
@@ -3508,8 +3502,8 @@ msgstr ""
 "Optional - wird bei Verbindungen ohne eigenen Avatar an Server gesendet"
 
 #: internal/ui/prefs/window.go
-msgid "Default username (optional)"
-msgstr "Standard-Benutzername (optional)"
+msgid "Default username"
+msgstr "Standard-Benutzername"
 
 #. TRANSLATORS: Group of the preferences with the default username and avatar.
 #: internal/ui/prefs/window.go
@@ -4846,6 +4840,13 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "Username (empty: “%s”)"
+#~ msgstr "Benutzername (leer: „%s“)"
+
+#~ msgid "Default username (optional)"
+#~ msgstr "Standard-Benutzername (optional)"
 
 #, go-format
 #~ msgid "Listening in on %s was refused: wrong password."

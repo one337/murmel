@@ -6,12 +6,15 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/clicktest"
+	"github.com/one337/murmel/internal/ui/rendertest"
+	"github.com/one337/murmel/internal/ui/resources"
 )
 
 // focusIn reports whether the keyboard focus is on w or inside it.
@@ -201,21 +204,165 @@ func TestGTKConnectingKeepsTheOrder(t *testing.T) {
 	}
 }
 
-// The title of an empty username field names the one used then.
-func TestGTKUsernameTitle(t *testing.T) {
+// focusUser gives the username the focus, with a click or as the Tab key
+// does, and returns what is selected then and where the cursor is.
+func (x *managerFixture) focusUser(t *testing.T, click bool) (from, to, at int) {
+	t.Helper()
+	if click {
+		clickOn(t, "the username", func() gtk.Widgetter { return x.f.user })
+	} else {
+		onMain(func() { x.f.who.ChildFocus(gtk.DirTabForward) }) // from the address
+	}
+	eventually(t, "the focus in the username", func() bool { return x.focusIn(x.f.user) })
+	waitFrames(t, x.dialog)
+	time.Sleep(100 * time.Millisecond)
+	onMain(func() {
+		from, to, _ = x.f.user.SelectionBounds()
+		at = x.f.user.Position()
+	})
+	return from, to, at
+}
+
+// The username nobody has chosen is greyed and selected when its field gets
+// the focus, so that typing replaces it; an own name is neither.
+func TestGTKStandardUsername(t *testing.T) {
 	needGTK(t)
-	x := openManagerFor(t, ui.ConnectRequest{})
-	for _, tt := range [][2]string{{"", "Username (empty: “Murmel”)"}, {"a", "Username"}, {"", "Username (empty: “Murmel”)"}} {
+	for _, tt := range []struct {
+		def   string
+		click bool
+		grey  bool
+		to    int // selected from 0 to here
+	}{
+		{"", false, true, 6},
+		{"", true, true, 6},
+		{"Alexandra", false, false, 0},
+		{"Alexandra", true, false, 0},
+	} {
+		c, _ := newPasswordTestController(t)
+		c.settings.SetServers(nil) // opens the form
+		c.settings.SetDefaultUsername(tt.def)
+		x := &managerFixture{c: c}
 		onMain(func() {
-			x.f.user.SetText(tt[0])
-			if got := x.f.user.Title(); got != tt[1] {
-				t.Errorf("username %q: title %q, want %q", tt[0], got, tt[1])
+			x.dialog, x.mgr = c.newManager(ui.ConnectRequest{})
+			x.f, x.s = x.mgr.form, x.mgr.list
+			x.dialog.Present(c.win)
+		})
+		eventually(t, "the focus in the address", func() bool { return x.focusIn(x.f.host) })
+		time.Sleep(300 * time.Millisecond) // the address gets the focus once more
+		from, to, at := x.focusUser(t, tt.click)
+		if from == to {
+			from, to = 0, 0
+		}
+		if from != 0 || to != tt.to || (!tt.click && !tt.grey && at != len(tt.def)) {
+			t.Errorf("%+v: selected %d to %d, cursor at %d", tt, from, to, at)
+		}
+		onMain(func() {
+			if got := x.f.user.HasCSSClass("standard-name"); got != tt.grey {
+				t.Errorf("%+v: grey %v", tt, got)
 			}
+			for _, step := range []struct {
+				text string
+				grey bool
+			}{{"Mu", false}, {"Murmel", true}, {"", false}} {
+				x.f.user.SetText(step.text)
+				if got := x.f.user.HasCSSClass("standard-name"); got != step.grey {
+					t.Errorf("%q: grey %v", step.text, got)
+				}
+				if x.f.user.Title() != "Username" {
+					t.Errorf("%q: title %q", step.text, x.f.user.Title())
+				}
+			}
+			x.dialog.ForceClose()
 		})
 	}
+}
+
+// Without a username nothing can be saved or connected, and nothing is said
+// about what it would be saved as; that goes for a link too.
+func TestGTKNoUsernameNoButtons(t *testing.T) {
+	needGTK(t)
+	x := openManagerFor(t, ui.ConnectRequest{})
 	if got := x.formShown().savedAs; got != "Will be saved as Murmel@address" {
 		t.Errorf("without an address: %q", got)
 	}
+	for _, req := range []ui.ConnectRequest{{}, {Host: "one.localhost"}} {
+		x := openManagerFor(t, req)
+		onMain(func() {
+			x.f.host.SetText("one.localhost")
+			x.f.user.SetText(" ")
+		})
+		if got := x.formShown(); got.plainOn || got.suggOn || got.savedAs != "" || got.note != "" {
+			t.Errorf("%+v: without a username %+v", req, got)
+		}
+		onMain(func() { x.f.user.SetText("a") })
+		if got := x.formShown(); !got.plainOn || !got.suggOn || got.savedAs != "Will be saved as a@one.localhost" {
+			t.Errorf("%+v: with a username %+v", req, got)
+		}
+	}
+}
+
+// The greyed name keeps 72 % of the text colour, and 90 % with high
+// contrast, where libadwaita raises the opacity of dimmed text from 55 % to
+// 90 % (set here as libadwaita does).
+func TestGTKStandardUsernameFollowsTheContrast(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		dim   string
+		alpha float32
+	}{{"55%", 0.72}, {"90%", 0.9}} {
+		appStyle(t, ":root { --dim-opacity: "+tt.dim+"; }")
+		x := openManagerFor(t, ui.ConnectRequest{})
+		eventually(t, "the form", func() (ok bool) { onMain(func() { ok = x.f.user.Mapped() }); return ok })
+		waitFrames(t, x.dialog)
+		onMain(func() {
+			text := gtk.BaseWidget(x.f.user.Delegate())
+			grey := text.Color()
+			x.f.user.SetText("Alex")
+			own := text.Color()
+			if a := grey.Alpha() / own.Alpha(); a < tt.alpha-0.02 || a > tt.alpha+0.02 {
+				t.Errorf("dimmed text at %s: the name at %.2f of the text colour, want %.2f", tt.dim, a, tt.alpha)
+			}
+			x.f.user.SetText("Murmel")
+			x.f.user.SelectRegion(0, -1)
+		})
+		// Selected, it looks much as any selected text does.
+		strongest := func() (a float64) {
+			waitFrames(t, x.dialog)
+			onMain(func() {
+				p, _ := rendertest.Draw(x.f.user.Delegate())
+				for i := 3; i < len(p.RGBA); i += 4 {
+					a = max(a, float64(p.RGBA[i]))
+				}
+			})
+			return a
+		}
+		grey := strongest()
+		onMain(func() { x.f.user.RemoveCSSClass("standard-name") })
+		if own := strongest(); own == 0 || grey < 0.9*own || grey > 1.1*own {
+			t.Errorf("dimmed text at %s: the selected name is drawn at %.0f, other selected text at %.0f", tt.dim, grey, own)
+		}
+	}
+}
+
+// appStyle loads the app's stylesheet (and extra CSS above it) for the
+// display until the test ends.
+func appStyle(t *testing.T, extra string) {
+	t.Helper()
+	resources.Register()
+	onMain(func() {
+		display := gdk.DisplayGetDefault()
+		css, more := gtk.NewCSSProvider(), gtk.NewCSSProvider()
+		css.LoadFromResource("/io/github/one337/murmel/style.css")
+		more.LoadFromString(extra)
+		gtk.StyleContextAddProviderForDisplay(display, css, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+		gtk.StyleContextAddProviderForDisplay(display, more, gtk.STYLE_PROVIDER_PRIORITY_USER)
+		t.Cleanup(func() {
+			onMain(func() {
+				gtk.StyleContextRemoveProviderForDisplay(display, css)
+				gtk.StyleContextRemoveProviderForDisplay(display, more)
+			})
+		})
+	})
 }
 
 // The first connection saved: the list shows, with nothing to go back to,

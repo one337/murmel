@@ -36,7 +36,7 @@ func TestGTKDefaultUsername(t *testing.T) {
 		st := settings.NewMemory()
 		st.SetDefaultUsername("Alex")
 		page, _ := identityPage(st, mgr, adw.NewPreferencesDialog())
-		name, ok := under(page, func(r *adw.EntryRow) bool { return r.Title() == "Default username (optional)" })
+		name, ok := under(page, func(r *adw.EntryRow) bool { return r.Title() == "Default username" })
 		if !ok {
 			t.Error("no row for the default username")
 			return
@@ -49,9 +49,74 @@ func TestGTKDefaultUsername(t *testing.T) {
 		if got := st.DefaultUsername(); got != "Ben" || avatar.Text() != "Ben" {
 			t.Errorf("saved %q, avatar for %q, want Ben", got, avatar.Text())
 		}
-		name.SetText("")
-		if got := st.DefaultUsername(); got != "" {
-			t.Errorf("saved %q after emptying the row", got)
-		}
 	})
+}
+
+// Without a default username the row shows Murmel, greyed, and saves
+// nothing; that is back as well once the emptied field is left. An own name
+// is not greyed and stays.
+func TestGTKDefaultUsernameNotChosen(t *testing.T) {
+	needGTK(t)
+	mgr, err := certs.NewManager(certs.WithDataDir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := settings.NewMemory()
+	var win *adw.Window
+	var dialog *adw.PreferencesDialog
+	var name *adw.EntryRow
+	var profile *adw.PreferencesGroup
+	var avatar *adw.Avatar
+	onMain(func() {
+		dialog = adw.NewPreferencesDialog()
+		page, _ := identityPage(st, mgr, dialog)
+		dialog.Add(page)
+		win = adw.NewWindow()
+		win.SetContent(adw.NewBin())
+		win.Present()
+		dialog.Present(win)
+		name, _ = under(page, func(r *adw.EntryRow) bool { return r.Title() == "Default username" })
+		profile, _ = under(page, func(g *adw.PreferencesGroup) bool { return g.Title() == "Profile" })
+		avatar, _ = under(page, func(*adw.Avatar) bool { return true })
+	})
+	defer onMain(func() { win.Destroy() })
+	if name == nil || profile == nil || avatar == nil {
+		t.Fatal("no row for the default username")
+	}
+	check := func(when, text, saved string, grey bool) {
+		t.Helper()
+		onMain(func() {
+			if name.Text() != text || avatar.Text() != text || st.DefaultUsername() != saved || name.HasCSSClass("standard-name") != grey {
+				t.Errorf("%s: shows %q, avatar for %q, grey %v, saved %q; want %q, %v, %q", when, name.Text(), avatar.Text(), name.HasCSSClass("standard-name"), st.DefaultUsername(), text, grey, saved)
+			}
+		})
+	}
+	focused := func() bool { return name.StateFlags()&gtk.StateFlagFocusWithin != 0 } // main loop only
+	enter := func() {
+		t.Helper()
+		onMain(func() {
+			for range 5 { // from below the avatar's buttons come first
+				if profile.ChildFocus(gtk.DirTabBackward); focused() {
+					return
+				}
+			}
+		})
+		waitFor(t, "the focus in the field", focused)
+	}
+	leave := func() {
+		t.Helper()
+		onMain(func() { profile.ChildFocus(gtk.DirTabForward) })
+		waitFor(t, "the focus out of the field", func() bool { return !focused() })
+	}
+	waitFor(t, "the page", func() bool { return name.Mapped() })
+	check("at first", "Murmel", "", true)
+	enter()
+	onMain(func() { name.SetText("Ben") })
+	leave()
+	check("an own name", "Ben", "Ben", false)
+	enter()
+	onMain(func() { name.SetText("") })
+	check("emptied", "", "", false)
+	leave()
+	check("emptied and left", "Murmel", "", true)
 }

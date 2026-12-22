@@ -541,6 +541,19 @@ separator.overview-separator {
   color: color-mix(in srgb, currentColor calc(var(--border-opacity) * 5 / 7 + 100% / 7), transparent);
 }
 
+/* The username nobody has chosen (standardname): fainter than one's own,
+   72 % of the text colour, and 90 % with high contrast, worked out from
+   libadwaita's opacity of dimmed text (55 %, with high contrast 90 %),
+   which alone would be too faint to read well. */
+row.standard-name text {
+  color: color-mix(in srgb, currentColor calc(var(--dim-opacity) * 18 / 35 + 305% / 7), transparent);
+}
+/* Selected, on the accent colour, the faint text would be hard to read. GTK
+   draws this colour over it: together they look like other selected text. */
+row.standard-name text > selection {
+  color: color-mix(in srgb, var(--card-fg-color) 45%, transparent);
+}
+
 /* Saved connections in the Server Manager: rows are reordered by dragging
    their handle; a line in the accent colour shows where a row will land,
    and the dragged row stays dimmed in place. */

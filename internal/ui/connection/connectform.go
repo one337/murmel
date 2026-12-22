@@ -22,6 +22,7 @@ import (
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/identities"
 	"github.com/one337/murmel/internal/ui/secrets"
+	"github.com/one337/murmel/internal/ui/standardname"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -100,13 +101,13 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.host.SetTitle(i18n.Tr("Address"))
 	f.host.SetText(req.Host)
 	f.user = adw.NewEntryRow()
-	f.defaultUser = c.settings.DefaultUsername()
+	f.defaultUser = standardname.Or(c.settings.DefaultUsername())
 	if req.Username == "" {
 		req.Username = f.defaultUser
 	}
+	f.user.SetTitle(i18n.Tr("Username"))
 	f.user.SetText(req.Username)
-	f.updateUserTitle()
-	f.user.ConnectChanged(with((*connectForm).updateUserTitle))
+	standardname.Attach(f.user, nil)
 	f.who = adw.NewPreferencesGroup()
 	f.who.Add(f.host)
 	f.who.Add(f.user)
@@ -295,29 +296,9 @@ func (f *connectForm) formPort() int {
 	return int(f.port.Value())
 }
 
-// noUsername is the name Murmel logs in with when none is typed.
-const noUsername = "Murmel"
-
-// username is the username the form connects and saves with.
-func (f *connectForm) username() string {
-	if u := strings.TrimSpace(f.user.Text()); u != "" {
-		return u
-	}
-	return noUsername
-}
-
-// updateUserTitle says in the username's title which name an empty field
-// stands for.
-func (f *connectForm) updateUserTitle() {
-	title := i18n.Tr("Username")
-	if f.user.Text() == "" {
-		// TRANSLATORS: Title of the empty username field; %s is the name used then.
-		title = fmt.Sprintf(i18n.Tr("Username (empty: “%s”)"), noUsername)
-	}
-	if f.user.Title() != title {
-		f.user.SetTitle(title)
-	}
-}
+// username is the username the form connects and saves with; without one the
+// buttons for that are off (manager.update).
+func (f *connectForm) username() string { return strings.TrimSpace(f.user.Text()) }
 
 // savedName is what the form's connection is saved as; before an address
 // is typed, a word stands in its place.
