@@ -67,8 +67,8 @@ func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
 	})
 }
 
-// remove runs a removal of passwords off the main loop; Murmel waits for it
-// before it ends (FinishForgetting).
+// remove runs a removal of passwords, or another change to those saved, off
+// the main loop; Murmel waits for it before it ends (FinishForgetting).
 func (c *Controller) remove(removal func()) {
 	c.removals.Add(1)
 	go func() {

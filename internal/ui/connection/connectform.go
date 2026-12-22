@@ -61,6 +61,14 @@ type connectForm struct {
 	editing    settings.ServerEntry
 	hasEditing bool
 
+	// channels says how many channel passwords are kept for the edited
+	// connection and opens them (openPasswords). filled: the password field
+	// holds what is saved (see fill), not what a link brought.
+	channels      *adw.ActionRow
+	openPasswords func()
+	filled        bool
+	reads         int // counts the times what is saved was read
+
 	// conflict: the address and username belong to another saved
 	// connection, named in conflictNote.
 	conflict     bool
@@ -142,6 +150,17 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.server.Add(f.label)
 	f.server.Add(f.port)
 	f.server.Add(f.password)
+
+	f.channels = adw.NewActionRow()
+	f.channels.SetTitle(i18n.Tr("Channel Passwords"))
+	f.channels.SetActivatable(true)
+	f.channels.AddSuffix(gtk.NewImageFromIconName("go-next-symbolic"))
+	f.channels.ConnectActivated(with(func(f *connectForm) {
+		if f.openPasswords != nil {
+			f.openPasswords()
+		}
+	}))
+	f.server.Add(f.channels)
 
 	// --- Identity group
 	f.account = adw.NewPreferencesGroup()
@@ -405,15 +424,27 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
 	f.avatarChanged = false
 	f.refused = false
+	f.filled = true
+	f.channelsSay("")
 	if f.passwords.State() == secrets.NoKeyring {
 		return // nothing saved, nothing to wait for
 	}
 	key := secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
 	gen := f.pwField.startLookup()
+	f.reads++
+	read := f.reads
 	go func() {
 		pw, err := f.passwords.Lookup(key)
 		if err != nil {
 			slog.Info("keyring lookup failed", "err", err)
+		}
+		// Only from a keyring that is open: some would ask once more.
+		var channels []secrets.ChannelPassword
+		cerr := err
+		if err == nil {
+			if channels, cerr = f.passwords.Channels(key); cerr != nil {
+				slog.Info("keyring: channel passwords not read", "err", cerr)
+			}
 		}
 		unreadable := unreadableTitle(err)
 		glib.IdleAdd(func() bool {
@@ -421,7 +452,12 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 			if f.ctx.Err() != nil || f.host.Text() != e.Host || f.user.Text() != e.Username {
 				return false
 			}
-			f.refused = secrets.KindOf(err) == secrets.Refused
+			if read == f.reads { // else the page with them knows better
+				f.refused = secrets.KindOf(cerr) == secrets.Refused
+				if cerr == nil {
+					f.showChannels(len(channels))
+				}
+			}
 			if f.pwField.lookupDone(gen, err == nil) {
 				f.setPassword(pw)
 			} else if unreadable != "" && f.pwField.pending && f.pwField.gen == gen {
@@ -430,6 +466,41 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 			return false
 		})
 	}()
+}
+
+// showChannels says how many channel passwords are kept.
+func (f *connectForm) showChannels(n int) {
+	text := i18n.Tr("None saved")
+	if n > 0 {
+		// TRANSLATORS: Below "Channel Passwords".
+		text = fmt.Sprintf(i18n.TrN("%d saved", "%d saved", n), n)
+	}
+	f.channelsSay(text)
+}
+
+// channelsSay shows text in the row about channel passwords, and tells it to
+// screen readers, which do not get the row's subtitle by itself.
+func (f *connectForm) channelsSay(text string) {
+	f.channels.SetSubtitle(text)
+	f.channels.ResetRelation(gtk.AccessibleRelationDescribedBy)
+	f.channels.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(text)})
+}
+
+// passwordsChanged takes over the passwords a of the edited connection,
+// read or changed on the page with the saved ones. A typed one stays.
+func (f *connectForm) passwordsChanged(a accountPasswords) {
+	if !f.hasEditing || accountOf(a.entry) != accountOf(f.editing) {
+		return
+	}
+	f.reads++
+	f.showChannels(len(a.channels))
+	f.refused = false
+	if !f.filled || f.pwField.typed {
+		return
+	}
+	f.pwField.lookupDone(f.pwField.startLookup(), true)
+	f.setPassword(a.server)
+	f.showUnreadable("")
 }
 
 // clear empties the form for a new connection.
@@ -445,6 +516,7 @@ func (f *connectForm) clear() {
 	f.avatarRow.SetData(nil)
 	f.avatarChanged = false
 	f.refused = false
+	f.filled = false
 }
 
 // connectFromForm connects to what the form holds, and saves it with save;

@@ -96,6 +96,7 @@ func main() {
 			prefs.Show(win, st, certsManager, passwords, app.SoundPlayer(), audio, b, win.GlobalShortcuts())
 			prefs.ShowPage(page)
 		})
+		app.OnSavedPasswords(ctrl.ShowSavedPasswords)
 		app.OnBanList(func() { admin.ShowBanList(win, b) })
 		app.OnUserList(func() { admin.ShowUserList(win, b) })
 	})

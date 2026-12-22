@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
+	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -106,6 +107,7 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	m.self = weakref.Owned(dialog, m)
 	m.form = c.newConnectForm(dialog, ctx, req)
 	m.form.changed = m.with((*manager).update)
+	m.form.openPasswords = m.with(func(m *manager) { m.openPasswords() })
 	m.list = c.savedServersGroup(dialog)
 	edit := m.self
 	m.list.edit = func(e settings.ServerEntry) {
@@ -284,6 +286,23 @@ func (m *manager) push() {
 	m.form.focusAddress()
 }
 
+// openPasswords goes from the form to the saved passwords, those of the
+// edited connection first.
+func (m *manager) openPasswords() *passwordPage {
+	page, p := m.c.newPasswordPage(m.toasts, nil)
+	page.scroll.SetPropagateNaturalHeight(false) // the dialog stays as it is
+	p.start, p.hasStart = accountOf(m.form.editing), true
+	wm := m.self
+	p.changed = func(a accountPasswords) {
+		if m := wm.Value(); m != nil {
+			m.form.passwordsChanged(a)
+		}
+	}
+	m.nav.Push(page.NavigationPage)
+	p.load()
+	return p
+}
+
 // setDefault makes Enter press the form's button for the usual way on, as
 // long as the form shows.
 func (m *manager) setDefault() {
@@ -320,6 +339,7 @@ func (m *manager) update() {
 	m.suggested.SetSensitive(named && (!m.once || !conflict))
 
 	state := f.passwords.State()
+	f.channels.SetVisible(f.hasEditing && state != secrets.NoKeyring)
 	m.savedAs.SetText(savedAsText(state, f.savedName()))
 	m.savedAs.SetVisible(named && !conflict) // else nothing is saved
 	m.layoutButtons()

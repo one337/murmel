@@ -97,6 +97,9 @@ type Controller struct {
 	// channelsMu lets one change of the kept channel passwords finish
 	// before the next one reads them.
 	channelsMu sync.Mutex
+	// refusedPasswords are the kept channel passwords the server did not
+	// accept (see noteRefused).
+	refusedPasswords map[refusedPassword]bool
 
 	lastJoin   joinAttempt // for the channel password prompt
 	lastListen joinAttempt // the same for listening in
@@ -1586,6 +1589,7 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, chos
 	remember, saved := c.rememberFor(p)
 	refused := c.refusedName(channelID)
 	if refused != "" {
+		c.noteRefused(refused)
 		// TRANSLATORS: %s is a channel.
 		body = fmt.Sprintf(i18n.Tr("The server no longer accepts the saved password for %s."), refused)
 		field = i18n.Tr("New password")

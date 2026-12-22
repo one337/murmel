@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 12:48+0100\n"
+"POT-Creation-Date: 2026-12-22 13:19+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -676,7 +676,8 @@ msgid "_Discard"
 msgstr "_Verwerfen"
 
 #. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go internal/ui/richedit/linkdialog.go
+#: internal/ui/admin/channeledit.go internal/ui/connection/savedpasswords.go
+#: internal/ui/richedit/linkdialog.go
 msgid "_Save"
 msgstr "_Speichern"
 
@@ -1933,6 +1934,10 @@ msgstr "Bezeichnung (optional)"
 msgid "Port"
 msgstr "Port"
 
+#: internal/ui/connection/connectform.go
+msgid "Channel Passwords"
+msgstr "Kanalpasswörter"
+
 #. TRANSLATORS: Page of the preferences. In narrow windows the five page titles
 #. share one row at the bottom: one short word if possible.
 #: internal/ui/connection/connectform.go internal/ui/prefs/window.go
@@ -2014,8 +2019,21 @@ msgid "Server Password (not saved)"
 msgstr "Serverpasswort (ungespeichert)"
 
 #: internal/ui/connection/connectform.go
+#: internal/ui/connection/savedpasswords.go
 msgid "Server Password"
 msgstr "Serverpasswort"
+
+#: internal/ui/connection/connectform.go
+msgid "None saved"
+msgstr "Keine gespeichert"
+
+#. TRANSLATORS: Below "Channel Passwords".
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "%d saved"
+msgid_plural "%d saved"
+msgstr[0] "%d gespeichert"
+msgstr[1] "%d gespeichert"
 
 #: internal/ui/connection/connectform.go internal/ui/connection/quick.go
 msgid "This certificate could not be loaded."
@@ -2104,6 +2122,7 @@ msgid "Remember Password"
 msgstr "Passwort merken"
 
 #: internal/ui/connection/controller.go
+#: internal/ui/connection/savedpasswords.go
 msgid "No keyring found, see Preferences"
 msgstr "Kein Schlüsselbund gefunden, siehe Einstellungen"
 
@@ -2182,6 +2201,7 @@ msgid "Replaces the saved password"
 msgstr "Ersetzt das gespeicherte Passwort"
 
 #: internal/ui/connection/controller.go
+#: internal/ui/connection/savedpasswords.go
 msgid "Channel Password"
 msgstr "Kanalpasswort"
 
@@ -2423,7 +2443,7 @@ msgid "Password not deleted: no keyring"
 msgstr "Nicht gelöscht: kein Schlüsselbund"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
-#: internal/ui/connection/passwords.go
+#: internal/ui/connection/passwords.go internal/ui/connection/savedpasswords.go
 msgid "Password not saved: no keyring"
 msgstr "Nicht gespeichert: kein Schlüsselbund"
 
@@ -2436,7 +2456,7 @@ msgstr "Nicht gelöscht: Fehler im Schlüsselbund"
 msgid "Couldn't read password"
 msgstr "Passwort nicht lesbar"
 
-#: internal/ui/connection/passwords.go
+#: internal/ui/connection/passwords.go internal/ui/connection/savedpasswords.go
 msgid "Keyring error"
 msgstr "Schlüsselbund-Fehler"
 
@@ -2464,7 +2484,8 @@ msgstr "Mehr"
 msgid "Connection forgotten"
 msgstr "Verbindung vergessen"
 
-#: internal/ui/connection/savedlist.go internal/ui/richedit/menu.go
+#: internal/ui/connection/savedlist.go internal/ui/connection/savedpasswords.go
+#: internal/ui/richedit/menu.go
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -2494,6 +2515,133 @@ msgstr "Platz %[1]d von %[2]d"
 #, go-format
 msgid "%[1]s moved. %[2]s"
 msgstr "%[1]s verschoben. %[2]s"
+
+#: internal/ui/connection/savedpasswords.go internal/ui/window.go
+msgid "Saved Passwords"
+msgstr "Gespeicherte Passwörter"
+
+#: internal/ui/connection/savedpasswords.go
+msgid ""
+"Murmel sends the server password and the channel passwords of a connection "
+"to its server each time it connects. Whoever may edit the permissions of a "
+"channel there can see its password."
+msgstr ""
+"Murmel schickt dem Server bei jeder Verbindung das Serverpasswort und die "
+"Kanalpasswörter dieser Verbindung. Wer dort die Rechte eines Kanals "
+"bearbeiten darf, sieht dessen Passwort."
+
+#: internal/ui/connection/savedpasswords.go
+msgid "No Saved Connections"
+msgstr "Keine gespeicherten Verbindungen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Passwords are saved together with a connection."
+msgstr "Passwörter werden zusammen mit einer Verbindung gespeichert."
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Keyring Locked"
+msgstr "Schlüsselbund gesperrt"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Unlock it to see your saved passwords."
+msgstr "Entsperre ihn, um deine gespeicherten Passwörter zu sehen."
+
+#: internal/ui/connection/savedpasswords.go internal/ui/identities/importdlg.go
+msgid "Unlock"
+msgstr "Entsperren"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "No Saved Passwords"
+msgstr "Keine gespeicherten Passwörter"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "The saved passwords could not be read."
+msgstr "Die gespeicherten Passwörter konnten nicht gelesen werden."
+
+#. TRANSLATORS: Button on a notification that tries again what failed.
+#: internal/ui/connection/savedpasswords.go internal/ui/window.go
+msgid "Retry"
+msgstr "Wiederholen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Add Channel Password"
+msgstr "Kanalpasswort hinzufügen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Delete password"
+msgstr "Passwort löschen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Hidden"
+msgstr "Verborgen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Show password"
+msgstr "Passwort anzeigen"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Hide password"
+msgstr "Passwort verbergen"
+
+#. TRANSLATORS: Below a saved channel password; %s is one channel or
+#. several.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "No longer accepted in %s"
+msgstr "In %s nicht mehr angenommen"
+
+#. TRANSLATORS: Names a saved channel password; %s is a channel.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "Channel %s"
+msgstr "Kanal %s"
+
+#. TRANSLATORS: Names a saved channel password; %s is several channels.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "Channels %s"
+msgstr "Kanäle %s"
+
+#. TRANSLATORS: A list of channels: %[1]s is all but the last one,
+#. separated by commas.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "%[1]s and %[2]s"
+msgstr "%[1]s und %[2]s"
+
+#. TRANSLATORS: %s is a server.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "Murmel uses it the next time you connect to %s."
+msgstr "Murmel verwendet es, wenn du dich das nächste Mal mit %s verbindest."
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Edit Server Password"
+msgstr "Serverpasswort bearbeiten"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Edit Channel Password"
+msgstr "Kanalpasswort bearbeiten"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "_Add"
+msgstr "_Hinzufügen"
+
+#. TRANSLATORS: Below "Add Channel Password"; %s is a server.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid ""
+"It applies to the whole server %s, wherever a channel has this password."
+msgstr ""
+"Es gilt auf dem ganzen Server %s, überall, wo ein Kanal dieses Passwort hat."
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Note (optional), e.g. the channel"
+msgstr "Notiz (optional), z. B. der Kanal"
+
+#: internal/ui/connection/savedpasswords.go
+msgid "Password deleted"
+msgstr "Passwort gelöscht"
 
 #. TRANSLATORS: Notification title; %s is the server chosen in the
 #. GNOME search.
@@ -2845,10 +2993,6 @@ msgid ""
 msgstr ""
 "Der Name ist nur in Murmel zu sehen. Server erkennen registrierte Konten am "
 "Zertifikat."
-
-#: internal/ui/identities/importdlg.go
-msgid "Unlock"
-msgstr "Entsperren"
 
 #: internal/ui/identities/importdlg.go
 msgid "Import"
@@ -4762,11 +4906,6 @@ msgstr "Kein Ton am Ausgabegerät"
 #: internal/ui/window.go
 msgid "Images not saved"
 msgstr "Bildablage gestört"
-
-#. TRANSLATORS: Button on a notification that tries again what failed.
-#: internal/ui/window.go
-msgid "Retry"
-msgstr "Wiederholen"
 
 #: data/io.github.one337.murmel.desktop.in
 #: packaging/io.github.one337.murmel.metainfo.xml

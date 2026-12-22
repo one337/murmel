@@ -3,6 +3,7 @@ package connection
 import (
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -108,6 +109,64 @@ func (c *Controller) keyringRefused() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.lastDial != nil && c.lastDial.refused
+}
+
+// keyringOpened notes that passwords could be read: the current connection
+// looks into the keyring again.
+func (c *Controller) keyringOpened() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastDial != nil {
+		c.lastDial.refused = false
+	}
+}
+
+// channelsKept tells the current connection, if it is the account key's,
+// which channel passwords are kept now.
+func (c *Controller) channelsKept(key secrets.Key, list []secrets.ChannelPassword) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p := c.lastDial; p != nil && p.account == key {
+		p.saved = list
+	}
+}
+
+// refusedPassword is a kept channel password the server did not let the user
+// into channel with, since Murmel started.
+type refusedPassword struct {
+	account           secrets.Key
+	channel, password string
+}
+
+// noteRefused notes that none of the passwords kept for the account lets the
+// user into channel.
+func (c *Controller) noteRefused(channel string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.lastDial
+	if p == nil {
+		return
+	}
+	if c.refusedPasswords == nil {
+		c.refusedPasswords = map[refusedPassword]bool{}
+	}
+	for _, s := range p.saved { // the server was given all of them
+		c.refusedPasswords[refusedPassword{p.account, channel, s.Password}] = true
+	}
+}
+
+// refusedIn returns the channels p, kept for account, is noted for but no
+// longer opens.
+func (c *Controller) refusedIn(account secrets.Key, p secrets.ChannelPassword) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var in []string
+	for _, ch := range append(slices.Clone(p.Channels), p.Note) {
+		if c.refusedPasswords[refusedPassword{account, ch, p.Password}] && !slices.Contains(in, ch) {
+			in = append(in, ch)
+		}
+	}
+	return in
 }
 
 // readChannels reads the channel passwords kept for p's account into its
@@ -229,7 +288,7 @@ func (c *Controller) refusedName(channelID uint32) string {
 		if !ok || channelID == 0 {
 			return ""
 		}
-		kept := slices.ContainsFunc(c.lastDial.saved, func(s secrets.ChannelPassword) bool { return slices.Contains(s.Channels, ch.Name) })
+		kept := slices.ContainsFunc(c.lastDial.saved, func(s secrets.ChannelPassword) bool { return s.NotedFor(ch.Name) })
 		if kept && oneOfAKind(st, ch.Name) {
 			return ch.Name
 		}
@@ -291,6 +350,11 @@ func (c *Controller) passwordAccepted(st bus.State, listen bool, in func(id uint
 	if name == "" {
 		name = st.Channels[a.id].Name
 	}
+	c.mu.Lock()
+	maps.DeleteFunc(c.refusedPasswords, func(r refusedPassword, _ bool) bool {
+		return r.account == accountOf(entry) && r.channel == name && strings.EqualFold(r.password, a.token)
+	})
+	c.mu.Unlock()
 	c.keepChannelPassword(p, accountOf(entry), a.token, name, oneOfAKind(st, name))
 }
 

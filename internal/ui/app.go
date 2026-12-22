@@ -50,6 +50,9 @@ type App struct {
 	// actions do nothing.
 	prefsRequested func(page string)
 
+	// savedPasswordsRequested opens the saved passwords (set via
+	// OnSavedPasswords).
+	savedPasswordsRequested func()
 	// banListRequested opens the server ban list dialog (set via OnBanList).
 	banListRequested func()
 
@@ -189,6 +192,10 @@ const (
 // app.preferences opens them on the first page (page ""), and
 // app.preferences-page on the page its parameter names.
 func (a *App) OnPreferences(f func(page string)) { a.prefsRequested = f }
+
+// OnSavedPasswords installs the handler invoked when the user opens the
+// saved passwords.
+func (a *App) OnSavedPasswords(f func()) { a.savedPasswordsRequested = f }
 
 // OnBanList installs the handler invoked when the user opens the ban list.
 // main.go points this at admin.ShowBanList(win, bus).
@@ -340,6 +347,14 @@ func (a *App) registerActions() {
 		}
 	})
 	a.AddAction(preferencesPage)
+
+	savedPasswords := gio.NewSimpleAction("saved-passwords", nil)
+	savedPasswords.ConnectActivate(func(*glib.Variant) {
+		if a.savedPasswordsRequested != nil {
+			a.savedPasswordsRequested()
+		}
+	})
+	a.AddAction(savedPasswords)
 
 	banList := gio.NewSimpleAction("banlist", nil)
 	banList.ConnectActivate(func(*glib.Variant) {

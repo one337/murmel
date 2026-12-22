@@ -11,6 +11,68 @@ func cp(password string, channels ...string) ChannelPassword {
 	return ChannelPassword{Password: password, Channels: channels}
 }
 
+// noted is p with a note of the user's.
+func noted(note string, p ChannelPassword) ChannelPassword {
+	p.Note = note
+	return p
+}
+
+// The user's note goes along when passwords are merged, saved and read, and
+// counts as the name of a channel when that gets a new password.
+func TestChannelNotes(t *testing.T) {
+	list := []ChannelPassword{noted("Club", cp("one", "VIP")), noted("VIP", cp("two")), noted("VIP", cp("three", "Den"))}
+	want := []ChannelPassword{noted("Club", cp("one", "VIP", "Den")), noted("Mine", cp("four"))}
+	if got := MergeChannels(list[:1], []ChannelPassword{noted("Other", cp("ONE", "Den")), noted("Mine", cp("four"))}); !sameChannels(got, want) {
+		t.Errorf("merged %+v, want %+v", got, want)
+	}
+	if got := MergeChannels([]ChannelPassword{cp("one")}, list[:1]); !sameChannels(got, list[:1]) {
+		t.Errorf("merged into one without a note: %+v", got)
+	}
+	want = []ChannelPassword{noted("Club", cp("one")), cp("three", "Den"), cp("new", "VIP")}
+	if got := NoteChannel(list, "new", "VIP", true); !sameChannels(got, want) {
+		t.Errorf("a new password for VIP: %+v, want %+v", got, want)
+	}
+	secret, err := encodeChannels(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := decodeChannels(secret); err != nil || !sameChannels(got, list) {
+		t.Errorf("read back %+v, %v", got, err)
+	}
+	if sameChannels(list[:1], []ChannelPassword{cp("one", "VIP")}) {
+		t.Error("a lost note goes unnoticed")
+	}
+}
+
+// A changed password keeps its place; one that is the same as another one
+// joins it, and one that is gone comes to the end.
+func TestChangeAndRemoveChannel(t *testing.T) {
+	list := []ChannelPassword{cp("one", "VIP"), cp("two", "Den"), cp("three")}
+	before := cloneChannels(list)
+	for _, tt := range []struct {
+		name, old string
+		p         ChannelPassword
+		want      []ChannelPassword
+	}{
+		{"another password", "one", cp("new", "VIP"), []ChannelPassword{cp("new", "VIP"), cp("two", "Den"), cp("three")}},
+		{"only the note", "two", noted("Mine", cp("two", "Den")), []ChannelPassword{cp("one", "VIP"), noted("Mine", cp("two", "Den")), cp("three")}},
+		{"other case", "one", cp("ONE", "VIP"), []ChannelPassword{cp("ONE", "VIP"), cp("two", "Den"), cp("three")}},
+		{"like a later one", "one", cp("TWO", "VIP"), []ChannelPassword{cp("TWO", "VIP", "Den"), cp("three")}},
+		{"like an earlier one", "two", cp("one", "Den"), []ChannelPassword{cp("one", "Den", "VIP"), cp("three")}},
+		{"gone", "none", cp("new"), append(cloneChannels(list), cp("new"))},
+	} {
+		if got := ChangeChannel(list, tt.old, tt.p); !sameChannels(got, tt.want) {
+			t.Errorf("%s: %+v, want %+v", tt.name, got, tt.want)
+		}
+	}
+	if got := RemoveChannel(list, "two"); !sameChannels(got, []ChannelPassword{list[0], list[2]}) {
+		t.Errorf("removed: %+v", got)
+	}
+	if !sameChannels(list, before) {
+		t.Errorf("the input changed: %+v", list)
+	}
+}
+
 func TestMergeChannels(t *testing.T) {
 	room := append(make([]string, 0, 4), "VIP") // appending would write into it
 	a := []ChannelPassword{cp("one", room...), cp("two")}

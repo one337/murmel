@@ -34,6 +34,7 @@ type memStore struct {
 	channelsErr error
 	lookups     int
 	reads       int // calls of Channels
+	writes      int // calls of Save, Delete and SaveChannels
 	file        secrets.FileInfo
 	// locked: reading fails as refused, and so does writing unless the
 	// user, asked to unlock it (counted), does so (opens).
@@ -99,6 +100,7 @@ func (*memStore) ChooseKeyring() error           { return nil }
 func (m *memStore) Save(k secrets.Key, password string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.writes++
 	if err := m.unlock(); err != nil {
 		return err
 	}
@@ -131,6 +133,7 @@ func (m *memStore) Lookup(k secrets.Key) (string, error) {
 func (m *memStore) Delete(k secrets.Key) error {
 	m.mu.Lock()
 	slow := m.slow
+	m.writes++
 	m.mu.Unlock()
 	if slow != nil {
 		<-slow
@@ -163,6 +166,7 @@ func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
 func (m *memStore) SaveChannels(k secrets.Key, list []secrets.ChannelPassword) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.writes++
 	if err := m.unlock(); err != nil {
 		return err
 	}

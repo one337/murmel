@@ -314,6 +314,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 	// remain.
 	connection := gio.NewMenu()
 	connection.Append(i18n.Tr("Server Manager…"), "app.connect")
+	connection.Append(i18n.Tr("Saved Passwords"), "app.saved-passwords")
 	disconnect := gio.NewMenuItem(i18n.Tr("Disconnect"), "app.disconnect")
 	disconnect.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
 	connection.AppendItem(disconnect)

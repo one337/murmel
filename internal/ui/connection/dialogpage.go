@@ -17,7 +17,7 @@ type dialogPage struct {
 	scroll *gtk.ScrolledWindow
 }
 
-// newDialogPage builds a page with start at the start of its header bar
+// newDialogPage builds a page with start (or nothing) at the start of its header bar
 // and groups below each other, which scroll when the screen is too small.
 func newDialogPage(title string, start gtk.Widgetter, groups ...gtk.Widgetter) dialogPage {
 	box := gtk.NewBox(gtk.OrientationVertical, 18)
@@ -36,7 +36,9 @@ func newDialogPage(title string, start gtk.Widgetter, groups ...gtk.Widgetter) d
 	hdr := adw.NewHeaderBar()
 	hdr.SetShowStartTitleButtons(false)
 	hdr.SetShowEndTitleButtons(false)
-	hdr.PackStart(start)
+	if start != nil {
+		hdr.PackStart(start)
+	}
 	view := adw.NewToolbarView()
 	view.AddTopBar(hdr)
 	view.SetContent(scroll)
