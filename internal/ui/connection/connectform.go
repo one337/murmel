@@ -185,7 +185,11 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	createBtn.SetTooltipText(i18n.Tr("Create a new certificate"))
 	createBtn.ConnectClicked(with(func(f *connectForm) {
 		dialogRef.Do(func(dialog *adw.Dialog) {
-			identities.ShowCreate(dialog, c.certs, strings.TrimSpace(f.user.Text()), f.addIdentity)
+			name := f.username()
+			if name == standardname.Name {
+				name = "" // no name of the user's own
+			}
+			identities.ShowCreate(dialog, c.certs, name, f.addIdentity)
 		})
 	}))
 	f.identityRow.AddSuffix(createBtn)
