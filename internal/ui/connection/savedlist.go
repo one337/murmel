@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/dragicon"
+	"github.com/one337/murmel/internal/ui/rowmenu"
 	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
@@ -63,9 +64,12 @@ type savedList struct {
 // menu and a mark on the account connected right now.
 type savedRow struct {
 	*serverRow
-	up     *gio.SimpleAction
-	down   *gio.SimpleAction
-	active *gtk.Image // shown on the account connected right now
+	// menu is what its More button and a right click offer, actions what
+	// the entries do; up and down are two of them.
+	menu     *gio.Menu
+	actions  *gio.SimpleActionGroup
+	up, down *gio.SimpleAction
+	active   *gtk.Image // shown on the account connected right now
 }
 
 // savedServersGroup lists the saved connections of dialog; the group is
@@ -240,7 +244,7 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	rowActions.AddAction(connect)
 	r.row.InsertActionGroup("row", rowActions)
 
-	actions := gio.NewSimpleActionGroup()
+	r.actions = gio.NewSimpleActionGroup()
 	r.up = gio.NewSimpleAction("up", nil)
 	up := s.withRow(r, func(s *savedList, r *savedRow) { s.move(r, s.index(r)-1) })
 	r.up.ConnectActivate(func(*glib.Variant) { up() })
@@ -253,33 +257,61 @@ func (s *savedList) newRow(e settings.ServerEntry) *savedRow {
 	edit := gio.NewSimpleAction("edit", nil)
 	editRow := s.withRow(r, func(s *savedList, r *savedRow) { s.edit(r.entry) })
 	edit.ConnectActivate(func(*glib.Variant) { editRow() })
-	actions.AddAction(edit)
-	actions.AddAction(r.up)
-	actions.AddAction(r.down)
-	actions.AddAction(forget)
+	r.actions.AddAction(edit)
+	r.actions.AddAction(r.up)
+	r.actions.AddAction(r.down)
+	r.actions.AddAction(forget)
 
-	menu := gio.NewMenu()
+	r.menu = gio.NewMenu()
 	first := gio.NewMenu()
 	first.Append(i18n.Tr("Connect"), "row.connect")
 	first.Append(i18n.Tr("Edit…"), "saved.edit")
-	menu.AppendSection("", first)
+	r.menu.AppendSection("", first)
 	order := gio.NewMenu()
 	order.Append(i18n.Tr("Move Up"), "saved.up")
 	order.Append(i18n.Tr("Move Down"), "saved.down")
-	menu.AppendSection("", order)
+	r.menu.AppendSection("", order)
 	remove := gio.NewMenu()
 	remove.Append(i18n.Tr("Forget Connection"), "saved.forget")
-	menu.AppendSection("", remove)
+	r.menu.AppendSection("", remove)
 	more := gtk.NewMenuButton()
 	more.SetIconName("view-more-symbolic")
 	more.AddCSSClass("flat")
 	more.SetVAlign(gtk.AlignCenter)
 	more.SetTooltipText(i18n.Tr("More"))
-	popover := gtk.NewPopoverMenuFromModel(menu)
-	popover.InsertActionGroup("saved", actions)
-	more.SetPopover(&popover.Popover)
+	more.SetPopover(&r.newMenu().Popover)
 	r.row.AddSuffix(more)
+	r.contextMenu()
 	return r
+}
+
+// newMenu builds the menu of r, for its More button or a right click.
+func (r *savedRow) newMenu() *gtk.PopoverMenu {
+	pm := gtk.NewPopoverMenuFromModel(r.menu)
+	pm.InsertActionGroup("saved", r.actions)
+	return pm
+}
+
+// contextMenu opens the menu of r with a right click or a long press
+// where it is, and with the Menu key or Shift+F10, pointing at the row.
+func (r *savedRow) contextMenu() {
+	wr := weak.Make(r)
+	rowmenu.Attach(r.row, func(x, y float64) {
+		if r := wr.Value(); r != nil {
+			rowmenu.PopupAt(r.row, r.newMenu(), gdk.NewRectangle(int(x), int(y), 1, 1))
+		}
+	})
+	keys := gtk.NewEventControllerKey()
+	keys.SetPropagationPhase(gtk.PhaseCapture)
+	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
+		r := wr.Value()
+		if r == nil || !rowmenu.IsMenuKey(keyval, state) {
+			return false
+		}
+		rowmenu.PopupAt(r.row, r.newMenu(), gdk.NewRectangle(0, 0, r.row.Width(), r.row.Height()))
+		return true
+	})
+	r.row.AddController(keys)
 }
 
 // dragSource lets the handle drag its row.

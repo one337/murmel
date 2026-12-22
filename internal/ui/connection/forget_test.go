@@ -38,7 +38,6 @@ func rowMenu(r *savedRow) *gtk.Popover {
 
 // menuLabels lists the entries of r's menu, section by section.
 func menuLabels(r *savedRow) [][]string {
-	var out [][]string
 	var menu *gtk.MenuButton
 	var find func(w gtk.Widgetter)
 	find = func(w gtk.Widgetter) {
@@ -54,6 +53,12 @@ func menuLabels(r *savedRow) [][]string {
 	if !ok {
 		return nil
 	}
+	return entryLabels(pm)
+}
+
+// entryLabels lists the entries of pm, section by section.
+func entryLabels(pm *gtk.PopoverMenu) [][]string {
+	var out [][]string
 	model := gio.BaseMenuModel(pm.MenuModel())
 	for i := range model.NItems() {
 		section := gio.BaseMenuModel(model.ItemLink(i, "section"))
