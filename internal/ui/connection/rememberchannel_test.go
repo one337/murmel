@@ -17,7 +17,12 @@ import (
 	"github.com/one337/murmel/internal/ui/secrets"
 )
 
-const askLocked = "You may not enter the channel Locked. If it has a password, enter it here."
+const (
+	askLocked = "You may not enter the channel Locked. If it has a password, enter it here."
+	// The switch's subtitle for a saved connection, and for another one.
+	inKeyring     = "Stored in your keyring"
+	alsoInKeyring = "Also saves the connection, the password in your keyring"
+)
 
 // lockedServer is a session with a server whose channel 7, "Locked", needs
 // the password "geheim"; its account is saved with the channel passwords
@@ -36,6 +41,28 @@ func lockedServer(t *testing.T, kept ...secrets.ChannelPassword) (s *session, m 
 	}
 	m.then(connMode{locked: 7, lockToken: "geheim", below: 8}, connMode{locked: 7, lockToken: "geheim", below: 8})
 	return s, m, store, key
+}
+
+// save saves the account the session connects to m with.
+func (s *session) save(m *murmur) { s.st.SetServers([]settings.ServerEntry{testerAt(m, "Demo")}) }
+
+// switchRemember presses the switch of the prompt that shows. It takes a
+// press only once the prompt is there, and then moves over for a moment.
+func switchRemember(t *testing.T, s *session) {
+	t.Helper()
+	var was bool
+	onMain(func() { was = rememberSwitch(shownAlertNow(s)).Active() })
+	var pressed time.Time
+	waitUntil(t, "the switch to move", func() (moved bool) {
+		onMain(func() {
+			row := rememberSwitch(shownAlertNow(s))
+			if moved = row.Active() != was; !moved && row.Mapped() && time.Since(pressed) > time.Second {
+				pressed = time.Now()
+				row.Activate()
+			}
+		})
+		return moved
+	})
 }
 
 // connectLocked connects and waits until the window knows channel id.
@@ -114,21 +141,30 @@ func (s *session) inChannel(id uint32) bool {
 }
 
 // A password remembered at the prompt is kept once the server lets the user
-// in, for joining and for listening in, with the connection; the next login
-// brings it along, and nothing is asked.
+// in, for joining and for listening in; the next login brings it along, and
+// nothing is asked. A connection that is not saved yet is saved with it, so
+// there the user has to choose it.
 func TestGTKChannelPasswordIsRemembered(t *testing.T) {
 	needGTK(t)
-	for _, listen := range []bool{false, true} {
+	for _, tt := range []struct{ listen, saved bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
 		s, m, store, key := lockedServer(t)
+		if tt.saved {
+			s.save(m)
+		}
 		connectLocked(t, s, m, 7)
 		body := askLocked
-		if listen {
+		if tt.listen {
 			s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
 			body = "You may not listen in on the channel Locked. If it has a password, enter it here."
 		} else {
 			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
 		}
-		waitPrompt(t, s, promptShown{body, "Password", "Stored in your keyring", true, true})
+		if tt.saved {
+			waitPrompt(t, s, promptShown{body, "Password", inKeyring, true, true})
+		} else {
+			waitPrompt(t, s, promptShown{body, "Password", alsoInKeyring, true, false})
+			switchRemember(t, s)
+		}
 		answerPrompt(t, s, "geheim")
 		waitUntil(t, "the password to be kept", func() bool {
 			return sameKept(store.kept(key), []secrets.ChannelPassword{chpw("geheim", "Locked")})
@@ -155,41 +191,50 @@ func TestGTKChannelPasswordIsRemembered(t *testing.T) {
 	}
 }
 
-// What the server refuses is never kept; the right one after it is. The
-// prompt that asks again keeps the choice not to remember.
+// What the server refuses is never kept; the right one after it is, if the
+// user wants that. The prompt that asks again keeps their choice.
 func TestGTKRefusedChannelPasswordIsNotKept(t *testing.T) {
 	needGTK(t)
 	for _, tt := range []struct {
-		second string
-		off    bool
-		want   []secrets.ChannelPassword
+		second          string
+		saved, switched bool
+		want            []secrets.ChannelPassword
 	}{
-		{"auch falsch", false, nil},
-		{"geheim", false, []secrets.ChannelPassword{chpw("geheim", "Locked")}},
-		{"geheim", true, nil},
+		{"auch falsch", true, false, nil},
+		{"geheim", true, false, []secrets.ChannelPassword{chpw("geheim", "Locked")}},
+		{"geheim", true, true, nil},
+		{"geheim", false, false, nil},
+		{"geheim", false, true, []secrets.ChannelPassword{chpw("geheim", "Locked")}},
 	} {
 		s, m, store, key := lockedServer(t)
+		sub, before := alsoInKeyring, 0
+		if tt.saved {
+			s.save(m)
+			sub, before = inKeyring, 1
+		}
 		connectLocked(t, s, m, 7)
 		wrong := wrongPasswords(t, s)
 		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-		waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
-		if tt.off {
-			onMain(func() { rememberSwitch(shownAlertNow(s)).SetActive(false) })
+		waitPrompt(t, s, promptShown{askLocked, "Password", sub, true, tt.saved})
+		if tt.switched {
+			switchRemember(t, s)
 		}
 		answerPrompt(t, s, "falsch")
-		waitPrompt(t, s, promptShown{askLocked, "Not accepted", "Stored in your keyring", true, !tt.off})
-		if got := store.kept(key); got != nil {
-			t.Errorf("a refused password was kept: %+v", got)
+		waitPrompt(t, s, promptShown{askLocked, "Not accepted", sub, true, tt.saved != tt.switched})
+		if got := store.kept(key); got != nil || len(s.st.Servers()) != before {
+			t.Errorf("a refused password was kept: %+v, saved %+v", got, s.st.Servers())
 		}
 		answerPrompt(t, s, tt.second)
 		waitUntil(t, "the end", func() bool { return s.inChannel(7) || len(wrong()) == 1 })
 		if tt.want != nil {
-			waitUntil(t, "the password to be kept", func() bool { return sameKept(store.kept(key), tt.want) })
+			waitUntil(t, "the password to be kept", func() bool {
+				return sameKept(store.kept(key), tt.want) && len(s.st.Servers()) == 1
+			})
 			continue
 		}
 		time.Sleep(100 * time.Millisecond) // a wrong save would be there
-		if got := store.kept(key); got != nil || len(s.st.Servers()) != 0 {
-			t.Errorf("then %q, off %v: kept %+v, saved %+v", tt.second, tt.off, got, s.st.Servers())
+		if got := store.kept(key); got != nil || len(s.st.Servers()) != before {
+			t.Errorf("%+v: kept %+v, saved %+v", tt, got, s.st.Servers())
 		}
 	}
 }
@@ -224,6 +269,17 @@ func TestGTKKeptChannelPasswordNoLongerAccepted(t *testing.T) {
 	}
 }
 
+// A connection forgotten while it runs is no saved one any more: the prompt
+// says that it would be saved again.
+func TestGTKPromptAfterForgettingTheConnection(t *testing.T) {
+	needGTK(t)
+	s, m, _, _ := lockedServer(t, chpw("alt", "Locked"))
+	connectLocked(t, s, m, 7)
+	s.st.SetServers(nil)
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	waitPrompt(t, s, promptShown{"The server no longer accepts the saved password for Locked.", "New password", alsoInKeyring, true, false})
+}
+
 // Where several channels have the name, the note does not say whose
 // password it is: the prompt does not claim that it is out of date, and the
 // new one does not take its place.
@@ -234,7 +290,7 @@ func TestGTKKeptPasswordOfAnotherChannelWithTheName(t *testing.T) {
 	c.send(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(9), Parent: proto.Uint32(0), Name: proto.String("Locked")})
 	waitUntil(t, "the other channel", func() bool { _, ok := s.b.State().Channels[9]; return ok })
 	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-	waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+	waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 	answerPrompt(t, s, "geheim")
 	want := []secrets.ChannelPassword{chpw("alt", "Locked"), chpw("geheim", "Locked")}
 	waitUntil(t, "both passwords", func() bool { return sameKept(store.kept(key), want) })
@@ -253,6 +309,7 @@ func TestGTKChannelPromptNamesThePlace(t *testing.T) {
 		{secrets.InFile, "Stored in an unencrypted file", true},
 	} {
 		s, m, store, key := lockedServer(t)
+		s.save(m)
 		store.mu.Lock()
 		store.state = tt.state
 		store.mu.Unlock()
@@ -266,8 +323,8 @@ func TestGTKChannelPromptNamesThePlace(t *testing.T) {
 			continue
 		}
 		time.Sleep(100 * time.Millisecond)
-		if got := store.kept(key); got != nil || len(s.st.Servers()) != 0 {
-			t.Errorf("without a keyring: kept %+v, saved %+v", got, s.st.Servers())
+		if got := store.kept(key); got != nil {
+			t.Errorf("without a keyring: kept %+v", got)
 		}
 	}
 }
@@ -281,7 +338,7 @@ func TestGTKChannelPasswordWithALockedKeyring(t *testing.T) {
 	problems := make(chan bus.PasswordProblem, 4)
 	t.Cleanup(bus.Subscribe(s.b, func(ev bus.PasswordProblem) { problems <- ev }))
 	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-	waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+	waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 	store.lock(false)
 	answerPrompt(t, s, "geheim")
 	var ev bus.PasswordProblem
@@ -314,7 +371,7 @@ func TestGTKKeptPasswordsAreReadLater(t *testing.T) {
 	atLogin := reads()
 	for range 2 {
 		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
-		waitPrompt(t, s, promptShown{askLocked, "Password", "Stored in your keyring", true, true})
+		waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 		onMain(func() { shownAlertNow(s).ForceClose() })
 		waitUntil(t, "the prompt to go", func() bool { return shownAlert(s) == nil })
 	}

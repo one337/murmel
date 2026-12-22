@@ -401,25 +401,35 @@ func TestGTKSaveServerOffersRetry(t *testing.T) {
 	}
 }
 
-// Without a keyring the prompt cannot remember the password and says why.
-func TestGTKRememberRowWithoutKeyring(t *testing.T) {
+// The switch says where the password goes. It is on for a saved connection
+// and off for another one, which it saves as well; without a keyring it
+// cannot be turned on and says why.
+func TestGTKRememberRow(t *testing.T) {
 	needGTK(t)
-	onMain(func() {
-		on := rememberRow(secrets.InKeyring)
-		if !on.Active() || !on.Sensitive() {
-			t.Error("with a keyring: not on, or disabled")
-		}
-		for _, s := range []secrets.State{secrets.NoKeyring} {
-			off := rememberRow(s)
-			if off.Active() || off.Sensitive() || off.Subtitle() == on.Subtitle() {
-				t.Errorf("%v: active %v, sensitive %v, subtitle %q", s, off.Active(), off.Sensitive(), off.Subtitle())
+	for _, tt := range []struct {
+		state      secrets.State
+		saved      bool
+		sub        string
+		switchable bool
+	}{
+		{secrets.InKeyring, true, "Stored in your keyring", true},
+		{secrets.InKeyring, false, "Also saves the connection, the password in your keyring", true},
+		{secrets.InFile, true, "Stored in an unencrypted file", true},
+		{secrets.InFile, false, "Also saves the connection, the password in an unencrypted file", true},
+		{secrets.NoKeyring, true, "No keyring found, see Preferences", false},
+		{secrets.NoKeyring, false, "No keyring found, see Preferences", false},
+	} {
+		onMain(func() {
+			row := rememberRow(tt.state, tt.saved)
+			if row.Active() != (tt.saved && tt.switchable) || row.Sensitive() != tt.switchable || row.Subtitle() != tt.sub {
+				t.Errorf("%v, saved %v: active %v, sensitive %v, subtitle %q", tt.state, tt.saved, row.Active(), row.Sensitive(), row.Subtitle())
 			}
-		}
-		file := rememberRow(secrets.InFile)
-		if !file.Active() || !file.Sensitive() || file.Subtitle() == on.Subtitle() {
-			t.Errorf("in a file: active %v, sensitive %v, subtitle %q", file.Active(), file.Sensitive(), file.Subtitle())
-		}
-	})
+			setRemember(row, true)
+			if row.Active() != tt.switchable {
+				t.Errorf("%v, saved %v: turned on, it is %v", tt.state, tt.saved, row.Active())
+			}
+		})
+	}
 }
 
 // The form says where the password goes with the connection.

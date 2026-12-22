@@ -3,6 +3,7 @@ package connection
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -106,41 +107,61 @@ func (c *murmurConn) sentPassword() string {
 }
 
 // The prompt for the password of the server connects again with what was
-// typed; a refused one is asked for once more, saying so.
+// typed; a refused one is asked for once more, saying so. The accepted one is
+// kept if the user wants that: from the start for a saved connection; another
+// one is saved with it, so there they have to choose it, once for both
+// prompts.
 func TestGTKServerPasswordPrompt(t *testing.T) {
 	needGTK(t)
-	s := newSession(t)
-	m := startMurmur(t)
-	s.trust(t, m)
-	m.then(modeReject(MumbleProto.Reject_WrongServerPW), modeReject(MumbleProto.Reject_WrongServerPW))
-	onMain(func() { s.ctrl.startDial(&dialParams{addr: m.addr(), username: "Tester"}) })
-	m.next(t)
-	alert := shownPrompt(t, s, "Password Required")
-	checkPrompt(t, alert, "Password", []string{"_Cancel", "C_onnect"}, "connect", "connect")
-	typePassword(alert, "falsch")
-	pressPrompt(t, s, alert, "C_onnect")
-	refused := m.next(t)
-	alert = shownPrompt(t, s, "Wrong Password")
-	if got := refused.sentPassword(); got != "falsch" {
-		t.Errorf("the server got %q first", got)
-	}
-	checkPrompt(t, alert, "Password", []string{"_Cancel", "C_onnect"}, "connect", "connect")
-	typePassword(alert, "geheim")
-	pressPrompt(t, s, alert, "C_onnect")
-	c := m.next(t)
-	c.waitSynced(t)
-	if got := c.sentPassword(); got != "geheim" {
-		t.Errorf("the server got %q", got)
-	}
-	// Remember Password is on: the accepted password is kept.
-	eventually(t, "the password to be remembered", func() bool {
-		servers := s.st.Servers()
-		if len(servers) != 1 {
-			return false
+	for _, tt := range []struct{ saved, switched bool }{{true, false}, {false, false}, {false, true}} {
+		s := newSession(t)
+		m := startMurmur(t)
+		s.trust(t, m)
+		sub, before := alsoInKeyring, 0
+		if tt.saved {
+			s.save(m)
+			sub, before = inKeyring, 1
 		}
-		pw, err := s.ctrl.passwords.Lookup(accountOf(servers[0]))
-		return err == nil && pw == "geheim"
-	})
+		m.then(modeReject(MumbleProto.Reject_WrongServerPW), modeReject(MumbleProto.Reject_WrongServerPW))
+		onMain(func() { s.ctrl.startDial(&dialParams{addr: m.addr(), username: "Tester"}) })
+		m.next(t)
+		alert := shownPrompt(t, s, "Password Required")
+		checkPrompt(t, alert, "Password", []string{"_Cancel", "C_onnect"}, "connect", "connect")
+		waitPrompt(t, s, promptShown{"This server is protected by a password.", "Password", sub, true, tt.saved})
+		if tt.switched {
+			switchRemember(t, s)
+		}
+		typePassword(alert, "falsch")
+		pressPrompt(t, s, alert, "C_onnect")
+		refused := m.next(t)
+		alert = shownPrompt(t, s, "Wrong Password")
+		if got := refused.sentPassword(); got != "falsch" {
+			t.Errorf("the server got %q first", got)
+		}
+		checkPrompt(t, alert, "Password", []string{"_Cancel", "C_onnect"}, "connect", "connect")
+		waitPrompt(t, s, promptShown{"The server did not accept the password. Please try again.", "Password", sub, true, tt.saved || tt.switched})
+		typePassword(alert, "geheim")
+		pressPrompt(t, s, alert, "C_onnect")
+		c := m.next(t)
+		c.waitSynced(t)
+		if got := c.sentPassword(); got != "geheim" {
+			t.Errorf("the server got %q", got)
+		}
+		store := s.ctrl.passwords.(*memStore)
+		key := accountOf(testerAt(m, ""))
+		if tt.saved || tt.switched {
+			waitUntil(t, "the password to be remembered", func() bool {
+				pw, _ := store.stored(key)
+				return pw == "geheim" && len(s.st.Servers()) == 1
+			})
+			continue
+		}
+		s.waitConnected(t)
+		time.Sleep(100 * time.Millisecond) // a wrong save would be there
+		if _, there := store.stored(key); there || len(s.st.Servers()) != before {
+			t.Errorf("%+v: password stored %v, saved %+v", tt, there, s.st.Servers())
+		}
+	}
 }
 
 // The prompt for a name registered with another certificate offers to

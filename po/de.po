@@ -2110,8 +2110,16 @@ msgid "Stored in an unencrypted file"
 msgstr "In einer unverschlüsselten Datei gespeichert"
 
 #: internal/ui/connection/controller.go
+msgid "Also saves the connection, the password in an unencrypted file"
+msgstr "Speichert auch die Verbindung, das Passwort in einer unverschlüsselten Datei"
+
+#: internal/ui/connection/controller.go
 msgid "Stored in your keyring"
 msgstr "Wird in deinem Schlüsselbund gespeichert"
+
+#: internal/ui/connection/controller.go
+msgid "Also saves the connection, the password in your keyring"
+msgstr "Speichert auch die Verbindung, das Passwort in deinem Schlüsselbund"
 
 #: internal/ui/connection/controller.go
 msgid "Certificate Required"

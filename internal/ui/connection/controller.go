@@ -807,7 +807,10 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 
 	prompt := newPasswordPrompt(heading, body, response{"connect", i18n.Tr("C_onnect")})
 	alert, entry := prompt.alert, prompt.entry
-	remember := rememberRow(c.passwords.State())
+	remember, _ := c.rememberFor(p)
+	if p.rememberPassword { // chosen at the prompt before
+		setRemember(remember, true)
+	}
 	prompt.group.Add(remember)
 	alert.ConnectResponse(func(response string) {
 		if response != "connect" {
@@ -824,10 +827,24 @@ func (c *Controller) promptPassword(p *dialParams, a attempt, userPassword bool)
 	c.searchAsks(p.addr, p.username)
 }
 
-// rememberRow is the password prompt's "Remember Password" switch: on, or
-// off and disabled when there is no keyring to remember it in (and no
+// rememberFor is the "Remember Password" switch of a password prompt for
+// p's connection; saved says whether that is a saved connection.
+func (c *Controller) rememberFor(p *dialParams) (row *adw.SwitchRow, saved bool) {
+	if p != nil {
+		_, saved, _ = c.entryFor(p)
+	}
+	return rememberRow(c.passwords.State(), saved), saved
+}
+
+// setRemember turns a "Remember Password" switch on or off; it stays off
+// where nothing can be remembered.
+func setRemember(row *adw.SwitchRow, on bool) { row.SetActive(on && row.Sensitive()) }
+
+// rememberRow is the password prompt's "Remember Password" switch: on for
+// a saved connection; off for another one, which it would save as well; off
+// and disabled when there is no keyring to remember the password in (and no
 // password file).
-func rememberRow(s secrets.State) *adw.SwitchRow {
+func rememberRow(s secrets.State, saved bool) *adw.SwitchRow {
 	remember := adw.NewSwitchRow()
 	remember.SetTitle(i18n.Tr("Remember Password"))
 	switch s {
@@ -837,10 +854,16 @@ func rememberRow(s secrets.State) *adw.SwitchRow {
 		return remember
 	case secrets.InFile:
 		remember.SetSubtitle(i18n.Tr("Stored in an unencrypted file"))
+		if !saved {
+			remember.SetSubtitle(i18n.Tr("Also saves the connection, the password in an unencrypted file"))
+		}
 	default:
 		remember.SetSubtitle(i18n.Tr("Stored in your keyring"))
+		if !saved {
+			remember.SetSubtitle(i18n.Tr("Also saves the connection, the password in your keyring"))
+		}
 	}
-	remember.SetActive(true)
+	remember.SetActive(saved)
 	return remember
 }
 
@@ -1464,7 +1487,7 @@ func (c *Controller) passwordRefused(channelID uint32, listen bool) {
 	c.mu.Lock()
 	*last = joinAttempt{id: channelID, again: true}
 	c.mu.Unlock()
-	c.promptChannelPassword(channelID, listen, true, !a.remember)
+	c.promptChannelPassword(channelID, listen, true, a.remember)
 }
 
 // promptMissingCertificate offers to create a certificate when the server
@@ -1534,8 +1557,8 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 
 // promptChannelPassword asks for the password of a channel to join (or,
 // with listen, to listen in on). wrong: the server did not accept the one
-// just given; forget: the user did not want that one remembered.
-func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, forget bool) {
+// just given; chosen: whether that one was to be remembered.
+func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, chosen bool) {
 	name := ""
 	if ch, ok := c.appBus.State().Channels[channelID]; ok {
 		name = ch.Name
@@ -1552,17 +1575,19 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, forg
 		button = i18n.Tr("_Listen")
 	}
 	field := i18n.Tr("Password")
-	remember := rememberRow(c.passwords.State())
+	c.mu.Lock()
+	p := c.lastDial
+	c.mu.Unlock()
+	remember, saved := c.rememberFor(p)
 	refused := c.refusedName(channelID)
 	if refused != "" {
 		// TRANSLATORS: %s is a channel.
 		body = fmt.Sprintf(i18n.Tr("The server no longer accepts the saved password for %s."), refused)
 		field = i18n.Tr("New password")
-		if remember.Sensitive() {
+		if saved && remember.Sensitive() {
 			remember.SetSubtitle(i18n.Tr("Replaces the saved password"))
 		}
 	}
-	remember.SetActive(remember.Active() && !forget)
 	prompt := newPasswordPrompt(i18n.Tr("Channel Password"), body, response{"ok", button})
 	alert, entry := prompt.alert, prompt.entry
 	prompt.group.Add(remember)
@@ -1571,6 +1596,7 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, forg
 		// accept the password.
 		field = i18n.Tr("Not accepted")
 		entry.AddCSSClass("error")
+		setRemember(remember, chosen)
 	}
 	entry.SetTitle(field)
 	alert.ConnectResponse(func(response string) {
