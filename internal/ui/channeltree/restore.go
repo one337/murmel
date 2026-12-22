@@ -372,10 +372,14 @@ func (t *Tree) unwatchFocus() {
 // focusMoved notes the row that got the focus, or, when the focus went
 // elsewhere, sets the row where Tab and Shift+Tab enter the list again.
 // GTK forgets the list's focus row when the focus leaves it, and the
-// window tells about the new focus only after that.
+// window tells about the new focus only after that. While a user is moved,
+// the row's channel is the target.
 func (t *Tree) focusMoved() {
 	if row := focusedRow(t.focusRoot.Focus(), t.list); row != nil {
 		t.lastFocus, t.hasLastFocus = t.rowIDOf(row)
+		if t.hasLastFocus {
+			t.pickTarget(t.channelOf(t.lastFocus))
+		}
 		return
 	}
 	t.setEntryRow()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 11:57+0100\n"
+"POT-Creation-Date: 2026-12-22 12:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1369,6 +1369,14 @@ msgstr ""
 #: internal/ui/channeltree/tree.go internal/ui/startpage.go
 #: internal/ui/statusbar.go internal/ui/window.go
 msgid "Not connected"
+msgstr ""
+
+#: internal/ui/channeltree/tree.go
+msgid "Previous channel"
+msgstr ""
+
+#: internal/ui/channeltree/tree.go
+msgid "Next channel"
 msgstr ""
 
 #. TRANSLATORS: Menu entry below a volume slider: sets it back to 100 %.
@@ -2879,7 +2887,8 @@ msgstr ""
 msgid "You are listening in on: %s"
 msgstr ""
 
-#. TRANSLATORS: Button: keep the place something was moved to.
+#. TRANSLATORS: Button: keep the place something was moved to, or move a
+#. user to the channel picked.
 #: internal/ui/movebar/movebar.go
 msgid "Done"
 msgstr ""

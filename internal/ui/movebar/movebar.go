@@ -1,7 +1,8 @@
 // Package movebar is the bar below a list while one of its rows is being
-// moved without dragging: it names what is moved and says which keys do it.
-// The list has the keyboard focus meanwhile and handles the keys; Outside
-// tells it when the user turned to something else.
+// moved without dragging: it names what is moved, says which keys do it, and
+// has buttons for the same. The list usually has the keyboard focus meanwhile
+// and handles the keys; Outside tells it when the user turned to something
+// else.
 package movebar
 
 import (
@@ -9,23 +10,33 @@ import (
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // Bar is the bar. It is hidden until Show.
 type Bar struct {
 	root     *gtk.Box
 	title    *gtk.Label
-	cancel   *gtk.Button
-	up, down *gtk.Button // nil without AddButtons
+	up, down *gtk.Button
+	done     *gtk.Button
+}
+
+// Buttons are what the bar's buttons do; they are there for the pointer and
+// touch, but the Tab key reaches them too.
+type Buttons struct {
+	UpName, DownName       string // tooltips and names of the arrows
+	Up, Down, Cancel, Done func()
 }
 
 // New builds the bar. hints are the parts of its hint; each stays on one
-// line. cancel runs when its Cancel button is pressed.
-func New(hints []string, cancel func()) *Bar {
+// line. The buttons go below the text, on two lines where one is too
+// narrow. A click on an arrow leaves the keyboard focus where it is.
+func New(hints []string, buttons Buttons) *Bar {
 	b := &Bar{}
 	b.title = gtk.NewLabel("")
 	b.title.AddCSSClass("heading")
@@ -39,27 +50,7 @@ func New(hints []string, cancel func()) *Bar {
 	text.SetHExpand(true)
 	text.Append(b.title)
 	text.Append(hint)
-	b.cancel = gtk.NewButtonWithLabel(i18n.Tr("Cancel"))
-	b.cancel.SetVAlign(gtk.AlignCenter)
-	b.cancel.ConnectClicked(cancel)
-	b.root = gtk.NewBox(gtk.OrientationHorizontal, 8)
-	b.root.AddCSSClass("move-bar")
-	b.root.Append(text)
-	b.root.Append(b.cancel)
-	b.root.SetVisible(false)
-	return b
-}
 
-// Buttons are the bar's buttons besides Cancel, for the pointer and touch.
-type Buttons struct {
-	UpName, DownName string // tooltips and names of the arrows
-	Up, Down, Done   func()
-}
-
-// AddButtons gives the bar arrows and a Done button. They go below the
-// text, on two lines where one is too narrow. A click on an arrow leaves
-// the keyboard focus where it is.
-func (b *Bar) AddButtons(buttons Buttons) {
 	arrow := func(icon, name string, clicked func()) *gtk.Button {
 		btn := gtk.NewButtonFromIconName(icon)
 		btn.SetTooltipText(name)
@@ -74,14 +65,20 @@ func (b *Bar) AddButtons(buttons Buttons) {
 	arrows.Append(b.up)
 	arrows.Append(b.down)
 
-	// TRANSLATORS: Button: keep the place something was moved to.
-	done := gtk.NewButtonWithLabel(i18n.Tr("Done"))
-	done.AddCSSClass("suggested-action")
-	done.ConnectClicked(buttons.Done)
-	b.root.Remove(b.cancel)
+	word := func(label string, clicked func()) *gtk.Button {
+		btn := gtk.NewButtonWithLabel(label)
+		btn.SetCanShrink(true) // large text does not widen a narrow list
+		btn.ConnectClicked(clicked)
+		return btn
+	}
+	cancel := word(i18n.Tr("Cancel"), buttons.Cancel)
+	// TRANSLATORS: Button: keep the place something was moved to, or move a
+	// user to the channel picked.
+	b.done = word(i18n.Tr("Done"), buttons.Done)
+	b.done.AddCSSClass("suggested-action")
 	ends := gtk.NewBox(gtk.OrientationHorizontal, 6)
-	ends.Append(b.cancel)
-	ends.Append(done)
+	ends.Append(cancel)
+	ends.Append(b.done)
 
 	wrap := adw.NewWrapBox()
 	wrap.SetChildSpacing(6)
@@ -89,8 +86,13 @@ func (b *Bar) AddButtons(buttons Buttons) {
 	wrap.SetAlign(1)
 	wrap.Append(arrows)
 	wrap.Append(ends)
-	b.root.SetOrientation(gtk.OrientationVertical)
+
+	b.root = gtk.NewBox(gtk.OrientationVertical, 8)
+	b.root.AddCSSClass("move-bar")
+	b.root.Append(text)
 	b.root.Append(wrap)
+	b.root.SetVisible(false)
+	return b
 }
 
 // SetEnds turns off the arrow up at the first place and the arrow down at
@@ -102,6 +104,73 @@ func (b *Bar) SetEnds(first, last bool, leave func()) {
 	}
 	b.up.SetSensitive(!first)
 	b.down.SetSensitive(!last)
+}
+
+// SetDone turns the Done button on or off; leave as for SetEnds.
+func (b *Bar) SetDone(on bool, leave func()) {
+	if !on && b.done.HasFocus() {
+		leave()
+	}
+	b.done.SetSensitive(on)
+}
+
+// HasFocus reports whether one of the bar's buttons has the keyboard focus.
+func (b *Bar) HasFocus() bool {
+	root := b.root.Root()
+	if root == nil {
+		return false
+	}
+	f := root.Focus()
+	return f != nil && gtk.BaseWidget(f).IsAncestor(b.root)
+}
+
+// Tab handles the Tab key while something is moved: it goes round between
+// the row, which row gives the focus to, and the buttons, and does not leave
+// the move. false: keyval with mods is not the Tab key.
+func (b *Bar) Tab(keyval uint, mods gdk.ModifierType, row func()) bool {
+	dir := gtk.DirTabForward
+	switch keyval {
+	case gdk.KEY_Tab, gdk.KEY_KP_Tab:
+		if mods&gdk.ShiftMask != 0 {
+			dir = gtk.DirTabBackward
+		}
+	case gdk.KEY_ISO_Left_Tab:
+		dir = gtk.DirTabBackward
+	default:
+		return false
+	}
+	if mods&^gdk.ShiftMask != 0 {
+		return false
+	}
+	if !b.root.ChildFocus(dir) {
+		row()
+	}
+	return true
+}
+
+// Reveal scrolls scroll so that row is in view, once the rows have their new
+// places; row is asked for then (nil: nothing to show any more). It does not
+// scroll smoothly as GTK does: a next step meanwhile would be reckoned from
+// where the list is just then, and the row be lost from view.
+func Reveal(scroll *gtk.ScrolledWindow, row func() gtk.Widgetter) {
+	frames, ref := 0, weakref.New(scroll)
+	scroll.AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
+		if frames++; frames < 2 { // the first comes before the layout
+			return true
+		}
+		ref.Do(func(scroll *gtk.ScrolledWindow) {
+			w := row()
+			if w == nil {
+				return
+			}
+			if at, ok := gtk.BaseWidget(w).ComputeBounds(scroll); ok {
+				adj := scroll.VAdjustment()
+				top := adj.Value() + float64(at.Y())
+				adj.SetValue(max(min(adj.Value(), top), top+float64(at.Height())-adj.PageSize()))
+			}
+		})
+		return false
+	})
 }
 
 // hintText joins the parts of the hint; the spaces inside a part do not

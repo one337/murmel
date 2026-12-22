@@ -2,6 +2,7 @@ package channeltree
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,15 +17,16 @@ import (
 	"github.com/one337/murmel/internal/ui/movebar"
 )
 
-// Users are moved with the keyboard as well: "Move…" in a user's menu
-// starts choosing the channel in the list. The arrow keys then step only
-// over channels (Right and Left open and close them as usual), Enter moves
-// the user into the focused channel, Escape cancels. The bar below the
-// list says so. Channels the user cannot be moved to (the same checks as
-// for dragging, see dropTarget) stay reachable, to open them and reach
-// their sub-channels, but are marked and Enter does nothing there; Enter
-// on the user's own channel ends without moving. A click outside the
-// tree, the focus going elsewhere, a context menu or a drag cancels.
+// Users are moved without dragging as well: "Move…" in a user's menu
+// starts choosing the target channel in the list. The arrow keys then step
+// only over channels (Right and Left open and close them as usual), a click
+// picks one, Enter moves the user into it, Escape cancels. The bar below
+// the list says so and has buttons for the same. Channels the user cannot be
+// moved to (the same checks as for dragging, see dropTarget) stay reachable,
+// to open them and reach their sub-channels, but are marked, and Enter and
+// Done do nothing there; on the user's own channel they end without moving.
+// A click outside the tree, the focus going elsewhere, a context menu or a
+// drag cancels.
 // After the move the focus goes to the user's row in the new channel,
 // once the server reports it, or after moveAnswerWait to the user where
 // they are.
@@ -97,10 +99,11 @@ func (r *userRowWidgets) setMoving(on bool) {
 	r.moveBadge.SetTooltipText(i18n.Tr("Being moved"))
 }
 
-// moving is the user being moved with the keyboard.
+// moving is the user being moved.
 type moving struct {
 	session uint32
 	name    string // the user's name, for when they left
+	target  uint32 // the channel picked so far
 	stop    func() // ends the watch for the user turning to something else
 }
 
@@ -140,7 +143,7 @@ func (t *Tree) startMove(session uint32) {
 		t.rebuildPending = true
 	}
 	t.flushRebuild()
-	t.moving = &moving{session: session, name: u.Name}
+	t.moving = &moving{session: session, name: u.Name, target: u.Channel}
 	ids := make([]uint32, 0, len(t.model.channels))
 	for id := range t.model.channels {
 		ids = append(ids, id)
@@ -193,7 +196,8 @@ func (t *Tree) cancelMove(back bool) {
 	}
 }
 
-// commitMove moves the user into channel ch (Enter or a double-click).
+// commitMove moves the user into channel ch (Enter, Done or a
+// double-click).
 func (t *Tree) commitMove(ch uint32) {
 	m := t.moving
 	if m == nil {
@@ -202,6 +206,9 @@ func (t *Tree) commitMove(ch uint32) {
 	r, ok := t.channelRows[ch]
 	if !ok {
 		return
+	}
+	if t.moveBar.HasFocus() { // it goes with the bar
+		r.root.GrabFocus()
 	}
 	switch t.moveMarkFor(ch) {
 	case moveBlocked:
@@ -343,6 +350,7 @@ func (t *Tree) refreshMoveMarks() {
 	}
 	// "Double-click to join" is not what a double-click does now.
 	t.setRowTooltips(t.moving == nil && t.drag == nil)
+	t.showMoveTarget()
 	if t.moving == nil {
 		return
 	}
@@ -353,6 +361,86 @@ func (t *Tree) refreshMoveMarks() {
 			}
 		}
 	}
+}
+
+// moveStep and moveDone are the bar's arrows and its Done button.
+func (t *Tree) moveStep(step int) {
+	if t.moving != nil {
+		t.stepChannel(step)
+	}
+}
+
+func (t *Tree) moveDone() {
+	if t.moving != nil {
+		t.commitMove(t.moving.target)
+	}
+}
+
+// moveBarKey handles the keys that work in the list and on the bar's
+// buttons alike.
+func (t *Tree) moveBarKey(keyval uint, mods gdk.ModifierType) bool {
+	if t.moving == nil {
+		return false
+	}
+	if keyval == gdk.KEY_Escape {
+		t.cancelMove(true)
+		return true
+	}
+	return t.moveBar.Tab(keyval, mods, t.focusMoveTarget)
+}
+
+// focusMoveTarget gives the target's row the focus.
+func (t *Tree) focusMoveTarget() {
+	if r, ok := t.channelRows[t.moving.target]; ok {
+		r.root.GrabFocus()
+	}
+}
+
+// pickTarget makes channel ch the target while a user is being moved.
+func (t *Tree) pickTarget(ch uint32) {
+	if t.moving != nil && t.moving.target != ch {
+		t.moving.target = ch
+		t.showMoveTarget()
+	}
+}
+
+// showMoveTarget marks the target's row, and turns off the bar's buttons
+// that do nothing from there: an arrow at the end of the list, Done on a
+// channel the user cannot be moved to. A target in a closed channel gives
+// way to the closest one above it that shows, a removed one to the user's
+// channel.
+func (t *Tree) showMoveTarget() {
+	m := t.moving
+	if m != nil {
+		if _, there := t.model.channels[m.target]; !there {
+			m.target = t.model.users[m.session].Channel
+		}
+		for range t.model.channels {
+			if _, shown := t.channelRows[m.target]; shown {
+				break
+			}
+			m.target = t.model.parentOf(m.target)
+		}
+	}
+	for id, r := range t.channelRows {
+		setClass(r.root, "move-target", m != nil && id == m.target)
+	}
+	if m == nil {
+		return
+	}
+	at, n := t.targetPlace()
+	t.moveBar.SetEnds(at <= 0, at < 0 || at == n-1, t.focusMoveTarget)
+	t.moveBar.SetDone(at >= 0 && t.moveMarkFor(m.target) != moveBlocked, t.focusMoveTarget)
+}
+
+// targetPlace is the target's place among the n channels shown (-1: none).
+func (t *Tree) targetPlace() (at, n int) {
+	rows := t.channelRowsInOrder()
+	r, ok := t.channelRows[t.moving.target]
+	if !ok {
+		return -1, len(rows)
+	}
+	return slices.IndexFunc(rows, func(row *gtk.ListBoxRow) bool { return sameRow(row, r.root) }), len(rows)
 }
 
 // moveKey handles a key while a user is being moved; ok false leaves the
@@ -366,9 +454,7 @@ func (t *Tree) moveKey(keyval uint, mods gdk.ModifierType) (handled, ok bool) {
 		if mods != 0 {
 			return false, false
 		}
-		if id, ok := t.focusedChannel(); ok {
-			t.commitMove(id)
-		}
+		t.commitMove(t.moving.target)
 		return true, true
 	case gdk.KEY_space, gdk.KEY_KP_Space:
 		return true, true
@@ -435,18 +521,33 @@ func (t *Tree) channelRowsInOrder() []*gtk.ListBoxRow {
 }
 
 // stepChannel moves the focus to the next (step 1) or previous (-1)
-// channel row, over the users' rows.
+// channel row, over the users' rows. On a button of the bar the focus
+// stays: then only the target moves on, and is said.
 func (t *Tree) stepChannel(step int) {
-	rows := t.channelRowsInOrder()
-	focus := t.focusInTree()
-	for i, r := range rows {
-		if sameRow(r, focus) {
-			if j := i + step; j >= 0 && j < len(rows) {
-				rows[j].GrabFocus()
-			}
-			return
-		}
+	at, n := t.targetPlace()
+	if at < 0 || at+step < 0 || at+step >= n {
+		return
 	}
+	row := t.channelRowsInOrder()[at+step]
+	if !t.moveBar.HasFocus() {
+		row.GrabFocus()
+		return
+	}
+	id, ok := t.rowIDOf(row)
+	if !ok {
+		return
+	}
+	t.pickTarget(id.id)
+	movebar.Reveal(t.root, func() gtk.Widgetter {
+		if t.moving != nil {
+			if r, ok := t.channelRows[t.moving.target]; ok {
+				return r.root
+			}
+		}
+		return nil
+	})
+	text := t.channelRows[id.id].text
+	announce(row, text.name+", "+text.desc)
 }
 
 // edgeChannel moves the focus to the first or last channel row.

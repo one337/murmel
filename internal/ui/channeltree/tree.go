@@ -218,21 +218,25 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	// The list's width decides how many avatars a channel row shows.
 	coreglib.BaseObject(t.root.HAdjustment()).NotifyProperty("page-size", t.onListWidth)
 
-	t.moveBar = movebar.New(moveHintParts(), func() { t.cancelMove(true) })
+	t.moveBar = movebar.New(moveHintParts(), movebar.Buttons{
+		UpName:   i18n.Tr("Previous channel"),
+		DownName: i18n.Tr("Next channel"),
+		Up:       func() { t.moveStep(-1) },
+		Down:     func() { t.moveStep(1) },
+		Cancel:   func() { t.cancelMove(true) },
+		Done:     t.moveDone,
+	})
 	t.outer = gtk.NewBox(gtk.OrientationVertical, 0)
 	t.outer.Append(t.root)
 	t.outer.Append(t.moveBar.Widget())
-	// Escape also cancels a move from the bar's button.
-	escape := gtk.NewEventControllerKey()
-	escape.SetPropagationPhase(gtk.PhaseCapture)
-	escape.ConnectKeyPressed(func(keyval, _ uint, _ gdk.ModifierType) bool {
-		if keyval == gdk.KEY_Escape && t.moving != nil {
-			t.cancelMove(true)
-			return true
-		}
-		return false
+	// While a user is moved, Escape cancels from the bar's buttons too, and
+	// Tab goes round between the list and the bar.
+	barKeys := gtk.NewEventControllerKey()
+	barKeys.SetPropagationPhase(gtk.PhaseCapture)
+	barKeys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool {
+		return t.moveBarKey(keyval, state&gtk.AcceleratorGetDefaultModMask())
 	})
-	t.outer.AddController(escape)
+	t.outer.AddController(barKeys)
 
 	t.subscribe(ctx)
 	return t

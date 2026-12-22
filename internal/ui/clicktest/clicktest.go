@@ -18,12 +18,12 @@ import (
 )
 
 // Center is the middle of w on the screen of a test's X server, which has
-// no window manager and so puts every window into its top left corner.
-// Main loop only.
+// no window manager and so puts every window into its top left corner; ok
+// is false until w has its place there. Main loop only.
 func Center(w gtk.Widgetter) (x, y int, ok bool) {
 	b := gtk.BaseWidget(w)
 	n := b.Native()
-	if n == nil || !b.Mapped() {
+	if n == nil || !b.Mapped() || b.Width() == 0 {
 		return 0, 0, false
 	}
 	p, ok := b.ComputePoint(n, graphene.NewPointAlloc().Init(float32(b.Width())/2, float32(b.Height())/2))

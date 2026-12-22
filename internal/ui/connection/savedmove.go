@@ -31,15 +31,14 @@ type rowMove struct {
 
 // newMoveBar builds the bar for moving a connection.
 func (s *savedList) newMoveBar() *movebar.Bar {
-	bar := movebar.New(savedMoveHints(), s.with(func(s *savedList) { s.cancelMove(true) }))
-	bar.AddButtons(movebar.Buttons{
+	return movebar.New(savedMoveHints(), movebar.Buttons{
 		UpName:   i18n.Tr("Move Up"),
 		DownName: i18n.Tr("Move Down"),
 		Up:       s.with(func(s *savedList) { s.stepMove(-1) }),
 		Down:     s.with(func(s *savedList) { s.stepMove(1) }),
+		Cancel:   s.with(func(s *savedList) { s.cancelMove(true) }),
 		Done:     s.with((*savedList).commitMove),
 	})
-	return bar
 }
 
 // savedMoveHints are the parts of the bar's hint.
@@ -140,22 +139,11 @@ func (s *savedList) placeText(r *savedRow) string {
 func (s *savedList) moveKey(keyval uint, mods gdk.ModifierType) bool {
 	r := s.moving.row
 	onRow := r.row.HasFocus()
-	switch keyval {
-	case gdk.KEY_Escape:
+	if keyval == gdk.KEY_Escape {
 		s.cancelMove(true)
 		return true
-	case gdk.KEY_Tab, gdk.KEY_KP_Tab, gdk.KEY_ISO_Left_Tab:
-		if mods&^gdk.ShiftMask != 0 {
-			return false
-		}
-		// Between the row and the bar: the other rows are not part of it.
-		dir := gtk.DirTabForward
-		if keyval == gdk.KEY_ISO_Left_Tab || mods&gdk.ShiftMask != 0 {
-			dir = gtk.DirTabBackward
-		}
-		if !s.moveBar.Widget().ChildFocus(dir) {
-			r.row.GrabFocus()
-		}
+	}
+	if s.moveBar.Tab(keyval, mods, func() { r.row.GrabFocus() }) {
 		return true
 	}
 	if !onRow || mods != 0 {
@@ -207,28 +195,17 @@ func (s *savedList) updateMoveBar() {
 	s.moveBar.SetEnds(at == 0, at == len(s.rows)-1, func() { s.moving.row.row.GrabFocus() })
 }
 
-// showMoving scrolls the page to the row being moved, once it has its new
-// place. At once: a next step while GTK still scrolled smoothly would be
-// reckoned from where the page is just then, and the row be lost from view.
+// showMoving scrolls the page to the row being moved.
 func (s *savedList) showMoving() {
 	if s.scroll == nil {
 		return
 	}
-	ws, frames := s.self, 0
-	s.scroll.AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
-		if frames++; frames < 2 { // the first comes before the layout
-			return true
+	ws := s.self
+	movebar.Reveal(s.scroll, func() gtk.Widgetter {
+		if s := ws.Value(); s != nil && s.moving != nil {
+			return s.moving.row.row
 		}
-		s := ws.Value()
-		if s == nil || s.moving == nil {
-			return false
-		}
-		if at, ok := s.moving.row.row.ComputeBounds(s.scroll); ok {
-			adj := s.scroll.VAdjustment()
-			top := adj.Value() + float64(at.Y())
-			adj.SetValue(max(min(adj.Value(), top), top+float64(at.Height())-adj.PageSize()))
-		}
-		return false
+		return nil
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/protocol/gumble"
 	"github.com/one337/murmel/internal/ui/clicktest"
+	"github.com/one337/murmel/internal/ui/rendertest"
 )
 
 // Channel and user ids of the move tree.
@@ -401,13 +402,7 @@ func TestGTKMoveCancels(t *testing.T) {
 	}
 
 	startMoving(t, tree, mvAnna)
-	onMain(func() {
-		btn, ok := find[*gtk.Button](tree.moveBar.Widget())
-		if !ok {
-			t.Fatal("the bar has no button")
-		}
-		btn.Emit("clicked")
-	})
+	onMain(func() { barButton(t, tree, "Cancel").Emit("clicked") })
 	if got, _ := focused(tree); tree.moving != nil || got != anna {
 		t.Errorf("Cancel: moving %v, focus on %+v, want ended and on Anna", tree.moving != nil, got)
 	}
@@ -489,21 +484,8 @@ func TestGTKMoveClicks(t *testing.T) {
 	tree, b, entry, _ := moveTree(t)
 	moves := record[bus.UserMoveRequested](t, b)
 	startMoving(t, tree, mvAnna)
-	click := func(w gtk.Widgetter) {
-		t.Helper()
-		var x, y int
-		waitFor(t, "the widget to stand still", func() (ok bool) {
-			nx, ny, ok := clicktest.Center(w)
-			ok = ok && nx == x && ny == y
-			x, y = nx, ny
-			return ok
-		})
-		if err := clicktest.Click(x, y); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, id := range []uint32{mvStrategy, mvShooter, mvGames} {
-		click(tree.channelRows[id].root)
+		clickOn(t, tree.channelRows[id].root)
 		waitFor(t, "the target to be picked", func() bool {
 			row := tree.focusInTree()
 			return row != nil && sameRow(row, tree.channelRows[id].root)
@@ -518,8 +500,268 @@ func TestGTKMoveClicks(t *testing.T) {
 	if got := moves(0); len(got) != 0 {
 		t.Errorf("clicks moved %+v", got)
 	}
-	click(entry.NextSibling())
+	clickOn(t, entry.NextSibling())
 	waitFor(t, "the move to end", func() bool { return tree.moving == nil })
+}
+
+// clickOn clicks w for real, once it stands still.
+func clickOn(t *testing.T, w gtk.Widgetter) {
+	t.Helper()
+	var x, y int
+	waitFor(t, "the widget to stand still", func() (ok bool) {
+		nx, ny, ok := clicktest.Center(w)
+		ok = ok && nx == x && ny == y
+		x, y = nx, ny
+		return ok
+	})
+	if err := clicktest.Click(x, y); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// barButton is the bar's button with this label or tooltip. Main loop only.
+func barButton(t *testing.T, tree *Tree, name string) (found *gtk.Button) {
+	t.Helper()
+	var walk func(w gtk.Widgetter)
+	walk = func(w gtk.Widgetter) {
+		if b, ok := w.(*gtk.Button); ok && (b.Label() == name || b.TooltipText() == name) {
+			found = b
+		}
+		for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+			walk(c)
+		}
+	}
+	walk(tree.moveBar.Widget())
+	if found == nil {
+		t.Errorf("the bar has no button %q", name)
+		found = gtk.NewButton()
+	}
+	return found
+}
+
+// theButton is barButton for use outside the main loop.
+func theButton(t *testing.T, tree *Tree, name string) (b *gtk.Button) {
+	t.Helper()
+	onMain(func() { b = barButton(t, tree, name) })
+	return b
+}
+
+// barState is the target and whether the arrows and Done can be pressed.
+type barState struct {
+	target         uint32
+	up, down, done bool
+}
+
+// barShows is the bar's state; the target must be the only row marked so.
+func barShows(t *testing.T, tree *Tree) (s barState) {
+	t.Helper()
+	onMain(func() {
+		if tree.moving == nil {
+			t.Error("nobody is being moved")
+			return
+		}
+		s = barState{tree.moving.target, barButton(t, tree, "Previous channel").IsSensitive(),
+			barButton(t, tree, "Next channel").IsSensitive(), barButton(t, tree, "Done").IsSensitive()}
+		for id, r := range tree.channelRows {
+			if got := r.root.HasCSSClass("move-target"); got != (id == s.target) {
+				t.Errorf("channel %d marked as the target: %v, the target is %d", id, got, s.target)
+			}
+		}
+	})
+	return s
+}
+
+// Clicks on the bar's arrows go from channel to channel as the arrow keys
+// do, also onto a locked one, where Done is off; at the ends of the list
+// the arrow is off. Done moves the user there.
+func TestGTKMoveWithTheBar(t *testing.T) {
+	needGTK(t)
+	tree, b, _, keys := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
+	startMoving(t, tree, mvAnna)
+	if got := barShows(t, tree); got != (barState{mvLobby, true, true, true}) {
+		t.Errorf("at first %+v", got)
+	}
+	for _, step := range []struct {
+		button string
+		want   barState
+	}{
+		{"Previous channel", barState{mvStrategy, true, true, true}},
+		{"Previous channel", barState{mvShooter, true, true, false}},
+		{"Previous channel", barState{mvGames, true, true, true}},
+		{"Previous channel", barState{mvRoot, false, true, true}},
+		{"Next channel", barState{mvGames, true, true, true}},
+		{"Next channel", barState{mvShooter, true, true, false}},
+	} {
+		clickOn(t, theButton(t, tree, step.button))
+		waitFor(t, "the target", func() bool { return tree.moving != nil && tree.moving.target == step.want.target })
+		if got := barShows(t, tree); got != step.want {
+			t.Errorf("%s: %+v, want %+v", step.button, got, step.want)
+		}
+		if got := channelFocus(t, tree); got != step.want.target {
+			t.Errorf("%s: the focus is on %d, want %d", step.button, got, step.want.target)
+		}
+	}
+	onMain(func() { press(keys, gdk.KEY_End, 0) })
+	if got := barShows(t, tree); got != (barState{mvQuiet, true, false, true}) {
+		t.Errorf("at the end %+v", got)
+	}
+	if got := moves(0); len(got) != 0 {
+		t.Errorf("moved before Done: %+v", got)
+	}
+	onMain(func() { press(keys, gdk.KEY_Up, 0) })
+	clickOn(t, theButton(t, tree, "Done"))
+	if got := moves(1); len(got) != 1 || got[0].Session != mvAnna || got[0].ChannelID != mvMusic {
+		t.Errorf("moves sent %+v, want Anna to Music", got)
+	}
+	onMain(func() {
+		if tree.moving != nil || tree.moveBar.Widget().IsVisible() {
+			t.Error("Done did not end the move")
+		}
+		for id, r := range tree.channelRows {
+			if r.root.HasCSSClass("move-target") {
+				t.Errorf("channel %d is still marked as the target", id)
+			}
+		}
+	})
+}
+
+// The target picked with the pointer has a line around it, whatever it is
+// for the user: their own channel, a sure target, a locked one, or one the
+// server decides about. The others have none.
+func TestGTKMoveTargetShows(t *testing.T) {
+	needGTK(t)
+	appStyle(t, "")
+	tree, _, _, _ := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	lined := func(ch uint32) bool {
+		row := tree.channelRows[ch].root
+		p, drawn := rendertest.Draw(row)
+		at, ok := row.ComputeBounds(row) // with the padding, which the line is around
+		if !drawn || !ok {
+			return false
+		}
+		edge, ok := p.AtWidget(int(at.X()), int(at.Y()+at.Height()/2))
+		return ok && edge[3] > 40
+	}
+	for _, step := range []struct {
+		button string
+		target uint32
+	}{
+		{"", mvLobby}, {"Previous channel", mvStrategy}, {"Previous channel", mvShooter}, {"Next channel", mvStrategy},
+		{"Next channel", mvLobby}, {"Next channel", mvMusic}, {"Next channel", mvQuiet},
+	} {
+		if step.button != "" {
+			clickOn(t, theButton(t, tree, step.button))
+		}
+		waitFor(t, "a line around the target alone", func() bool {
+			if tree.moving == nil || tree.moving.target != step.target {
+				return false
+			}
+			for id := range tree.channelRows {
+				if id != mvRoot && lined(id) != (id == step.target) { // Root is selected
+					return false
+				}
+			}
+			return true
+		})
+	}
+}
+
+// With the keyboard on the bar's buttons: the target moves on while the
+// focus stays on the arrow, until the arrow is off, and scrolls into view;
+// Tab goes round; Enter on Done moves the user, and the focus is back in the
+// list.
+func TestGTKMoveBarWithTheKeyboard(t *testing.T) {
+	needGTK(t)
+	tree, b, _, _ := moveTree(t)
+	moves := record[bus.UserMoveRequested](t, b)
+	onMain(func() { // room for about two rows
+		tree.root.SetVExpand(false)
+		tree.root.SetMinContentHeight(90)
+		tree.root.SetMaxContentHeight(90)
+	})
+	startMoving(t, tree, mvAnna)
+	tab := func(key uint) {
+		onMain(func() {
+			if !tree.moveBarKey(key, 0) {
+				t.Error("Tab leaves the move")
+			}
+		})
+	}
+	has := func(name string) (ok bool) {
+		onMain(func() { ok = barButton(t, tree, name).HasFocus() })
+		return ok
+	}
+	inView := func() {
+		t.Helper()
+		waitFor(t, "the target in view", func() bool {
+			at, ok := tree.channelRows[tree.moving.target].root.ComputeBounds(tree.root)
+			return ok && at.Height() > 0 && at.Y() >= -1 && int(at.Y()+at.Height()) <= tree.root.Height()+1
+		})
+	}
+	for _, name := range []string{"Previous channel", "Next channel", "Cancel", "Done"} {
+		if tab(gdk.KEY_Tab); !has(name) {
+			t.Fatalf("Tab does not reach %s", name)
+		}
+	}
+	if tab(gdk.KEY_Tab); channelFocus(t, tree) != mvLobby {
+		t.Error("Tab does not go back to the target")
+	}
+	for range 3 {
+		tab(gdk.KEY_ISO_Left_Tab)
+	}
+	next := theButton(t, tree, "Next channel")
+	onMain(func() { next.Emit("clicked") })
+	if got := barShows(t, tree); got.target != mvMusic || !has("Next channel") {
+		t.Errorf("the target is %d, want %d; focus on the arrow %v", got.target, mvMusic, has("Next channel"))
+	}
+	inView()
+	onMain(func() { next.Emit("clicked") })
+	if got := barShows(t, tree); got.target != mvQuiet || channelFocus(t, tree) != mvQuiet {
+		t.Errorf("at the end the target is %d", got.target)
+	}
+	inView()
+	tab(gdk.KEY_ISO_Left_Tab)
+	onMain(func() { barButton(t, tree, "Done").Emit("clicked") })
+	if got := moves(1); len(got) != 1 || got[0].ChannelID != mvQuiet {
+		t.Errorf("moves sent %+v, want Anna to Quiet", got)
+	}
+	if id, ok := focused(tree); !ok {
+		t.Errorf("the focus left the list (%+v)", id)
+	}
+}
+
+// The bar follows the server: a target that becomes locked turns Done off,
+// also when it has the focus, a target in a channel that is closed gives way
+// to that one, and a removed one to the user's channel. A click on a user
+// picks the channel that user is in.
+func TestGTKMoveBarFollowsChanges(t *testing.T) {
+	needGTK(t)
+	tree, b, _, keys := moveTree(t)
+	startMoving(t, tree, mvAnna)
+	onMain(func() {
+		press(keys, gdk.KEY_Up, 0)
+		barButton(t, tree, "Done").GrabFocus()
+	})
+	b.Emit(bus.ChannelUpdated{Channel: bus.ChannelInfo{ID: mvStrategy, ParentID: mvGames, Name: "Strategy", Permissions: p(gumble.PermissionMove), MaxUsers: 1}})
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: mvBen, Name: "Ben", Channel: mvStrategy}, Changed: bus.UserChangeChannel})
+	waitFor(t, "Done to be off", func() bool { return !barButton(t, tree, "Done").IsSensitive() })
+	if got := channelFocus(t, tree); got != mvStrategy {
+		t.Errorf("the focus is on %d, want the target", got)
+	}
+	for _, click := range []struct{ user, channel uint32 }{{mvAnna, mvLobby}, {mvBen, mvStrategy}} {
+		clickOn(t, tree.userRows[click.user].root)
+		waitFor(t, "the target", func() bool { return tree.moving != nil && tree.moving.target == click.channel })
+		barShows(t, tree)
+	}
+	onMain(func() { barButton(t, tree, "Cancel").GrabFocus() })
+	onMain(func() { tree.setExpanded(mvGames, false) })
+	waitFor(t, "the target to give way", func() bool { return tree.moving != nil && tree.moving.target == mvGames })
+	barShows(t, tree)
+	b.Emit(bus.ChannelRemoved{ID: mvGames})
+	waitFor(t, "the target to go back", func() bool { return tree.moving != nil && tree.moving.target == mvLobby })
+	barShows(t, tree)
 }
 
 // A click on a channel while moving picks the target, not the chat.
