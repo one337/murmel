@@ -559,6 +559,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 	c.client = client
 	c.connBus = connBus
 	c.stopFwd = stopFwd
+	resumed := c.chain != nil
 	c.chain = nil
 
 	if p := c.lastDial; p != nil && p.rememberPassword {
@@ -614,6 +615,12 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		}
 		if p := c.lastDial; p != nil && len(p.channelPath) > 0 {
 			if ch := client.Channels.Find(p.channelPath...); ch != nil {
+				// Following the link is the user's own request to join, so a
+				// refusal asks for the channel password; an automatic
+				// reconnect is not, and asks nothing.
+				if !resumed {
+					c.lastJoin = joinAttempt{id: ch.ID, at: time.Now()}
+				}
 				client.Self.Move(ch)
 			} else {
 				slog.Info("link channel not found", "depth", len(p.channelPath))

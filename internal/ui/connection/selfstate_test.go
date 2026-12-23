@@ -123,6 +123,7 @@ type murmurConn struct {
 	login    []string   // those it logged in with
 	tokenLog [][]string // every list of access tokens the client gave
 	joined   uint32     // the channel the client last moved into
+	refused  int        // how often it was refused joining the locked channel
 	stopped  []uint32   // the channels the client stopped listening to
 	started  []uint32   // the channels the client asked to listen in on
 	volumes  []listenVolumeSent
@@ -247,34 +248,32 @@ func (c *murmurConn) serve() {
 	if version == 0 {
 		version = 1<<16 | 5<<8
 	}
-	for _, m := range []proto.Message{
+	hello := []proto.Message{
 		&MumbleProto.Version{VersionV1: proto.Uint32(version)},
 		&MumbleProto.CodecVersion{Alpha: proto.Int32(0), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)},
 		&MumbleProto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root")},
+	}
+	if l := c.mode.locked; l != 0 {
+		hello = append(hello, &MumbleProto.ChannelState{
+			ChannelId: proto.Uint32(l), Parent: proto.Uint32(0), Name: proto.String("Locked"),
+			IsEnterRestricted: proto.Bool(true), CanEnter: proto.Bool(slices.Contains(c.login, c.mode.lockToken)),
+		})
+		if b := c.mode.below; b != 0 {
+			hello = append(hello, &MumbleProto.ChannelState{
+				ChannelId: proto.Uint32(b), Parent: proto.Uint32(l), Name: proto.String("Below"),
+				IsEnterRestricted: proto.Bool(false), CanEnter: proto.Bool(false),
+			})
+		}
+	}
+	hello = append(hello,
 		&MumbleProto.UserState{
 			Session: proto.Uint32(murmurSession), Name: proto.String("Tester"), ChannelId: proto.Uint32(0),
 			SelfMute: proto.Bool(false), SelfDeaf: proto.Bool(false),
 		},
-		&MumbleProto.ServerSync{Session: proto.Uint32(murmurSession), MaxBandwidth: proto.Uint32(558000), WelcomeText: proto.String("")},
-	} {
+		&MumbleProto.ServerSync{Session: proto.Uint32(murmurSession), MaxBandwidth: proto.Uint32(558000), WelcomeText: proto.String("")})
+	for _, m := range hello {
 		if err := c.conn.WriteProto(m); err != nil {
 			return
-		}
-	}
-	if l := c.mode.locked; l != 0 {
-		if err := c.conn.WriteProto(&MumbleProto.ChannelState{
-			ChannelId: proto.Uint32(l), Parent: proto.Uint32(0), Name: proto.String("Locked"),
-			IsEnterRestricted: proto.Bool(true), CanEnter: proto.Bool(slices.Contains(c.login, c.mode.lockToken)),
-		}); err != nil {
-			return
-		}
-		if b := c.mode.below; b != 0 {
-			if err := c.conn.WriteProto(&MumbleProto.ChannelState{
-				ChannelId: proto.Uint32(b), Parent: proto.Uint32(l), Name: proto.String("Below"),
-				IsEnterRestricted: proto.Bool(false), CanEnter: proto.Bool(false),
-			}); err != nil {
-				return
-			}
 		}
 	}
 	c.mu.Lock()
@@ -362,7 +361,9 @@ func (c *murmurConn) serve() {
 				to := st.GetChannelId()
 				c.mu.Lock()
 				refused := c.mode.locked != 0 && to == c.mode.locked && !slices.Contains(c.tokens, c.mode.lockToken)
-				if !refused {
+				if refused {
+					c.refused++
+				} else {
 					c.joined = to
 				}
 				c.mu.Unlock()
@@ -414,6 +415,14 @@ func (c *murmurConn) send(t *testing.T, m proto.Message) {
 	if err := c.conn.WriteProto(m); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// refusedJoins is how often the client was refused joining the locked
+// channel.
+func (c *murmurConn) refusedJoins() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.refused
 }
 
 // startedListening lists the channels the client asked to listen in on.
