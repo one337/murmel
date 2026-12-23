@@ -3,6 +3,7 @@ package connection
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -149,17 +150,25 @@ func TestGTKDeletedOrUnlistedCertificate(t *testing.T) {
 	for _, deleted := range []bool{true, false} {
 		c, m := newPasswordTestController(t)
 		saved, _ := c.saveWhole(t, m, editB)
-		folder, want := filepath.Join(c.certs.DataDir(), "identities"), saved.entry.IdentityID
+		want := saved.entry.IdentityID
+		folder := filepath.Join(c.certs.DataDir(), "identities", want)
 		if deleted {
 			want = ""
 			if err := c.certs.Delete(saved.entry.IdentityID); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			if err := os.Chmod(folder, 0o300); err != nil { // can be entered, not listed
+			// The list skips a link to a folder, loading follows it.
+			moved := filepath.Join(t.TempDir(), "moved")
+			if err := os.Rename(folder, moved); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
+			if err := os.Symlink(moved, folder); err != nil {
+				t.Fatal(err)
+			}
+			if list, err := c.certs.List(); err != nil || slices.ContainsFunc(list, func(m certs.IdentityMeta) bool { return m.ID == want }) {
+				t.Fatalf("the certificate is still listed: %+v, %v", list, err)
+			}
 		}
 		x := &managerFixture{c: c, m: m}
 		x.openRequest(ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: "b"})
