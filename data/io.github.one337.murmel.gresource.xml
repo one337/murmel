@@ -12,6 +12,35 @@
     <file alias="listen-symbolic.svg">icons/symbolic/listen-symbolic.svg</file>
     <file alias="murmel-listen-adjusted-symbolic.svg">icons/symbolic/murmel-listen-adjusted-symbolic.svg</file>
   </gresource>
+  <!-- Icons from adwaita-icon-theme that GTK does not have built in. A
+       desktop's theme need not have them and need not build on Adwaita;
+       where it has them, its own are used. -->
+  <gresource prefix="/io/github/one337/murmel/icons/scalable/actions">
+    <file alias="action-unavailable-symbolic.svg">icons/adwaita/action-unavailable-symbolic.svg</file>
+    <file alias="application-certificate-symbolic.svg">icons/adwaita/application-certificate-symbolic.svg</file>
+    <file alias="audio-input-microphone-symbolic.svg">icons/adwaita/audio-input-microphone-symbolic.svg</file>
+    <file alias="audio-speakers-symbolic.svg">icons/adwaita/audio-speakers-symbolic.svg</file>
+    <file alias="avatar-default-symbolic.svg">icons/adwaita/avatar-default-symbolic.svg</file>
+    <file alias="chat-message-new-symbolic.svg">icons/adwaita/chat-message-new-symbolic.svg</file>
+    <file alias="document-edit-symbolic.svg">icons/adwaita/document-edit-symbolic.svg</file>
+    <file alias="document-properties-symbolic.svg">icons/adwaita/document-properties-symbolic.svg</file>
+    <file alias="folder-open-symbolic.svg">icons/adwaita/folder-open-symbolic.svg</file>
+    <file alias="format-justify-left-symbolic.svg">icons/adwaita/format-justify-left-symbolic.svg</file>
+    <file alias="format-text-bold-symbolic.svg">icons/adwaita/format-text-bold-symbolic.svg</file>
+    <file alias="format-text-italic-symbolic.svg">icons/adwaita/format-text-italic-symbolic.svg</file>
+    <file alias="image-missing-symbolic.svg">icons/adwaita/image-missing-symbolic.svg</file>
+    <file alias="image-x-generic-symbolic.svg">icons/adwaita/image-x-generic-symbolic.svg</file>
+    <file alias="list-drag-handle-symbolic.svg">icons/adwaita/list-drag-handle-symbolic.svg</file>
+    <file alias="mail-forward-symbolic.svg">icons/adwaita/mail-forward-symbolic.svg</file>
+    <file alias="mail-send-symbolic.svg">icons/adwaita/mail-send-symbolic.svg</file>
+    <file alias="mark-location-symbolic.svg">icons/adwaita/mark-location-symbolic.svg</file>
+    <file alias="microphone-disabled-symbolic.svg">icons/adwaita/microphone-disabled-symbolic.svg</file>
+    <file alias="preferences-other-symbolic.svg">icons/adwaita/preferences-other-symbolic.svg</file>
+    <file alias="security-high-symbolic.svg">icons/adwaita/security-high-symbolic.svg</file>
+    <file alias="send-to-symbolic.svg">icons/adwaita/send-to-symbolic.svg</file>
+    <file alias="starred-symbolic.svg">icons/adwaita/starred-symbolic.svg</file>
+    <file alias="system-users-symbolic.svg">icons/adwaita/system-users-symbolic.svg</file>
+  </gresource>
   <gresource prefix="/io/github/one337/murmel">
     <file>style.css</file>
   </gresource>

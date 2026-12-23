@@ -17,3 +17,4 @@ Flatpak `share/licenses/io.github.one337.murmel`); the list is
 | [oggvorbis](https://github.com/jfreymuth/oggvorbis) | MIT |
 | [gotext](https://github.com/leonelquinteros/gotext) | MIT |
 | The ear icons in `data/icons/symbolic`, from the [GNOME Icon Development Kit](https://gitlab.gnome.org/Teams/Design/icon-development-kit) | CC0-1.0 |
+| The icons in `data/icons/adwaita`, from the [Adwaita icon theme](https://gitlab.gnome.org/GNOME/adwaita-icon-theme) by the [GNOME Project](https://www.gnome.org) | LGPL-3.0-only |

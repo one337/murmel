@@ -74,6 +74,7 @@ func legalSections() []legalSection {
 		{"hraban/opus", "© 2015–2022 Go Opus Authors", gtk.LicenseMITX11, "", []string{"opus"}},
 		{"oggvorbis", "© 2016 Johann Freymuth", gtk.LicenseMITX11, "", []string{"oggvorbis"}},
 		{"gotext", "© 2016 Leonel Quinteros", gtk.LicenseMITX11, "", []string{"gotext"}},
+		{"Adwaita icon theme", "GNOME Project", gtk.LicenseLgpl30_Only, "", []string{"adwaita-icons"}},
 		{"GNOME Icon Development Kit", "", gtk.LicenseCustom, i18n.Tr("CC0 1.0 (public domain), for two user icons."), nil},
 	}
 }

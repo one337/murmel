@@ -22,3 +22,6 @@ opus             gopkg.in/hraban/opus.v2                     third_party/hraban-
 # follows Mumble's CryptStateOCB2).
 gumble           -                                           internal/protocol/gumble/LICENSE
 mumble           -                                           internal/protocol/gumble/MumbleProto/LICENSE
+# Icons of the GNOME Project (data/icons/adwaita), under the LGPL; the GPL it
+# builds on is Murmel's own license.
+adwaita-icons    -                                           data/icons/adwaita/COPYING_LGPL

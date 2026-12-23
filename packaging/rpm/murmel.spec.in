@@ -23,7 +23,8 @@ Summary:        Mumble voice chat client for GNOME
 #   hraban/opus: MIT; jfreymuth/oggvorbis: MIT
 #   leonelquinteros/gotext: MIT; gen2brain/malgo (miniaudio): Unlicense
 # Three symbolic icons (data/icons/symbolic): CC0-1.0
-License:        GPL-3.0-or-later AND MPL-2.0 AND BSD-3-Clause AND MIT AND Unlicense AND CC0-1.0
+# Icons of the Adwaita icon theme (data/icons/adwaita): LGPL-3.0-only
+License:        GPL-3.0-or-later AND MPL-2.0 AND BSD-3-Clause AND MIT AND Unlicense AND CC0-1.0 AND LGPL-3.0-only
 URL:            https://github.com/one337/murmel
 Source0:        %{name}-%{version}.tar.gz
 
