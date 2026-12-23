@@ -192,7 +192,12 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	m.setDefault()
 	if first == m.formPage {
 		dialog.SetFocus(m.form.host)
-		dialog.ConnectMap(m.with(func(m *manager) { m.form.focusAddress() }))
+		wm := m.self
+		narrowed := func() bool {
+			m := wm.Value()
+			return m != nil && m.narrow
+		}
+		dialog.ConnectMap(m.with(func(m *manager) { m.form.focusAddress(narrowed) }))
 	} else {
 		dialog.SetFocus(m.newRow)
 	}
@@ -305,7 +310,7 @@ func (m *manager) edit(e settings.ServerEntry) {
 // push goes from the list to the form.
 func (m *manager) push() {
 	m.nav.PushByTag(formPageTag)
-	m.form.focusAddress()
+	m.form.focusAddress(nil)
 }
 
 // openPasswords goes from the form to the saved passwords, those of the

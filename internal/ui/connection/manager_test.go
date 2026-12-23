@@ -528,6 +528,49 @@ func TestGTKLinkTitle(t *testing.T) {
 	}
 }
 
+// In a window so narrow that the dialog changes to its narrow layout while
+// it opens, the focus still ends in the address.
+func TestGTKAddressHasTheFocusInANarrowWindow(t *testing.T) {
+	needGTK(t)
+	c, _ := newPasswordTestController(t)
+	c.settings.SetServers([]settings.ServerEntry{editB})
+	x := &managerFixture{c: c}
+	onMain(func() { c.win.(*adw.Window).SetDefaultSize(360, 600) })
+	for _, user := range []string{"x", editB.Username} {
+		x.openRequest(ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: user})
+		eventually(t, user+": the narrow layout", func() (ok bool) { onMain(func() { ok = x.mgr.narrow }); return ok })
+		time.Sleep(300 * time.Millisecond) // the page has come in
+		if !x.focusIn(x.f.host) {
+			t.Errorf("%s: the focus is not in the address", user)
+		}
+		onMain(func() {
+			if _, _, selected := x.f.host.SelectionBounds(); selected || x.f.host.Position() != len(x.f.host.Text()) {
+				t.Errorf("%s: cursor at %d, selected %v", user, x.f.host.Position(), selected)
+			}
+			x.dialog.ForceClose()
+		})
+	}
+}
+
+// Where the user moves the focus on at once, it stays there.
+func TestGTKFocusMovedAtOnceStays(t *testing.T) {
+	needGTK(t)
+	x := openManagerFor(t, ui.ConnectRequest{Host: "one.localhost", Port: 9, Username: "x"}, editB)
+	eventually(t, "the focus in the address", func() bool { return x.focusIn(x.f.host) })
+	time.Sleep(300 * time.Millisecond) // GTK focuses the address once more
+	onMain(func() {
+		x.f.focusAddress(func() bool { return false }) // as while the dialog opens wide
+		x.f.who.ChildFocus(gtk.DirTabForward)
+	})
+	if !x.focusIn(x.f.user) {
+		t.Fatal("the focus did not move")
+	}
+	time.Sleep(300 * time.Millisecond) // the page has come in
+	if !x.focusIn(x.f.user) {
+		t.Error("the focus was taken back")
+	}
+}
+
 // formTitle is the title of the Server Manager's form in w, "" unless the
 // form is the page that shows.
 func formTitle(w gtk.Widgetter) string {

@@ -416,8 +416,10 @@ const focusFrames = 10
 // focusAddress puts the focus into the address, behind what it holds: GTK
 // would select that, and the first key typed would replace it. GTK focuses
 // the field once more while the page's first frames are made, and selects
-// again then.
-func (f *connectForm) focusAddress() {
+// again then. narrowed (nil on a page that comes in later) says whether the
+// dialog has changed to its narrow layout: when it does so while it opens,
+// the focus goes on to the next field, and is taken back once.
+func (f *connectForm) focusAddress(narrowed func() bool) {
 	f.host.GrabFocus()
 	f.host.SetPosition(-1)
 	frames, ref := 0, weakref.New(f.host)
@@ -425,11 +427,15 @@ func (f *connectForm) focusAddress() {
 		frames++
 		again := false
 		ref.Do(func(host *adw.EntryRow) {
+			if narrowed != nil && narrowed() && host.FocusChild() == nil {
+				narrowed = nil
+				host.GrabFocus()
+			}
 			if _, _, again = host.SelectionBounds(); again {
 				host.SetPosition(-1)
 			}
 		})
-		return !again && frames < focusFrames
+		return (!again || narrowed != nil) && frames < focusFrames
 	})
 }
 
