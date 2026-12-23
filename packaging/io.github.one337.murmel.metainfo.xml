@@ -111,6 +111,22 @@
 
   <!-- The release notes are not translated. -->
   <releases>
+    <release version="0.8.2" date="2026-12-23">
+      <description translate="no">
+        <ul>
+          <li>Passwords: channel passwords can be remembered, and saved server and channel passwords are managed from a new menu entry</li>
+          <li>Server Manager: cleaner interface; a click connects, and connections are added and edited on their own page. Sorting also works with the keyboard or a controller</li>
+          <li>Fixed: saved passwords and certificates could get lost, for example when opening a link to a saved server or renaming a connection</li>
+          <li>Fixed: missing icons on desktops with another icon theme, such as KDE</li>
+          <li>Voice: voice activation no longer cuts off the quiet start of a phrase; the status dot turns yellow and the chat tells you when voice has to go over TCP</li>
+          <li>Channel list: a lock marks the channels you may not enter; Join and Listen also work below a password-protected channel; moving a user has buttons</li>
+          <li>For admins: the channel dialog explains what a password does and shows all rules that close a channel; if you cannot speak in a closed channel, you can allow it right in the chat</li>
+          <li>Preferences: a default username for new connections</li>
+          <li>Packages: the Snap shows Murmel's icon in the volume controls and Settings</li>
+          <li>Also: buttons in dialogs can be pressed with Alt and the underlined letter; bug fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-20">
       <description translate="no">
         <ul>
