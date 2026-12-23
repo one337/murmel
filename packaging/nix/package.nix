@@ -77,6 +77,7 @@
       mit
       unlicense
       cc0
+      lgpl3Only
     ];
     mainProgram = "murmel";
     platforms = lib.platforms.linux;
