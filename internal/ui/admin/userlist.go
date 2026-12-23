@@ -38,12 +38,7 @@ func ShowUserList(parent gtk.Widgetter, b *bus.Bus) {
 	loadingRow.SetActivatable(false)
 	listbox.Append(loadingRow)
 
-	closeBtn := gtk.NewButtonWithLabel(i18n.Tr("Close"))
-
 	hdr := adw.NewHeaderBar()
-	hdr.SetShowEndTitleButtons(false)
-	hdr.SetShowStartTitleButtons(false)
-	hdr.PackStart(closeBtn)
 	title := adw.NewWindowTitle(i18n.Tr("Registered Users"), "")
 	hdr.SetTitleWidget(title)
 
@@ -99,9 +94,6 @@ func ShowUserList(parent gtk.Widgetter, b *bus.Bus) {
 			listbox.Append(row)
 		}
 	})
-
-	dialogRef := weakref.New(dialog)
-	closeBtn.ConnectClicked(func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) })
 
 	b.Emit(bus.UserListRequested{})
 	dialog.Present(parent)
