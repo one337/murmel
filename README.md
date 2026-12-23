@@ -65,7 +65,7 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 | In-game overlay | ✗⁵ | ✓ |
 | Plugin or remote-control interface | ✗⁵ | ✓ |
 
-Murmel 0.8.0 compared with the Mumble client 1.5.939.<br>
+Murmel 0.8.2 compared with the Mumble client 1.5.939.<br>
 ¹ On the Steam Deck, install Murmel with the [script](#steam-deck) to get the controller layout.<br>
 ² Through the Global Shortcuts portal, where the desktop offers it.<br>
 ³ English and German, more to come ([contributions welcome](po/README.md)).<br>
