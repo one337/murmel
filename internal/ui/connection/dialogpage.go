@@ -9,6 +9,7 @@ import (
 // page's further bars go to its view.
 type dialogPage struct {
 	*adw.NavigationPage
+	header *adw.HeaderBar
 	view   *adw.ToolbarView
 	scroll *gtk.ScrolledWindow
 }
@@ -30,8 +31,9 @@ func newDialogPage(title string, groups ...gtk.Widgetter) dialogPage {
 	scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	scroll.SetPropagateNaturalHeight(true)
 
+	header := adw.NewHeaderBar()
 	view := adw.NewToolbarView()
-	view.AddTopBar(adw.NewHeaderBar())
+	view.AddTopBar(header)
 	view.SetContent(scroll)
-	return dialogPage{NavigationPage: adw.NewNavigationPage(view, title), view: view, scroll: scroll}
+	return dialogPage{NavigationPage: adw.NewNavigationPage(view, title), header: header, view: view, scroll: scroll}
 }

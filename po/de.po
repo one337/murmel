@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:25+0100\n"
+"POT-Creation-Date: 2026-12-23 01:18+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2367,6 +2367,10 @@ msgstr "Avatar nicht gespeichert"
 #: internal/ui/connection/edit.go internal/ui/connection/passwords.go
 msgid "Password not saved: keyring error"
 msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
+
+#: internal/ui/connection/manager.go
+msgid "Saved Connection"
+msgstr "Gespeicherte Verbindung"
 
 #: internal/ui/connection/manager.go
 msgid "Open Link"

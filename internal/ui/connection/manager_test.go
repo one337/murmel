@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
@@ -509,12 +510,14 @@ func TestGTKLinkTitle(t *testing.T) {
 		open func(*Controller, ui.ConnectRequest)
 		user string
 		want string
+		sub  string
 	}{
-		{"link", (*Controller).OnConnectRequest, "x", "Open Link"},
-		{"link to a saved one", (*Controller).OnConnectRequest, "b", "Bee"},
+		{"link", (*Controller).OnConnectRequest, "x", "Open Link", ""},
+		{"link to a saved one", (*Controller).OnConnectRequest, "b", "Bee", "Saved Connection"},
+		{"edited from the start page", func(c *Controller, _ ui.ConnectRequest) { c.editSaved(editB) }, "b", "Bee", ""},
 		{"failed", func(c *Controller, req ui.ConnectRequest) {
 			c.changeConnection(&dialParams{addr: net.JoinHostPort(req.Host, strconv.Itoa(req.Port)), username: req.Username})
-		}, "x", "New Connection"},
+		}, "x", "New Connection", ""},
 	} {
 		c, _ := newPasswordTestController(t)
 		c.settings.SetServers([]settings.ServerEntry{editB})
@@ -524,8 +527,26 @@ func TestGTKLinkTitle(t *testing.T) {
 			if d == nil || formTitle(d.Child()) != tt.want {
 				t.Errorf("%s: no title %q", tt.name, tt.want)
 			}
+			head := windowTitle(d.Child())
+			if head == nil || head.Title() != tt.want || head.Subtitle() != tt.sub {
+				t.Errorf("%s: the header bar does not say %q, %q", tt.name, tt.want, tt.sub)
+			}
 		})
 	}
+}
+
+// windowTitle is the first title with a subtitle of its own on or off screen
+// below w.
+func windowTitle(w gtk.Widgetter) *adw.WindowTitle {
+	if t, ok := coreglib.BaseObject(w).Cast().(*adw.WindowTitle); ok {
+		return t
+	}
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if t := windowTitle(c); t != nil {
+			return t
+		}
+	}
+	return nil
 }
 
 // In a window so narrow that the dialog changes to its narrow layout while

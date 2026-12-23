@@ -52,6 +52,7 @@ type manager struct {
 	list     *savedList
 	form     *connectForm
 	formPage *adw.NavigationPage
+	formHead *adw.WindowTitle // the form's title in its header bar
 	newRow   *adw.ButtonRow
 	banners  []*adw.Banner
 
@@ -72,8 +73,12 @@ type manager struct {
 
 func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
 	dialog, m := c.newManager(req)
-	if req.Host != "" && !m.form.hasEditing {
-		m.formPage.SetTitle(i18n.Tr("Open Link"))
+	switch {
+	case req.Host == "":
+	case m.form.hasEditing:
+		m.formHead.SetSubtitle(i18n.Tr("Saved Connection"))
+	default:
+		m.titleForm(i18n.Tr("Open Link"))
 	}
 	dialog.Present(c.win)
 }
@@ -176,7 +181,7 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 
 	// A request for a saved account edits that entry; only a password it
 	// brought stands in the place of the saved one.
-	m.formPage.SetTitle(i18n.Tr("New Connection"))
+	m.titleForm(i18n.Tr("New Connection"))
 	if req.Host != "" {
 		m.single, m.once = true, true
 		if e, ok := m.form.formEntry(); ok {
@@ -249,6 +254,8 @@ func (m *manager) newListPage() *adw.NavigationPage {
 func (m *manager) newFormPage() *adw.NavigationPage {
 	f := m.form
 	page := m.newPage(formPageTag, "", f.who, f.conflictNote, f.server, f.account)
+	m.formHead = adw.NewWindowTitle("", "")
+	page.header.SetTitleWidget(m.formHead)
 
 	m.savedAs = gtk.NewLabel("")
 	m.savedAs.SetWrap(true)
@@ -282,12 +289,18 @@ func (m *manager) newFormPage() *adw.NavigationPage {
 	return page.NavigationPage
 }
 
+// titleForm names the form's page.
+func (m *manager) titleForm(title string) {
+	m.formPage.SetTitle(title)
+	m.formHead.SetTitle(title)
+}
+
 // openNew makes the form hold a new connection.
 func (m *manager) openNew() {
 	m.opened++
 	m.form.hasEditing = false
 	m.once = false
-	m.formPage.SetTitle(i18n.Tr("New Connection"))
+	m.titleForm(i18n.Tr("New Connection"))
 	m.form.clear()
 	m.update()
 }
@@ -304,7 +317,7 @@ func (m *manager) openSaved(e settings.ServerEntry) {
 func (m *manager) edit(e settings.ServerEntry) {
 	m.form.editing, m.form.hasEditing = e, true
 	m.once = false
-	m.formPage.SetTitle(displayName(e))
+	m.titleForm(displayName(e))
 }
 
 // push goes from the list to the form.

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:25+0100\n"
+"POT-Creation-Date: 2026-12-23 01:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2286,6 +2286,10 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/edit.go internal/ui/connection/passwords.go
 msgid "Password not saved: keyring error"
+msgstr ""
+
+#: internal/ui/connection/manager.go
+msgid "Saved Connection"
 msgstr ""
 
 #: internal/ui/connection/manager.go
