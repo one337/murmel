@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 01:18+0100\n"
+"POT-Creation-Date: 2026-12-23 01:21+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2368,6 +2368,38 @@ msgstr "Avatar nicht gespeichert"
 msgid "Password not saved: keyring error"
 msgstr "Nicht gespeichert: Fehler im Schlüsselbund"
 
+#: internal/ui/connection/keyringnotice.go
+msgid "Couldn't Read Passwords"
+msgstr "Passwörter nicht lesbar"
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Try Again"
+msgstr "Erneut versuchen"
+
+#: internal/ui/connection/keyringnotice.go
+msgid "The file with your saved passwords could not be read."
+msgstr "Die Datei mit deinen gespeicherten Passwörtern konnte nicht gelesen werden."
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Keyring Locked"
+msgstr "Schlüsselbund gesperrt"
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Unlock it to see your saved passwords."
+msgstr "Entsperre ihn, um deine gespeicherten Passwörter zu sehen."
+
+#: internal/ui/connection/keyringnotice.go internal/ui/identities/importdlg.go
+msgid "Unlock"
+msgstr "Entsperren"
+
+#: internal/ui/connection/keyringnotice.go
+msgid "The keyring holds damaged data for this connection."
+msgstr "Der Schlüsselbund enthält für diese Verbindung beschädigte Daten."
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Murmel did not get access to the keyring."
+msgstr "Murmel hat keinen Zugriff auf den Schlüsselbund bekommen."
+
 #: internal/ui/connection/manager.go
 msgid "Saved Connection"
 msgstr "Gespeicherte Verbindung"
@@ -2471,14 +2503,6 @@ msgstr "Nicht gespeichert: kein Schlüsselbund"
 msgid "Password not deleted: keyring error"
 msgstr "Nicht gelöscht: Fehler im Schlüsselbund"
 
-#: internal/ui/connection/passwords.go
-msgid "Couldn't read password"
-msgstr "Passwort nicht lesbar"
-
-#: internal/ui/connection/passwords.go internal/ui/connection/savedpasswords.go
-msgid "Keyring error"
-msgstr "Schlüsselbund-Fehler"
-
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
 msgstr "Gespeicherte Verbindungen"
@@ -2558,29 +2582,8 @@ msgid "Passwords are saved together with a connection."
 msgstr "Passwörter werden zusammen mit einer Verbindung gespeichert."
 
 #: internal/ui/connection/savedpasswords.go
-msgid "Keyring Locked"
-msgstr "Schlüsselbund gesperrt"
-
-#: internal/ui/connection/savedpasswords.go
-msgid "Unlock it to see your saved passwords."
-msgstr "Entsperre ihn, um deine gespeicherten Passwörter zu sehen."
-
-#: internal/ui/connection/savedpasswords.go internal/ui/identities/importdlg.go
-msgid "Unlock"
-msgstr "Entsperren"
-
-#: internal/ui/connection/savedpasswords.go
 msgid "No Saved Passwords"
 msgstr "Keine gespeicherten Passwörter"
-
-#: internal/ui/connection/savedpasswords.go
-msgid "The saved passwords could not be read."
-msgstr "Die gespeicherten Passwörter konnten nicht gelesen werden."
-
-#. TRANSLATORS: Button on a notification that tries again what failed.
-#: internal/ui/connection/savedpasswords.go internal/ui/window.go
-msgid "Retry"
-msgstr "Wiederholen"
 
 #: internal/ui/connection/savedpasswords.go
 msgid "Add Channel Password"
@@ -4926,6 +4929,11 @@ msgstr "Kein Ton am Ausgabegerät"
 msgid "Images not saved"
 msgstr "Bildablage gestört"
 
+#. TRANSLATORS: Button on a notification that tries again what failed.
+#: internal/ui/window.go
+msgid "Retry"
+msgstr "Wiederholen"
+
 #: data/io.github.one337.murmel.desktop.in
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "Voice chat on Mumble servers"
@@ -5007,6 +5015,15 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Couldn't read password"
+#~ msgstr "Passwort nicht lesbar"
+
+#~ msgid "Keyring error"
+#~ msgstr "Schlüsselbund-Fehler"
+
+#~ msgid "The saved passwords could not be read."
+#~ msgstr "Die gespeicherten Passwörter konnten nicht gelesen werden."
 
 #, go-format
 #~ msgid "Username (empty: “%s”)"

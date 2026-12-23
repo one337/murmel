@@ -227,6 +227,9 @@ const (
 	// Refused: the keyring is there, but locked, or the user cancelled
 	// the unlock prompt.
 	Refused
+	// Damaged: the keyring was read, but what it holds is not what Murmel
+	// saves.
+	Damaged
 )
 
 // Error is a failure of a Store.

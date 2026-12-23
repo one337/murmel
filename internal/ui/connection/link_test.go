@@ -111,18 +111,18 @@ func TestGTKLinkKeepsWhatIsSaved(t *testing.T) {
 		x := &managerFixture{c: c, m: m}
 		x.openRequest(ui.ConnectRequest{Host: tt.host, Port: b.Port, Username: "b", Password: tt.password})
 
-		password, title, channels := "saved", "Server Password", "1 saved"
+		password, notice, channels := "saved", "", "1 saved"
 		if tt.password != "" {
 			password = tt.password
 		}
 		if tt.locked {
-			password, title, channels = "", unreadableTitle(errRefused), ""
+			password, notice, channels = "", "Keyring Locked", ""
 		}
 		eventually(t, tt.name+": the form filled", func() (ok bool) {
 			onMain(func() {
-				ok = x.f.password.Text() == password && x.f.password.Title() == title && x.f.channels.Subtitle() == channels
+				ok = x.f.password.Text() == password && x.f.password.Title() == "Server Password" && x.f.channels.Subtitle() == channels
 			})
-			return ok
+			return ok && x.notice() == notice
 		})
 		onMain(func() {
 			if got := x.f.identityID(); got != saved.entry.IdentityID {
@@ -184,7 +184,7 @@ func TestGTKLinkTypedPasswordWithLockedKeyring(t *testing.T) {
 	m.lock(false)
 	x := &managerFixture{c: c, m: m}
 	x.openRequest(ui.ConnectRequest{Host: editB.Host, Port: editB.Port, Username: "b"})
-	eventually(t, "the refusal", func() (ok bool) { onMain(func() { ok = x.f.unreadable != "" }); return ok })
+	eventually(t, "the refusal", func() bool { return x.notice() != "" })
 	onMain(func() {
 		x.f.password.SetText("typed")
 		x.f.label.SetText("Bea")
@@ -316,8 +316,8 @@ func (x *managerFixture) press(t *testing.T, label string) {
 }
 
 // shownFields are the certificate and the password in the open Server
-// Manager, and the title of the password field.
-type shownFields struct{ certificate, password, title string }
+// Manager, and the notice that the saved password could not be read.
+type shownFields struct{ certificate, password, notice string }
 
 func (x *managerFixture) fields() (s shownFields) {
 	var walk func(w gtk.Widgetter)
@@ -327,14 +327,19 @@ func (x *managerFixture) fields() (s shownFields) {
 			s.certificate = r.SelectedItem().Cast().(*gtk.StringObject).String()
 			return
 		case *adw.PasswordEntryRow:
-			s.password, s.title = r.Text(), r.Title()
+			s.password = r.Text()
 			return
 		}
 		for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 			walk(c)
 		}
 	}
-	onMain(func() { walk(x.dialog.Child()) })
+	onMain(func() {
+		walk(x.dialog.Child())
+		if why := whyUnreadable(errRefused); hasLabel(x.dialog.Child(), why.title) {
+			s.notice = why.title
+		}
+	})
 	return s
 }
 
@@ -376,7 +381,6 @@ func (r *refusedName) holds(t *testing.T, when string, want savedAccount) {
 // ones. What is saved changes only with a button that saves.
 func TestGTKChangeAfterRefusedName(t *testing.T) {
 	needGTK(t)
-	const title = "Server Password"
 	list := func(t *testing.T, r *refusedName) {
 		onMain(func() { r.ctrl.connectSaved(r.st.Servers()[0]) })
 	}
@@ -401,16 +405,16 @@ func TestGTKChangeAfterRefusedName(t *testing.T) {
 		sent    string // the password the server gets then, "-" for no connection
 		want    func(r *refusedName, s *savedAccount)
 	}{
-		{"as saved, Save", false, 2, list, shownFields{"saved", "saved", title}, "Save", "-", nil},
-		{"as saved, Connect", false, 2, list, shownFields{"saved", "saved", title}, "Connect", "saved", nil},
-		{"locked, Save", true, 1, list, shownFields{"saved", "", unreadableTitle(errRefused)}, "Save", "-", nil},
-		{"locked, Connect", true, 1, list, shownFields{"saved", "", unreadableTitle(errRefused)}, "Connect", "", nil},
-		{"typed password, Connect", false, 2, edited("typed"), shownFields{"saved", "typed", title}, "Connect", "typed",
+		{"as saved, Save", false, 2, list, shownFields{"saved", "saved", ""}, "Save", "-", nil},
+		{"as saved, Connect", false, 2, list, shownFields{"saved", "saved", ""}, "Connect", "saved", nil},
+		{"locked, Save", true, 1, list, shownFields{"saved", "", "Keyring Locked"}, "Save", "-", nil},
+		{"locked, Connect", true, 1, list, shownFields{"saved", "", "Keyring Locked"}, "Connect", "", nil},
+		{"typed password, Connect", false, 2, edited("typed"), shownFields{"saved", "typed", ""}, "Connect", "typed",
 			func(_ *refusedName, s *savedAccount) { s.password = "typed" }},
-		{"emptied password, Save", false, 1, edited(""), shownFields{"saved", "", title}, "Save", "-",
+		{"emptied password, Save", false, 1, edited(""), shownFields{"saved", "", ""}, "Save", "-",
 			func(_ *refusedName, s *savedAccount) { s.password = "" }},
-		{"not saved, Connect Only", false, 2, only, shownFields{"last", "typed", title}, "Connect Only", "typed", nil},
-		{"not saved, Save and Connect", false, 2, only, shownFields{"last", "typed", title}, "Save and Connect", "typed",
+		{"not saved, Connect Only", false, 2, only, shownFields{"last", "typed", ""}, "Connect Only", "typed", nil},
+		{"not saved, Save and Connect", false, 2, only, shownFields{"last", "typed", ""}, "Save and Connect", "typed",
 			func(r *refusedName, s *savedAccount) {
 				s.password, s.avatar, s.entry.IdentityID = "typed", "chosen picture", r.last
 			}},

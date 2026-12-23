@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 01:18+0100\n"
+"POT-Creation-Date: 2026-12-23 01:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2288,6 +2288,38 @@ msgstr ""
 msgid "Password not saved: keyring error"
 msgstr ""
 
+#: internal/ui/connection/keyringnotice.go
+msgid "Couldn't Read Passwords"
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Try Again"
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "The file with your saved passwords could not be read."
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Keyring Locked"
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Unlock it to see your saved passwords."
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go internal/ui/identities/importdlg.go
+msgid "Unlock"
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "The keyring holds damaged data for this connection."
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
+msgid "Murmel did not get access to the keyring."
+msgstr ""
+
 #: internal/ui/connection/manager.go
 msgid "Saved Connection"
 msgstr ""
@@ -2386,14 +2418,6 @@ msgstr ""
 msgid "Password not deleted: keyring error"
 msgstr ""
 
-#: internal/ui/connection/passwords.go
-msgid "Couldn't read password"
-msgstr ""
-
-#: internal/ui/connection/passwords.go internal/ui/connection/savedpasswords.go
-msgid "Keyring error"
-msgstr ""
-
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"
 msgstr ""
@@ -2470,28 +2494,7 @@ msgid "Passwords are saved together with a connection."
 msgstr ""
 
 #: internal/ui/connection/savedpasswords.go
-msgid "Keyring Locked"
-msgstr ""
-
-#: internal/ui/connection/savedpasswords.go
-msgid "Unlock it to see your saved passwords."
-msgstr ""
-
-#: internal/ui/connection/savedpasswords.go internal/ui/identities/importdlg.go
-msgid "Unlock"
-msgstr ""
-
-#: internal/ui/connection/savedpasswords.go
 msgid "No Saved Passwords"
-msgstr ""
-
-#: internal/ui/connection/savedpasswords.go
-msgid "The saved passwords could not be read."
-msgstr ""
-
-#. TRANSLATORS: Button on a notification that tries again what failed.
-#: internal/ui/connection/savedpasswords.go internal/ui/window.go
-msgid "Retry"
 msgstr ""
 
 #: internal/ui/connection/savedpasswords.go
@@ -4716,6 +4719,11 @@ msgstr ""
 #. TRANSLATORS: One-line notification with a button; keep it under about 20 characters.
 #: internal/ui/window.go
 msgid "Images not saved"
+msgstr ""
+
+#. TRANSLATORS: Button on a notification that tries again what failed.
+#: internal/ui/window.go
+msgid "Retry"
 msgstr ""
 
 #: data/io.github.one337.murmel.desktop.in

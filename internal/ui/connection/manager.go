@@ -16,7 +16,6 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
-	"github.com/one337/murmel/internal/ui/secrets"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -379,7 +378,7 @@ func (m *manager) update() {
 	m.suggested.SetSensitive(named && (!m.once || !conflict))
 
 	state := f.passwords.State()
-	f.channels.SetVisible(f.hasEditing && state != secrets.NoKeyring)
+	f.showChannelsRow()
 	m.savedAs.SetText(savedAsText(state, f.savedName()))
 	m.savedAs.SetVisible(named && !conflict) // else nothing is saved
 	m.layoutButtons()

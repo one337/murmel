@@ -20,11 +20,25 @@ func lockedB(t *testing.T) *managerFixture {
 	x.m.lock(false)
 	x.choose(t, editB)
 	eventually(t, "the form says that the password is unread", func() (ok bool) {
-		onMain(func() { ok = x.f.password.Title() == unreadableTitle(errRefused) })
+		ok = x.notice() == "Keyring Locked"
 		return ok
 	})
 	return x
 }
+
+// notice is the title of the form's notice about unread passwords ("": it
+// does not show).
+func (x *managerFixture) notice() (title string) {
+	onMain(func() {
+		if x.f.notice.row.IsVisible() {
+			title = x.f.notice.title.Text()
+		}
+	})
+	return title
+}
+
+// pressNotice presses the button of the form's notice.
+func (x *managerFixture) pressNotice() { onMain(func() { x.f.notice.button.Activate() }) }
 
 // keeps fails unless the account k has the server password and channel
 // passwords given ("" and none: nothing at all).

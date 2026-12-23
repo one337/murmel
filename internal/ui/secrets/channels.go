@@ -140,7 +140,7 @@ func decodeChannels(secret string) ([]ChannelPassword, error) {
 	}
 	var s channelSecret
 	if err := json.Unmarshal([]byte(secret), &s); err != nil || s.Version < 1 {
-		return nil, &Error{Kind: Other, msg: "the keyring returned unreadable channel passwords"}
+		return nil, &Error{Kind: Damaged, msg: "the keyring returned unreadable channel passwords"}
 	}
 	return s.Passwords, nil
 }

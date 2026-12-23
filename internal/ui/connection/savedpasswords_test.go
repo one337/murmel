@@ -471,10 +471,28 @@ func TestGTKNoSavedPasswords(t *testing.T) {
 	x = closedPasswords(t)
 	x.m.setFor(secrets.InKeyring, errOther)
 	x.open()
-	x.says(t, "Keyring error", "")
+	x.says(t, "Couldn't Read Passwords", "")
+	if n, l := len(x.p.sections), x.m.lookupCount(); n != 0 || l != 1 {
+		t.Errorf("%d sections, read %d times: each could ask the user again", n, l)
+	}
+	x.m.setFor(secrets.InKeyring, nil)
+	x.says(t, "Murmel did not get access to the keyring.", "Try Again")
+	x.waitShown(t)
+}
+
+// What is damaged for one connection does not hide the passwords of the
+// others.
+func TestGTKDamagedPasswordsOfOneConnection(t *testing.T) {
+	needGTK(t)
+	x := closedPasswords(t)
+	x.m.damaged = accountOf(editA)
+	x.open()
+	x.waitShown(t)
+	x.says(t, "The keyring holds damaged data for this connection.", "")
+	x.waitRows(t, 1, "Server Password"+dots)
 	onMain(func() {
-		if n := len(x.p.sections); n != 3 || x.p.sections[0].add != nil {
-			t.Errorf("%d sections, something to add: %v", n, x.p.sections[0].add != nil)
+		if a := x.p.sections[0]; a.add != nil || findButton(a.list, "Try Again") != nil {
+			t.Error("something to do with the damaged passwords")
 		}
 	})
 }

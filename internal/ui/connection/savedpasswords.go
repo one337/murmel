@@ -127,7 +127,7 @@ func (p *passwordPage) with(fn func(p *passwordPage)) func() {
 func (p *passwordPage) load() {
 	entries := p.c.settings.Servers()
 	if len(entries) == 0 {
-		p.instead(i18n.Tr("No Saved Connections"), i18n.Tr("Passwords are saved together with a connection."), "")
+		p.instead(i18n.Tr("No Saved Connections"), i18n.Tr("Passwords are saved together with a connection."))
 		return
 	}
 	spinner := adw.NewSpinner()
@@ -146,9 +146,9 @@ func (p *passwordPage) load() {
 	}()
 }
 
-// readPasswords reads what is kept for entries. Without a keyring, or when
-// the user does not unlock it, it stops at once: some keyrings would ask
-// again each time. Not on the main loop.
+// readPasswords reads what is kept for entries. When it cannot be read at
+// all, it stops at once: some keyrings would ask to be unlocked again each
+// time. Not on the main loop.
 func (c *Controller) readPasswords(entries []settings.ServerEntry) ([]accountPasswords, error) {
 	if err := c.passwords.Unlock(); err != nil {
 		return nil, err
@@ -161,8 +161,7 @@ func (c *Controller) readPasswords(entries []settings.ServerEntry) ([]accountPas
 			a.channels, a.err = c.passwords.Channels(accountOf(e))
 		}
 		if a.err != nil {
-			var fileErr *secrets.FileError
-			if !errors.As(a.err, &fileErr) && secrets.KindOf(a.err) != secrets.Other {
+			if secrets.KindOf(a.err) != secrets.Damaged {
 				return nil, a.err
 			}
 			slog.Info("keyring: saved passwords not read", "err", a.err)
@@ -183,19 +182,12 @@ func (p *passwordPage) show(w ...gtk.Widgetter) {
 	}
 }
 
-// instead says why no passwords show; button reads them again ("" = none).
-func (p *passwordPage) instead(title, text, button string) {
+// instead says why there are no passwords to show.
+func (p *passwordPage) instead(title, text string) {
 	status := adw.NewStatusPage()
 	status.AddCSSClass("compact")
 	status.SetTitle(title)
 	status.SetDescription(text)
-	if button != "" {
-		b := gtk.NewButtonWithLabel(button)
-		b.AddCSSClass("pill")
-		b.SetHAlign(gtk.AlignCenter)
-		b.ConnectClicked(p.with((*passwordPage).load))
-		status.SetChild(b)
-	}
 	p.show(status)
 }
 
@@ -205,14 +197,16 @@ func (p *passwordPage) loaded(all []accountPasswords, err error) {
 		slog.Info("keyring: saved passwords not read", "err", err)
 	}
 	switch {
-	case secrets.KindOf(err) == secrets.Refused:
-		p.instead(i18n.Tr("Keyring Locked"), i18n.Tr("Unlock it to see your saved passwords."), i18n.Tr("Unlock"))
+	case err == nil:
+	case whyUnreadable(err).title == "":
+		p.instead(i18n.Tr("No Saved Passwords"), i18n.Tr("No keyring found, see Preferences"))
 		return
-	case err != nil && secrets.KindOf(err) == secrets.Gone:
-		p.instead(i18n.Tr("No Saved Passwords"), i18n.Tr("No keyring found, see Preferences"), "")
-		return
-	case err != nil:
-		p.instead(i18n.Tr("Keyring error"), i18n.Tr("The saved passwords could not be read."), i18n.Tr("Retry"))
+	default:
+		notice := newKeyringNotice(p.with((*passwordPage).load))
+		group := adw.NewPreferencesGroup()
+		group.Add(notice.row)
+		p.show(group)
+		notice.say(whyUnreadable(err))
 		return
 	}
 	p.sections = nil
@@ -271,10 +265,9 @@ func (p *passwordPage) newSection(a accountPasswords) *passwordSection {
 	s.list.SetSelectionMode(gtk.SelectionNone)
 	s.group.Add(s.list)
 	if a.err != nil {
-		row := adw.NewActionRow()
-		row.SetTitle(unreadableTitle(a.err))
-		row.AddPrefix(newWarning())
-		s.list.Append(row)
+		notice := newKeyringNotice(p.with((*passwordPage).load))
+		s.list.Append(notice.row)
+		notice.say(whyUnreadable(a.err))
 		return s
 	}
 	s.add = adw.NewButtonRow()

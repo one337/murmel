@@ -32,6 +32,7 @@ type memStore struct {
 	// SaveChannels only.
 	channels    map[secrets.Key][]secrets.ChannelPassword
 	channelsErr error
+	damaged     secrets.Key // the account whose channel passwords are damaged
 	lookups     int
 	reads       int // calls of Channels
 	writes      int // calls of Save, Delete and SaveChannels
@@ -157,6 +158,9 @@ func (m *memStore) Channels(k secrets.Key) ([]secrets.ChannelPassword, error) {
 	if m.locked {
 		return nil, errRefused
 	}
+	if m.damaged != (secrets.Key{}) && k == m.damaged {
+		return nil, &secrets.Error{Kind: secrets.Damaged}
+	}
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -252,10 +256,10 @@ func TestGTKSavedConnectionFillsStoredPassword(t *testing.T) {
 	c, _ := newPasswordTestController(t)
 	var f *connectForm
 	onMain(func() {
-		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{})
+		dialog, m := c.newManager(ui.ConnectRequest{})
 		dialog.Present(c.win)
-		f = form
-		f.fill(testEntry)
+		f = m.form
+		m.openSaved(testEntry)
 	})
 	eventually(t, "stored password not filled in", func() bool {
 		var text string
@@ -575,80 +579,29 @@ func TestGTKPasswordTitleWithoutKeyring(t *testing.T) {
 	}
 }
 
-// Why a saved password could not be read is sorted only by the general
-// failure kinds, the same for every keyring.
-func TestUnreadableTitle(t *testing.T) {
-	unread, keyringErr := i18n.Tr("Couldn't read password"), i18n.Tr("Keyring error")
+// Why saved passwords could not be read is sorted only by the general
+// failure kinds, the same for every keyring. Only one that says so is locked.
+func TestWhyUnreadable(t *testing.T) {
+	locked := unreadable{"Keyring Locked", "Unlock it to see your saved passwords.", "Unlock", true}
+	access := unreadable{"Couldn't Read Passwords", "Murmel did not get access to the keyring.", "Try Again", false}
 	for _, tc := range []struct {
 		name string
 		err  error
-		want string
+		want unreadable
 	}{
-		{"nil", nil, ""},
-		{"no keyring", secrets.ErrNoKeyring, ""},
-		{"refused", errRefused, unread},
-		{"file", &secrets.FileError{}, unread},
-		{"other", errOther, keyringErr},
-		{"gone", errGone, keyringErr},
-		{"plain error", errors.New("x"), keyringErr},
+		{"nil", nil, unreadable{}},
+		{"no keyring", secrets.ErrNoKeyring, unreadable{}},
+		{"gone", errGone, unreadable{}},
+		{"refused", errRefused, locked},
+		{"other", errOther, access},
+		{"plain error", errors.New("x"), access},
+		{"file", &secrets.FileError{}, unreadable{access.title, "The file with your saved passwords could not be read.", access.button, false}},
+		{"damaged", &secrets.Error{Kind: secrets.Damaged}, unreadable{access.title, "The keyring holds damaged data for this connection.", "", false}},
 	} {
-		if got := unreadableTitle(tc.err); got != tc.want {
-			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		if got := whyUnreadable(tc.err); got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
-}
-
-// A keyring that fails with an error is named in the field's title.
-func TestGTKKeyringErrorIsShown(t *testing.T) {
-	needGTK(t)
-	c, m := newPasswordTestController(t)
-	m.setFor(secrets.InKeyring, errOther)
-	var f *connectForm
-	onMain(func() {
-		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{})
-		dialog.Present(c.win)
-		f = form
-		f.fill(testEntry)
-	})
-	want := i18n.Tr("Keyring error")
-	eventually(t, "keyring error not shown", func() bool {
-		var title string
-		var warning bool
-		onMain(func() { title, warning = f.password.Title(), f.password.HasCSSClass("warning") })
-		return title == want && warning
-	})
-}
-
-// A saved password that cannot be read (locked keyring) is named in the
-// field's title until the user types.
-func TestGTKUnreadablePasswordIsShown(t *testing.T) {
-	needGTK(t)
-	c, m := newPasswordTestController(t)
-	m.setFor(secrets.InKeyring, errRefused)
-	var f *connectForm
-	var normal string
-	onMain(func() {
-		dialog, form, _ := c.newConnectDialog(ui.ConnectRequest{})
-		dialog.Present(c.win)
-		f = form
-		normal = f.password.Title()
-		f.fill(testEntry)
-	})
-	unreadable := i18n.Tr("Couldn't read password")
-	eventually(t, "unreadable password not shown", func() bool {
-		var title string
-		onMain(func() { title = f.password.Title() })
-		return title == unreadable
-	})
-	onMain(func() {
-		if f.pwField.known() {
-			t.Error("an unread password counts as known")
-		}
-		f.password.SetText("typed")
-		if f.password.Title() != normal {
-			t.Errorf("title %q after typing", f.password.Title())
-		}
-	})
 }
 
 // A password that cannot be removed when a saved connection is forgotten

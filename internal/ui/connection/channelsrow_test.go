@@ -59,7 +59,7 @@ func TestGTKChannelPasswordsRowWhileLocked(t *testing.T) {
 	x.m.mu.Lock()
 	reads := x.m.reads
 	x.m.mu.Unlock()
-	if got := x.channelsRow(); got != "" || reads != 0 {
+	if got := x.channelsRow(); got != "-" || reads != 0 {
 		t.Errorf("the row says %q, read %d times", got, reads)
 	}
 }
@@ -151,25 +151,6 @@ func TestGTKChannelPasswordsRowOpensThePage(t *testing.T) {
 		}
 		x.untouchedA(t)
 	}
-}
-
-// Unlocked on the page, the form knows the passwords as well.
-func TestGTKUnlockOnThePageFillsTheForm(t *testing.T) {
-	needGTK(t)
-	x := lockedB(t)
-	x.m.lock(true)
-	onMain(func() { gtk.BaseWidget(x.f.channels).Activate() })
-	onMain(func() {
-		if got := x.mgr.nav.VisiblePage().Title(); got != "Saved Passwords" {
-			t.Errorf("the page %q opens", got)
-		}
-	})
-	x.waitChannelsRow(t, "1 saved")
-	onMain(func() {
-		if x.f.password.Text() != "server-b" || x.f.password.Title() != "Server Password" || x.f.refused {
-			t.Errorf("the form holds %q, titled %q, refused %v", x.f.password.Text(), x.f.password.Title(), x.f.refused)
-		}
-	})
 }
 
 // A link to a saved connection keeps the password it brought.

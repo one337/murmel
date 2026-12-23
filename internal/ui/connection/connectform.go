@@ -49,8 +49,9 @@ type connectForm struct {
 	// the form itself (setPassword) does not count as the user's edit.
 	pwField         passwordField
 	settingPassword bool
-	unreadable      string // why the saved password could not be read, or ""
-	refused         bool   // the user did not unlock the keyring for it
+	notice          *keyringNotice // why the saved passwords do not show
+	refused         bool           // the user did not unlock the keyring for them
+	keyringOpened   func()
 
 	idList        []certs.IdentityMeta
 	certs         *certs.Manager
@@ -95,7 +96,7 @@ type connectForm struct {
 // newConnectForm builds the form for req inside dialog (the parent of the
 // certificate dialogs it opens); ctx ends when the dialog closes.
 func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req ui.ConnectRequest) *connectForm {
-	f := &connectForm{ctx: ctx, req: req, reqPort: req.Port, passwords: c.passwords, certs: c.certs}
+	f := &connectForm{ctx: ctx, req: req, reqPort: req.Port, passwords: c.passwords, certs: c.certs, keyringOpened: c.keyringOpened}
 	if f.reqPort == 0 {
 		f.reqPort = ui.DefaultPort
 	}
@@ -142,19 +143,20 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 
 	f.password = adw.NewPasswordEntryRow()
 	f.password.SetText(req.Password)
-	f.showUnreadable("")
+	f.updatePasswordTitle()
 	f.password.ConnectChanged(with(func(f *connectForm) {
 		if !f.settingPassword {
 			f.pwField.edited()
-			f.showUnreadable("")
 		}
 	}))
+	f.notice = newKeyringNotice(with((*connectForm).readAgain))
 
 	f.server = adw.NewPreferencesGroup()
 	f.server.SetTitle(i18n.Tr("Server"))
 	f.server.Add(f.label)
 	f.server.Add(f.port)
 	f.server.Add(f.password)
+	f.server.Add(f.notice.row)
 
 	f.channels = adw.NewActionRow()
 	f.channels.SetTitle(i18n.Tr("Channel Passwords"))
@@ -270,7 +272,6 @@ func (f *connectForm) bring(password string, typed bool) {
 	f.pwField.edited()
 	f.pwField.typed = typed
 	f.filled = false
-	f.showUnreadable("")
 }
 
 // identityNote shows problem as the Identity group's description, or
@@ -439,27 +440,26 @@ func (f *connectForm) focusAddress(narrowed func() bool) {
 	})
 }
 
-// showUnreadable says in the password field's title why the saved password
-// could not be read (see unreadableTitle; "" when it could); screen readers
-// are told as well.
-func (f *connectForm) showUnreadable(title string) {
-	f.unreadable = title
-	f.updatePasswordTitle()
-	if title != "" {
-		announce(f.password, title)
+// showUnreadable says below the password field why the saved passwords
+// could not be read (empty: they could), in the place of the row about the
+// channel passwords.
+func (f *connectForm) showUnreadable(why unreadable) {
+	if why.title == "" && f.notice.button.HasFocus() {
+		f.password.GrabFocus()
 	}
+	f.notice.say(why)
+	f.showChannelsRow()
 }
 
-// updatePasswordTitle names the password field: why the saved password
-// could not be read, or, while passwords cannot be saved, that it is not
-// saved.
+// showChannelsRow shows the row about channel passwords for a saved
+// connection, unless there is no keyring or it could not be read.
+func (f *connectForm) showChannelsRow() {
+	f.channels.SetVisible(f.hasEditing && f.passwords.State() != secrets.NoKeyring && f.notice.why.title == "")
+}
+
+// updatePasswordTitle names the password field: while passwords cannot be
+// saved, it says so.
 func (f *connectForm) updatePasswordTitle() {
-	if f.unreadable != "" {
-		f.password.SetTitle(f.unreadable)
-		f.password.AddCSSClass("warning")
-		return
-	}
-	f.password.RemoveCSSClass("warning")
 	if f.passwords.State() == secrets.NoKeyring {
 		f.password.SetTitle(i18n.Tr("Server Password (not saved)"))
 		return
@@ -476,7 +476,7 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	f.user.SetText(e.Username)
 	f.selectSaved(e.IdentityID)
 	f.setPassword("")
-	f.showUnreadable("")
+	f.showUnreadable(unreadable{})
 	f.avatarRow.SetData(f.avatars.Load(avatarpick.AccountKey(e.Host, e.Port, e.Username)))
 	f.avatarChanged = false
 	f.refused = false
@@ -485,12 +485,36 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 	if f.passwords.State() == secrets.NoKeyring {
 		return // nothing saved, nothing to wait for
 	}
-	key := secrets.Key{Host: e.Host, Port: e.Port, Username: e.Username}
-	gen := f.pwField.startLookup()
+	f.pwField.startLookup()
+	f.readPasswords(e, false)
+}
+
+// readAgain is the notice's button: it asks to unlock the keyring if that is
+// locked, and reads the passwords of the edited connection again.
+func (f *connectForm) readAgain() {
+	if f.notice.busy {
+		return
+	}
+	f.notice.busy = true // turned off, the button would lose the focus
+	f.readPasswords(f.editing, true)
+}
+
+// readPasswords reads the passwords saved for e, with unlock after asking to
+// unlock the keyring: some are never unlocked by reading. A password typed
+// meanwhile or before stays.
+func (f *connectForm) readPasswords(e settings.ServerEntry, unlock bool) {
+	key, gen := accountOf(e), f.pwField.gen
 	f.reads++
 	read := f.reads
 	go func() {
-		pw, err := f.passwords.Lookup(key)
+		var pw string
+		var err error
+		if unlock {
+			err = f.passwords.Unlock()
+		}
+		if err == nil {
+			pw, err = f.passwords.Lookup(key)
+		}
 		if err != nil {
 			slog.Info("keyring lookup failed", "err", err)
 		}
@@ -502,22 +526,24 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 				slog.Info("keyring: channel passwords not read", "err", cerr)
 			}
 		}
-		unreadable := unreadableTitle(err)
+		why := whyUnreadable(cerr)
 		glib.IdleAdd(func() bool {
-			// Only if the dialog is open and still shows this account.
-			if f.ctx.Err() != nil || f.host.Text() != e.Host || f.user.Text() != e.Username {
+			// Only if the dialog is open and still about this connection.
+			if f.ctx.Err() != nil || !f.hasEditing || accountOf(f.editing) != key {
 				return false
 			}
 			if read == f.reads { // else the page with them knows better
 				f.refused = secrets.KindOf(cerr) == secrets.Refused
 				if cerr == nil {
 					f.showChannels(len(channels))
+					if unlock {
+						f.keyringOpened()
+					}
 				}
+				f.showUnreadable(why)
 			}
 			if f.pwField.lookupDone(gen, err == nil) {
 				f.setPassword(pw)
-			} else if unreadable != "" && f.pwField.pending && f.pwField.gen == gen {
-				f.showUnreadable(unreadable)
 			}
 			return false
 		})
@@ -551,12 +577,12 @@ func (f *connectForm) passwordsChanged(a accountPasswords) {
 	f.reads++
 	f.showChannels(len(a.channels))
 	f.refused = false
+	f.showUnreadable(unreadable{})
 	if !f.filled || f.pwField.typed {
 		return
 	}
 	f.pwField.lookupDone(f.pwField.startLookup(), true)
 	f.setPassword(a.server)
-	f.showUnreadable("")
 }
 
 // clear empties the form for a new connection.
@@ -569,7 +595,7 @@ func (f *connectForm) clear() {
 	f.pwField.startLookup()
 	f.pwField.lookupDone(f.pwField.gen, true)
 	f.setPassword("")
-	f.showUnreadable("")
+	f.showUnreadable(unreadable{})
 	f.avatarRow.SetData(nil)
 	f.avatarChanged = false
 	f.refused = false

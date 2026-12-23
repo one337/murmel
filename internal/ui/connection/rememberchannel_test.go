@@ -386,7 +386,7 @@ func TestGTKRefusedKeyringIsLeftAlone(t *testing.T) {
 				x.f = x.mgr.form
 				x.dialog.Present(s.ctrl.win)
 			})
-			waitUntil(t, "the refusal", func() (ok bool) { onMain(func() { ok = x.f.unreadable != "" }); return ok })
+			waitUntil(t, "the refusal", func() bool { return x.notice() != "" })
 			if how == "from the form, typed" {
 				onMain(func() { x.f.password.SetText("typed") })
 			}
