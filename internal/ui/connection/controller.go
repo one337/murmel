@@ -614,6 +614,13 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 		if len(texture) > 0 {
 			client.Self.SetTexture(texture)
 		}
+		if p := c.lastDial; p != nil && p.identity != nil {
+			name := selfRegisteredName(client.Self)
+			c.rememberRegisteredName(p, name)
+			if name != "" && name != p.username && !resumed {
+				connBus.Emit(bus.RegisteredNameUsed{Name: name, Username: p.username})
+			}
+		}
 		if p := c.lastDial; p != nil && len(p.channelPath) > 0 {
 			if ch := client.Channels.Find(p.channelPath...); ch != nil {
 				// Following the link is the user's own request to join, so a
@@ -1589,7 +1596,7 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 		servers := c.settings.Servers()
 		for i, e := range servers {
 			if sameAccount(e, host, port, p.username) {
-				servers[i].IdentityID = meta.ID
+				servers[i].IdentityID, servers[i].RegisteredName = meta.ID, ""
 			}
 		}
 		c.setServers(servers)

@@ -16,6 +16,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/certs"
@@ -79,6 +80,8 @@ type connectForm struct {
 	// connection, named in conflictNote.
 	conflict     bool
 	conflictNote *gtk.Label
+	// nameNote tells the name the server uses instead of the username.
+	nameNote *gtk.Label
 	// changed runs when the address, port or username changes, or where
 	// passwords are kept.
 	changed func()
@@ -126,12 +129,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.who = adw.NewPreferencesGroup()
 	f.who.Add(f.host)
 	f.who.Add(f.user)
-	f.conflictNote = gtk.NewLabel("")
-	f.conflictNote.SetWrap(true)
-	f.conflictNote.SetXAlign(0)
-	f.conflictNote.AddCSSClass("dimmed")
-	f.conflictNote.AddCSSClass("caption")
-	f.conflictNote.SetVisible(false)
+	f.conflictNote, f.nameNote = newFormNote(), newFormNote()
 
 	// --- Server group
 	f.label = adw.NewEntryRow()
@@ -228,6 +226,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.host.ConnectChanged(changed)
 	f.port.ConnectChanged(changed)
 	f.user.ConnectChanged(changed)
+	coreglib.BaseObject(f.identityRow).NotifyProperty("selected", changed)
 	updatePasswordTitle := with((*connectForm).updatePasswordTitle)
 	bus.SubscribeCtx(ctx, c.appBus, func(bus.PasswordStorageChanged) {
 		changed()
@@ -397,6 +396,39 @@ func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
 		f.conflictNote.SetText(fmt.Sprintf(i18n.Tr("Already saved: %s. You can connect, but nothing will be saved."), other.Name))
 	}
 	f.conflictNote.SetVisible(on)
+}
+
+// newFormNote is a line below the address and username, hidden at first.
+func newFormNote() *gtk.Label {
+	l := gtk.NewLabel("")
+	l.SetWrap(true)
+	l.SetWrapMode(pango.WrapWordChar)
+	l.SetXAlign(0)
+	l.AddCSSClass("dimmed")
+	l.AddCSSClass("caption")
+	l.SetVisible(false)
+	return l
+}
+
+// setRegisteredName tells the name the server uses for the chosen
+// certificate where that is not the username of the form.
+func (f *connectForm) setRegisteredName(name string) {
+	on := name != "" && name != f.username()
+	text := ""
+	if on {
+		// TRANSLATORS: Below the username of a connection; %s is another
+		// username, the one the server uses.
+		text = fmt.Sprintf(i18n.Tr("On this server, you are registered as %s."), name)
+	}
+	f.nameNote.SetText(text)
+	f.nameNote.SetVisible(on)
+	// Screen readers hear it at the field.
+	field := f.user.Delegate()
+	if on {
+		field.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(text)})
+	} else {
+		field.ResetProperty(gtk.AccessiblePropertyDescription)
+	}
 }
 
 // savedAsText says what the connection is saved as, and where its password

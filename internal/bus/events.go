@@ -502,6 +502,12 @@ type LinkChannelMissing struct {
 	Path []string
 }
 
+// RegisteredNameUsed reports that the server knows the user's certificate
+// under Name, not under the Username of the connection.
+type RegisteredNameUsed struct {
+	Name, Username string
+}
+
 // PasswordProblem reports that a password could not be saved or removed
 // after the dialog that asked for it was closed. Text tells the user why.
 // Retry, when set, saves the same password again; it is offered while the
@@ -634,6 +640,7 @@ func (PasswordStorageChanged) isBusEvent()       {}
 func (PasswordProblem) isBusEvent()              {}
 func (ChannelPasswordWrong) isBusEvent()         {}
 func (LinkChannelMissing) isBusEvent()           {}
+func (RegisteredNameUsed) isBusEvent()           {}
 func (ConnectionInfo) isBusEvent()               {}
 func (LatencyStats) isBusEvent()                 {}
 func (ChatTargetChanged) isBusEvent()            {}

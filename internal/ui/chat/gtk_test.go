@@ -196,19 +196,25 @@ func TestGTKWrongPasswordIsAQuietLine(t *testing.T) {
 }
 
 // That the server lacks a link's channel shows as a quiet line, too.
-func TestGTKMissingLinkChannelIsAQuietLine(t *testing.T) {
+func TestGTKNotesAfterConnectingAreQuietLines(t *testing.T) {
 	needGTK(t)
 	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.LinkChannelMissing{Path: []string{"Games", "Chess"}})
-	waitUntil(t, "the row", func() bool { return len(v.channel.hist.items) >= 1 })
+	b.Emit(bus.RegisteredNameUsed{Name: "Alex", Username: "Simon"})
+	waitUntil(t, "the rows", func() bool { return len(v.channel.hist.items) >= 2 })
 	onMain(func() {
 		items := v.channel.hist.items
-		_, classes, labels := rowShape(items[len(items)-1].row)
-		if len(labels) == 0 || labels[len(labels)-1] != "The channel “Games / Chess” from the link does not exist on this server." {
-			t.Errorf("labels %q", labels)
-		}
-		if !slices.Contains(classes, "log-line") || slices.Contains(classes, "error") {
-			t.Errorf("classes %q, want a log line, no error", classes)
+		for i, want := range []string{
+			"The channel “Games / Chess” from the link does not exist on this server.",
+			"This server knows you as Alex: your certificate is registered here under that name. The username Simon of the connection does not apply here.",
+		} {
+			_, classes, labels := rowShape(items[len(items)-2+i].row)
+			if len(labels) == 0 || labels[len(labels)-1] != want {
+				t.Errorf("labels %q, want %q", labels, want)
+			}
+			if !slices.Contains(classes, "log-line") || slices.Contains(classes, "error") {
+				t.Errorf("classes %q, want a log line, no error", classes)
+			}
 		}
 	})
 }

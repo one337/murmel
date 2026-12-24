@@ -252,7 +252,7 @@ func (m *manager) newListPage() *adw.NavigationPage {
 
 func (m *manager) newFormPage() *adw.NavigationPage {
 	f := m.form
-	page := m.newPage(formPageTag, "", f.who, f.conflictNote, f.server, f.account)
+	page := m.newPage(formPageTag, "", f.who, f.conflictNote, f.nameNote, f.server, f.account)
 	m.formHead = adw.NewWindowTitle("", "")
 	page.header.SetTitleWidget(m.formHead)
 
@@ -365,6 +365,7 @@ func (m *manager) update() {
 	f := m.form
 	other, conflict := m.c.conflictFor(f)
 	f.setConflict(conflict, other)
+	f.setRegisteredName(registeredName(m.c.settings.Servers(), serverIdentity{strings.TrimSpace(f.host.Text()), f.typedPort(), f.identityID()}))
 	if m.once {
 		// TRANSLATORS: Button: connect without saving the connection.
 		m.plain.SetLabel(i18n.Tr("Connect Only"))

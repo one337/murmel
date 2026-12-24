@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 11:48+0100\n"
+"POT-Creation-Date: 2026-12-24 12:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1642,6 +1642,15 @@ msgstr ""
 msgid "The channel “%s” from the link does not exist on this server."
 msgstr ""
 
+#. TRANSLATORS: Shown in the chat after connecting. The first %s is the
+#. name the server uses, the second one the connection's username.
+#: internal/ui/chat/deny.go
+#, go-format
+msgid ""
+"This server knows you as %s: your certificate is registered here under that "
+"name. The username %s of the connection does not apply here."
+msgstr ""
+
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "You are not allowed to do that in %s."
@@ -2053,6 +2062,13 @@ msgstr ""
 #: internal/ui/connection/connectform.go
 #, go-format
 msgid "Already saved: %s. You can connect, but nothing will be saved."
+msgstr ""
+
+#. TRANSLATORS: Below the username of a connection; %s is another
+#. username, the one the server uses.
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "On this server, you are registered as %s."
 msgstr ""
 
 #: internal/ui/connection/connectform.go

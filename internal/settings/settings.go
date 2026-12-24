@@ -28,6 +28,9 @@ type ServerEntry struct {
 	Username   string `json:"username"`
 	IdentityID string `json:"identity-id"`
 	Label      string `json:"label,omitempty"`
+	// RegisteredName is the name the certificate (IdentityID) was
+	// registered under on the server when last connected; "" for none.
+	RegisteredName string `json:"registered-name,omitempty"`
 }
 
 // Settings is the application's settings: the GSchema keys (Base) and

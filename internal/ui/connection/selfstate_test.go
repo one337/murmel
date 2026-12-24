@@ -75,6 +75,23 @@ type connMode struct {
 	// below is a channel "Below" in the locked one, closed with it; the
 	// server does not say that it restricts entering itself.
 	below uint32
+	// registered is the name the user is registered under; "" for a user
+	// who is not and keeps the name of the login.
+	registered string
+}
+
+func (m connMode) selfName() string {
+	if m.registered != "" {
+		return m.registered
+	}
+	return "Tester"
+}
+
+func (m connMode) userID() *uint32 {
+	if m.registered != "" {
+		return proto.Uint32(5)
+	}
+	return nil
 }
 
 var (
@@ -267,7 +284,7 @@ func (c *murmurConn) serve() {
 	}
 	hello = append(hello,
 		&MumbleProto.UserState{
-			Session: proto.Uint32(murmurSession), Name: proto.String("Tester"), ChannelId: proto.Uint32(0),
+			Session: proto.Uint32(murmurSession), Name: proto.String(c.mode.selfName()), ChannelId: proto.Uint32(0), UserId: c.mode.userID(),
 			SelfMute: proto.Bool(false), SelfDeaf: proto.Bool(false),
 		},
 		&MumbleProto.ServerSync{Session: proto.Uint32(murmurSession), MaxBandwidth: proto.Uint32(558000), WelcomeText: proto.String("")})

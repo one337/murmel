@@ -21,18 +21,22 @@ func (f *connectForm) formEntry() (e settings.ServerEntry, ok bool) {
 		return e, false
 	}
 	p := f.formPort()
-	identityID := ""
-	if sel := int(f.identityRow.Selected()); sel > 0 && sel-1 < len(f.idList) {
-		identityID = f.idList[sel-1].ID
-	}
 	return settings.ServerEntry{
 		Name:       savedName(user, h, p),
 		Host:       h,
 		Port:       p,
 		Username:   user,
-		IdentityID: identityID,
+		IdentityID: f.identityID(),
 		Label:      strings.TrimSpace(f.label.Text()),
 	}, true
+}
+
+// identityID is the chosen certificate, "" for none.
+func (f *connectForm) identityID() string {
+	if sel := int(f.identityRow.Selected()); sel > 0 && sel-1 < len(f.idList) {
+		return f.idList[sel-1].ID
+	}
+	return ""
 }
 
 // pwAction is what storing an edit does with the password.
@@ -72,7 +76,7 @@ func (d *edit) apply(list []settings.ServerEntry) ([]settings.ServerEntry, bool)
 	if serverIndex(list, d.e.Host, d.e.Port, d.e.Username) >= 0 {
 		return list, false
 	}
-	return append(list, d.e), true
+	return append(list, withRegisteredName(list, d.e)), true
 }
 
 // storeEdit stores d: first the password and avatar under the new account,

@@ -43,6 +43,7 @@ func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected fun
 	sub(bus.Subscribe(src, func(ev bus.VoiceFallback) { emit(ev) }))
 	// The controller's own, in order with those of the server.
 	sub(bus.Subscribe(src, func(ev bus.LinkChannelMissing) { emit(ev) }))
+	sub(bus.Subscribe(src, func(ev bus.RegisteredNameUsed) { emit(ev) }))
 	// Replies to admin requests (ban list, registered users, channel ACL).
 	sub(bus.Subscribe(src, func(ev bus.BanListFetched) { emit(ev) }))
 	sub(bus.Subscribe(src, func(ev bus.UserListFetched) { emit(ev) }))

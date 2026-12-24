@@ -49,6 +49,7 @@ func serverLabel(list []settings.ServerEntry, addr, username string) string {
 // replaced where it is, a new one is added at the end. The order is the
 // user's (see moveServer); connecting does not change it.
 func upsertServer(list []settings.ServerEntry, entry settings.ServerEntry) []settings.ServerEntry {
+	entry = withRegisteredName(list, entry)
 	out := slices.Clone(list)
 	for i, e := range out {
 		if sameAccount(e, entry.Host, entry.Port, entry.Username) {
@@ -115,6 +116,6 @@ func replaceServer(list []settings.ServerEntry, old secrets.Key, entry settings.
 		return list, false
 	}
 	out = slices.Clone(list)
-	out[i] = entry
+	out[i] = withRegisteredName(list, entry)
 	return out, true
 }

@@ -82,6 +82,14 @@ func missingChannelText(path []string) string {
 	return fmt.Sprintf(i18n.Tr("The channel “%s” from the link does not exist on this server."), string(name))
 }
 
+// registeredNameText says that the server uses another name for the user
+// than the connection does.
+func registeredNameText(ev bus.RegisteredNameUsed) string {
+	// TRANSLATORS: Shown in the chat after connecting. The first %s is the
+	// name the server uses, the second one the connection's username.
+	return fmt.Sprintf(i18n.Tr("This server knows you as %s: your certificate is registered here under that name. The username %s of the connection does not apply here."), ev.Name, ev.Username)
+}
+
 // maxLinkChannel is how many characters of a link's channel are shown.
 const maxLinkChannel = 80
 

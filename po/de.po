@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 11:48+0100\n"
+"POT-Creation-Date: 2026-12-24 12:03+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1681,6 +1681,17 @@ msgstr "Betreten von %s abgelehnt: Passwort nicht angenommen."
 msgid "The channel “%s” from the link does not exist on this server."
 msgstr "Den Kanal „%s“ aus dem Link gibt es auf diesem Server nicht."
 
+#. TRANSLATORS: Shown in the chat after connecting. The first %s is the
+#. name the server uses, the second one the connection's username.
+#: internal/ui/chat/deny.go
+#, go-format
+msgid ""
+"This server knows you as %s: your certificate is registered here under that "
+"name. The username %s of the connection does not apply here."
+msgstr ""
+"Dieser Server kennt dich als %s: Unter diesem Namen ist dein Zertifikat hier "
+"registriert. Der Name %s aus der Verbindung gilt hier nicht."
+
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "You are not allowed to do that in %s."
@@ -2100,6 +2111,13 @@ msgstr "adresse"
 #, go-format
 msgid "Already saved: %s. You can connect, but nothing will be saved."
 msgstr "Schon gespeichert: %s. Verbinden geht, gespeichert wird nichts."
+
+#. TRANSLATORS: Below the username of a connection; %s is another
+#. username, the one the server uses.
+#: internal/ui/connection/connectform.go
+#, go-format
+msgid "On this server, you are registered as %s."
+msgstr "Auf diesem Server bist du als %s registriert."
 
 #: internal/ui/connection/connectform.go
 #, go-format

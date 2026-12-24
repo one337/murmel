@@ -30,14 +30,6 @@ func avatarOf(e settings.ServerEntry) string {
 	return avatarpick.AccountKey(e.Host, e.Port, e.Username)
 }
 
-// identityID is the certificate selected in the form.
-func (f *connectForm) identityID() string {
-	if i := int(f.identityRow.Selected()); i > 0 && i <= len(f.idList) {
-		return f.idList[i-1].ID
-	}
-	return ""
-}
-
 // savedAccount is what is saved for a connection.
 type savedAccount struct {
 	entry            settings.ServerEntry

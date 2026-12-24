@@ -105,6 +105,13 @@ func TestWrongPasswordText(t *testing.T) {
 
 // A link's channel is named with those around it, on one line and not
 // endlessly.
+func TestRegisteredNameText(t *testing.T) {
+	want := "This server knows you as Alex: your certificate is registered here under that name. The username 100% Simon of the connection does not apply here."
+	if got := registeredNameText(bus.RegisteredNameUsed{Name: "Alex", Username: "100% Simon"}); got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestMissingChannelText(t *testing.T) {
 	for _, tt := range []struct {
 		path []string
