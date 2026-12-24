@@ -9,6 +9,7 @@ import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/weakref"
@@ -232,7 +233,7 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
 	for _, c := range t.Cells {
 		box := gtk.NewBox(gtk.OrientationVertical, 4)
-		box.AddCSSClass("rich-cell")
+		addCellClasses(&box.Widget, c)
 		n := len(b.paragraphs)
 		b.add(box, c.Blocks)
 		for _, l := range b.paragraphs[n:] {
@@ -247,16 +248,6 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 			if c.ColumnSpan == 1 {
 				l.SetWidthChars(min(wordChars, longest(strings.Fields(l.Text()))))
 			}
-		}
-		// Every line between cells is drawn once.
-		if c.Row == 0 {
-			box.AddCSSClass("top")
-		}
-		if c.Column == 0 {
-			box.AddCSSClass("start")
-		}
-		if c.Header {
-			box.AddCSSClass("header")
 		}
 		grid.Attach(box, c.Column, c.Row, c.ColumnSpan, c.RowSpan)
 	}
@@ -296,6 +287,75 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	coreglib.BaseObject(scroll.HAdjustment()).NotifyProperty("page-size", later)
 	coreglib.BaseObject(scroll.VAdjustment()).NotifyProperty("upper", later)
 	return scroll
+}
+
+// ShortTable shows the first rows of t with one line for each cell, cut
+// off where there is no room, for the editor: nothing in it can be clicked
+// or focused. more is the number of rows left out.
+func ShortTable(t *Table, rows int) (grid *gtk.Grid, more int) {
+	grid = gtk.NewGrid()
+	for _, c := range t.Cells {
+		if c.Row >= rows {
+			break
+		}
+		l := gtk.NewLabel("")
+		l.SetXAlign(c.Align)
+		l.SetEllipsize(pango.EllipsizeEnd)
+		l.SetSingleLineMode(true)
+		l.SetText(c.Text())
+		l.SetMaxWidthChars(shortChars * c.ColumnSpan)
+		addCellClasses(&l.Widget, c)
+		grid.Attach(l, c.Column, c.Row, c.ColumnSpan, min(c.RowSpan, rows-c.Row))
+	}
+	return grid, max(0, t.Rows-rows)
+}
+
+// shortChars is how long the text of a cell gets in ShortTable.
+const shortChars = 24
+
+// Text is what the cell shows, on one line.
+func (c Cell) Text() string {
+	var words []string
+	for _, b := range c.Blocks {
+		if b.Image != nil {
+			words = append(words, i18n.Tr("Image"))
+			continue
+		}
+		words = append(words, strings.Fields(PlainText(b.Markup))...)
+	}
+	return strings.Join(words, " ")
+}
+
+// Text is the text of the cells, row by row.
+func (t *Table) Text() string {
+	var b strings.Builder
+	row := 0
+	for i, c := range t.Cells {
+		switch {
+		case i == 0:
+		case c.Row != row:
+			b.WriteString("; ")
+		default:
+			b.WriteString(", ")
+		}
+		row = c.Row
+		b.WriteString(c.Text())
+	}
+	return b.String()
+}
+
+func addCellClasses(w *gtk.Widget, c Cell) {
+	w.AddCSSClass("rich-cell")
+	// Every line between cells is drawn once.
+	if c.Row == 0 {
+		w.AddCSSClass("top")
+	}
+	if c.Column == 0 {
+		w.AddCSSClass("start")
+	}
+	if c.Header {
+		w.AddCSSClass("header")
+	}
 }
 
 // longest is the length of the longest of texts in characters.

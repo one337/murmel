@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:25+0100\n"
+"POT-Creation-Date: 2026-12-24 02:39+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4391,6 +4391,30 @@ msgstr "Fett (Strg+B)"
 msgid "Italic (Ctrl+I)"
 msgstr "Kursiv (Strg+I)"
 
+#: internal/ui/richedit/fixed.go
+msgid "Stays unchanged when you save. Delete or Backspace removes it."
+msgstr "Bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt sie."
+
+#. TRANSLATORS: Below a table in the channel description editor. "kept"
+#. means: saved unchanged.
+#: internal/ui/richedit/fixed.go
+msgid "Table · kept"
+msgstr "Tabelle · bleibt unverändert"
+
+#. TRANSLATORS: Below a table in the channel description editor that
+#. has more rows than shown there. "kept" means: saved unchanged.
+#: internal/ui/richedit/fixed.go
+#, go-format
+msgid "Table · kept · %d more row"
+msgid_plural "Table · kept · %d more rows"
+msgstr[0] "Tabelle · bleibt unverändert · %d weitere Zeile"
+msgstr[1] "Tabelle · bleibt unverändert · %d weitere Zeilen"
+
+#. TRANSLATORS: A horizontal line in a text, for screen readers.
+#: internal/ui/richedit/fixed.go
+msgid "Separator line"
+msgstr "Trennlinie"
+
 #. TRANSLATORS: Error below the address field of the link dialog
 #. in the text fields.
 #: internal/ui/richedit/linkdialog.go
@@ -4550,7 +4574,7 @@ msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
-#: internal/ui/richtext/lightbox.go
+#: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go
 msgid "Image"
 msgstr "Bild"
 

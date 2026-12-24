@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:25+0100\n"
+"POT-Creation-Date: 2026-12-24 02:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4196,6 +4196,30 @@ msgstr ""
 msgid "Italic (Ctrl+I)"
 msgstr ""
 
+#: internal/ui/richedit/fixed.go
+msgid "Stays unchanged when you save. Delete or Backspace removes it."
+msgstr ""
+
+#. TRANSLATORS: Below a table in the channel description editor. "kept"
+#. means: saved unchanged.
+#: internal/ui/richedit/fixed.go
+msgid "Table · kept"
+msgstr ""
+
+#. TRANSLATORS: Below a table in the channel description editor that
+#. has more rows than shown there. "kept" means: saved unchanged.
+#: internal/ui/richedit/fixed.go
+#, go-format
+msgid "Table · kept · %d more row"
+msgid_plural "Table · kept · %d more rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: A horizontal line in a text, for screen readers.
+#: internal/ui/richedit/fixed.go
+msgid "Separator line"
+msgstr ""
+
 #. TRANSLATORS: Error below the address field of the link dialog
 #. in the text fields.
 #: internal/ui/richedit/linkdialog.go
@@ -4352,7 +4376,7 @@ msgid "Open the context menu"
 msgstr ""
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
-#: internal/ui/richtext/lightbox.go
+#: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go
 msgid "Image"
 msgstr ""
 

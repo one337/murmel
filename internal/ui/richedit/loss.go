@@ -45,7 +45,7 @@ func Losses(s string) []Loss {
 		return nil
 	}
 	stays := readSource(s) != nil
-	s = tidy(s)
+	s = withoutFixed(tidy(s))
 	var (
 		found [lossKinds]bool
 		open  []openElement
@@ -87,6 +87,21 @@ func Losses(s string) []Loss {
 		}
 	}
 	return out
+}
+
+// withoutFixed is the well-formed html without its tables and separator
+// lines: they cannot be edited, so nothing in them is lost.
+func withoutFixed(html string) string {
+	p := parse(html)
+	var b strings.Builder
+	at := 0
+	for i, l := range p.lines {
+		if l.Kind == FixedLine {
+			b.WriteString(html[at:p.spans[i].from])
+			at = p.spans[i].to
+		}
+	}
+	return b.String() + html[at:]
 }
 
 // openElement is an element around the text being read.

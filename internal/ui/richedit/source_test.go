@@ -95,6 +95,7 @@ func TestSourceWrite(t *testing.T) {
 		blue = `<p style="color:blue">Regel</p>`
 		a    = `<p><u>A</u></p>`
 		b    = `<p><u>B</u></p>`
+		grid = `<table border="1"><tr><td colspan="2" bgcolor="#ff0000"><u>x</u><hr/></td></tr><tr><td>y<table><tr><td>z</td></tr></table></td><td><img src="https://example.org/a.png"/></td></tr></table>`
 	)
 	bold := func(l Line) Line {
 		l.Runs = slices.Clone(l.Runs)
@@ -163,6 +164,16 @@ func TestSourceWrite(t *testing.T) {
 		{"empty text line deleted", `<u>A</u><br/><br/><u>B</u>`, func(l []Line) []Line { return []Line{l[0], l[2]} }, `<u>A</u><br/><u>B</u>`},
 		{"color over lines", `<font color="red">A<br/>B<br/>C</font>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<font color="red">A</font><br/>neu<font color="red"><br/>C</font>`},
 		{"paragraph of lines", `<p><u>A</u><br/>B</p>` + b, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<p>A</p><p>neu</p>` + b},
+
+		// Tables and separator lines are lines of their own.
+		{"beside a table", a + grid + "<hr/>" + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>` + grid + "<hr/>" + b},
+		{"table deleted", a + grid + b, func(l []Line) []Line { return []Line{l[0], l[2]} }, a + b},
+		{"table moved", a + grid + b, func(l []Line) []Line { return []Line{l[1], l[0], l[2]} }, grid + a + b},
+		{"table copied", a + grid, func(l []Line) []Line { return []Line{l[0], l[1], l[1]} }, a + grid + grid},
+		{"table in a centred part", `<center>` + grid + `<p>B</p></center>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<center>` + grid + `<p>neu</p></center>`},
+		{"separator deleted", a + "<hr/>" + b, func(l []Line) []Line { return []Line{l[0], l[2]} }, a + b},
+		{"line of text by a separator", "<u>A</u><hr width='50%'/>B", func(l []Line) []Line { return changedLine(l, 2, "neu") }, "<u>A</u><hr width='50%'/>neu"},
+		{"frame around text", `<table bgcolor="red"><tr><td>A</td></tr></table>` + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>` + b},
 
 		{"image kept", `<p><u>A</u></p><img src="https://example.org/a.png" alt='x'/>` + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p><img src="https://example.org/a.png" alt='x'/>` + b},
 	} {
@@ -255,7 +266,13 @@ func randomHTML(r *rand.Rand) (html string, marks []string) {
 	}
 	nl := []string{"", "\n"}[r.IntN(2)]
 	for range 1 + r.IntN(6) {
-		switch r.IntN(9) {
+		switch r.IntN(11) {
+		case 9:
+			b.WriteString("<hr/>")
+			marks = append(marks, "")
+		case 10:
+			b.WriteString(`<table border="1"><tr><td><u>a</u></td><td>b<br/>c</td></tr></table>`)
+			marks = append(marks, "")
 		case 0:
 			b.WriteString("<h3>" + mark() + "</h3>")
 		case 1:
@@ -318,13 +335,13 @@ func TestSourceRandomEdits(t *testing.T) {
 				next = slices.Insert(next, i, fresh)
 			case op == 1:
 				next = slices.Delete(next, i, i+1)
-			case op == 2: // changed
+			case op == 2 && now[i].Kind != FixedLine: // changed
 				next[i] = tracked{Line: Line{Kind: now[i].Kind, Runs: fresh.Runs}}
 			case op == 3: // moved
 				l := next[i]
 				next = slices.Delete(next, i, i+1)
 				next = slices.Insert(next, r.IntN(len(next)+1), l)
-			case op == 4 && !now[i].empty(): // another kind
+			case op == 4 && !now[i].empty() && now[i].Kind != FixedLine: // another kind
 				next[i].Kind, next[i].Level, next[i].mark = (now[i].Kind+1)%3, 0, "?"
 			default: // an empty line
 				next = slices.Insert(next, i, tracked{})
@@ -351,7 +368,11 @@ func TestSourceRandomEdits(t *testing.T) {
 		if HTML(Parse(got)) != HTML(Parse(plain)) {
 			t.Fatalf("%d: %s\nsaved as\n%s\nwhich does not show\n%s", n, html, got, plain)
 		}
-		if len(s.kept(lines)) > 0 {
+		// Tables and empty lines are written the same way anew.
+		if slices.ContainsFunc(s.kept(lines), func(k keeping) bool {
+			l := s.lines[s.pieces[k.piece].first]
+			return l.Kind != FixedLine && !l.empty()
+		}) {
 			total++
 			if got == plain {
 				fallbacks++

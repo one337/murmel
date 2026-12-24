@@ -4,6 +4,8 @@ import (
 	"encoding/xml"
 	"sort"
 	"strings"
+
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // source is a description as it was loaded: its HTML and which part of it
@@ -69,7 +71,7 @@ var wrappers = map[string]bool{
 
 // wholeElements are one piece with all that is in them.
 var wholeElements = map[string]bool{
-	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true, "li": true, "p": true, "pre": true, "table": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true, "li": true, "p": true, "pre": true, "table": true, "hr": true,
 }
 
 var skippedElements = map[string]bool{"script": true, "style": true, "head": true, "title": true}
@@ -90,6 +92,17 @@ func parse(s string) *parser {
 			break
 		}
 		p.at.to = int(d.InputOffset())
+		if p.fixed != nil && (in != p.fixed || !isEnd(tok)) {
+			// What is in a table stays as it is; only the elements count.
+			switch t := tok.(type) {
+			case xml.StartElement:
+				in = &node{name: strings.ToLower(t.Name.Local), parent: in, depth: in.depth + 1}
+				p.deepest = max(p.deepest, in.depth)
+			case xml.EndElement:
+				in = in.parent
+			}
+			continue
+		}
 		switch t := tok.(type) {
 		case xml.CharData:
 			if p.skip == 0 {
@@ -108,12 +121,23 @@ func parse(s string) *parser {
 			in.children = append(in.children, n)
 			in = n
 			p.deepest = max(p.deepest, n.depth)
+			if isFixed(n, s) {
+				p.breakBlock()
+				p.fixed = n
+				continue
+			}
 			p.start(t)
 		case xml.EndElement:
 			if out := in.parent; out != nil {
 				in.inner.to, in.to = p.at.from, p.at.to
 				out.breaks = out.breaks || in.breaks
 				out.blocks = out.blocks || in.blocks || blockElements[in.name]
+				if in == p.fixed {
+					at := span{in.from, in.to}
+					p.add(Line{Kind: FixedLine, Raw: s[at.from:at.to]}, at)
+					p.fixed, in = nil, out
+					continue
+				}
 				in = out
 			}
 			p.end(strings.ToLower(t.Name.Local))
@@ -124,6 +148,49 @@ func parse(s string) *parser {
 	from, to := trimmed(p.lines)
 	p.lines, p.spans = p.lines[from:to], p.spans[from:to]
 	return p
+}
+
+func isEnd(tok xml.Token) bool { _, ok := tok.(xml.EndElement); return ok }
+
+// isFixed reports whether n, which starts in the well-formed html, is a
+// table or a separator line of its own, not one inside an item, a heading
+// or the like. A table Murmel shows as text is not: its text can be edited.
+func isFixed(n *node, html string) bool {
+	if n.name != "table" && n.name != "hr" {
+		return false
+	}
+	for o := n.parent; o != nil; o = o.parent {
+		if wholeElements[o.name] && o.name != "p" || skippedElements[o.name] {
+			return false
+		}
+	}
+	return n.name == "hr" || tableOf(html[n.from:]) != nil
+}
+
+// tableOf is the table that html starts with, nil if Murmel shows it as
+// text.
+func tableOf(html string) *richtext.Table {
+	d := xml.NewDecoder(strings.NewReader(html))
+	d.CharsetReader = sameCharset
+	if _, err := d.Token(); err != nil { // its start tag
+		return nil
+	}
+	for depth := 1; depth > 0; {
+		switch tok, _ := d.Token(); tok.(type) {
+		case nil:
+			return nil
+		case xml.StartElement:
+			depth++
+		case xml.EndElement:
+			depth--
+		}
+	}
+	for _, b := range richtext.Parse(html[:d.InputOffset()]) {
+		if b.Table != nil {
+			return b.Table
+		}
+	}
+	return nil
 }
 
 // readSource reads a description; nil if it has no formatting to keep.

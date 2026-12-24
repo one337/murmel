@@ -8,6 +8,7 @@
 // well-formed XML, which murmur requires for long or image-bearing text:
 // the paragraphs that were changed anew, the others as they were loaded,
 // with the formatting the model does not have (source.go, write.go).
+// Tables and separator lines are lines that can only be deleted (fixed.go).
 package richedit
 
 import (
@@ -30,6 +31,9 @@ const (
 	HeadingLine
 	ItemLine
 	ImageLine
+	// FixedLine is a table or a separator line: it can be deleted, but not
+	// changed.
+	FixedLine
 )
 
 // ItemBreak is a line break inside a list item: Unicode's line separator,
@@ -45,7 +49,7 @@ type Run struct {
 	Link         string
 }
 
-// Line is a paragraph, heading, list item or image.
+// Line is a paragraph, heading, list item, image, table or separator line.
 type Line struct {
 	Kind Kind
 	// Level is a heading's level as read from HTML when it is not 2 (h1,
@@ -59,6 +63,7 @@ type Line struct {
 	// whether Murmel can show it or not; an image inserted in the editor
 	// has none.
 	Attrs []Attr
+	Raw   string // FixedLine: its HTML, well-formed
 	// origin is the line of the loaded HTML this one is, counted from 1; 0
 	// for a line made in the editor. A changed line may still have one.
 	origin int
@@ -104,6 +109,8 @@ type parser struct {
 	// Right before a block or its end it leaves an empty line, as in
 	// clients built on Qt.
 	broken bool
+	// fixed is the open table or separator line.
+	fixed *node
 }
 
 func (p *parser) link() string {
@@ -322,7 +329,7 @@ func trimmed(lines []Line) (from, to int) {
 }
 
 func (l Line) empty() bool {
-	if l.Kind == ImageLine {
+	if l.Kind == ImageLine || l.Kind == FixedLine {
 		return false
 	}
 	for _, r := range l.Runs {
@@ -343,6 +350,8 @@ func HTML(lines []Line) string {
 			inList = false
 		}
 		switch l.Kind {
+		case FixedLine:
+			b.WriteString(l.Raw)
 		case ImageLine:
 			if len(l.Attrs) > 0 {
 				b.WriteString("<img")

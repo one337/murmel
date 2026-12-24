@@ -1,6 +1,7 @@
 package richedit
 
 import (
+	"math"
 	"math/bits"
 	"strconv"
 	"strings"
@@ -41,11 +42,14 @@ type Editor struct {
 	// swatch is an invisible box whose style colour is the link colour
 	// (style.css): a text tag cannot use CSS.
 	swatch  *gtk.Box
-	images  map[uintptr]Line // texture or placeholder anchor → its image line
+	images  map[uintptr]Line // texture or anchor → its image, table or separator line
 	imagePx int
-	// placeholders stand in for images Murmel cannot show; placeholderW
-	// is the width they have.
+	// placeholders stand in for images Murmel cannot show, and show tables
+	// and separator lines; placeholderW is the space they were fitted to.
 	placeholders []placeholder
+	// saidFixed is the anchor of the table or separator line that screen
+	// readers were last told the cursor is at, 0 while it is elsewhere.
+	saidFixed    uintptr
 	placeholderW int
 	// hist is the undo history; original is the text as loaded, in the
 	// form HTML writes it.
@@ -87,10 +91,11 @@ type Editor struct {
 	pastes func(*gdk.ContentFormats) bool
 }
 
-// placeholder is a placeholder in the text and the height it asks for.
+// placeholder is a widget in the text, the width it would like and the
+// height it asks for.
 type placeholder struct {
-	box    weakref.Ref[*gtk.Box]
-	height int
+	box           weakref.Ref[*gtk.Box]
+	width, height int
 }
 
 // New returns an empty editor; images in it are at most imagePx wide.
@@ -164,6 +169,7 @@ func New(imagePx int) *Editor {
 				e.keepOffBullet()
 				e.busy = false
 				e.cursorMoved(e.buffer.IterAtMark(mark).Offset())
+				e.sayFixed()
 			}
 			e.syncButtons()
 		}
@@ -870,6 +876,10 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 // it). An image read from HTML that Murmel cannot show gets a placeholder;
 // an image without attributes (inserted in the editor) must be readable.
 func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
+	if l.Kind == FixedLine {
+		e.insertWidget(it, l, newFixed(l))
+		return true
+	}
 	if tex := e.texture(l.Image); tex != nil {
 		e.images[key(tex)] = l
 		e.buffer.InsertPaintable(it, tex)
@@ -878,28 +888,39 @@ func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
 	if len(l.Attrs) == 0 {
 		return false
 	}
-	anchor := e.buffer.CreateChildAnchor(it)
-	e.images[key(anchor)] = l
-	box, h := newPlaceholder(l, e.placeholderWidth())
-	e.placeholders = append(e.placeholders, placeholder{weakref.New(box), h})
-	e.view.AddChildAtAnchor(box, anchor)
+	box, h := newPlaceholder(l, e.fitting(e.imagePx))
+	e.insertWidget(it, l, stand{box, e.imagePx, h})
 	return true
 }
 
-// placeholderWidth is the width of a placeholder: that of images in the
-// editor, but no wider than the text area.
-func (e *Editor) placeholderWidth() int {
-	w := e.imagePx
-	if avail := e.view.Width() - e.view.LeftMargin() - e.view.RightMargin(); e.view.Width() > 0 && avail < w {
-		w = max(1, avail)
+// stand is a widget that stands in the text for a line, the width it would
+// like and the height it asks for (-1: what it needs).
+type stand struct {
+	box           *gtk.Box
+	width, height int
+}
+
+func (e *Editor) insertWidget(it *gtk.TextIter, l Line, s stand) {
+	anchor := e.buffer.CreateChildAnchor(it)
+	e.images[key(anchor)] = l
+	s.box.SetSizeRequest(e.fitting(s.width), s.height)
+	e.placeholders = append(e.placeholders, placeholder{weakref.New(s.box), s.width, s.height})
+	e.view.AddChildAtAnchor(s.box, anchor)
+}
+
+// fitting is w, but no wider than the text area (that of images as long as
+// it has no size).
+func (e *Editor) fitting(w int) int {
+	if e.view.Width() == 0 {
+		return min(w, max(1, e.imagePx))
 	}
-	return w
+	return min(w, max(1, e.view.Width()-e.view.LeftMargin()-e.view.RightMargin()))
 }
 
 // fitPlaceholders gives the placeholders the width of the text area when
 // it changes.
 func (e *Editor) fitPlaceholders() {
-	w := e.placeholderWidth()
+	w := e.fitting(math.MaxInt32)
 	if w == e.placeholderW {
 		return
 	}
@@ -907,7 +928,7 @@ func (e *Editor) fitPlaceholders() {
 	live := e.placeholders[:0]
 	for _, p := range e.placeholders {
 		if box, ok := p.box.Get(); ok && box.Parent() != nil {
-			box.SetSizeRequest(w, p.height)
+			box.SetSizeRequest(e.fitting(p.width), p.height)
 			live = append(live, p)
 		}
 	}
@@ -990,7 +1011,7 @@ func (e *Editor) load(lines []Line) {
 			e.buffer.Insert(e.buffer.EndIter(), "\n")
 		}
 		line := e.buffer.EndIter().Line()
-		if l.Kind == ImageLine {
+		if l.Kind == ImageLine || l.Kind == FixedLine {
 			e.insertImage(e.buffer.EndIter(), l)
 			continue
 		}

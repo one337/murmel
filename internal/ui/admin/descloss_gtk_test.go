@@ -27,7 +27,8 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 		{`<h2 style=" margin-left:0px;"><b><span style="font-size:x-large">Rules</span></b></h2><a href="https://example.org/"><span style="color:#0b8eb2">Link</span></a>`, ""},
 		{`<u>a</u>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, it loses them. The text stays."},
 		{lossHTML, lossWarning},
-		{lossHTML + `<hr/>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, colors or separator lines, it loses them. The text stays."},
+		{lossHTML + `<hr/><table><tr><td>a</td><td><s>b</s></td></tr></table>`, lossWarning},
+		{`<ol><li><u>a</u><ol><li><s>b</s></li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, struck-through words, numbers or nested lists, it loses them. The text stays."},
 	} {
 		x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: tt.html}, 900)
 		onMain(func() {

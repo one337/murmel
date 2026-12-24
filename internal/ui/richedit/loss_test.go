@@ -80,12 +80,15 @@ func TestLosses(t *testing.T) {
 		// Also behind a fault that ends what the XML reader reads.
 		{`a < b</i> <u>c</u>`, []Loss{LostUnderline}},
 		{`<table><tr><td>a</td></tr></table>`, []Loss{LostTables}},
-		{`a<hr/>b`, []Loss{LostSeparators}},
-		{`a<hr>b`, []Loss{LostSeparators}},
+		// A table and a separator line stay whole; those in an item or a
+		// heading are not shown, and a frame around text is that text.
+		{`a<hr/>b<hr>c`, nil},
+		{`<table><tr><td><u>a</u></td><td bgcolor="#ff0000"><hr/>b</td></tr></table>`, nil},
+		{`<ul><li>a<hr/>b<table><tr><td>c</td><td>d</td></tr></table></li></ul>`, []Loss{LostTables, LostSeparators}},
 		{`<a href="https://example.org/"><img src="data:image/png;base64,AA=="/></a>`, []Loss{LostLinks}},
 		{`<a href="javascript:alert(1)">a</a>`, []Loss{LostLinks}},
 		// Each kind once, in a fixed order.
-		{`<hr/><span style="color:red">a</span><u>b</u><u>c</u>`, []Loss{LostUnderline, LostColors, LostSeparators}},
+		{`<hr/><span style="color:red">a</span><u>b</u><u>c</u>`, []Loss{LostUnderline, LostColors}},
 	} {
 		if got := Losses(tt.s); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: %v, want %v", tt.s, got, tt.want)
