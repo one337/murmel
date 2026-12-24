@@ -151,6 +151,8 @@ func TestGTKTableWords(t *testing.T) {
 		}
 	}
 	waitFor(t, "whole words in the narrow window", state(true))
+	// The cells wrap differently at once, but get their new width later.
+	waitFor(t, "the long word in its new width", func() bool { l := texts[7]; return l.Text() == long && l.Layout().LineCount() <= 3 })
 	onMain(func() {
 		for i, l := range texts {
 			if got := broken(l); got != (l.Text() == long) {
