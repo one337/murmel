@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/closeguard"
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
@@ -78,14 +79,39 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 	var removed map[int]bool
 	loaded, saving := false, false
 	var tie *serverTie
-	update := func() { saveBtn.SetSensitive(loaded && !saving && tie.here()) }
+	dialogRef := weakref.New(dialog)
+	var question weakref.Ref[*adw.AlertDialog] // before closing with marked bans
+	asking := false
+	var settled func(closed bool) // who waits for the outcome
+	settle := func(closed bool) {
+		if done := settled; done != nil {
+			settled = nil
+			done(closed)
+		}
+	}
+	closeNow := func() {
+		dialogRef.Do(func(d *adw.Dialog) { d.ForceClose() })
+		settle(true)
+	}
+	update := func() {
+		saveBtn.SetSensitive(loaded && !saving && tie.here())
+		if asking {
+			question.Do(func(q *adw.AlertDialog) { q.SetResponseEnabled("save", tie.here()) })
+		}
+	}
+	stopSaving := func() {
+		if saving {
+			saving = false
+			settle(false)
+		}
+		update()
+	}
 	tie = tieToServer(dialog, toolbar, b, nil, tieTexts{
 		offline: i18n.Tr("Not connected. Saving works again once the connection is back."),
 		// TRANSLATORS: %s is the name of a saved connection or a server address.
 		elsewhere: i18n.Tr("You are now connected to another server. This ban list belongs to “%s”."),
 	}, func() {
-		saving = false
-		update()
+		stopSaving()
 		if tie.here() && !loaded {
 			b.Emit(bus.BanListRequested{ConnRef: tie.conn})
 		}
@@ -126,13 +152,10 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 	// Saving replaces the server's whole list. Only the marked bans are
 	// taken out of the list the server has by then, so what others changed
 	// meanwhile stays.
-	dialogRef := weakref.New(dialog)
 	subscribeWhileOpen(dialog, b, func(ev bus.BanListFetched) {
 		if !saving || !tie.here() {
 			return
 		}
-		saving = false
-		update()
 		var marked []bus.BanEntry
 		for i, e := range entries {
 			if removed[i] {
@@ -142,26 +165,58 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 		left, ok := withoutBans(ev.Entries, marked)
 		if !ok {
 			show(ev.Entries)
+			stopSaving()
 			dialogRef.Do(func(d *adw.Dialog) { tellBansChanged(d) })
 			return
 		}
 		b.Emit(bus.BanListWriteRequested{ConnRef: tie.conn, Entries: left})
-		dialogRef.Do(func(d *adw.Dialog) { d.Close() })
+		closeNow()
 	})
-	subscribeWhileOpen(dialog, b, func(bus.PermissionDenied) {
-		saving = false
-		update()
-	})
+	subscribeWhileOpen(dialog, b, func(bus.PermissionDenied) { stopSaving() })
 	btnRef := weakref.New(saveBtn)
-	saveBtn.ConnectClicked(func() {
+	save := func() {
 		if len(removed) == 0 { // nothing to save
-			dialogRef.Do(func(d *adw.Dialog) { d.Close() })
+			closeNow()
 			return
 		}
 		saving = true
 		b.Emit(bus.BanListRequested{ConnRef: tie.conn})
 		btnRef.Do(func(b *gtk.Button) { b.SetSensitive(false) })
-	})
+	}
+	saveBtn.ConnectClicked(save)
+
+	// Closing with marked bans asks first, whichever way: Close, Escape,
+	// closing the window or quitting.
+	ask := func(done func(closed bool)) {
+		if done != nil {
+			settled = done
+		}
+		if len(removed) == 0 {
+			closeNow()
+			return
+		}
+		if asking {
+			return
+		}
+		q := saveQuestion(fmt.Sprintf(i18n.TrN("%d ban is marked for removal. Without saving it stays.",
+			"%d bans are marked for removal. Without saving they stay.", len(removed)), len(removed)), tie.here())
+		question, asking = weakref.New(q), true
+		q.ConnectResponse(func(response string) {
+			asking = false
+			switch response {
+			case "discard":
+				closeNow()
+			case "save":
+				save()
+			default:
+				settle(false)
+			}
+		})
+		dialogRef.Do(func(d *adw.Dialog) { q.Present(d) })
+	}
+	dialog.SetCanClose(false)
+	dialog.ConnectCloseAttempt(func() { ask(nil) })
+	closeguard.Set(dialog, closeguard.Guard{Unsaved: func() bool { return len(removed) > 0 }, Ask: ask})
 
 	cancelBtn.ConnectClicked(func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) })
 

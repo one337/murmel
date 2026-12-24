@@ -890,19 +890,7 @@ func (e *channelEditor) askDiscard(done func(closed bool)) {
 	if e.discard != nil {
 		return
 	}
-	q := adw.NewAlertDialog(i18n.Tr("Save Changes?"),
-		i18n.Tr("Changes to this channel that are not saved will be lost."))
-	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
-	q.AddResponse("cancel", i18n.Tr("_Continue Editing"))
-	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
-	q.AddResponse("discard", i18n.Tr("_Discard"))
-	// TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
-	q.AddResponse("save", i18n.Tr("_Save"))
-	q.SetResponseAppearance("discard", adw.ResponseDestructive)
-	q.SetResponseAppearance("save", adw.ResponseSuggested)
-	q.SetResponseEnabled("save", e.tie.here())
-	q.SetDefaultResponse("cancel")
-	q.SetCloseResponse("cancel")
+	q := saveQuestion(i18n.Tr("Changes to this channel that are not saved will be lost."), e.tie.here())
 	q.ConnectResponse(e.onResponse(func(e *channelEditor, response string) {
 		e.discard = nil
 		switch response {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:12+0100\n"
+"POT-Creation-Date: 2026-12-24 15:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -374,6 +374,13 @@ msgid "Remove ban"
 msgstr ""
 
 #: internal/ui/admin/banlist.go
+#, go-format
+msgid "%d ban is marked for removal. Without saving it stays."
+msgid_plural "%d bans are marked for removal. Without saving they stay."
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/ui/admin/banlist.go
 msgid "The Ban List Was Changed Elsewhere Meanwhile"
 msgstr ""
 
@@ -697,27 +704,7 @@ msgid "_Save Anyway"
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
-msgid "Save Changes?"
-msgstr ""
-
-#: internal/ui/admin/channeledit.go
 msgid "Changes to this channel that are not saved will be lost."
-msgstr ""
-
-#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go
-msgid "_Continue Editing"
-msgstr ""
-
-#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go
-msgid "_Discard"
-msgstr ""
-
-#. TRANSLATORS: Button of the question before closing the channel dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
-#: internal/ui/admin/channeledit.go internal/ui/connection/savedpasswords.go
-#: internal/ui/richedit/linkdialog.go
-msgid "_Save"
 msgstr ""
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
@@ -874,6 +861,26 @@ msgstr ""
 
 #: internal/ui/admin/reply.go internal/ui/admin/stats.go
 msgid "You do not have permission to view this on this server."
+msgstr ""
+
+#: internal/ui/admin/savequestion.go
+msgid "Save Changes?"
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing a dialog with unsaved changes: back to the dialog, nothing lost. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/savequestion.go
+msgid "_Continue Editing"
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing a dialog with unsaved changes: close without saving. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/savequestion.go
+msgid "_Discard"
+msgstr ""
+
+#. TRANSLATORS: Button of the question before closing a dialog with unsaved changes: save and close. The underscore marks the access key; the three buttons need different keys.
+#: internal/ui/admin/savequestion.go internal/ui/connection/savedpasswords.go
+#: internal/ui/richedit/linkdialog.go
+msgid "_Save"
 msgstr ""
 
 #: internal/ui/admin/stats.go
