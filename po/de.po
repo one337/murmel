@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 01:21+0100\n"
+"POT-Creation-Date: 2026-12-23 19:24+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -729,6 +729,87 @@ msgstr "Keine Beschreibung"
 #: internal/ui/admin/descedit.go
 msgid "Too long for this server"
 msgstr "Zu lang für diesen Server"
+
+#. TRANSLATORS: Heading of a warning above the editor of a channel
+#. description that has formatting Murmel's editor does not know.
+#: internal/ui/admin/descloss.go
+msgid "Not everything is kept when you edit"
+msgstr "Nicht alles bleibt beim Bearbeiten erhalten"
+
+#. TRANSLATORS: %s is one or more kinds of formatting, for example
+#. "underlining, colors and tables".
+#: internal/ui/admin/descloss.go
+#, go-format
+msgid "If you change the description, it loses %s. The text stays."
+msgstr "Änderst du die Beschreibung, gehen %s verloren. Der Text bleibt."
+
+#. TRANSLATORS: The end of a list: %[1]s is one or more names separated
+#. by commas, %[2]s the last name.
+#. TRANSLATORS: A list of channels: %[1]s is all but the last one,
+#. separated by commas.
+#: internal/ui/admin/descloss.go internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "%[1]s and %[2]s"
+msgstr "%[1]s und %[2]s"
+
+#. TRANSLATORS: This and the following messages are kinds of
+#. formatting for "If you change the description, it loses %s."
+#: internal/ui/admin/descloss.go
+msgid "underlining"
+msgstr "Unterstreichungen"
+
+#: internal/ui/admin/descloss.go
+msgid "strikethrough"
+msgstr "Durchstreichungen"
+
+#. TRANSLATORS: Bold and italic text, as a kind of formatting.
+#: internal/ui/admin/descloss.go
+msgid "emphasis"
+msgstr "Hervorhebungen"
+
+#: internal/ui/admin/descloss.go
+msgid "colors"
+msgstr "Farben"
+
+#: internal/ui/admin/descloss.go
+msgid "text sizes"
+msgstr "Schriftgrößen"
+
+#: internal/ui/admin/descloss.go
+msgid "fonts"
+msgstr "Schriftarten"
+
+#: internal/ui/admin/descloss.go
+msgid "alignment"
+msgstr "Ausrichtungen"
+
+#: internal/ui/admin/descloss.go
+msgid "indents"
+msgstr "Einzüge"
+
+#: internal/ui/admin/descloss.go
+msgid "super- and subscript"
+msgstr "Hoch- und Tiefstellungen"
+
+#: internal/ui/admin/descloss.go
+msgid "numbering"
+msgstr "Nummerierungen"
+
+#: internal/ui/admin/descloss.go
+msgid "nested lists"
+msgstr "Unterlisten"
+
+#: internal/ui/admin/descloss.go
+msgid "tables"
+msgstr "Tabellen"
+
+#: internal/ui/admin/descloss.go
+msgid "separator lines"
+msgstr "Trennlinien"
+
+#: internal/ui/admin/descloss.go
+msgid "some links"
+msgstr "manche Links"
 
 #: internal/ui/admin/kick.go
 #, go-format
@@ -2378,7 +2459,8 @@ msgstr "Erneut versuchen"
 
 #: internal/ui/connection/keyringnotice.go
 msgid "The file with your saved passwords could not be read."
-msgstr "Die Datei mit deinen gespeicherten Passwörtern konnte nicht gelesen werden."
+msgstr ""
+"Die Datei mit deinen gespeicherten Passwörtern konnte nicht gelesen werden."
 
 #: internal/ui/connection/keyringnotice.go
 msgid "Keyring Locked"
@@ -2623,13 +2705,6 @@ msgstr "Kanal %s"
 #, go-format
 msgid "Channels %s"
 msgstr "Kanäle %s"
-
-#. TRANSLATORS: A list of channels: %[1]s is all but the last one,
-#. separated by commas.
-#: internal/ui/connection/savedpasswords.go
-#, go-format
-msgid "%[1]s and %[2]s"
-msgstr "%[1]s und %[2]s"
 
 #. TRANSLATORS: %s is a server.
 #: internal/ui/connection/savedpasswords.go

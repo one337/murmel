@@ -1,6 +1,7 @@
 // Package imagerefusal is the row that tells why an image was not attached
 // to a message, inserted into a description or taken as an avatar, and what
 // to do about it. It stays until the user closes it or its owner hides it.
+// Other warnings on a page look the same.
 package imagerefusal
 
 import (
@@ -21,7 +22,7 @@ type Row struct {
 
 // New returns a hidden row with the given heading ("Image not attached").
 // closed runs when the user presses its close button, after the row is
-// hidden.
+// hidden; without closed the row has no close button.
 func New(heading string, closed func()) *Row {
 	r := &Row{root: gtk.NewBox(gtk.OrientationHorizontal, 10), title: label(heading), text: label("")}
 	r.title.AddCSSClass("heading")
@@ -36,20 +37,23 @@ func New(heading string, closed func()) *Row {
 	// The heading says it; the picture needs no name of its own.
 	icon.UpdateState([]gtk.AccessibleState{gtk.AccessibleStateHidden}, []coreglib.Value{*coreglib.NewValue(true)})
 
-	dismiss := gtk.NewButtonFromIconName("window-close-symbolic")
-	dismiss.AddCSSClass("flat")
-	dismiss.SetVAlign(gtk.AlignCenter)
-	dismiss.SetTooltipText(i18n.Tr("Close"))
-	root := weakref.New(r.root)
-	dismiss.ConnectClicked(func() {
-		root.Do(func(b *gtk.Box) { b.SetVisible(false) })
-		closed()
-	})
-
 	r.root.AddCSSClass("image-refusal")
 	r.root.Append(icon)
 	r.root.Append(texts)
-	r.root.Append(dismiss)
+	if closed != nil {
+		dismiss := gtk.NewButtonFromIconName("window-close-symbolic")
+		dismiss.AddCSSClass("flat")
+		dismiss.SetVAlign(gtk.AlignCenter)
+		dismiss.SetTooltipText(i18n.Tr("Close"))
+		root := weakref.New(r.root)
+		dismiss.ConnectClicked(func() {
+			root.Do(func(b *gtk.Box) { b.SetVisible(false) })
+			closed()
+		})
+		r.root.Append(dismiss)
+	} else {
+		texts.SetMarginEnd(10)
+	}
 	r.root.SetVisible(false)
 	return r
 }

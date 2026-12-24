@@ -1,0 +1,196 @@
+package richedit
+
+import (
+	"encoding/xml"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/one337/murmel/internal/ui/richtext"
+)
+
+// Loss is a kind of formatting that the editor does not keep: Parse leaves
+// it out, so saving an edited text drops it.
+type Loss uint8
+
+// The kinds, in the order Losses lists them.
+const (
+	LostUnderline Loss = iota
+	LostStrikethrough
+	LostEmphasis // bold and italic written as a style: Parse only knows the elements
+	LostColors
+	LostSizes
+	LostFonts
+	LostAlignment
+	LostIndents
+	LostScripts // superscript and subscript
+	LostNumbering
+	LostNestedLists
+	LostTables
+	LostSeparators
+	LostLinks // on an image, or to an address Murmel does not open
+	lossKinds
+)
+
+// Losses lists what formatting of the description s the editor would drop.
+//
+// Clients built on Qt add formatting that nobody chose: colour and
+// underline of links, bold and larger text in headings, margins, and a
+// default font on the whole document. That does not count. Formatting
+// without text in it does not count either.
+func Losses(s string) []Loss {
+	if !strings.Contains(s, "<") {
+		return nil
+	}
+	var (
+		found [lossKinds]bool
+		open  []openElement
+	)
+	d := xml.NewDecoder(strings.NewReader(s))
+	d.Strict = false
+	d.AutoClose = xml.HTMLAutoClose
+	d.Entity = xml.HTMLEntity
+	for {
+		tok, err := d.Token()
+		if tok == nil || err != nil {
+			break
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			e := readElement(t)
+			switch e.name {
+			case "hr":
+				found[LostSeparators] = true
+			case "img":
+				if slices.ContainsFunc(open, func(o openElement) bool { return o.href != "" }) {
+					found[LostLinks] = true
+				}
+			}
+			open = append(open, e)
+		case xml.EndElement:
+			if len(open) > 0 {
+				open = open[:len(open)-1]
+			}
+		case xml.CharData:
+			if strings.TrimSpace(string(t)) != "" {
+				countLosses(open, &found)
+			}
+		}
+	}
+	var out []Loss
+	for l, lost := range found {
+		if lost {
+			out = append(out, Loss(l))
+		}
+	}
+	return out
+}
+
+// openElement is an element around the text being read.
+type openElement struct {
+	name  string
+	href  string            // of a link
+	attrs map[string]string // names and values in lower case
+	style map[string]string // the declarations of its style attribute, likewise
+}
+
+func readElement(t xml.StartElement) openElement {
+	e := openElement{name: strings.ToLower(t.Name.Local), attrs: map[string]string{}, style: map[string]string{}}
+	for _, a := range t.Attr {
+		name := strings.ToLower(a.Name.Local)
+		e.attrs[name] = strings.ToLower(strings.TrimSpace(a.Value))
+		if e.name == "a" && name == "href" {
+			e.href = strings.TrimSpace(a.Value)
+		}
+	}
+	for decl := range strings.SplitSeq(e.attrs["style"], ";") {
+		if k, v, ok := strings.Cut(decl, ":"); ok {
+			e.style[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return e
+}
+
+// countLosses marks in found what the editor drops around a text inside
+// the elements open.
+func countLosses(open []openElement, found *[lossKinds]bool) {
+	var heading, link bool
+	lists := 0
+	for _, e := range open {
+		switch e.name {
+		case "h1", "h2", "h3", "h4", "h5", "h6":
+			heading = true
+		case "a":
+			link = link || e.href != ""
+		}
+	}
+	for _, e := range open {
+		switch e.name {
+		case "html", "body":
+			continue // the default font of a whole document
+		case "u", "ins":
+			mark(found, LostUnderline, !link)
+		case "s", "strike", "del":
+			found[LostStrikethrough] = true
+		case "big", "small":
+			found[LostSizes] = true
+		case "font":
+			mark(found, LostColors, e.attrs["color"] != "" && !link)
+			mark(found, LostSizes, e.attrs["size"] != "")
+			mark(found, LostFonts, e.attrs["face"] != "")
+		case "code", "tt", "kbd", "samp", "pre":
+			found[LostFonts] = true
+		case "sub", "sup":
+			found[LostScripts] = true
+		case "center":
+			found[LostAlignment] = true
+		case "blockquote":
+			found[LostIndents] = true
+		case "table":
+			found[LostTables] = true
+		case "ol":
+			found[LostNumbering] = true
+			lists++
+		case "ul":
+			lists++
+		case "a":
+			mark(found, LostLinks, e.href != "" && !richtext.SafeLink(e.href))
+		}
+		countStyle(e, heading, link, found)
+	}
+	mark(found, LostNestedLists, lists > 1)
+}
+
+// countStyle marks what the editor drops of an element's style and
+// alignment.
+func countStyle(e openElement, heading, link bool, found *[lossKinds]bool) {
+	st := e.style
+	line := st["text-decoration"] + " " + st["text-decoration-line"]
+	mark(found, LostUnderline, strings.Contains(line, "underline") && !link)
+	mark(found, LostStrikethrough, strings.Contains(line, "line-through"))
+	weight, _ := strconv.Atoi(st["font-weight"])
+	mark(found, LostEmphasis, (weight >= 600 || strings.HasPrefix(st["font-weight"], "bold")) && !heading)
+	mark(found, LostEmphasis, st["font-style"] == "italic" || st["font-style"] == "oblique")
+	mark(found, LostColors, st["color"] != "" && !link)
+	for _, k := range []string{"background-color", "background"} {
+		mark(found, LostColors, st[k] != "" && st[k] != "transparent" && st[k] != "none")
+	}
+	// Qt writes a heading's size as a word ("x-large"); a size with a unit
+	// was chosen.
+	size := st["font-size"]
+	mark(found, LostSizes, size != "" && (!heading || strings.ContainsAny(size, "0123456789")))
+	mark(found, LostFonts, st["font-family"] != "")
+	mark(found, LostScripts, st["vertical-align"] == "sub" || st["vertical-align"] == "super")
+	for _, align := range []string{e.attrs["align"], st["text-align"]} {
+		mark(found, LostAlignment, align == "center" || align == "right" || align == "justify")
+	}
+	for _, k := range []string{"margin-left", "text-indent", "-qt-block-indent"} {
+		mark(found, LostIndents, strings.Trim(st[k], "0.pxtem%") != "" && e.name != "ul" && e.name != "ol")
+	}
+}
+
+func mark(found *[lossKinds]bool, l Loss, lost bool) {
+	if lost {
+		found[l] = true
+	}
+}

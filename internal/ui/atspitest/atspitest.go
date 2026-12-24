@@ -7,7 +7,9 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -215,4 +217,31 @@ func (n Node) Find(role, name string) []Node {
 		out = append(out, c.Find(role, name)...)
 	}
 	return out
+}
+
+// Announcements listens to what the process asks screen readers to say.
+// The returned function gives the texts so far.
+func (n Node) Announcements(t *testing.T) func() []string {
+	t.Helper()
+	var (
+		mu    sync.Mutex
+		texts []string
+	)
+	n.conn.SignalSubscribe(n.bus, "org.a11y.atspi.Event.Object", "Announcement", "", "", gio.DBusSignalFlagsNone,
+		func(_ *gio.DBusConnection, _, _, _, _ string, args *glib.Variant) {
+			mu.Lock()
+			defer mu.Unlock()
+			texts = append(texts, args.ChildValue(3).Variant().String())
+		})
+	// GTK only sends events somebody registered for.
+	registry := Node{conn: n.conn, bus: "org.a11y.atspi.Registry", path: "/org/a11y/atspi/registry"}
+	if _, err := registry.call("org.a11y.atspi.Registry", "RegisterEvent", glib.NewVariantTuple([]*glib.Variant{
+		glib.NewVariantString("object:announcement"), glib.NewVariantStrv(nil), glib.NewVariantString("")})); err != nil {
+		t.Fatalf("listening to announcements: %v", err)
+	}
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(texts)
+	}
 }

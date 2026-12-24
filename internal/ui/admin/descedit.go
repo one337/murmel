@@ -44,6 +44,9 @@ type descEditor struct {
 	// imageNote says what was changed to insert the last image; it stays
 	// until the next image or until the dialog closes.
 	imageNote *gtk.Label
+	// losses says above the editor which formatting saving would drop;
+	// hidden when there is none.
+	losses *imagerefusal.Row
 	// refusal says why an image was not inserted.
 	refusal *imagerefusal.Row
 	layout  *adw.MultiLayoutView // "wide" or "narrow"
@@ -191,11 +194,15 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.root.SetMarginBottom(12)
 	e.root.SetMarginStart(12)
 	e.root.SetMarginEnd(12)
+	e.losses = newLossRow(html)
+	e.root.Append(e.losses.Widget())
 	e.root.Append(e.layout)
 	e.root.Append(foot)
 	e.root.Append(e.imageNote)
 	e.root.Append(e.refusal.Widget())
 	e.root.Append(e.ed.Swatch())
+	e.describe()
+	e.announceLosses()
 	// Loading the description scheduled a preview like an edit; the one
 	// built here is enough.
 	if e.previewTick != 0 {
@@ -317,11 +324,11 @@ func (e *descEditor) refuse(why string) {
 	imagerefusal.Announce(e.ed.View(), e.refusal.Text())
 }
 
-// describe gives screen readers the note on the last image and why one was
-// not inserted as the description of the text field.
+// describe gives screen readers what saving would drop, the note on the last
+// image and why one was not inserted as the description of the text field.
 func (e *descEditor) describe() {
 	var lines []string
-	for _, s := range []string{e.imageNote.Text(), e.refusal.Text()} {
+	for _, s := range []string{e.losses.Text(), e.imageNote.Text(), e.refusal.Text()} {
 		if s != "" {
 			lines = append(lines, s)
 		}
