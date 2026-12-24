@@ -18,10 +18,11 @@ import (
 // maxImageBytes bounds one decoded embedded image.
 const maxImageBytes = 4 << 20
 
-// Block is one paragraph (Markup) or one embedded image (Image).
+// Block is one paragraph (Markup), one embedded image (Image) or a table.
 type Block struct {
-	Markup string // Pango markup; "" for an image
+	Markup string // Pango markup; "" for an image or a table
 	Image  []byte // decoded image file (PNG, JPEG, …)
+	Table  *Table
 	// Links are the links in Markup with the text they show.
 	Links []Link
 	// hangs: a tab stands at the start of the further lines of list items,
@@ -75,6 +76,11 @@ func Parse(s string) []Block {
 				p.text(string(t))
 			}
 		case xml.StartElement:
+			if p.skip == 0 && strings.EqualFold(t.Name.Local, "table") {
+				p.newline()
+				p.table(d)
+				continue
+			}
 			p.start(t)
 		case xml.EndElement:
 			p.end(t.Name.Local)
@@ -120,6 +126,8 @@ type parser struct {
 	link     string
 	linkText strings.Builder
 	links    []Link
+	// cells counts the cells of the tables so far.
+	cells int
 }
 
 // text adds character data; addresses in it that are not inside a link

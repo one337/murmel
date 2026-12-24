@@ -51,17 +51,14 @@ func CheckImage(data []byte, maxSide int) bool {
 func ShownImages(blocks []Block) [][]byte {
 	var shown [][]byte
 	n := 0
-	for _, b := range blocks {
+	eachBlock(blocks, func(b Block) {
 		if b.Image == nil {
-			continue
+			return
 		}
-		if n++; n > maxImagesPerMessage {
-			break
-		}
-		if CheckImage(b.Image, MaxImageSide) {
+		if n++; n <= maxImagesPerMessage && CheckImage(b.Image, MaxImageSide) {
 			shown = append(shown, b.Image)
 		}
-	}
+	})
 	return shown
 }
 

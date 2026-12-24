@@ -1,0 +1,316 @@
+package richtext
+
+import (
+	"encoding/xml"
+	"fmt"
+	"strconv"
+	"strings"
+
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+
+	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/weakref"
+)
+
+// Bounds for tables from other users. A larger table is shown as text, one
+// paragraph for each cell.
+const (
+	maxTableColumns = 50
+	maxTableCells   = 1000 // of one message
+)
+
+// Table is a table with its cells in reading order.
+type Table struct {
+	Rows, Columns int
+	Cells         []Cell
+}
+
+// Cell is a cell of a table: its place, how many rows and columns it takes
+// and what is in it. A table inside a cell is text.
+type Cell struct {
+	Row, Column         int
+	RowSpan, ColumnSpan int
+	Header              bool
+	// Align is where the text stands in the cell: 0 left, 0.5 centred, 1
+	// right.
+	Align  float32
+	Blocks []Block
+}
+
+// eachBlock calls f for the blocks and those in the cells of tables, in
+// reading order.
+func eachBlock(blocks []Block, f func(Block)) {
+	for _, b := range blocks {
+		f(b)
+		if b.Table != nil {
+			for _, c := range b.Table.Cells {
+				eachBlock(c.Blocks, f)
+			}
+		}
+	}
+}
+
+// HasImages reports whether there is an image in blocks.
+func HasImages(blocks []Block) bool {
+	found := false
+	eachBlock(blocks, func(b Block) { found = found || b.Image != nil })
+	return found
+}
+
+// table reads a table up to its end. What stands in it outside of a cell
+// comes before it, as in browsers.
+func (p *parser) table(d *xml.Decoder) {
+	t := &Table{}
+	var cell *parser // the open cell
+	closeCell := func() {
+		if cell != nil {
+			cell.flush()
+			t.Cells[len(t.Cells)-1].Blocks = cell.blocks
+			cell = nil
+		}
+	}
+	for depth := 1; depth > 0; {
+		tok, err := d.Token()
+		if tok == nil || err != nil {
+			break
+		}
+		to := p
+		if cell != nil {
+			to = cell
+		}
+		switch tok := tok.(type) {
+		case xml.CharData:
+			if to.skip == 0 && (cell != nil || strings.TrimSpace(string(tok)) != "") {
+				to.text(string(tok))
+			}
+		case xml.StartElement:
+			name := strings.ToLower(tok.Name.Local)
+			switch {
+			case to.skip > 0:
+				to.start(tok)
+			case name == "table":
+				depth++
+				to.start(tok)
+			case depth > 1:
+				to.start(tok)
+			case name == "tr":
+				closeCell()
+				t.Rows++
+			case name == "td" || name == "th":
+				closeCell()
+				t.Rows = max(t.Rows, 1)
+				t.Cells = append(t.Cells, newCell(tok, t.Rows-1))
+				cell = &parser{bol: true}
+			case name != "thead" && name != "tbody" && name != "tfoot" && name != "colgroup" && name != "col":
+				to.start(tok)
+			}
+		case xml.EndElement:
+			name := strings.ToLower(tok.Name.Local)
+			switch {
+			case to.skip > 0:
+				to.end(name)
+			case name == "table":
+				if depth--; depth > 0 {
+					to.end(name)
+				}
+			case depth == 1 && (name == "td" || name == "th" || name == "tr"):
+				closeCell()
+			default:
+				to.end(name)
+			}
+		}
+	}
+	closeCell()
+	p.flush()
+	p.addTable(t)
+}
+
+func newCell(t xml.StartElement, row int) Cell {
+	c := Cell{Row: row, RowSpan: spanOf(t, "rowspan"), ColumnSpan: spanOf(t, "colspan"), Header: strings.EqualFold(t.Name.Local, "th")}
+	align := strings.ToLower(attr(t, "align"))
+	for _, rule := range strings.Split(strings.ToLower(attr(t, "style")), ";") {
+		if k, v, ok := strings.Cut(rule, ":"); ok && strings.TrimSpace(k) == "text-align" {
+			align = strings.TrimSpace(v)
+		}
+	}
+	switch {
+	case align == "center" || align == "" && c.Header:
+		c.Align = 0.5
+	case align == "right":
+		c.Align = 1
+	}
+	return c
+}
+
+// spanOf is how many rows or columns a cell takes, 1 if it does not say.
+func spanOf(t xml.StartElement, name string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(attr(t, name)))
+	if err != nil || n < 1 {
+		return 1
+	}
+	return min(n, maxTableCells)
+}
+
+// addTable adds t with every cell in its place. A table that is too large
+// or has only one cell (some clients make frames that way) becomes the
+// paragraphs of its cells, one without any text nothing.
+func (p *parser) addTable(t *Table) {
+	var content []Block
+	for _, c := range t.Cells {
+		content = append(content, c.Blocks...)
+	}
+	if len(content) == 0 {
+		return
+	}
+	p.cells += len(t.Cells)
+	if len(t.Cells) == 1 || p.cells > maxTableCells || !t.place() {
+		p.blocks = append(p.blocks, content...)
+		return
+	}
+	p.blocks = append(p.blocks, Block{Table: t})
+}
+
+// place gives the cells their columns: each takes the first free place in
+// its row, cells that reach down from the rows above keep theirs. false:
+// the table has too many columns.
+func (t *Table) place() bool {
+	var until [maxTableColumns]int // the row from which on a column is free
+	row, column := 0, 0
+	for i := range t.Cells {
+		c := &t.Cells[i]
+		if c.Row != row {
+			row, column = c.Row, 0
+		}
+		c.RowSpan = min(c.RowSpan, t.Rows-c.Row)
+		for column < maxTableColumns && until[column] > row {
+			column++
+		}
+		if column == maxTableColumns {
+			return false
+		}
+		c.Column = column
+		// A cell ends where one from above is in the way.
+		span := 0
+		for span < c.ColumnSpan && column < maxTableColumns && until[column] <= row {
+			until[column] = row + c.RowSpan
+			column++
+			span++
+		}
+		if span < c.ColumnSpan && column == maxTableColumns {
+			return false
+		}
+		c.ColumnSpan = span
+		t.Columns = max(t.Columns, column)
+	}
+	return true
+}
+
+// Size names the size of t.
+func (t *Table) Size() string {
+	// TRANSLATORS: A table for screen readers: %[1]s is "3 rows", %[2]s
+	// "2 columns".
+	return fmt.Sprintf(i18n.Tr("Table with %[1]s and %[2]s"),
+		fmt.Sprintf(i18n.TrN("%d row", "%d rows", t.Rows), t.Rows),
+		fmt.Sprintf(i18n.TrN("%d column", "%d columns", t.Columns), t.Columns))
+}
+
+const (
+	// tableFits is the width a table may need at least to be shown without
+	// a scrolled window (px): it wraps in the narrowest window.
+	tableFits = 220
+	// A column gets no narrower than its longest word, up to wordChars
+	// characters; longer words break.
+	wordChars = 14
+)
+
+// table builds a table. One that cannot get narrow enough scrolls
+// sideways.
+func (b *builder) table(t *Table) gtk.Widgetter {
+	grid := newTableGrid()
+	grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
+	for _, c := range t.Cells {
+		box := gtk.NewBox(gtk.OrientationVertical, 4)
+		box.AddCSSClass("rich-cell")
+		n := len(b.paragraphs)
+		b.add(box, c.Blocks)
+		for _, l := range b.paragraphs[n:] {
+			l.SetXAlign(c.Align)
+			switch c.Align {
+			case 0.5:
+				l.SetJustify(gtk.JustifyCenter)
+			case 1:
+				l.SetJustify(gtk.JustifyRight)
+			}
+			l.SetMaxWidthChars(-1)
+			if c.ColumnSpan == 1 {
+				l.SetWidthChars(min(wordChars, longest(strings.Fields(l.Text()))))
+			}
+		}
+		// Every line between cells is drawn once.
+		if c.Row == 0 {
+			box.AddCSSClass("top")
+		}
+		if c.Column == 0 {
+			box.AddCSSClass("start")
+		}
+		if c.Header {
+			box.AddCSSClass("header")
+		}
+		grid.Attach(box, c.Column, c.Row, c.ColumnSpan, c.RowSpan)
+	}
+	if least, _, _, _ := grid.Measure(gtk.OrientationHorizontal, -1); least <= tableFits {
+		return grid
+	}
+	scroll := gtk.NewScrolledWindow()
+	// External: the height is the one set below.
+	scroll.SetPolicy(gtk.PolicyAutomatic, gtk.PolicyExternal)
+	scroll.SetPropagateNaturalWidth(true)
+	scroll.SetHAlign(gtk.AlignStart)
+	view := NewViewport()
+	view.SetChild(grid)
+	scroll.SetChild(view)
+	// GTK would give it the height the table needs when it is as narrow as
+	// can be. It gets the one for the width there is.
+	ref := weakref.New(scroll)
+	fit := func() {
+		ref.Do(func(scroll *gtk.ScrolledWindow) {
+			view, _ := scroll.Child().(*gtk.Viewport)
+			if view == nil || view.Child() == nil {
+				return
+			}
+			grid := gtk.BaseWidget(view.Child())
+			least, width, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
+			if view.Width() > 0 {
+				width = max(least, min(width, view.Width()))
+			}
+			if _, height, _, _ := grid.Measure(gtk.OrientationVertical, width); height != scroll.MinContentHeight() {
+				scroll.SetMinContentHeight(height)
+			}
+		})
+	}
+	fit()
+	// Not while GTK is giving out the space.
+	later := func() { glib.IdleAdd(fit) }
+	coreglib.BaseObject(scroll.HAdjustment()).NotifyProperty("page-size", later)
+	coreglib.BaseObject(scroll.VAdjustment()).NotifyProperty("upper", later)
+	return scroll
+}
+
+// longest is the length of the longest of texts in characters.
+func longest(texts []string) int {
+	n := 0
+	for _, s := range texts {
+		n = max(n, len([]rune(s)))
+	}
+	return n
+}
+
+// newTableGrid is a grid screen readers know as a group with a name; the
+// role can only be set when it is made.
+func newTableGrid() *gtk.Grid {
+	b := gtk.NewBuilderFromString(`<interface><object class="GtkGrid" id="grid">
+<property name="accessible-role">group</property></object></interface>`)
+	return b.GetObject("grid").Cast().(*gtk.Grid)
+}

@@ -39,20 +39,34 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 
 // BuildText is Build that also returns the text paragraphs, in order.
 func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label) {
-	box := gtk.NewBox(gtk.OrientationVertical, 4)
-	var paragraphs []*gtk.Label
+	b := &builder{opt: opt}
 	// A link that runs over paragraphs is looked up in all of them.
-	var links []Link
-	for _, b := range blocks {
-		links = append(links, b.Links...)
-	}
-	images := 0
-	for _, b := range blocks {
-		if b.Image != nil {
-			images++
+	eachBlock(blocks, func(block Block) { b.links = append(b.links, block.Links...) })
+	box := gtk.NewBox(gtk.OrientationVertical, 4)
+	b.add(box, blocks)
+	return box, b.paragraphs
+}
+
+// builder builds the widgets of one message.
+type builder struct {
+	opt        Options
+	links      []Link
+	images     int
+	paragraphs []*gtk.Label
+}
+
+// add appends the widgets of blocks to box.
+func (b *builder) add(box *gtk.Box, blocks []Block) {
+	for _, block := range blocks {
+		if block.Table != nil {
+			box.Append(b.table(block.Table))
+			continue
+		}
+		if block.Image != nil {
+			b.images++
 			var pic gtk.Widgetter
-			if images <= maxImagesPerMessage {
-				pic = picture(b.Image, opt)
+			if b.images <= maxImagesPerMessage {
+				pic = picture(block.Image, b.opt)
 			}
 			if pic == nil {
 				pic = imageNotShown()
@@ -60,14 +74,13 @@ func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label) {
 			box.Append(pic)
 			continue
 		}
-		p := paragraph(b.Markup, opt, b.Links, links)
-		if b.hangs {
+		p := paragraph(block.Markup, b.opt, block.Links, b.links)
+		if block.hangs {
 			hang(p)
 		}
-		paragraphs = append(paragraphs, p)
+		b.paragraphs = append(b.paragraphs, p)
 		box.Append(p)
 	}
-	return box, paragraphs
 }
 
 // NewViewport returns a viewport for rich text in a scrolled window: it

@@ -100,12 +100,7 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 		return newRow(st, o.senderOpts)
 	}
 
-	images := false
-	for _, b := range st.blocks {
-		if b.Image != nil {
-			images = true
-		}
-	}
+	images := richtext.HasImages(st.blocks)
 	var content gtk.Widgetter
 	var texts []*gtk.Label
 	if len(st.blocks) > 0 {

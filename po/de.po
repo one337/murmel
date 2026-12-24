@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:08+0100\n"
+"POT-Creation-Date: 2026-12-24 02:25+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -741,7 +741,8 @@ msgstr "Nicht alles bleibt beim Bearbeiten erhalten"
 #: internal/ui/admin/descloss.go
 #, go-format
 msgid "If you change a paragraph with %s, it loses them. The text stays."
-msgstr "Änderst du einen Absatz mit %s, gehen sie darin verloren. Der Text bleibt."
+msgstr ""
+"Änderst du einen Absatz mit %s, gehen sie darin verloren. Der Text bleibt."
 
 #. TRANSLATORS: The end of a list: %[1]s is one or more names separated
 #. by commas, %[2]s the last name.
@@ -4617,6 +4618,27 @@ msgstr "_Link öffnen"
 #: internal/ui/richtext/openwith.go
 msgid "Image not opened"
 msgstr "Bild nicht geöffnet"
+
+#. TRANSLATORS: A table for screen readers: %[1]s is "3 rows", %[2]s
+#. "2 columns".
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "Table with %[1]s and %[2]s"
+msgstr "Tabelle mit %[1]s und %[2]s"
+
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "%d row"
+msgid_plural "%d rows"
+msgstr[0] "%d Zeile"
+msgstr[1] "%d Zeilen"
+
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "%d column"
+msgid_plural "%d columns"
+msgstr[0] "%d Spalte"
+msgstr[1] "%d Spalten"
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"

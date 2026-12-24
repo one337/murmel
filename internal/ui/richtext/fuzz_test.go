@@ -11,6 +11,7 @@ import (
 func FuzzParse(f *testing.F) {
 	f.Add(`<p>a<b>b</b><a href="https://example.org">link</a><br/><img src="data:image/png;base64,iVBORw0KGgo="/></p>`)
 	f.Add(`<i><u>unclosed <a href="javascript:x">x</a>`)
+	f.Add(`<table><tr><th colspan="2">a</th></tr><tr><td rowspan="9">b<table><tr><td>c</td></tr></table></td>d<td>e</table>`)
 	f.Add("plain &amp; text\n<script>x</script>")
 	f.Fuzz(func(t *testing.T, s string) {
 		_ = Parse(s)

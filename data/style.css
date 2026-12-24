@@ -274,6 +274,23 @@ button.rich-image-button {
   min-width: 0;
 }
 
+/* Tables in messages and channel descriptions: thin lines in the colour of
+   the text, each drawn once. */
+.rich-cell {
+  border: solid alpha(currentColor, 0.25);
+  border-width: 0 1px 1px 0;
+  padding: 4px 8px;
+}
+.rich-cell.top {
+  border-top-width: 1px;
+}
+.rich-cell.start {
+  border-left-width: 1px;
+}
+.rich-cell.header {
+  font-weight: bold;
+}
+
 /* A chat image at full size: opaque and dark in light and dark style,
    like image viewers, so the image is seen as it is. */
 .lightbox {

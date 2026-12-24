@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 01:03+0100\n"
+"POT-Creation-Date: 2026-12-24 02:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4416,6 +4416,27 @@ msgstr ""
 #: internal/ui/richtext/openwith.go
 msgid "Image not opened"
 msgstr ""
+
+#. TRANSLATORS: A table for screen readers: %[1]s is "3 rows", %[2]s
+#. "2 columns".
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "Table with %[1]s and %[2]s"
+msgstr ""
+
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "%d row"
+msgid_plural "%d rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/ui/richtext/table.go
+#, go-format
+msgid "%d column"
+msgid_plural "%d columns"
+msgstr[0] ""
+msgstr[1] ""
 
 #: internal/ui/richtext/widget.go
 msgid "Image not shown"
