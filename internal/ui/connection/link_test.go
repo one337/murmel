@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui"
+	"github.com/one337/murmel/internal/ui/atspitest"
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/secrets"
 )
@@ -194,8 +196,8 @@ func TestGTKLinkTypedPasswordWithLockedKeyring(t *testing.T) {
 }
 
 // A link names an account: without a username the one with the default
-// username. It opens the saved connection of just that account and never
-// another one on the same server.
+// username, or else the only one saved for the server, and the dialog then
+// says so. A link with a username never opens another account.
 func TestGTKLinkFindsItsAccount(t *testing.T) {
 	needGTK(t)
 	at := func(host string, port int, user string) settings.ServerEntry {
@@ -203,20 +205,26 @@ func TestGTKLinkFindsItsAccount(t *testing.T) {
 	}
 	anna, ben, murmel := at("one.localhost", 64738, "anna"), at("one.localhost", 64738, "ben"), at("one.localhost", 64738, "Murmel")
 	other := at("one.localhost", 64739, "ben")
+	const note = "The link names no username, so your saved connection is used."
 	all := []settings.ServerEntry{anna, other, ben, murmel}
 	for _, tt := range []struct {
 		name, link, def string
 		saved           []settings.ServerEntry
 		want            string // the saved connection, "" for a new one
-		user            string
+		user, note      string
 	}{
-		{"no username, no default", "mumble://one.localhost", "", all, murmel.Name, "Murmel"},
-		{"no username, a default", "mumble://one.localhost", "ben", all, ben.Name, "ben"},
-		{"no username, nobody's default", "mumble://one.localhost", "carl", all, "", "carl"},
-		{"no username, one saved under another", "mumble://one.localhost", "", []settings.ServerEntry{anna}, "", "Murmel"},
-		{"a username", "mumble://anna@one.localhost", "ben", all, anna.Name, "anna"},
-		{"a username in other case", "mumble://Anna@one.localhost", "ben", all, "", "Anna"},
-		{"another port", "mumble://ben@one.localhost:64739", "", all, other.Name, "ben"},
+		{"no username, no default", "mumble://one.localhost", "", all, murmel.Name, "Murmel", ""},
+		{"no username, a default", "mumble://one.localhost", "ben", all, ben.Name, "ben", ""},
+		{"no username, nobody's default", "mumble://one.localhost", "carl", all, "", "carl", ""},
+		{"no username, one saved under another", "mumble://one.localhost", "", []settings.ServerEntry{other, anna}, anna.Name, "anna", note},
+		{"no username, other case, one saved under another", "mumble://ONE.localhost", "carl", []settings.ServerEntry{anna}, anna.Name, "anna", note},
+		{"no username, one saved for another port", "mumble://one.localhost:64739", "carl", all, other.Name, "ben", note},
+		{"no username, one saved under the default", "mumble://one.localhost", "anna", []settings.ServerEntry{anna}, anna.Name, "anna", ""},
+		{"no username, only another server saved", "mumble://two.localhost", "", all, "", "Murmel", ""},
+		{"a username", "mumble://anna@one.localhost", "ben", all, anna.Name, "anna", ""},
+		{"a username, one saved under another", "mumble://carl@one.localhost", "", []settings.ServerEntry{anna}, "", "carl", ""},
+		{"a username in other case", "mumble://Anna@one.localhost", "ben", all, "", "Anna", ""},
+		{"another port", "mumble://ben@one.localhost:64739", "", all, other.Name, "ben", ""},
 	} {
 		c, _ := newPasswordTestController(t)
 		c.settings.SetServers(tt.saved)
@@ -226,10 +234,95 @@ func TestGTKLinkFindsItsAccount(t *testing.T) {
 			t.Fatal(tt.link)
 		}
 		onMain(func() {
-			_, f, _ := c.newConnectDialog(req)
+			_, m := c.newRequestManager(req)
+			f := m.form
 			if f.editing.Name != tt.want || f.hasEditing != (tt.want != "") || f.username() != tt.user {
 				t.Errorf("%s: opens %q as %q, want %q as %q", tt.name, f.editing.Name, f.username(), tt.want, tt.user)
 			}
+			if f.linkNote.Visible() != (tt.note != "") || f.linkNote.Text() != tt.note {
+				t.Errorf("%s: says %q", tt.name, f.linkNote.Text())
+			}
+			title := "Open Link"
+			if tt.want != "" {
+				title = tt.want
+			}
+			if got := m.formHead.Title(); got != title {
+				t.Errorf("%s: titled %q, want %q", tt.name, got, title)
+			}
+		})
+	}
+}
+
+// The connection a link without a username opened comes with all that is
+// saved for it, but the password the link brought is used. Screen readers
+// hear at the username where it is from, and what the server calls it.
+func TestGTKLinkUsesTheOnlySavedConnection(t *testing.T) {
+	needGTK(t)
+	if !atspitest.Own(t, "TestGTKLinkUsesTheOnlySavedConnection") {
+		return
+	}
+	for _, tt := range []struct{ link, password string }{{"mumble://b.localhost:2/VIP", "saved"}, {"mumble://:link@b.localhost:2/VIP", "link"}} {
+		c, m := newPasswordTestController(t)
+		b := editB
+		b.Host, b.Port, b.Name, b.RegisteredName = "b.localhost", 2, savedName("b", "b.localhost", 2), "Alex"
+		saved, _ := c.saveWhole(t, m, b, editA)
+		req, ok := ui.ParseConnectURL(tt.link)
+		if !ok {
+			t.Fatal(tt.link)
+		}
+		x := &managerFixture{c: c, m: m}
+		onMain(func() {
+			x.dialog, x.mgr = c.newRequestManager(req)
+			x.f, x.s = x.mgr.form, x.mgr.list
+			x.dialog.Present(c.win)
+		})
+		eventually(t, tt.link+": the form filled", func() (ok bool) {
+			onMain(func() { ok = x.f.password.Text() == tt.password && x.f.channels.Subtitle() == "1 saved" })
+			return ok
+		})
+		root := atspitest.Root(t)
+		describes := func(name, want string) {
+			t.Helper()
+			var got []string
+			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+				got = nil
+				for _, n := range root.Find("", "Username") {
+					if n.Showing() {
+						got = append(got, n.Description())
+					}
+				}
+				if slices.Contains(got, want) {
+					return
+				}
+			}
+			t.Errorf("%s: the username is described as %q, want %q", name, got, want)
+		}
+		const note, name = "The link names no username, so your saved connection is used.", "On this server, you are registered as Alex."
+		describes("opened", note+" "+name)
+		onMain(func() {
+			if got := x.f.identityID(); got != saved.entry.IdentityID {
+				t.Error("another certificate is selected")
+			}
+			if got := x.mgr.formHead.Subtitle(); got != "Saved Connection" {
+				t.Errorf("subtitle %q", got)
+			}
+			x.f.user.SetText("Alex")
+		})
+		describes("as registered", note)
+		onMain(func() { x.f.user.SetText("b") })
+		// Another connection opened in the same dialog is not the link's.
+		onMain(func() { x.mgr.openSaved(saved.entry) })
+		describes("opened from the list", name)
+		onMain(func() {
+			if x.f.linkNote.Visible() {
+				t.Error("the note stays for a connection from the list")
+			}
+			x.f.setFromLink(true)
+			x.mgr.openNew()
+			if x.f.linkNote.Visible() {
+				t.Error("the note stays for a new connection")
+			}
+			x.dialog.ForceClose()
 		})
 	}
 }

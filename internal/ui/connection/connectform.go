@@ -82,6 +82,9 @@ type connectForm struct {
 	conflictNote *gtk.Label
 	// nameNote tells the name the server uses instead of the username.
 	nameNote *gtk.Label
+	// linkNote tells why a link that names no username opened the saved
+	// connection.
+	linkNote *gtk.Label
 	// changed runs when the address, port or username changes, or where
 	// passwords are kept.
 	changed func()
@@ -129,7 +132,7 @@ func (c *Controller) newConnectForm(dialog *adw.Dialog, ctx context.Context, req
 	f.who = adw.NewPreferencesGroup()
 	f.who.Add(f.host)
 	f.who.Add(f.user)
-	f.conflictNote, f.nameNote = newFormNote(), newFormNote()
+	f.conflictNote, f.nameNote, f.linkNote = newFormNote(), newFormNote(), newFormNote()
 
 	// --- Server group
 	f.label = adw.NewEntryRow()
@@ -398,7 +401,8 @@ func (f *connectForm) setConflict(on bool, other settings.ServerEntry) {
 	f.conflictNote.SetVisible(on)
 }
 
-// newFormNote is a line below the address and username, hidden at first.
+// newFormNote is a line above or below the address and username, hidden at
+// first.
 func newFormNote() *gtk.Label {
 	l := gtk.NewLabel("")
 	l.SetWrap(true)
@@ -422,13 +426,36 @@ func (f *connectForm) setRegisteredName(name string) {
 	}
 	f.nameNote.SetText(text)
 	f.nameNote.SetVisible(on)
-	// Screen readers hear it at the field.
-	field := f.user.Delegate()
+	f.describeUser()
+}
+
+// setFromLink shows, or hides, why a link that names no username opened the
+// saved connection.
+func (f *connectForm) setFromLink(on bool) {
+	text := ""
 	if on {
-		field.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(text)})
-	} else {
-		field.ResetProperty(gtk.AccessiblePropertyDescription)
+		text = i18n.Tr("The link names no username, so your saved connection is used.")
 	}
+	f.linkNote.SetText(text)
+	f.linkNote.SetVisible(on)
+	f.describeUser()
+}
+
+// describeUser tells screen readers the notes about the username at its
+// field.
+func (f *connectForm) describeUser() {
+	var notes []string
+	for _, l := range []*gtk.Label{f.linkNote, f.nameNote} {
+		if text := l.Text(); text != "" {
+			notes = append(notes, text)
+		}
+	}
+	field := f.user.Delegate()
+	if len(notes) == 0 {
+		field.ResetProperty(gtk.AccessiblePropertyDescription)
+		return
+	}
+	field.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription}, []coreglib.Value{*coreglib.NewValue(strings.Join(notes, " "))})
 }
 
 // savedAsText says what the connection is saved as, and where its password

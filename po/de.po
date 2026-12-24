@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:03+0100\n"
+"POT-Creation-Date: 2026-12-24 16:25+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1814,7 +1814,8 @@ msgstr "Den Kanal „%s“, in dem du zuletzt warst, gibt es nicht mehr."
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "You may no longer enter the channel “%s” you were in last."
-msgstr "Du darfst den Kanal „%s“, in dem du zuletzt warst, nicht mehr betreten."
+msgstr ""
+"Du darfst den Kanal „%s“, in dem du zuletzt warst, nicht mehr betreten."
 
 #. TRANSLATORS: Shown in the chat after connecting. The first %s is the
 #. name the server uses, the second one the connection's username.
@@ -2253,6 +2254,12 @@ msgstr "Schon gespeichert: %s. Verbinden geht, gespeichert wird nichts."
 #, go-format
 msgid "On this server, you are registered as %s."
 msgstr "Auf diesem Server bist du als %s registriert."
+
+#: internal/ui/connection/connectform.go
+msgid "The link names no username, so your saved connection is used."
+msgstr ""
+"Der Link nennt keinen Benutzernamen, deshalb wird deine gespeicherte "
+"Verbindung verwendet."
 
 #: internal/ui/connection/connectform.go
 #, go-format

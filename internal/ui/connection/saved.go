@@ -77,6 +77,21 @@ func serverIndex(list []settings.ServerEntry, host string, port int, username st
 	return slices.IndexFunc(list, func(e settings.ServerEntry) bool { return sameAccount(e, host, port, username) })
 }
 
+// onlySaved returns the connection saved for the server at host and port, if
+// there is exactly one.
+func onlySaved(list []settings.ServerEntry, host string, port int) (e settings.ServerEntry, ok bool) {
+	for _, s := range list {
+		if !strings.EqualFold(s.Host, host) || s.Port != port {
+			continue
+		}
+		if ok {
+			return settings.ServerEntry{}, false
+		}
+		e, ok = s, true
+	}
+	return e, ok
+}
+
 // insertServer puts entry at index at of list (at the end when at is out
 // of range).
 func insertServer(list []settings.ServerEntry, at int, entry settings.ServerEntry) []settings.ServerEntry {

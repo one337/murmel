@@ -71,7 +71,21 @@ type manager struct {
 }
 
 func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
+	dialog, _ := c.newRequestManager(req)
+	dialog.Present(c.win)
+}
+
+// newRequestManager builds the Server Manager for the "Connect…" button (an
+// empty req) or a link. A link that names no username is about the account
+// with the default one, or else about the only one saved for its server.
+func (c *Controller) newRequestManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	dialog, m := c.newManager(req)
+	if req.Host != "" && req.Username == "" && !m.form.hasEditing {
+		if e, ok := onlySaved(c.settings.Servers(), req.Host, m.form.reqPort); ok {
+			m.openRequested(e)
+			m.form.setFromLink(true)
+		}
+	}
 	switch {
 	case req.Host == "":
 	case m.form.hasEditing:
@@ -79,7 +93,7 @@ func (c *Controller) showConnectDialog(req ui.ConnectRequest) {
 	default:
 		m.titleForm(i18n.Tr("Open Link"))
 	}
-	dialog.Present(c.win)
+	return dialog, m
 }
 
 // changeConnection opens the Server Manager to change the connection of p,
@@ -185,10 +199,7 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 		m.single, m.once = true, true
 		if e, ok := m.form.formEntry(); ok {
 			if r := m.list.rowFor(accountOf(e)); r != nil {
-				m.openSaved(r.entry)
-				if req.Password != "" {
-					m.form.bring(req.Password, false)
-				}
+				m.openRequested(r.entry)
 			}
 		}
 	}
@@ -252,7 +263,7 @@ func (m *manager) newListPage() *adw.NavigationPage {
 
 func (m *manager) newFormPage() *adw.NavigationPage {
 	f := m.form
-	page := m.newPage(formPageTag, "", f.who, f.conflictNote, f.nameNote, f.server, f.account)
+	page := m.newPage(formPageTag, "", f.linkNote, f.who, f.conflictNote, f.nameNote, f.server, f.account)
 	m.formHead = adw.NewWindowTitle("", "")
 	page.header.SetTitleWidget(m.formHead)
 
@@ -297,6 +308,7 @@ func (m *manager) titleForm(title string) {
 // openNew makes the form hold a new connection.
 func (m *manager) openNew() {
 	m.opened++
+	m.form.setFromLink(false)
 	m.form.hasEditing = false
 	m.once = false
 	m.titleForm(i18n.Tr("New Connection"))
@@ -307,9 +319,19 @@ func (m *manager) openNew() {
 // openSaved shows the saved connection e in the form, to edit it.
 func (m *manager) openSaved(e settings.ServerEntry) {
 	m.opened++
+	m.form.setFromLink(false)
 	m.form.fill(e)
 	m.edit(e)
 	m.update()
+}
+
+// openRequested is openSaved for the connection the dialog's request is
+// about; the password it brought stands in the place of the saved one.
+func (m *manager) openRequested(e settings.ServerEntry) {
+	m.openSaved(e)
+	if password := m.form.req.Password; password != "" {
+		m.form.bring(password, false)
+	}
 }
 
 // edit makes the form edit the saved connection e.
