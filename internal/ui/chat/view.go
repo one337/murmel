@@ -312,6 +312,11 @@ func (v *View) subscribe(ctx context.Context) {
 		v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: text})
 		v.nav.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
 	})
+	bus.SubscribeCtx(ctx, v.bus, func(ev bus.LinkChannelMissing) {
+		text := missingChannelText(ev.Path)
+		v.channel.append(rowStyle{kind: rowLog, at: time.Now(), content: text})
+		v.nav.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
+	})
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.PermissionDenied) {
 		text, ok := denialText(ev, v.bus.State())
 		if !ok {

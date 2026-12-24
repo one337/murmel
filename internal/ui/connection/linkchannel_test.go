@@ -1,6 +1,8 @@
 package connection
 
 import (
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -131,5 +133,51 @@ func TestGTKReconnectWithoutALinkMovesNowhere(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if !s.inChannel(0) {
 		t.Error("moved after a reconnect")
+	}
+}
+
+// A link into a channel the server does not have is told once, after the
+// server's welcome; the user stays where the server put them.
+func TestGTKLinkIntoAMissingChannel(t *testing.T) {
+	needGTK(t)
+	for _, path := range [][]string{{"Lounge"}, {"Locked", "Lounge"}, {"Locked"}} {
+		s, m, _, _ := lockedServer(t, chpw("geheim", "Locked"))
+		s.fast()
+		s.trust(t, m)
+		var mu sync.Mutex
+		var got []string
+		for _, stop := range []func(){
+			bus.Subscribe(s.b, func(bus.Connected) { mu.Lock(); got = append(got, "connected"); mu.Unlock() }),
+			bus.Subscribe(s.b, func(ev bus.LinkChannelMissing) {
+				mu.Lock()
+				got = append(got, strings.Join(ev.Path, "/"))
+				mu.Unlock()
+			}),
+		} {
+			t.Cleanup(stop)
+		}
+		told := func() string { mu.Lock(); defer mu.Unlock(); return strings.Join(got, " ") }
+		onMain(func() { s.ctrl.startDial(&dialParams{addr: m.addr(), username: "Tester", channelPath: path}) })
+		c := m.next(t)
+		c.waitSynced(t)
+		s.waitConnected(t)
+		want := "connected " + strings.Join(path, "/")
+		if len(path) == 1 && path[0] == "Locked" {
+			want = "connected"
+			waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+		}
+		waitUntil(t, "the end", func() bool { return told() == want })
+		// The channel the user was in can be gone after a reconnect: no
+		// link led there.
+		m.mu.Lock()
+		m.script = nil
+		m.mu.Unlock()
+		c.drop()
+		m.next(t).waitSynced(t)
+		s.waitConnected(t)
+		time.Sleep(50 * time.Millisecond) // a second message would come
+		if got := told(); got != want+" connected" {
+			t.Errorf("%q: told %q, want %q", path, got, want+" connected")
+		}
 	}
 }

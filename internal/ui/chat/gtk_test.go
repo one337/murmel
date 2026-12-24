@@ -195,6 +195,24 @@ func TestGTKWrongPasswordIsAQuietLine(t *testing.T) {
 	})
 }
 
+// That the server lacks a link's channel shows as a quiet line, too.
+func TestGTKMissingLinkChannelIsAQuietLine(t *testing.T) {
+	needGTK(t)
+	v, b := chatWindowIn(t, lookClassic)
+	b.Emit(bus.LinkChannelMissing{Path: []string{"Games", "Chess"}})
+	waitUntil(t, "the row", func() bool { return len(v.channel.hist.items) >= 1 })
+	onMain(func() {
+		items := v.channel.hist.items
+		_, classes, labels := rowShape(items[len(items)-1].row)
+		if len(labels) == 0 || labels[len(labels)-1] != "The channel “Games / Chess” from the link does not exist on this server." {
+			t.Errorf("labels %q", labels)
+		}
+		if !slices.Contains(classes, "log-line") || slices.Contains(classes, "error") {
+			t.Errorf("classes %q, want a log line, no error", classes)
+		}
+	})
+}
+
 // rowShape describes a chat row's top box: its orientation, its style
 // classes and the texts of the labels in it, in order.
 func rowShape(row *gtk.ListBoxRow) (vertical bool, classes, labels []string) {

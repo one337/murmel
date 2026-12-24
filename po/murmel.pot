@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:54+0100\n"
+"POT-Creation-Date: 2026-12-24 11:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1633,6 +1633,13 @@ msgstr ""
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "Entering %s was refused: password not accepted."
+msgstr ""
+
+#. TRANSLATORS: Shown in the chat after connecting through a mumble://
+#. link; %s is the channel, like "Games / Chess".
+#: internal/ui/chat/deny.go
+#, go-format
+msgid "The channel “%s” from the link does not exist on this server."
 msgstr ""
 
 #: internal/ui/chat/deny.go

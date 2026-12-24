@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
@@ -68,6 +69,21 @@ func wrongPasswordText(ev bus.ChannelPasswordWrong, st bus.State) string {
 	}
 	return fmt.Sprintf(i18n.Tr("Entering %s was refused: password not accepted."), channel)
 }
+
+// missingChannelText says that the server does not have the channel of a
+// link. Anyone can write a link, so the name is kept short and on one line.
+func missingChannelText(path []string) string {
+	name := []rune(strings.Join(strings.Fields(strings.Join(path, " / ")), " "))
+	if len(name) > maxLinkChannel {
+		name = append(name[:maxLinkChannel-1], '…')
+	}
+	// TRANSLATORS: Shown in the chat after connecting through a mumble://
+	// link; %s is the channel, like "Games / Chess".
+	return fmt.Sprintf(i18n.Tr("The channel “%s” from the link does not exist on this server."), string(name))
+}
+
+// maxLinkChannel is how many characters of a link's channel are shown.
+const maxLinkChannel = 80
 
 // permissionText explains a missing permission: one's own, or another
 // user's (moved into a channel they may not enter).

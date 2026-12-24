@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/one337/murmel/internal/bus"
@@ -98,6 +99,25 @@ func TestWrongPasswordText(t *testing.T) {
 	} {
 		if got := wrongPasswordText(tt.ev, denyState()); got != tt.want {
 			t.Errorf("%+v: %q, want %q", tt.ev, got, tt.want)
+		}
+	}
+}
+
+// A link's channel is named with those around it, on one line and not
+// endlessly.
+func TestMissingChannelText(t *testing.T) {
+	for _, tt := range []struct {
+		path []string
+		want string
+	}{
+		{[]string{"Games"}, "The channel “Games” from the link does not exist on this server."},
+		{[]string{"Games", "Chess"}, "The channel “Games / Chess” from the link does not exist on this server."},
+		{[]string{"a\n\n b", "c\t"}, "The channel “a b / c” from the link does not exist on this server."},
+		{[]string{strings.Repeat("ä", 81)}, "The channel “" + strings.Repeat("ä", 79) + "…” from the link does not exist on this server."},
+		{[]string{strings.Repeat("ä", 80)}, "The channel “" + strings.Repeat("ä", 80) + "” from the link does not exist on this server."},
+	} {
+		if got := missingChannelText(tt.path); got != tt.want {
+			t.Errorf("%q: %q, want %q", tt.path, got, tt.want)
 		}
 	}
 }

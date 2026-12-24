@@ -625,6 +625,11 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 				client.Self.Move(ch)
 			} else {
 				slog.Info("link channel not found", "depth", len(p.channelPath))
+				if !resumed {
+					// The way of the server's own messages, so behind its
+					// welcome.
+					connBus.Emit(bus.LinkChannelMissing{Path: p.channelPath})
+				}
 			}
 		}
 	})

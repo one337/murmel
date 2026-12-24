@@ -495,6 +495,13 @@ type ChannelPasswordWrong struct {
 	Listen    bool
 }
 
+// LinkChannelMissing reports that the server does not have the channel a
+// mumble:// link leads to; Path is its name after those of the channels
+// around it.
+type LinkChannelMissing struct {
+	Path []string
+}
+
 // PasswordProblem reports that a password could not be saved or removed
 // after the dialog that asked for it was closed. Text tells the user why.
 // Retry, when set, saves the same password again; it is offered while the
@@ -626,6 +633,7 @@ func (AudioPermissionGranted) isBusEvent()       {}
 func (PasswordStorageChanged) isBusEvent()       {}
 func (PasswordProblem) isBusEvent()              {}
 func (ChannelPasswordWrong) isBusEvent()         {}
+func (LinkChannelMissing) isBusEvent()           {}
 func (ConnectionInfo) isBusEvent()               {}
 func (LatencyStats) isBusEvent()                 {}
 func (ChatTargetChanged) isBusEvent()            {}
