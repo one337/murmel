@@ -3,6 +3,8 @@ package connection
 import (
 	"testing"
 	"time"
+
+	"github.com/one337/murmel/internal/bus"
 )
 
 // followLink connects as a mumble:// link to the channel Locked does.
@@ -68,9 +70,66 @@ func TestGTKReconnectAfterALinkAsksNothing(t *testing.T) {
 	c.drop()
 	again := m.next(t)
 	again.waitSynced(t)
-	waitUntil(t, "the channel to be refused again", func() bool { return again.refusedJoins() > 0 })
+	s.waitConnected(t)
 	time.Sleep(200 * time.Millisecond) // the question would be there
-	if shownAlert(s) != nil {
-		t.Error("asked for the password after a reconnect")
+	if shownAlert(s) != nil || again.refusedJoins() > 0 {
+		t.Error("tried to enter the link's channel again after a reconnect")
+	}
+}
+
+// After a link an automatic reconnect leads to the channel the user was in
+// last, not back to the link's.
+func TestGTKReconnectAfterALinkGoesWhereTheUserWas(t *testing.T) {
+	needGTK(t)
+	for _, tt := range []struct {
+		name  string
+		moves []uint32 // each before the connection drops once
+	}{
+		{"another channel", []uint32{8}},
+		{"still the link's", []uint32{7}},
+		{"the root channel", []uint32{0}},
+		{"moving on between two drops", []uint32{0, 8, 7}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, m, _, _ := lockedServer(t, chpw("geheim", "Locked"))
+			mode := connMode{locked: 7, lockToken: "geheim", below: 8}
+			m.then(mode, mode)
+			s.fast()
+			c := followLink(t, s, m)
+			waitUntil(t, "the user to be in the link's channel", func() bool { return s.inChannel(7) })
+			for _, to := range tt.moves {
+				s.b.Emit(bus.ChannelJoinRequested{ChannelID: to})
+				waitUntil(t, "the move", func() bool { return s.inChannel(to) })
+				c.drop()
+				c = m.next(t)
+				c.waitSynced(t)
+				s.waitConnected(t)
+				waitUntil(t, "the user to be back", func() bool { return s.inChannel(to) })
+				time.Sleep(50 * time.Millisecond) // a move elsewhere would come
+				if !s.inChannel(to) {
+					t.Errorf("not in channel %d any more", to)
+				}
+			}
+		})
+	}
+}
+
+// Without a link a reconnect moves the user nowhere: the server decides.
+func TestGTKReconnectWithoutALinkMovesNowhere(t *testing.T) {
+	needGTK(t)
+	s, m, _, _ := lockedServer(t, chpw("geheim", "Locked"))
+	s.fast()
+	c := s.connect(t, m)
+	c.waitSynced(t)
+	s.waitConnected(t)
+	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 8})
+	waitUntil(t, "the move", func() bool { return s.inChannel(8) })
+	c.drop()
+	c = m.next(t)
+	c.waitSynced(t)
+	s.waitConnected(t)
+	time.Sleep(100 * time.Millisecond)
+	if !s.inChannel(0) {
+		t.Error("moved after a reconnect")
 	}
 }

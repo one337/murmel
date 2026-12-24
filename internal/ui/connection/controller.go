@@ -147,7 +147,8 @@ type dialParams struct {
 	password string
 	identity *certs.Identity
 	// channelPath is the channel a mumble:// link points to (joined after
-	// connecting; nil for a plain connect).
+	// connecting; nil for a plain connect). Once such a connection dropped
+	// it is the one the user was in.
 	channelPath []string
 	// rememberPassword saves password to the keyring (and the connection
 	// to the saved list) once the server accepted it.
@@ -1046,6 +1047,9 @@ func (c *Controller) onConnectionDropped(a attempt, connBus *bus.Bus, reason bus
 	}
 	p := c.lastDial
 	enabled := c.settings.AutoReconnect()
+	if p != nil && p.channelPath != nil && c.client != nil {
+		c.client.Do(func() { p.channelPath = ownChannel(c.client) })
+	}
 	c.disconnectLocked()
 	c.mu.Unlock()
 
@@ -1060,6 +1064,20 @@ func (c *Controller) onConnectionDropped(a attempt, connBus *bus.Bus, reason bus
 	when := plan.afterFailure(time.Now())
 	c.mu.Unlock()
 	c.scheduleReconnect(p, when)
+}
+
+// ownChannel is the path of the channel the user is in, empty for the root
+// channel.
+func ownChannel(client *gumble.Client) []string {
+	path := []string{}
+	if client.Self == nil {
+		return path
+	}
+	for ch := client.Self.Channel; ch != nil && ch.Parent != nil && len(path) < len(client.Channels); ch = ch.Parent {
+		path = append(path, ch.Name)
+	}
+	slices.Reverse(path)
+	return path
 }
 
 // reconnectWait is the wait of a running reconnect for its next attempt.
