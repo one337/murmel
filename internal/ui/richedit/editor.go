@@ -82,6 +82,9 @@ type Editor struct {
 	listIn   bool
 	stepFrom int
 
+	// copied is what the clipboard has from here (clipboard.go).
+	copied copied
+
 	busy    bool // the editor itself is changing the buffer
 	changed func()
 	// plain: the text takes no formatting (SetFormatting).
@@ -155,6 +158,9 @@ func New(imagePx int) *Editor {
 	})
 	e.buffer.ConnectBeginUserAction(e.on(func(e *Editor) { e.hist.beginAction() }))
 	e.buffer.ConnectEndUserAction(e.on(func(e *Editor) {
+		if e.hist.actions == 1 {
+			e.putBack()
+		}
 		e.hist.endAction()
 		if e.hist.actions == 0 {
 			e.tidyPasted()
@@ -225,6 +231,7 @@ func New(imagePx int) *Editor {
 	})
 	e.view.AddController(keys)
 	e.installMenu()
+	e.watchClipboard()
 	// Placeholders follow the width of the text area. A text view tells
 	// no change of its size; in a scrolled window its horizontal
 	// adjustment does (the page size is the width).
@@ -298,6 +305,7 @@ func (e *Editor) breakItem() {
 
 // onKey handles the editor's shortcuts.
 func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
+	e.copied.pasting = false // what comes now is not the paste
 	if state&gtk.AcceleratorGetDefaultModMask() == gdk.AltMask &&
 		(keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter || keyval == gdk.KEY_ISO_Enter) {
 		e.breakItem()
