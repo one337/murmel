@@ -48,6 +48,8 @@ const (
 
 // Client is the type used to create a connection to a server.
 type Client struct {
+	// Serial numbers the connection; it is never given again.
+	Serial uint64
 	// The User associated with the client.
 	Self *User
 	// The client's configuration.
@@ -268,6 +270,7 @@ func (c *Client) closedDuringSync() error {
 // the server to sync.
 func newClient(conn net.Conn, config *Config) *Client {
 	return &Client{
+		Serial:         nextSerial(),
 		Conn:           NewConn(conn),
 		Config:         config,
 		Users:          make(Users),

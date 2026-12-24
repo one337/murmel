@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:03+0100\n"
+"POT-Creation-Date: 2026-12-24 12:12+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -345,6 +345,16 @@ msgstr "_Abbrechen"
 msgid "_Ban"
 msgstr "_Bannen"
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/ban.go
+msgid "Not banned: connection ended"
+msgstr "Nicht gebannt: Verbindung beendet"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/ban.go
+msgid "Not banned: user has left"
+msgstr "Nicht gebannt: nicht mehr verbunden"
+
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
 #: internal/ui/connection/manager.go
 msgid "Save"
@@ -358,6 +368,18 @@ msgstr "Schließen"
 msgid "Ban List"
 msgstr "Bannliste"
 
+#: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
+msgid "Not connected. Saving works again once the connection is back."
+msgstr "Nicht verbunden. Speichern geht wieder, sobald die Verbindung steht."
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/banlist.go
+#, go-format
+msgid "You are now connected to another server. This ban list belongs to “%s”."
+msgstr ""
+"Du bist jetzt mit einem anderen Server verbunden. Diese Bannliste gehört zu "
+"„%s“."
+
 #: internal/ui/admin/banlist.go
 msgid "No bans"
 msgstr "Keine Banns"
@@ -365,6 +387,23 @@ msgstr "Keine Banns"
 #: internal/ui/admin/banlist.go
 msgid "Remove ban"
 msgstr "Bann aufheben"
+
+#: internal/ui/admin/banlist.go
+msgid "The Ban List Was Changed Elsewhere Meanwhile"
+msgstr "Die Bannliste wurde inzwischen woanders geändert"
+
+#: internal/ui/admin/banlist.go
+msgid ""
+"Nothing was saved. The list now shows the new state: mark the bans you want "
+"to remove again."
+msgstr ""
+"Es wurde nichts gespeichert. Die Liste zeigt jetzt den neuen Stand: Markiere "
+"die Banns, die du aufheben willst, noch einmal."
+
+#: internal/ui/admin/banlist.go internal/ui/connection/controller.go
+#: internal/ui/identities/create.go internal/ui/identities/files.go
+msgid "_OK"
+msgstr "_OK"
 
 #: internal/ui/admin/banlist.go
 msgid "No reason given"
@@ -412,6 +451,16 @@ msgstr "Unterkanal erstellen"
 msgid "C_reate"
 msgstr "_Erstellen"
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not created: connection ended"
+msgstr "Nicht angelegt: Verbindung beendet"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not created: parent channel removed"
+msgstr "Nicht angelegt: Oberkanal entfernt"
+
 #: internal/ui/admin/channel.go
 #, go-format
 msgid "Remove %s?"
@@ -424,6 +473,16 @@ msgstr "Dieser Kanal und alle seine Unterkanäle werden dauerhaft entfernt."
 #: internal/ui/admin/channel.go
 msgid "_Remove"
 msgstr "_Entfernen"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not removed: connection ended"
+msgstr "Nicht entfernt: Verbindung beendet"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Channel was already removed"
+msgstr "Der Kanal ist schon entfernt"
 
 #. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
 #. share one row at the bottom: one short word if possible.
@@ -461,6 +520,14 @@ msgstr "Kanal bearbeiten"
 #, go-format
 msgid "Edit Channel %s"
 msgstr "Kanal %s bearbeiten"
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/channeledit.go
+#, go-format
+msgid "You are now connected to another server. This channel belongs to “%s”."
+msgstr ""
+"Du bist jetzt mit einem anderen Server verbunden. Dieser Kanal gehört zu "
+"„%s“."
 
 #: internal/ui/admin/channeledit.go internal/ui/identities/create.go
 #: internal/ui/identities/importdlg.go
@@ -629,6 +696,20 @@ msgstr ""
 "Auf der Seite „Rechte“ fehlt die Regel, die den Kanal für alle anderen sperrt"
 
 #: internal/ui/admin/channeledit.go
+msgid "The Channel Was Changed Elsewhere Meanwhile"
+msgstr "Der Kanal wurde inzwischen woanders geändert"
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"“Reload” shows the new state and discards your changes to the name, "
+"position, maximum number of users and description. “Save Anyway” replaces "
+"the new state with yours."
+msgstr ""
+"„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen an Name, "
+"Position, Höchstzahl der Benutzer und Beschreibung. „Trotzdem speichern“ "
+"ersetzt den neuen Stand durch deinen."
+
+#: internal/ui/admin/channeledit.go
 msgid "The Permissions Were Changed Elsewhere Meanwhile"
 msgstr "Die Rechte wurden inzwischen woanders geändert"
 
@@ -640,12 +721,12 @@ msgstr ""
 "„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen an den "
 "Rechten. „Trotzdem speichern“ ersetzt den neuen Stand durch deinen."
 
-#. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+#. TRANSLATORS: Button of the question when saving what someone else changed meanwhile: back to the dialog, nothing saved.
 #: internal/ui/admin/channeledit.go
 msgid "_Keep Editing"
 msgstr "_Weiter bearbeiten"
 
-#. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+#. TRANSLATORS: Button of the same question: show the state as it is now on the server.
 #: internal/ui/admin/channeledit.go
 msgid "_Reload"
 msgstr "_Neu laden"
@@ -824,6 +905,16 @@ msgstr "Der Benutzer wird getrennt und kann sich sofort wieder verbinden."
 msgid "_Kick"
 msgstr "_Rauswerfen"
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/kick.go
+msgid "Not kicked: connection ended"
+msgstr "Nicht gekickt: Verbindung beendet"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/kick.go
+msgid "Not kicked: user has left"
+msgstr "Nicht gekickt: nicht mehr verbunden"
+
 #: internal/ui/admin/reply.go internal/ui/admin/stats.go
 msgid "You do not have permission to view this on this server."
 msgstr "Du hast keine Berechtigung, das auf diesem Server einzusehen."
@@ -950,9 +1041,30 @@ msgstr "%.0f ms ± %.0f ms"
 msgid "%d good · %d late · %d lost"
 msgstr "%d gut · %d verspätet · %d verloren"
 
+#: internal/ui/admin/tie.go
+msgid ""
+"This channel no longer exists on the server. Copy what you want to keep."
+msgstr ""
+"Diesen Kanal gibt es auf dem Server nicht mehr. Kopiere, was du behalten "
+"willst."
+
 #: internal/ui/admin/userlist.go internal/ui/window.go
 msgid "Registered Users"
 msgstr "Registrierte Benutzer"
+
+#: internal/ui/admin/userlist.go
+msgid "Not connected. Deregistering works again once the connection is back."
+msgstr ""
+"Nicht verbunden. Deregistrieren geht wieder, sobald die Verbindung steht."
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/userlist.go
+#, go-format
+msgid ""
+"You are now connected to another server. These users are registered on “%s”."
+msgstr ""
+"Du bist jetzt mit einem anderen Server verbunden. Diese Benutzer sind auf "
+"„%s“ registriert."
 
 #: internal/ui/admin/userlist.go
 msgid "No registered users"
@@ -1978,7 +2090,7 @@ msgstr "Willkommensnachricht"
 msgid "Private conversation with %s"
 msgstr "Privatgespräch mit %s"
 
-#: internal/ui/chat/view.go
+#: internal/ui/chat/view.go internal/ui/connection/request.go
 msgid "the user is offline"
 msgstr "der Benutzer ist offline"
 
@@ -2331,6 +2443,16 @@ msgstr "Kanalpasswort"
 msgid "Not accepted"
 msgstr "Nicht angenommen"
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/controller.go
+msgid "Password not sent: connection ended"
+msgstr "Passwort nicht gesendet: getrennt"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/controller.go
+msgid "Password not sent: channel removed"
+msgstr "Passwort nicht gesendet: Kanal entfernt"
+
 #: internal/ui/connection/controller.go
 msgid "Server Certificate Changed"
 msgstr "Server-Zertifikat geändert"
@@ -2382,11 +2504,6 @@ msgstr ""
 #: internal/ui/connection/controller.go
 msgid "_Trust and Connect"
 msgstr "_Vertrauen und verbinden"
-
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/files.go
-msgid "_OK"
-msgstr "_OK"
 
 #: internal/ui/connection/controller.go
 msgid "Authentication Failed"
@@ -2608,6 +2725,11 @@ msgstr "Nicht gespeichert: kein Schlüsselbund"
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring error"
 msgstr "Nicht gelöscht: Fehler im Schlüsselbund"
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/request.go
+msgid "Nothing sent: no longer up to date"
+msgstr "Nichts gesendet: Stand ist veraltet"
 
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"

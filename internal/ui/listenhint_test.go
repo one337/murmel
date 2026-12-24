@@ -25,7 +25,7 @@ func TestListenedChannels(t *testing.T) {
 			8: {Session: 8, Listening: []uint32{2}},
 		},
 	}
-	want := []listenedChannel{{3, "Quiet"}, {2, "Games"}}
+	want := []listenedChannel{{bus.ChannelRef{ChannelID: 3}, "Quiet"}, {bus.ChannelRef{ChannelID: 2}, "Games"}}
 	if got := listenedChannels(st); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
@@ -153,7 +153,11 @@ func TestGTKListenHintMenuStops(t *testing.T) {
 	var got [][]uint32
 	t.Cleanup(bus.Subscribe(b, func(ev bus.ListeningStopRequested) {
 		mu.Lock()
-		got = append(got, ev.ChannelIDs)
+		ids := make([]uint32, len(ev.Channels))
+		for i, ch := range ev.Channels {
+			ids[i] = ch.ChannelID
+		}
+		got = append(got, ids)
 		mu.Unlock()
 	}))
 	b.Emit(bus.Connected{SelfSession: testSelf,

@@ -8,6 +8,7 @@ type Channels map[uint32]*Channel
 func (c Channels) create(id uint32) *Channel {
 	channel := &Channel{
 		ID:       id,
+		Serial:   nextSerial(),
 		Links:    Channels{},
 		Children: Channels{},
 		Users:    Users{},

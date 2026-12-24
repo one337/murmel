@@ -9,6 +9,8 @@ import (
 type Channel struct {
 	// The channel's unique ID.
 	ID uint32
+	// Serial numbers the channel; unlike the ID it is never given again.
+	Serial uint64
 	// The channel's name.
 	Name string
 	// The channel's parent. nil if the channel is the root channel.

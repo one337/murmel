@@ -6,13 +6,13 @@ import (
 
 // forwardBus re-emits every event type the gumble bridge can produce from
 // src into dst, preserving order (both buses dispatch via FIFO idle
-// sources). pass - when non-nil - is asked for every event (on the main
+// sources). server is the one src belongs to. pass - when non-nil - is asked for every event (on the main
 // loop) and drops it by returning false: the controller passes only the
 // events of the current connection attempt. onDisconnected - when non-nil -
 // runs on the main loop after a Disconnected event, with that event, letting
 // the controller tear exactly this connection's bus down. The returned stop function
 // unsubscribes all forwarders.
-func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected func(bus.Disconnected)) (stop func()) {
+func forwardBus(src, dst *bus.Bus, server bus.Server, pass func(bus.Event) bool, onDisconnected func(bus.Disconnected)) (stop func()) {
 	var stops []func()
 
 	sub := func(f func()) {
@@ -24,7 +24,10 @@ func forwardBus(src, dst *bus.Bus, pass func(bus.Event) bool, onDisconnected fun
 		}
 	}
 
-	sub(bus.Subscribe(src, func(ev bus.Connected) { emit(ev) }))
+	sub(bus.Subscribe(src, func(ev bus.Connected) {
+		ev.Server = server
+		emit(ev)
+	}))
 	sub(bus.Subscribe(src, func(ev bus.Disconnected) {
 		emit(ev)
 		if onDisconnected != nil {

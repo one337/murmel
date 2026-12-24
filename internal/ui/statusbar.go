@@ -134,8 +134,8 @@ func newStatusBar(st settings.Settings, b *bus.Bus, audio device.Opener) *status
 }
 
 // stopListening asks to stop listening in on channels.
-func (s *statusBar) stopListening(channels []uint32) {
-	s.bus.Emit(bus.ListeningStopRequested{ChannelIDs: channels})
+func (s *statusBar) stopListening(channels []bus.ChannelRef) {
+	s.bus.Emit(bus.ListeningStopRequested{Channels: channels})
 }
 
 // linkedHint is linked with the device hint between the toggle and the

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:03+0100\n"
+"POT-Creation-Date: 2026-12-24 12:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -332,6 +332,16 @@ msgstr ""
 msgid "_Ban"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/ban.go
+msgid "Not banned: connection ended"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/ban.go
+msgid "Not banned: user has left"
+msgstr ""
+
 #: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
 #: internal/ui/connection/manager.go
 msgid "Save"
@@ -345,12 +355,37 @@ msgstr ""
 msgid "Ban List"
 msgstr ""
 
+#: internal/ui/admin/banlist.go internal/ui/admin/channeledit.go
+msgid "Not connected. Saving works again once the connection is back."
+msgstr ""
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/banlist.go
+#, go-format
+msgid "You are now connected to another server. This ban list belongs to “%s”."
+msgstr ""
+
 #: internal/ui/admin/banlist.go
 msgid "No bans"
 msgstr ""
 
 #: internal/ui/admin/banlist.go
 msgid "Remove ban"
+msgstr ""
+
+#: internal/ui/admin/banlist.go
+msgid "The Ban List Was Changed Elsewhere Meanwhile"
+msgstr ""
+
+#: internal/ui/admin/banlist.go
+msgid ""
+"Nothing was saved. The list now shows the new state: mark the bans you want "
+"to remove again."
+msgstr ""
+
+#: internal/ui/admin/banlist.go internal/ui/connection/controller.go
+#: internal/ui/identities/create.go internal/ui/identities/files.go
+msgid "_OK"
 msgstr ""
 
 #: internal/ui/admin/banlist.go
@@ -399,6 +434,16 @@ msgstr ""
 msgid "C_reate"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not created: connection ended"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not created: parent channel removed"
+msgstr ""
+
 #: internal/ui/admin/channel.go
 #, go-format
 msgid "Remove %s?"
@@ -410,6 +455,16 @@ msgstr ""
 
 #: internal/ui/admin/channel.go
 msgid "_Remove"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Not removed: connection ended"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/channel.go
+msgid "Channel was already removed"
 msgstr ""
 
 #. TRANSLATORS: Tab of the channel dialog. In narrow windows the four tabs
@@ -447,6 +502,12 @@ msgstr ""
 #: internal/ui/admin/channeledit.go
 #, go-format
 msgid "Edit Channel %s"
+msgstr ""
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/channeledit.go
+#, go-format
+msgid "You are now connected to another server. This channel belongs to “%s”."
 msgstr ""
 
 #: internal/ui/admin/channeledit.go internal/ui/identities/create.go
@@ -600,6 +661,17 @@ msgid ""
 msgstr ""
 
 #: internal/ui/admin/channeledit.go
+msgid "The Channel Was Changed Elsewhere Meanwhile"
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
+msgid ""
+"“Reload” shows the new state and discards your changes to the name, "
+"position, maximum number of users and description. “Save Anyway” replaces "
+"the new state with yours."
+msgstr ""
+
+#: internal/ui/admin/channeledit.go
 msgid "The Permissions Were Changed Elsewhere Meanwhile"
 msgstr ""
 
@@ -609,12 +681,12 @@ msgid ""
 "“Save Anyway” replaces the new state with yours."
 msgstr ""
 
-#. TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+#. TRANSLATORS: Button of the question when saving what someone else changed meanwhile: back to the dialog, nothing saved.
 #: internal/ui/admin/channeledit.go
 msgid "_Keep Editing"
 msgstr ""
 
-#. TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+#. TRANSLATORS: Button of the same question: show the state as it is now on the server.
 #: internal/ui/admin/channeledit.go
 msgid "_Reload"
 msgstr ""
@@ -790,6 +862,16 @@ msgstr ""
 msgid "_Kick"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/kick.go
+msgid "Not kicked: connection ended"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/admin/kick.go
+msgid "Not kicked: user has left"
+msgstr ""
+
 #: internal/ui/admin/reply.go internal/ui/admin/stats.go
 msgid "You do not have permission to view this on this server."
 msgstr ""
@@ -914,8 +996,24 @@ msgstr ""
 msgid "%d good · %d late · %d lost"
 msgstr ""
 
+#: internal/ui/admin/tie.go
+msgid ""
+"This channel no longer exists on the server. Copy what you want to keep."
+msgstr ""
+
 #: internal/ui/admin/userlist.go internal/ui/window.go
 msgid "Registered Users"
+msgstr ""
+
+#: internal/ui/admin/userlist.go
+msgid "Not connected. Deregistering works again once the connection is back."
+msgstr ""
+
+#. TRANSLATORS: %s is the name of a saved connection or a server address.
+#: internal/ui/admin/userlist.go
+#, go-format
+msgid ""
+"You are now connected to another server. These users are registered on “%s”."
 msgstr ""
 
 #: internal/ui/admin/userlist.go
@@ -1933,7 +2031,7 @@ msgstr ""
 msgid "Private conversation with %s"
 msgstr ""
 
-#: internal/ui/chat/view.go
+#: internal/ui/chat/view.go internal/ui/connection/request.go
 msgid "the user is offline"
 msgstr ""
 
@@ -2267,6 +2365,16 @@ msgstr ""
 msgid "Not accepted"
 msgstr ""
 
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/controller.go
+msgid "Password not sent: connection ended"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/controller.go
+msgid "Password not sent: channel removed"
+msgstr ""
+
 #: internal/ui/connection/controller.go
 msgid "Server Certificate Changed"
 msgstr ""
@@ -2302,11 +2410,6 @@ msgstr ""
 
 #: internal/ui/connection/controller.go
 msgid "_Trust and Connect"
-msgstr ""
-
-#: internal/ui/connection/controller.go internal/ui/identities/create.go
-#: internal/ui/identities/files.go
-msgid "_OK"
 msgstr ""
 
 #: internal/ui/connection/controller.go
@@ -2518,6 +2621,11 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/passwords.go
 msgid "Password not deleted: keyring error"
+msgstr ""
+
+#. TRANSLATORS: One-line notification; keep it under about 40 characters.
+#: internal/ui/connection/request.go
+msgid "Nothing sent: no longer up to date"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go

@@ -10,6 +10,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
+	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/imagerefusal"
 	"github.com/one337/murmel/internal/ui/richedit"
@@ -18,9 +19,9 @@ import (
 // Sender sends chat messages. The connection controller implements it over the live gumble
 // connection (User.Send / Channel.Send); a nil Sender means no connection.
 type Sender interface {
-	// SendText delivers message (HTML). session != 0 addresses that user
-	// privately; otherwise channelID addresses a channel.
-	SendText(channelID, session uint32, message string) error
+	// SendText delivers message (HTML) to user privately, or to channel if
+	// user is the zero value.
+	SendText(channel bus.ChannelRef, user bus.UserRef, message string) error
 }
 
 // defaultMaxMessageLength is murmur's documented text-message default,

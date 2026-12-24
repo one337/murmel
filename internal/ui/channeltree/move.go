@@ -102,6 +102,7 @@ func (r *userRowWidgets) setMoving(on bool) {
 // moving is the user being moved.
 type moving struct {
 	session uint32
+	user    bus.UserRef
 	name    string // the user's name, for when they left
 	target  uint32 // the channel picked so far
 	stop    func() // ends the watch for the user turning to something else
@@ -127,15 +128,16 @@ func moveHintParts() []string {
 	}
 }
 
-// startMove starts choosing the channel to move session to: the focus goes
+// startMove starts choosing the channel to move user to: the focus goes
 // to the user's channel.
-func (t *Tree) startMove(session uint32) {
+func (t *Tree) startMove(user bus.UserRef) {
+	session := user.Session
 	if t.moving != nil {
 		t.endMove()
 	}
 	t.stopMoveWait()
 	u, ok := t.model.users[session]
-	if !ok || t.drag != nil || !canDragUser(t.model, session) {
+	if !ok || u.Ref() != user || t.drag != nil || !canDragUser(t.model, session) {
 		return
 	}
 	if _, shown := t.channelRows[u.Channel]; !shown {
@@ -143,7 +145,7 @@ func (t *Tree) startMove(session uint32) {
 		t.rebuildPending = true
 	}
 	t.flushRebuild()
-	t.moving = &moving{session: session, name: u.Name, target: u.Channel}
+	t.moving = &moving{session: session, user: u.Ref(), name: u.Name, target: u.Channel}
 	ids := make([]uint32, 0, len(t.model.channels))
 	for id := range t.model.channels {
 		ids = append(ids, id)
@@ -226,14 +228,14 @@ func (t *Tree) commitMove(ch uint32) {
 		}
 		return
 	}
-	session := m.session
+	session, user := m.session, m.user
 	t.endMove()
 	if session == t.model.self {
 		// Like a double click on the channel (asks for a password where
 		// one is needed).
-		t.b.Emit(bus.ChannelJoinRequested{ChannelID: ch})
+		t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(ch)})
 	} else {
-		t.b.Emit(bus.UserMoveRequested{Session: session, ChannelID: ch, ToChannel: true})
+		t.b.Emit(bus.UserMoveRequested{UserRef: user, ChannelRef: t.model.channelRef(ch), ToChannel: true})
 	}
 	w := &moveWaiting{session: session, channel: ch}
 	w.timer = glib.TimeoutAdd(moveAnswerWaitMs, func() bool {

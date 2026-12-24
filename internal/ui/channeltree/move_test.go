@@ -289,7 +289,7 @@ func TestGTKMoveEnterMovesAndFollows(t *testing.T) {
 	onMain(func() { tree.channelRows[mvStrategy].root.GrabFocus() })
 	onMain(func() { press(keys, gdk.KEY_Return, 0) })
 	got := moves(1)
-	if len(got) != 1 || got[0] != (bus.UserMoveRequested{Session: mvAnna, ChannelID: mvStrategy, ToChannel: true}) {
+	if len(got) != 1 || got[0].Session != mvAnna || got[0].ChannelID != mvStrategy || !got[0].ToChannel {
 		t.Fatalf("moves sent %+v, want Anna to Strategy", got)
 	}
 	onMain(func() {

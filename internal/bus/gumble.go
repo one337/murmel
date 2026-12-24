@@ -37,6 +37,7 @@ func (g *gumbleBridge) OnConnect(e *gumble.ConnectEvent) {
 		return
 	}
 	ev := Connected{
+		Conn:             e.Client.Serial,
 		Welcome:          derefOr(e.WelcomeMessage, ""),
 		MaxBitrate:       copyIntPtr(e.MaximumBitrate),
 		ChannelListeners: listenersSupported(e.Client.ServerVersion()),
@@ -430,6 +431,7 @@ func copyUser(u *gumble.User) UserInfo {
 	}
 	info := UserInfo{
 		Session:         u.Session,
+		Serial:          u.Serial,
 		UserID:          u.UserID,
 		Name:            u.Name,
 		Muted:           u.Muted,
@@ -465,9 +467,11 @@ func copyChannel(c *gumble.Channel) ChannelInfo {
 	}
 	info := ChannelInfo{
 		ID:                 c.ID,
+		Serial:             c.Serial,
 		Name:               c.Name,
 		Description:        c.Description,
 		DescriptionPending: c.Description == "" && len(c.DescriptionHash) > 0,
+		DescriptionHash:    c.DescriptionHash,
 		Position:           c.Position,
 		MaxUsers:           c.MaxUsers,
 		Temporary:          c.Temporary,

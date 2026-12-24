@@ -12,6 +12,9 @@ import (
 type User struct {
 	// The user's unique session ID.
 	Session uint32
+	// Serial numbers this stay of the user on the server; unlike the session
+	// it is never given again.
+	Serial uint64
 	// The user's ID. Contains an invalid value if the user is not registered.
 	UserID uint32
 	// The user's name.

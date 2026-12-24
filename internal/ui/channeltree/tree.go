@@ -258,7 +258,7 @@ func (t *Tree) subscribe(ctx context.Context) {
 	bus.SubscribeCtx(ctx, t.b, func(bus.Connected) { t.permAsked = nil })
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.ChannelStepRequested) {
 		if id, ok := channelStep(t.model, ev.Delta); ok {
-			t.b.Emit(bus.ChannelJoinRequested{ChannelID: id})
+			t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(id)})
 		}
 	})
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.UserLocalAudioChanged) {
@@ -861,26 +861,27 @@ func (t *Tree) channelMenu(id uint32, at gdk.Rectangle, keyboard bool) {
 	if n, ok2 := t.model.channels[id]; ok2 {
 		name = n.info.Name
 	}
+	channel := t.model.channelRef(id)
 	a := ChannelMenuActions{
-		Join: func(chID uint32) {
-			t.b.Emit(bus.ChannelJoinRequested{ChannelID: chID})
+		Join: func(uint32) {
+			t.b.Emit(bus.ChannelJoinRequested{ChannelRef: channel})
 		},
-		Listen: func(chID uint32) {
-			t.b.Emit(bus.ListeningStartRequested{ChannelID: chID})
+		Listen: func(uint32) {
+			t.b.Emit(bus.ListeningStartRequested{ChannelRef: channel})
 		},
-		StopListening: func(chID uint32) {
-			t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{chID}})
+		StopListening: func(uint32) {
+			t.b.Emit(bus.ListeningStopRequested{Channels: []bus.ChannelRef{channel}})
 		},
-		CreateSub: func(chID uint32) {
-			admin.ShowCreateSub(t.parent, t.b, chID)
+		CreateSub: func(uint32) {
+			admin.ShowCreateSub(t.parent, t.b, channel)
 		},
 		Edit: func(chID uint32) {
-			if n, ok := t.model.channels[chID]; ok {
+			if n, ok := t.model.channels[chID]; ok && n.info.Ref() == channel {
 				admin.ShowChannelEditor(t.parent, t.b, n.info, admin.PageGeneral)
 			}
 		},
-		Delete: func(chID uint32) {
-			admin.ShowDelete(t.parent, t.b, chID, name)
+		Delete: func(uint32) {
+			admin.ShowDelete(t.parent, t.b, channel, name)
 		},
 	}
 	menu, refresh := buildChannelMenu(t.model, id, a)
@@ -908,6 +909,7 @@ func (t *Tree) userMenu(session uint32, at gdk.Rectangle, keyboard bool) {
 // row id names.
 func (t *Tree) openUserMenu(session uint32, id rowID, row *gtk.ListBoxRow, at gdk.Rectangle, keyboard bool) {
 	u, hasUser := t.model.users[session]
+	user := t.model.userRef(session)
 
 	var isMuted, isDeafened bool
 	if hasUser {
@@ -927,29 +929,29 @@ func (t *Tree) openUserMenu(session uint32, id rowID, row *gtk.ListBoxRow, at gd
 		LocalAudio: t.localAudioOf(session),
 
 		Message: func() { t.b.Emit(bus.ChatTargetChanged{Session: session}) },
-		Move:    func() { t.b.Emit(bus.UserMoveRequested{Session: session}) },
+		Move:    func() { t.b.Emit(bus.UserMoveRequested{UserRef: user}) },
 		// After the menu closed and gave the focus back.
 		MoveTo: func() {
-			glib.IdleAdd(func() { t.startMove(session) })
+			glib.IdleAdd(func() { t.startMove(user) })
 		},
-		Mute:       func() { t.b.Emit(bus.UserMuteRequested{Session: session, Muted: !isMuted}) },
-		Unsuppress: func() { t.b.Emit(bus.UserUnsuppressRequested{Session: session}) },
-		Deafen:     func() { t.b.Emit(bus.UserDeafenRequested{Session: session, Deafened: !isDeafened}) },
+		Mute:       func() { t.b.Emit(bus.UserMuteRequested{UserRef: user, Muted: !isMuted}) },
+		Unsuppress: func() { t.b.Emit(bus.UserUnsuppressRequested{UserRef: user}) },
+		Deafen:     func() { t.b.Emit(bus.UserDeafenRequested{UserRef: user, Deafened: !isDeafened}) },
 		Priority: func() {
 			priority := true
 			if hasUser {
 				priority = !u.PrioritySpeaker
 			}
-			t.b.Emit(bus.UserPriorityRequested{Session: session, Priority: priority})
+			t.b.Emit(bus.UserPriorityRequested{UserRef: user, Priority: priority})
 		},
-		Kick:     func() { admin.ShowKick(t.parent, t.b, session, userName) },
-		Ban:      func() { admin.ShowBan(t.parent, t.b, session, userName) },
-		Register: func() { t.b.Emit(bus.UserRegisterRequested{Session: session}) },
-		Stats:    func() { admin.ShowUserStats(t.parent, t.b, session, userName) },
+		Kick:     func() { admin.ShowKick(t.parent, t.b, user, userName) },
+		Ban:      func() { admin.ShowBan(t.parent, t.b, user, userName) },
+		Register: func() { t.b.Emit(bus.UserRegisterRequested{UserRef: user}) },
+		Stats:    func() { admin.ShowUserStats(t.parent, t.b, user, userName) },
 	}
 	if session != t.model.self {
 		a.SetLocalAudio = func(la localAudio) {
-			t.b.Emit(bus.UserLocalAudioRequested{Session: session, Volume: la.volume, Muted: la.muted})
+			t.b.Emit(bus.UserLocalAudioRequested{UserRef: user, Volume: la.volume, Muted: la.muted})
 		}
 	}
 	menu, refresh := buildUserMenu(t.model, session, a)
@@ -975,9 +977,10 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 		t.openUserMenu(key.session, id, r.root, at, keyboard)
 		return
 	}
+	channel := t.model.channelRef(key.channel)
 	menu := buildListenerMenu(t.listenVolumeOf(key.channel),
-		func(v float64) { t.b.Emit(bus.ListeningVolumeRequested{ChannelID: key.channel, Volume: v}) },
-		func() { t.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{key.channel}}) })
+		func(v float64) { t.b.Emit(bus.ListeningVolumeRequested{ChannelRef: channel, Volume: v}) },
+		func() { t.b.Emit(bus.ListeningStopRequested{Channels: []bus.ChannelRef{channel}}) })
 	t.openMenu(&openMenu{popover: menu, row: id, keyboard: keyboard}, nil, nil)
 	rowmenu.PopupAt(r.root, menu, at)
 }
@@ -1137,7 +1140,7 @@ func (t *Tree) openMenu(m *openMenu, refresh func(), channels []uint32) {
 	})
 	for _, id := range channels {
 		if _, known := t.model.channelPerm(id); !known {
-			t.b.Emit(bus.ChannelPermissionRequested{ChannelID: id})
+			t.b.Emit(bus.ChannelPermissionRequested{ChannelRef: t.model.channelRef(id)})
 		}
 	}
 }
@@ -1192,7 +1195,7 @@ func (t *Tree) onActivate(row *gtk.ListBoxRow) {
 			if _, ok := t.model.channels[id]; ok {
 				t.markTarget(rowID{id: id})
 				t.b.Emit(bus.ChatTargetChanged{ChannelID: id})
-				t.b.Emit(bus.ChannelJoinRequested{ChannelID: id})
+				t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(id)})
 			}
 			return
 		}

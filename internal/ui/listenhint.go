@@ -20,7 +20,7 @@ const iconListening = "listen-symbolic"
 
 // listenedChannel is a channel one listens in on without being in it.
 type listenedChannel struct {
-	id   uint32
+	bus.ChannelRef
 	name string
 }
 
@@ -34,7 +34,7 @@ func listenedChannels(st bus.State) []listenedChannel {
 	var out []listenedChannel
 	for _, id := range self.Listening {
 		if ch, ok := st.Channels[id]; ok {
-			out = append(out, listenedChannel{id: id, name: ch.Name})
+			out = append(out, listenedChannel{ChannelRef: ch.Ref(), name: ch.Name})
 		}
 	}
 	return out
@@ -46,10 +46,10 @@ func listenedChannels(st bus.State) []listenedChannel {
 // one listens nowhere.
 type listenHint struct {
 	button *gtk.MenuButton
-	shown  []uint32
+	shown  []bus.ChannelRef
 }
 
-func newListenHint(direction gtk.ArrowType, stop func(channels []uint32)) *listenHint {
+func newListenHint(direction gtk.ArrowType, stop func(channels []bus.ChannelRef)) *listenHint {
 	h := &listenHint{button: gtk.NewMenuButton()}
 	h.button.SetIconName(iconListening)
 	h.button.AddCSSClass("flat")
@@ -59,8 +59,13 @@ func newListenHint(direction gtk.ArrowType, stop func(channels []uint32)) *liste
 	group := gio.NewSimpleActionGroup()
 	one := gio.NewSimpleAction("stop", glib.NewVariantType("u"))
 	one.ConnectActivate(func(p *glib.Variant) {
-		if p != nil {
-			stop([]uint32{p.Uint32()})
+		if p == nil {
+			return
+		}
+		for _, ch := range h.shown {
+			if ch.ChannelID == p.Uint32() {
+				stop([]bus.ChannelRef{ch})
+			}
 		}
 	})
 	all := gio.NewSimpleAction("stop-all", nil)
@@ -85,11 +90,11 @@ func (h *listenHint) show(channels []listenedChannel) {
 	sec := gio.NewMenu()
 	for i, c := range channels {
 		names[i] = c.name
-		h.shown = append(h.shown, c.id)
+		h.shown = append(h.shown, c.ChannelRef)
 		// TRANSLATORS: Menu entry of the ear in the status bar; %s is a
 		// channel one listens in on.
 		item := gio.NewMenuItem(fmt.Sprintf(i18n.Tr("Stop Listening: %s"), c.name), "")
-		item.SetActionAndTargetValue("listen.stop", glib.NewVariantUint32(c.id))
+		item.SetActionAndTargetValue("listen.stop", glib.NewVariantUint32(c.ChannelID))
 		sec.AppendItem(item)
 	}
 	menu := gio.NewMenu()

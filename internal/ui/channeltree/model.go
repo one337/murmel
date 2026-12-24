@@ -63,6 +63,21 @@ func newTreeModel() *treeModel {
 	}
 }
 
+// channelRef and userRef mean what the tree shows under a number.
+func (m *treeModel) channelRef(id uint32) bus.ChannelRef {
+	if n, ok := m.channels[id]; ok {
+		return n.info.Ref()
+	}
+	return bus.ChannelRef{ChannelID: id}
+}
+
+func (m *treeModel) userRef(session uint32) bus.UserRef {
+	if u, ok := m.users[session]; ok {
+		return u.Ref()
+	}
+	return bus.UserRef{Session: session}
+}
+
 func (m *treeModel) reset() {
 	m.channels = map[uint32]*channelNode{}
 	m.users = map[uint32]bus.UserInfo{}

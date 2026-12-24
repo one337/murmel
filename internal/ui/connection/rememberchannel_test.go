@@ -136,6 +136,14 @@ func waitPrompt(t *testing.T, s *session, want promptShown) {
 	t.Fatalf("the prompt shows\n%+v, want\n%+v", got, want)
 }
 
+// channel means the channel with this ID as the session has it now.
+func (s *session) channel(id uint32) bus.ChannelRef {
+	if ch, ok := s.b.State().Channels[id]; ok {
+		return ch.Ref()
+	}
+	return bus.ChannelRef{ChannelID: id}
+}
+
 func (s *session) inChannel(id uint32) bool {
 	st := s.b.State()
 	return st.Users[st.SelfSession].Channel == id
@@ -155,10 +163,10 @@ func TestGTKChannelPasswordIsRemembered(t *testing.T) {
 		connectLocked(t, s, m, 7)
 		body := askLocked
 		if tt.listen {
-			s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
+			s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)})
 			body = "You may not listen in on the channel Locked. If it has a password, enter it here."
 		} else {
-			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+			s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		}
 		if tt.saved {
 			waitPrompt(t, s, promptShown{body, "Password", inKeyring, true, true})
@@ -184,7 +192,7 @@ func TestGTKChannelPasswordIsRemembered(t *testing.T) {
 		if !slices.Equal(login, []string{"geheim"}) {
 			t.Errorf("logged in with %q", login)
 		}
-		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
 		if shownAlert(s) != nil {
 			t.Error("asked for the password")
@@ -215,7 +223,7 @@ func TestGTKRefusedChannelPasswordIsNotKept(t *testing.T) {
 		}
 		connectLocked(t, s, m, 7)
 		wrong := wrongPasswords(t, s)
-		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		waitPrompt(t, s, promptShown{askLocked, "Password", sub, true, tt.saved})
 		if tt.switched {
 			switchRemember(t, s)
@@ -250,9 +258,9 @@ func TestGTKKeptChannelPasswordNoLongerAccepted(t *testing.T) {
 		s, m, store, key := lockedServer(t, chpw("alt", "Locked"), chpw("zwei", "Den", "Locked"), chpw("drei"))
 		c := connectLocked(t, s, m, 8)
 		if channel == 7 {
-			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+			s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		} else {
-			s.b.Emit(bus.ListeningStartRequested{ChannelID: 8})
+			s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(8)})
 		}
 		waitPrompt(t, s, promptShown{body, "New password", "Replaces the saved password", true, true})
 		// A kept password that is refused here stays with the connection:
@@ -277,7 +285,7 @@ func TestGTKPromptAfterForgettingTheConnection(t *testing.T) {
 	s, m, _, _ := lockedServer(t, chpw("alt", "Locked"))
 	connectLocked(t, s, m, 7)
 	s.st.SetServers(nil)
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	waitPrompt(t, s, promptShown{"The server no longer accepts the saved password for Locked.", "New password", alsoInKeyring, true, false})
 }
 
@@ -290,7 +298,7 @@ func TestGTKKeptPasswordOfAnotherChannelWithTheName(t *testing.T) {
 	c := connectLocked(t, s, m, 7)
 	c.send(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(9), Parent: proto.Uint32(0), Name: proto.String("Locked")})
 	waitUntil(t, "the other channel", func() bool { _, ok := s.b.State().Channels[9]; return ok })
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 	answerPrompt(t, s, "geheim")
 	want := []secrets.ChannelPassword{chpw("alt", "Locked"), chpw("geheim", "Locked")}
@@ -315,7 +323,7 @@ func TestGTKChannelPromptNamesThePlace(t *testing.T) {
 		store.state = tt.state
 		store.mu.Unlock()
 		connectLocked(t, s, m, 7)
-		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		waitPrompt(t, s, promptShown{askLocked, "Password", tt.sub, tt.switchable, tt.switchable})
 		answerPrompt(t, s, "geheim")
 		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
@@ -338,7 +346,7 @@ func TestGTKChannelPasswordWithALockedKeyring(t *testing.T) {
 	connectLocked(t, s, m, 7)
 	problems := make(chan bus.PasswordProblem, 4)
 	t.Cleanup(bus.Subscribe(s.b, func(ev bus.PasswordProblem) { problems <- ev }))
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 	store.lock(false)
 	answerPrompt(t, s, "geheim")
@@ -403,7 +411,7 @@ func TestGTKRefusedKeyringIsLeftAlone(t *testing.T) {
 			t.Errorf("%s: read %d times to connect, want once", how, before)
 		}
 		for range 2 {
-			s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+			s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 			waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
 			onMain(func() { shownAlertNow(s).ForceClose() })
 			waitUntil(t, "the prompt to go", func() bool { return shownAlert(s) == nil })
@@ -415,7 +423,7 @@ func TestGTKRefusedKeyringIsLeftAlone(t *testing.T) {
 		store.lock(true) // now the user unlocks it, for saving
 		onMain(func() { s.ctrl.savePassword(key, "server-secret") })
 		waitUntil(t, "the server password saved", func() bool { pw, _ := store.stored(key); return pw == "server-secret" })
-		s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+		s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 		waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
 		if shownAlert(s) != nil {
 			t.Errorf("%s: asked for a password that is kept", how)
@@ -513,8 +521,11 @@ func TestGTKLockedKeyringIsAskedOnceToConnect(t *testing.T) {
 func TestGTKMovedElsewhereKeepsNoChannelPassword(t *testing.T) {
 	needGTK(t)
 	s, m, store, key := lockedServer(t)
+	m.first(func(mode *connMode) { mode.noAnswer = 99 })
 	c := connectLocked(t, s, m, 8)
-	s.b.Emit(bus.AccessTokenAdded{Token: "geheim", ChannelID: 99, Remember: true}) // no such channel: no answer
+	c.send(t, &MumbleProto.ChannelState{ChannelId: proto.Uint32(99), Parent: proto.Uint32(0), Name: proto.String("Silent")})
+	waitUntil(t, "the channel", func() bool { return s.channel(99).ChannelSerial != 0 })
+	s.b.Emit(bus.AccessTokenAdded{ChannelRef: s.channel(99), Token: "geheim", Remember: true}) // the server does not answer
 	waitUntil(t, "the password to reach the server", func() bool { return len(c.tokenLists()) == 1 })
 	c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(8), ListeningChannelAdd: []uint32{7}})
 	waitUntil(t, "the move", func() bool { return s.inChannel(8) })

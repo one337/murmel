@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"bytes"
+	"crypto/sha1" //nolint:gosec // see hasDescription
 	"fmt"
 	"slices"
 	"weak"
@@ -46,7 +48,9 @@ const (
 type channelEditor struct {
 	self weak.Pointer[channelEditor]
 	b    *bus.Bus
+	// info is the channel as loaded.
 	info bus.ChannelInfo
+	tie  *serverTie
 
 	dialog  weakref.Ref[*adw.Dialog]
 	stack   *adw.ViewStack
@@ -80,6 +84,7 @@ type channelEditor struct {
 	desc     *descEditor
 	narrow   bool // the dialog is in its narrow form
 	descPage *gtk.Box
+	descWait *adw.Spinner // shown until the description is known
 
 	// acl is nil until the server sent it (or refused: aclDenied).
 	acl       *bus.ACLFetched
@@ -198,9 +203,14 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 		e.stack.SetVisibleChildName(page)
 	}
 
+	e.tie = tieToServer(dialog, toolbar, b, &e.info, tieTexts{
+		offline: i18n.Tr("Not connected. Saving works again once the connection is back."),
+		// TRANSLATORS: %s is the name of a saved connection or a server address.
+		elsewhere: i18n.Tr("You are now connected to another server. This channel belongs to “%s”."),
+	}, e.on((*channelEditor).tieChanged))
 	subscribeWhileOpen(dialog, b, func(ev bus.ACLFetched) {
 		switch {
-		case ev.ChannelID != info.ID:
+		case ev.ChannelID != info.ID || !e.tie.here():
 		case e.acl == nil:
 			e.acl = &ev
 			e.aclLoaded()
@@ -211,6 +221,7 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 	subscribeWhileOpen(dialog, b, func(ev bus.ACLFetched) { e.parentACL(&ev) })
 	subscribeWhileOpen(dialog, b, func(ev bus.PermissionDenied) {
 		switch {
+		case !e.tie.here():
 		case e.acl == nil && !e.aclDenied:
 			e.aclDenied = true
 			e.aclLoaded()
@@ -263,24 +274,18 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 		e.updateAccess()
 	}))
 
-	// The description may still have to be fetched (only its hash known).
-	if info.DescriptionPending {
-		spinner := adw.NewSpinner()
-		spinner.SetVExpand(true)
-		e.descPage.Append(spinner)
-		subscribeWhileOpen(dialog, b, func(ev bus.ChannelUpdated) {
-			if ev.Channel.ID == info.ID && !ev.Channel.DescriptionPending && e.desc == nil {
-				e.descPage.Remove(spinner)
-				e.loadDescription(ev.Channel.Description)
-			}
-		})
-		b.Emit(bus.ChannelDescriptionRequested{ChannelID: info.ID})
-	} else {
-		e.loadDescription(info.Description)
-	}
+	subscribeWhileOpen(dialog, b, func(ev bus.ChannelUpdated) {
+		if ev.Channel.ID == info.ID && e.tie.here() && !ev.Channel.DescriptionPending && e.desc == nil {
+			e.loadDescription(ev.Channel.Description)
+		}
+	})
+	e.showDescription()
 
 	// The server's user list (if permitted) offers more users to add.
 	subscribeWhileOpen(dialog, b, func(ev bus.UserListFetched) {
+		if !e.tie.here() {
+			return
+		}
 		e.registered = ev.Users
 		if e.work != nil {
 			for _, u := range ev.Users {
@@ -291,9 +296,38 @@ func newChannelEditor(b *bus.Bus, info bus.ChannelInfo, page string) (*channelEd
 		}
 	})
 
-	b.Emit(bus.ACLRequested{ChannelID: info.ID})
-	b.Emit(bus.UserListRequested{})
+	b.Emit(bus.ACLRequested{ChannelRef: info.Ref()})
+	b.Emit(bus.UserListRequested{ConnRef: e.tie.conn})
 	return e, dialog
+}
+
+// tieChanged follows the connection: without the server or the channel
+// nothing can be saved, and a question about saving is over. Back again,
+// what was not answered is asked for again.
+func (e *channelEditor) tieChanged() {
+	here := e.tie.here()
+	e.saveBtn.SetSensitive(here)
+	if e.discard != nil {
+		e.discard.SetResponseEnabled("save", here)
+	}
+	if e.checking {
+		e.checking = false
+		e.settle(false)
+	}
+	if !here {
+		if q := e.conflict; q != nil {
+			q.ForceClose()
+		}
+		return
+	}
+	if e.desc == nil {
+		e.b.Emit(bus.ChannelDescriptionRequested{ChannelRef: e.info.Ref()})
+	}
+	if e.acl == nil && !e.aclDenied {
+		e.b.Emit(bus.ACLRequested{ChannelRef: e.info.Ref()})
+	} else {
+		e.askNextParent()
+	}
 }
 
 // on returns a callback that runs fn with the editor while it exists.
@@ -317,7 +351,31 @@ func (e *channelEditor) setNarrow(on bool) {
 	}
 }
 
+// showDescription shows info's description, which may still have to be
+// fetched (only its hash known).
+func (e *channelEditor) showDescription() {
+	if e.desc != nil {
+		e.descPage.Remove(e.desc.root)
+		e.desc = nil
+	}
+	if !e.info.DescriptionPending {
+		e.loadDescription(e.info.Description)
+		return
+	}
+	if e.descWait == nil {
+		e.descWait = adw.NewSpinner()
+		e.descWait.SetVExpand(true)
+		e.descPage.Append(e.descWait)
+	}
+	e.b.Emit(bus.ChannelDescriptionRequested{ChannelRef: e.info.Ref()})
+}
+
 func (e *channelEditor) loadDescription(html string) {
+	if e.descWait != nil {
+		e.descPage.Remove(e.descWait)
+		e.descWait = nil
+	}
+	e.info.Description, e.info.DescriptionPending = html, false
 	st := e.b.State()
 	limit := st.MaxImageMessageLength
 	e.desc = newDescEditor(html, limit)
@@ -562,7 +620,7 @@ func (e *channelEditor) askNextParent() {
 	id := e.parents[0]
 	coreglib.TimeoutAdd(parentAskDelayMs, func() bool {
 		if e := ws.Value(); e != nil && len(e.parents) > 0 && e.parents[0] == id {
-			e.b.Emit(bus.ACLRequested{ChannelID: id})
+			e.b.Emit(bus.ACLRequested{ChannelRef: e.b.State().Channels[id].Ref()})
 		}
 		return false
 	})
@@ -615,8 +673,13 @@ func (e *channelEditor) describePassword(text string) {
 // save checks the input and saves. When saving writes the ACL, which
 // replaces all of the channel's rules and groups on the server, it first
 // fetches the ACL again: if someone changed it since the dialog opened,
-// the user decides (see checked).
+// the user decides (see checked). The rest of what the user changed is
+// compared the same way with what the server reported since.
 func (e *channelEditor) save() {
+	if !e.reachable() {
+		e.settle(false)
+		return
+	}
 	if e.name.Text() == "" {
 		e.name.AddCSSClass("error")
 		e.stack.SetVisibleChildName(PageGeneral)
@@ -629,13 +692,60 @@ func (e *channelEditor) save() {
 		e.settle(false)
 		return
 	}
-	if e.writesACL() {
-		e.checking = true
-		e.saveBtn.SetSensitive(false)
-		e.b.Emit(bus.ACLRequested{ChannelID: e.info.ID})
+	if now := e.b.State().Channels[e.info.ID]; e.changedElsewhere(now) {
+		e.askConflict(i18n.Tr("The Channel Was Changed Elsewhere Meanwhile"),
+			i18n.Tr("“Reload” shows the new state and discards your changes to the name, position, maximum number of users and description. “Save Anyway” replaces the new state with yours."),
+			(*channelEditor).checkACL, func(e *channelEditor) { e.reload(now) })
 		return
 	}
-	e.commit()
+	e.checkACL()
+}
+
+// reachable reports whether the server still has the channel, also when it
+// or the connection went just now and the banner does not show it yet.
+func (e *channelEditor) reachable() bool {
+	return e.tie.here() && e.info.Ref().Known(e.b.State())
+}
+
+// checkACL goes on saving: with the ACL's comparison if it is written.
+func (e *channelEditor) checkACL() {
+	if !e.writesACL() {
+		e.commit()
+		return
+	}
+	e.checking = true
+	e.saveBtn.SetSensitive(false)
+	e.b.Emit(bus.ACLRequested{ChannelRef: e.info.Ref()})
+}
+
+// changedElsewhere reports whether something the user changed is no longer
+// on the server as it was loaded: saving would undo somebody else's change.
+func (e *channelEditor) changedElsewhere(now bus.ChannelInfo) bool {
+	return e.name.Text() != e.info.Name && now.Name != e.info.Name ||
+		int32(e.position.Value()) != e.loadedPosition && now.Position != e.info.Position ||
+		uint32(e.maxUsers.Value()) != e.loadedMaxUsers && now.MaxUsers != e.info.MaxUsers ||
+		e.desc != nil && e.desc.Changed() && !hasDescription(now, e.info.Description)
+}
+
+// hasDescription reports whether ch's description is html, also while only
+// its hash is known.
+func hasDescription(ch bus.ChannelInfo, html string) bool {
+	if ch.DescriptionPending {
+		sum := sha1.Sum([]byte(html)) //nolint:gosec // the protocol's hash, no secret
+		return bytes.Equal(sum[:], ch.DescriptionHash)
+	}
+	return ch.Description == html
+}
+
+// reload shows the channel as it is now, except for its permissions.
+func (e *channelEditor) reload(now bus.ChannelInfo) {
+	e.info = now
+	e.name.SetText(now.Name)
+	e.position.SetValue(float64(now.Position))
+	e.loadedPosition = int32(e.position.Value())
+	e.maxUsers.SetValue(float64(now.MaxUsers))
+	e.loadedMaxUsers = uint32(e.maxUsers.Value())
+	e.showDescription()
 }
 
 // writesACL reports whether saving writes the ACL.
@@ -658,11 +768,20 @@ func (e *channelEditor) checked(now *bus.ACLFetched) {
 		e.commit()
 		return
 	}
-	q := adw.NewAlertDialog(i18n.Tr("The Permissions Were Changed Elsewhere Meanwhile"),
-		i18n.Tr("“Reload” shows the new state and discards your changes to the permissions. “Save Anyway” replaces the new state with yours."))
-	// TRANSLATORS: Button of the question when saving permissions that someone else changed meanwhile: back to the dialog, nothing saved.
+	e.askConflict(i18n.Tr("The Permissions Were Changed Elsewhere Meanwhile"),
+		i18n.Tr("“Reload” shows the new state and discards your changes to the permissions. “Save Anyway” replaces the new state with yours."),
+		(*channelEditor).commit, func(e *channelEditor) {
+			e.acl = now
+			e.aclLoaded()
+		})
+}
+
+// askConflict asks what to do about changes made elsewhere meanwhile.
+func (e *channelEditor) askConflict(title, text string, save, reload func(e *channelEditor)) {
+	q := adw.NewAlertDialog(title, text)
+	// TRANSLATORS: Button of the question when saving what someone else changed meanwhile: back to the dialog, nothing saved.
 	q.AddResponse("keep", i18n.Tr("_Keep Editing"))
-	// TRANSLATORS: Button of the same question: show the permissions as they are now on the server.
+	// TRANSLATORS: Button of the same question: show the state as it is now on the server.
 	q.AddResponse("reload", i18n.Tr("_Reload"))
 	// TRANSLATORS: Button of the same question: replace the other changes with yours.
 	q.AddResponse("save", i18n.Tr("_Save Anyway"))
@@ -673,10 +792,9 @@ func (e *channelEditor) checked(now *bus.ACLFetched) {
 		e.conflict = nil
 		switch response {
 		case "save":
-			e.commit()
+			save(e)
 		case "reload":
-			e.acl = now
-			e.aclLoaded()
+			reload(e)
 			e.settle(false)
 		default:
 			e.settle(false)
@@ -698,8 +816,12 @@ func (e *channelEditor) onResponse(fn func(e *channelEditor, response string)) f
 
 // commit sends what changed and closes the dialog.
 func (e *channelEditor) commit() {
+	if !e.reachable() {
+		e.settle(false)
+		return
+	}
 	name := e.name.Text()
-	edit := bus.ChannelEditRequested{ChannelID: e.info.ID}
+	edit := bus.ChannelEditRequested{ChannelRef: e.info.Ref()}
 	changed := false
 	if name != e.info.Name {
 		edit.Name, changed = &name, true
@@ -721,10 +843,10 @@ func (e *channelEditor) commit() {
 	if w := e.work; w != nil {
 		if rules, _, rewrite := e.rulesToSave(); w.dirty || rewrite {
 			e.b.Emit(bus.ACLSaveRequested{
-				ChannelID: e.info.ID,
-				Inherits:  w.inherits,
-				Groups:    ownGroups(w.groups),
-				Rules:     rules,
+				ChannelRef: e.info.Ref(),
+				Inherits:   w.inherits,
+				Groups:     ownGroups(w.groups),
+				Rules:      rules,
 			})
 		}
 	}
@@ -778,6 +900,7 @@ func (e *channelEditor) askDiscard(done func(closed bool)) {
 	q.AddResponse("save", i18n.Tr("_Save"))
 	q.SetResponseAppearance("discard", adw.ResponseDestructive)
 	q.SetResponseAppearance("save", adw.ResponseSuggested)
+	q.SetResponseEnabled("save", e.tie.here())
 	q.SetDefaultResponse("cancel")
 	q.SetCloseResponse("cancel")
 	q.ConnectResponse(e.onResponse(func(e *channelEditor, response string) {

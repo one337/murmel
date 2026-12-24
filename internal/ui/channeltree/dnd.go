@@ -33,6 +33,7 @@ const (
 // treeDrag is the state of one drag.
 type treeDrag struct {
 	session        uint32
+	user           bus.UserRef // who was picked up
 	row            *userRowWidgets
 	pendingRebuild bool // a structural change waits for the drop
 
@@ -57,7 +58,7 @@ func (t *Tree) askPermissions(ids ...uint32) {
 			t.permAsked = map[uint32]bool{}
 		}
 		t.permAsked[id] = true
-		t.b.Emit(bus.ChannelPermissionRequested{ChannelID: id})
+		t.b.Emit(bus.ChannelPermissionRequested{ChannelRef: t.model.channelRef(id)})
 	}
 }
 
@@ -103,7 +104,7 @@ func (t *Tree) dragUser(r *userRowWidgets, session uint32) {
 			return nil
 		}
 		t.cancelMove(false)
-		t.drag = &treeDrag{session: session, row: row}
+		t.drag = &treeDrag{session: session, user: t.model.userRef(session), row: row}
 		// The targets' permissions decide how they are highlighted.
 		ids := make([]uint32, 0, len(t.model.channels))
 		for id := range t.model.channels {
@@ -184,7 +185,7 @@ func (t *Tree) acceptDrops(row *gtk.ListBoxRow, channelOf func() (uint32, bool),
 		}
 		ch, ok := channelOf()
 		v := dropNo
-		if ok {
+		if ok && t.model.userRef(d.session) == d.user {
 			v = dropTarget(t.model, d.session, ch)
 		}
 		t.setDropHover(d, ch, v)
@@ -208,15 +209,15 @@ func (t *Tree) acceptDrops(row *gtk.ListBoxRow, channelOf func() (uint32, bool),
 			return false
 		}
 		ch, ok := channelOf()
-		if !ok || dropTarget(t.model, d.session, ch) == dropNo {
+		if !ok || t.model.userRef(d.session) != d.user || dropTarget(t.model, d.session, ch) == dropNo {
 			return false
 		}
 		if d.session == t.model.self {
 			// Like a double click on the channel (asks for a password
 			// where one is needed).
-			t.b.Emit(bus.ChannelJoinRequested{ChannelID: ch})
+			t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(ch)})
 		} else {
-			t.b.Emit(bus.UserMoveRequested{Session: d.session, ChannelID: ch, ToChannel: true})
+			t.b.Emit(bus.UserMoveRequested{UserRef: d.user, ChannelRef: t.model.channelRef(ch), ToChannel: true})
 		}
 		return true
 	})

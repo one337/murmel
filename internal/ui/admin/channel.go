@@ -8,11 +8,12 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/closeguard"
 )
 
-// ShowCreateSub presents a dialog to create a sub-channel under parentID.
+// ShowCreateSub presents a dialog to create a sub-channel under channel.
 // On confirmation it emits bus.ChannelCreateRequested. Called on the main loop.
-func ShowCreateSub(parent gtk.Widgetter, b *bus.Bus, parentID uint32) {
+func ShowCreateSub(parent gtk.Widgetter, b *bus.Bus, channel bus.ChannelRef) {
 	nameEntry := adw.NewEntryRow()
 	nameEntry.SetTitle(i18n.Tr("Channel name"))
 
@@ -42,17 +43,23 @@ func ShowCreateSub(parent gtk.Widgetter, b *bus.Bus, parentID uint32) {
 			return
 		}
 		b.Emit(bus.ChannelCreateRequested{
-			ParentID:  parentID,
-			Name:      name,
-			Temporary: tempRow.Active(),
+			ChannelRef: channel,
+			Name:       name,
+			Temporary:  tempRow.Active(),
 		})
+	})
+	closeguard.CloseWithout(alert, b, channel, closeguard.Texts{
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Ended: i18n.Tr("Not created: connection ended"),
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Gone: i18n.Tr("Not created: parent channel removed"),
 	})
 	alert.Present(parent)
 }
 
 // ShowDelete presents a destructive confirmation to remove a channel. On
 // confirmation it emits bus.ChannelDeleteRequested. Called on the main loop.
-func ShowDelete(parent gtk.Widgetter, b *bus.Bus, channelID uint32, name string) {
+func ShowDelete(parent gtk.Widgetter, b *bus.Bus, channel bus.ChannelRef, name string) {
 	alert := adw.NewAlertDialog(
 		fmt.Sprintf(i18n.Tr("Remove %s?"), name),
 		i18n.Tr("This channel and all its sub-channels will be permanently removed."),
@@ -64,8 +71,14 @@ func ShowDelete(parent gtk.Widgetter, b *bus.Bus, channelID uint32, name string)
 	alert.SetCloseResponse("cancel")
 	alert.ConnectResponse(func(response string) {
 		if response == "delete" {
-			b.Emit(bus.ChannelDeleteRequested{ChannelID: channelID})
+			b.Emit(bus.ChannelDeleteRequested{ChannelRef: channel})
 		}
+	})
+	closeguard.CloseWithout(alert, b, channel, closeguard.Texts{
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Ended: i18n.Tr("Not removed: connection ended"),
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Gone: i18n.Tr("Channel was already removed"),
 	})
 	alert.Present(parent)
 }

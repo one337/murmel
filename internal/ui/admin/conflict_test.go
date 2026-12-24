@@ -81,7 +81,9 @@ func newConflictEditor(t *testing.T, opened bus.ACLFetched) *conflictEditor {
 	win := testWindow(t)
 	c := &conflictEditor{b: bus.New(nil), server: opened}
 	t.Cleanup(c.b.Close)
-	c.b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true})
+	c.b.Emit(bus.Connected{
+		SelfSession: 1, ChannelListeners: true, Channels: []bus.ChannelInfo{{ID: opened.ChannelID, Name: "Lobby"}},
+	})
 	for deadline := time.Now().Add(2 * time.Second); c.b.State().Connection != bus.StateConnected; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("not connected")

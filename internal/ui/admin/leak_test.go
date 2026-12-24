@@ -144,7 +144,7 @@ func TestGTKChannelEditorIsFreed(t *testing.T) {
 	needGTK(t)
 	win := testWindow(t)
 	b := bus.New(nil)
-	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true})
+	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true, Channels: []bus.ChannelInfo{{ID: 1, Name: "Lobby"}}})
 	for deadline := time.Now().Add(2 * time.Second); !b.State().ChannelListeners; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("not connected")
@@ -183,7 +183,7 @@ func TestGTKAlertDialogIsFreed(t *testing.T) {
 	var w leakWatch
 	for range cycles {
 		onMain(func() {
-			ShowKick(win, b, 5, "someone")
+			ShowKick(win, b, bus.UserRef{Session: 5}, "someone")
 			if d := win.VisibleDialog(); d != nil {
 				w.object(d)
 				d.ForceClose()

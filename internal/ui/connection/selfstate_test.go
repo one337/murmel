@@ -37,6 +37,7 @@ import (
 const (
 	murmurAuthenticate = 2
 	murmurUDPTunnel    = 1
+	murmurPing         = 3
 	murmurUserState    = 9
 	murmurSession      = 1
 )
@@ -75,6 +76,9 @@ type connMode struct {
 	// below is a channel "Below" in the locked one, closed with it; the
 	// server does not say that it restricts entering itself.
 	below uint32
+	// noAnswer is a channel the server neither lets the user into nor
+	// refuses.
+	noAnswer uint32
 	// registered is the name the user is registered under; "" for a user
 	// who is not and keeps the name of the login.
 	registered string
@@ -111,6 +115,13 @@ func (m *murmur) then(modes ...connMode) {
 	m.mu.Unlock()
 }
 
+// first changes how the next connection goes.
+func (m *murmur) first(change func(mode *connMode)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	change(&m.script[0])
+}
+
 func (m *murmur) nextMode() connMode {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -144,6 +155,7 @@ type murmurConn struct {
 	stopped  []uint32   // the channels the client stopped listening to
 	started  []uint32   // the channels the client asked to listen in on
 	volumes  []listenVolumeSent
+	kinds    []uint16 // the messages since the login, without pings and voice
 }
 
 // listenVolumeSent is a listening volume the client sent.
@@ -301,6 +313,11 @@ func (c *murmurConn) serve() {
 		if err != nil {
 			return
 		}
+		if typ != murmurUDPTunnel && typ != murmurPing {
+			c.mu.Lock()
+			c.kinds = append(c.kinds, typ)
+			c.mu.Unlock()
+		}
 		switch typ {
 		case murmurAuthenticate: // access tokens changed
 			var auth MumbleProto.Authenticate
@@ -374,7 +391,7 @@ func (c *murmurConn) serve() {
 				}
 			}
 			// Joining: the locked channel needs its password.
-			if st.ChannelId != nil {
+			if st.ChannelId != nil && (c.mode.noAnswer == 0 || st.GetChannelId() != c.mode.noAnswer) {
 				to := st.GetChannelId()
 				c.mu.Lock()
 				refused := c.mode.locked != 0 && to == c.mode.locked && !slices.Contains(c.tokens, c.mode.lockToken)

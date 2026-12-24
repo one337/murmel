@@ -22,6 +22,7 @@ var attributes = []string{
 	"password", "certificate", // whether there is one
 	"err", "rename", "version", "state", "delay", "target", "message", "panic", "stack",
 	"storage", "set-by", "keyring",
+	"request", // the kind of a request to the server
 	"device", "buffer", "input", "output", "bitrate", "wanted", "server_max_bandwidth",
 	"noise_suppression", "echo_cancellation", "packet_ms",
 	"wanted_ms", "actual_ms", "stock_ms", "need_ms", "output_period_ms",

@@ -8,11 +8,12 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/closeguard"
 )
 
 // ShowBan presents a confirmation dialog for banning a user. On confirmation
 // it emits bus.UserBanRequested. Called on the main loop.
-func ShowBan(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
+func ShowBan(parent gtk.Widgetter, b *bus.Bus, user bus.UserRef, name string) {
 	reasonEntry := adw.NewEntryRow()
 	reasonEntry.SetTitle(i18n.Tr("Reason (optional)"))
 
@@ -34,8 +35,14 @@ func ShowBan(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
 	alert.SetCloseResponse("cancel")
 	alert.ConnectResponse(func(response string) {
 		if response == "ban" {
-			b.Emit(bus.UserBanRequested{Session: session, Reason: reasonEntry.Text()})
+			b.Emit(bus.UserBanRequested{UserRef: user, Reason: reasonEntry.Text()})
 		}
+	})
+	closeguard.CloseWithout(alert, b, user, closeguard.Texts{
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Ended: i18n.Tr("Not banned: connection ended"),
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Gone: i18n.Tr("Not banned: user has left"),
 	})
 	alert.Present(parent)
 }

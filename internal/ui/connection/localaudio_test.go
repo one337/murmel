@@ -25,26 +25,26 @@ func TestLocalAudioIsRememberedAndApplied(t *testing.T) {
 	c.rememberUser(frank)
 
 	// Before the connection is up nothing is stored.
-	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{Session: 7, Volume: 0.5})
+	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{UserRef: bus.UserRef{Session: 7}, Volume: 0.5})
 	if len(st.UserVolumes()) != 0 {
 		t.Fatal("stored a volume without a server")
 	}
 
 	c.audio.server = "example.org:64738"
-	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{Session: 7, Volume: 0.5, Muted: true})
+	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{UserRef: bus.UserRef{Session: 7}, Volume: 0.5, Muted: true})
 	key := "example.org:64738|cert:ab12"
 	if st.UserVolumes()[key] != 0.5 || !st.UserLocalMutes()[key] {
 		t.Fatalf("not stored: %v %v", st.UserVolumes(), st.UserLocalMutes())
 	}
 
 	// Back to 100 % and unmuted: the entries go away again.
-	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{Session: 7, Volume: 1})
+	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{UserRef: bus.UserRef{Session: 7}, Volume: 1})
 	if len(st.UserVolumes()) != 0 || len(st.UserLocalMutes()) != 0 {
 		t.Fatalf("defaults kept as entries: %v %v", st.UserVolumes(), st.UserLocalMutes())
 	}
 
 	// Out-of-range volumes are clamped.
-	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{Session: 7, Volume: 5})
+	c.onUserLocalAudioRequested(bus.UserLocalAudioRequested{UserRef: bus.UserRef{Session: 7}, Volume: 5})
 	if st.UserVolumes()[key] != 2 {
 		t.Fatalf("volume not clamped: %v", st.UserVolumes())
 	}

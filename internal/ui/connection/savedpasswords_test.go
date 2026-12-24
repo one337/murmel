@@ -551,7 +551,7 @@ func TestGTKSavedPasswordNoLongerAccepted(t *testing.T) {
 		onMain(func() { x.dialog.ForceClose() })
 	}
 	shows("Channels Locked and Den"+dots, "Channel Den"+dots)
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	waitPrompt(t, s, promptShown{"The server no longer accepts the saved password for Locked.", "New password", "Replaces the saved password", true, true})
 	shows("!Channels Locked and Den"+dots+"\nNo longer accepted in Locked", "Channel Den"+dots)
 	answerPrompt(t, s, "geheim")
@@ -562,7 +562,7 @@ func TestGTKSavedPasswordNoLongerAccepted(t *testing.T) {
 	s, m, store, _ = lockedServer(t, chpw("alt", "Locked"))
 	conn := connectLocked(t, s, m, 7)
 	x = &passwordFixture{c: s.ctrl, m: store}
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	waitPrompt(t, s, promptShown{"The server no longer accepts the saved password for Locked.", "New password", "Replaces the saved password", true, true})
 	shows("!Channel Locked" + dots + "\nNo longer accepted in Locked")
 	conn.mu.Lock()

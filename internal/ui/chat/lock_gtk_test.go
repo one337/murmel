@@ -19,7 +19,7 @@ type sentRecorder struct {
 	sent []string
 }
 
-func (r *sentRecorder) SendText(_, _ uint32, message string) error {
+func (r *sentRecorder) SendText(_ bus.ChannelRef, _ bus.UserRef, message string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sent = append(r.sent, message)

@@ -45,9 +45,10 @@ var discardACL = bus.ACLFetched{ChannelID: 5, Inherits: true, Rules: []bus.ACLRu
 // wide; narrow windows show Cancel as an icon.
 func openDiscardEditor(t *testing.T, info bus.ChannelInfo, width int) *discardEditor {
 	t.Helper()
+	info.ID = 5
 	b := bus.New(nil)
 	t.Cleanup(b.Close)
-	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true})
+	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: true, Channels: []bus.ChannelInfo{info}})
 	for deadline := time.Now().Add(2 * time.Second); b.State().Connection != bus.StateConnected; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("not connected")
@@ -66,7 +67,6 @@ func openDiscardEditor(t *testing.T, info bus.ChannelInfo, width int) *discardEd
 		x.mu.Unlock()
 		b.Emit(now)
 	}))
-	info.ID = 5
 	onMain(func() {
 		x.win = adw.NewWindow()
 		x.win.SetSizeRequest(width, 700)

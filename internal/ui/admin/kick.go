@@ -8,11 +8,12 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/closeguard"
 )
 
 // ShowKick presents a confirmation dialog for kicking a user. On confirmation
 // it emits bus.UserKickRequested. Called on the main loop.
-func ShowKick(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
+func ShowKick(parent gtk.Widgetter, b *bus.Bus, user bus.UserRef, name string) {
 	reasonEntry := adw.NewEntryRow()
 	reasonEntry.SetTitle(i18n.Tr("Reason (optional)"))
 
@@ -34,8 +35,14 @@ func ShowKick(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
 	alert.SetCloseResponse("cancel")
 	alert.ConnectResponse(func(response string) {
 		if response == "kick" {
-			b.Emit(bus.UserKickRequested{Session: session, Reason: reasonEntry.Text()})
+			b.Emit(bus.UserKickRequested{UserRef: user, Reason: reasonEntry.Text()})
 		}
+	})
+	closeguard.CloseWithout(alert, b, user, closeguard.Texts{
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Ended: i18n.Tr("Not kicked: connection ended"),
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Gone: i18n.Tr("Not kicked: user has left"),
 	})
 	alert.Present(parent)
 }

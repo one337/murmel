@@ -85,7 +85,9 @@ func TestGTKListenerMenuSetsTheVolume(t *testing.T) {
 		}
 	})
 	got := volumes(2)
-	want := []bus.ListeningVolumeRequested{{ChannelID: 2, Volume: 0.5}, {ChannelID: 2, Volume: 1}}
+	want := []bus.ListeningVolumeRequested{
+		{ChannelRef: bus.ChannelRef{ChannelID: 2}, Volume: 0.5}, {ChannelRef: bus.ChannelRef{ChannelID: 2}, Volume: 1},
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the menu asked for %+v, want %+v", got, want)
 	}

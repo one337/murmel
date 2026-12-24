@@ -64,6 +64,10 @@ type ReconnectEnded struct{}
 // subscribers build the initial tree from this event (or from Bus.State),
 // then maintain it via the Added/Updated/Removed events.
 type Connected struct {
+	// Conn numbers the connection (see ConnRef).
+	Conn uint64
+	// Server is the server connected to; the controller knows it.
+	Server Server
 	// SelfSession is the session ID of the local user (0 if unknown).
 	SelfSession uint32
 	// Welcome is the server's welcome message ("" if it sent none).
@@ -81,6 +85,14 @@ type Connected struct {
 	// ChannelListeners is whether the server lets users listen in on
 	// channels without being in them (Mumble 1.4 and newer).
 	ChannelListeners bool
+}
+
+// Server names a server to the user.
+type Server struct {
+	// Address is host:port as dialed.
+	Address string
+	// Name is what the saved connection is called, else the address.
+	Name string
 }
 
 // DisconnectReason categorizes why an established connection ended.
@@ -157,8 +169,10 @@ type ConnectError struct {
 
 // ChannelInfo is an immutable snapshot of a channel's state.
 type ChannelInfo struct {
-	ID   uint32
-	Name string
+	ID uint32
+	// Serial tells the channel from others with the same ID (see ChannelRef).
+	Serial uint64
+	Name   string
 	// ParentID is 0 for the root channel (root's parent is none).
 	ParentID uint32
 	// Links lists the IDs of linked channels, sorted; nil if none.
@@ -168,9 +182,12 @@ type ChannelInfo struct {
 	// DescriptionPending: the server announced a description (by hash)
 	// that has not been fetched yet (ChannelDescriptionRequested).
 	DescriptionPending bool
-	Position           int32
-	MaxUsers           uint32
-	Temporary          bool
+	// DescriptionHash is the hash the server announced while
+	// DescriptionPending: the SHA-1 of the description's bytes.
+	DescriptionHash []byte
+	Position        int32
+	MaxUsers        uint32
+	Temporary       bool
 	// Permissions is the local user's permission bitmask in this channel,
 	// using the fork's gumble.Permission bit values; nil while the server
 	// has not answered a permission query for the channel (unknown, not
@@ -227,6 +244,8 @@ type ChannelUpdated struct {
 // UserInfo is an immutable snapshot of a connected user's state.
 type UserInfo struct {
 	Session uint32
+	// Serial tells the user from others with the same session (see UserRef).
+	Serial uint64
 	// UserID is the registered user ID, 0 if unregistered.
 	UserID          uint32
 	Name            string
@@ -325,6 +344,12 @@ type TextMessage struct {
 	// TreeIDs lists recipient channel IDs whose subtrees received the
 	// message.
 	TreeIDs []uint32
+}
+
+// NotSent reports that something the user asked of the server was not sent,
+// because its connection ended or its user or channel is gone; Text says so.
+type NotSent struct {
+	Text string
 }
 
 // ChatImagesNotSaved reports that an image from the chat could not be
@@ -632,6 +657,7 @@ func (InputLevel) isBusEvent()                   {}
 func (PushToTalk) isBusEvent()                   {}
 func (AudioDeviceProblem) isBusEvent()           {}
 func (ChatImagesNotSaved) isBusEvent()           {}
+func (NotSent) isBusEvent()                      {}
 func (AudioDevices) isBusEvent()                 {}
 func (SoundDevicesChanged) isBusEvent()          {}
 func (AudioPermissionHelpRequested) isBusEvent() {}

@@ -59,7 +59,23 @@ func ShowUserList(parent gtk.Widgetter, b *bus.Bus) {
 	dialog.SetContentHeight(400)
 	dialog.SetChild(toolbar)
 
-	awaitReply(dialog, b, listbox, loadingRow, nil, func(ev bus.UserListFetched) {
+	var buttons []*gtk.Button
+	loaded := false
+	var tie *serverTie
+	tie = tieToServer(dialog, toolbar, b, nil, tieTexts{
+		offline: i18n.Tr("Not connected. Deregistering works again once the connection is back."),
+		// TRANSLATORS: %s is the name of a saved connection or a server address.
+		elsewhere: i18n.Tr("You are now connected to another server. These users are registered on “%s”."),
+	}, func() {
+		for _, btn := range buttons {
+			btn.SetSensitive(tie.here())
+		}
+		if tie.here() && !loaded {
+			b.Emit(bus.UserListRequested{ConnRef: tie.conn})
+		}
+	})
+	awaitReply(dialog, b, listbox, loadingRow, func(bus.UserListFetched) bool { return tie.here() }, func(ev bus.UserListFetched) {
+		loaded = true
 		listbox.Remove(loadingRow)
 
 		if len(ev.Users) == 0 {
@@ -76,7 +92,6 @@ func ShowUserList(parent gtk.Widgetter, b *bus.Bus) {
 		}
 
 		for _, u := range ev.Users {
-			userID := u.UserID
 			row := adw.NewActionRow()
 			row.SetUseMarkup(false) // names come from the server
 			row.SetTitle(u.Name)
@@ -87,14 +102,15 @@ func ShowUserList(parent gtk.Widgetter, b *bus.Bus) {
 			deregBtn.SetTooltipText(i18n.Tr("Deregister user"))
 			rowRef := weakref.New(row)
 			deregBtn.ConnectClicked(func() {
-				b.Emit(bus.UserUnregisterRequested{UserID: userID})
+				b.Emit(bus.UserUnregisterRequested{ConnRef: tie.conn, UserID: u.UserID, Name: u.Name})
 				rowRef.Do(func(row *adw.ActionRow) { row.SetSensitive(false) })
 			})
+			buttons = append(buttons, deregBtn)
 			row.AddSuffix(deregBtn)
 			listbox.Append(row)
 		}
 	})
 
-	b.Emit(bus.UserListRequested{})
+	b.Emit(bus.UserListRequested{ConnRef: tie.conn})
 	dialog.Present(parent)
 }

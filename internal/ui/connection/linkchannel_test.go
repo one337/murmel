@@ -100,7 +100,7 @@ func TestGTKReconnectAfterALinkGoesWhereTheUserWas(t *testing.T) {
 			c := followLink(t, s, m)
 			waitUntil(t, "the user to be in the link's channel", func() bool { return s.inChannel(7) })
 			for _, to := range tt.moves {
-				s.b.Emit(bus.ChannelJoinRequested{ChannelID: to})
+				s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(to)})
 				waitUntil(t, "the move", func() bool { return s.inChannel(to) })
 				c.drop()
 				c = m.next(t)
@@ -124,7 +124,7 @@ func TestGTKReconnectWithoutALinkMovesNowhere(t *testing.T) {
 	c := s.connect(t, m)
 	c.waitSynced(t)
 	s.waitConnected(t)
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 8})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(8)})
 	waitUntil(t, "the move", func() bool { return s.inChannel(8) })
 	c.drop()
 	c = m.next(t)

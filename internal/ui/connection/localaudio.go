@@ -86,7 +86,7 @@ func (c *Controller) applyLocalAudioTo(u bus.UserInfo) {
 
 func (c *Controller) onUserLocalAudioRequested(ev bus.UserLocalAudioRequested) {
 	u, ok := c.audio.users[ev.Session]
-	if !ok || c.audio.server == "" {
+	if !ok || u.Ref() != ev.UserRef || c.audio.server == "" {
 		return
 	}
 	vol := min(max(ev.Volume, 0), 2)

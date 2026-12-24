@@ -912,3 +912,16 @@ delays, until the connection ended. The official client returns as well
 (`ServerHandler.cpp`).
 
 **Upstream**: layeh/gumble has no UDP transport (see P8); not affected.
+
+## P56 - Clients, channels and users have a serial
+
+**What**: `Client`, `Channel` and `User` have a `Serial`, a number that is
+given out once in the process and never again.
+
+**Why**: A server gives the session of a user who left and the ID of a
+removed channel to others later, and another server uses the same numbers
+from the start. The application remembers the serial of what the user saw
+and compares it before it sends anything about it.
+
+**Upstream**: layeh/gumble `gumble/client.go`, `gumble/channel.go`,
+`gumble/user.go`.

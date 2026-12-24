@@ -106,11 +106,11 @@ func (c *Controller) listenUser(u bus.UserInfo) {
 func (c *Controller) onListeningVolumeRequested(ev bus.ListeningVolumeRequested) {
 	l := &c.listen
 	v := ev.Volume
-	if !l.listening[ev.ChannelID] || !(v >= 0) || math.IsInf(v, 0) {
+	if !c.request(ev, func(*gumble.Client) {}) || !l.listening[ev.ChannelID] || !(v >= 0) || math.IsInf(v, 0) {
 		return
 	}
 	if l.onServer {
-		c.sendListeningVolume(ev.ChannelID, v)
+		c.sendListeningVolume(ev.ChannelRef, v)
 		return
 	}
 	if l.local == nil {
@@ -127,15 +127,15 @@ func (c *Controller) onListeningVolumeRequested(ev bus.ListeningVolumeRequested)
 // sendListeningVolume sends channel's volume to the server after the
 // sender's current delay; the same value again within a burst of changes
 // is not sent twice.
-func (c *Controller) sendListeningVolume(channel uint32, v float64) {
+func (c *Controller) sendListeningVolume(channel bus.ChannelRef, v float64) {
 	l := &c.listen
 	if l.senders == nil {
 		l.senders = map[uint32]*listenSender{}
 	}
-	s := l.senders[channel]
+	s := l.senders[channel.ChannelID]
 	if s == nil {
 		s = &listenSender{}
-		l.senders[channel] = s
+		l.senders[channel.ChannelID] = s
 	}
 	if s.cached && s.value == v {
 		return
@@ -150,9 +150,9 @@ func (c *Controller) sendListeningVolume(channel uint32, v float64) {
 			return false
 		})
 		value := float32(s.value)
-		c.withClient(func(client *gumble.Client) {
-			if ch := client.Channels[channel]; ch != nil && client.Self != nil {
-				client.Self.SetListeningVolume(ch, value)
+		c.request(channel, func(client *gumble.Client) {
+			if client.Self != nil {
+				client.Self.SetListeningVolume(client.Channels[channel.ChannelID], value)
 			}
 		})
 		return false

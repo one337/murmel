@@ -92,7 +92,7 @@ func TestSupersededAttemptForwardsNothing(t *testing.T) {
 		c.mu.Unlock()
 		src := bus.New(nil)
 		t.Cleanup(src.Close)
-		stop := forwardBus(src, c.appBus, c.passFor(old), nil)
+		stop := forwardBus(src, c.appBus, bus.Server{}, c.passFor(old), nil)
 		t.Cleanup(stop)
 
 		got := make(chan string, 4)

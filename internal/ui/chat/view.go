@@ -118,8 +118,8 @@ func NewView(ctx context.Context, b *bus.Bus, sender Sender) *View {
 	removeClock := clock.OnChange(v.refreshTimes)
 	context.AfterFunc(ctx, func() { glib.IdleAdd(removeClock) })
 	v.channel.onAllowSpeaking = func() {
-		if self := v.bus.State().SelfSession; self != 0 {
-			v.bus.Emit(bus.UserUnsuppressRequested{Session: self})
+		if st := v.bus.State(); st.SelfSession != 0 {
+			v.bus.Emit(bus.UserUnsuppressRequested{UserRef: st.Users[st.SelfSession].Ref()})
 		}
 	}
 	tracker := presence.NewTracker()
@@ -505,10 +505,15 @@ func (v *View) send(c *conversation, session uint32, html, plain string) {
 	}
 	st := v.bus.State()
 	var channelID uint32
+	var channel bus.ChannelRef
+	var user bus.UserRef
 	if session == 0 {
 		channelID = st.Users[st.SelfSession].Channel
+		channel = st.Channels[channelID].Ref()
+	} else {
+		user = st.Users[session].Ref()
 	}
-	if err := v.sender.SendText(channelID, session, html); err != nil {
+	if err := v.sender.SendText(channel, user, html); err != nil {
 		c.append(rowStyle{kind: rowError, at: time.Now(),
 			content: errorRowText(err.Error())})
 		return
@@ -632,7 +637,7 @@ func (v *View) refreshDescription(st bus.State) {
 			v.requestedDescription = map[uint32]bool{}
 		}
 		v.requestedDescription[id] = true
-		v.bus.Emit(bus.ChannelDescriptionRequested{ChannelID: id})
+		v.bus.Emit(bus.ChannelDescriptionRequested{ChannelRef: ch.Ref()})
 	}
 	v.channel.info.set(ch.Description)
 }
@@ -695,7 +700,7 @@ func (v *View) mayWrite(st bus.State, id uint32) bool {
 				v.requestedPermission = map[uint32]bool{}
 			}
 			v.requestedPermission[id] = true
-			v.bus.Emit(bus.ChannelPermissionRequested{ChannelID: id})
+			v.bus.Emit(bus.ChannelPermissionRequested{ChannelRef: ch.Ref()})
 		}
 		return true
 	}

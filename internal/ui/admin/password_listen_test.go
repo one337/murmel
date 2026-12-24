@@ -21,7 +21,7 @@ func passwordEditor(t *testing.T, rules []bus.ACLRuleInfo, listeners bool) (*cha
 	win := testWindow(t)
 	b := bus.New(nil)
 	t.Cleanup(b.Close)
-	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: listeners})
+	b.Emit(bus.Connected{SelfSession: 1, ChannelListeners: listeners, Channels: []bus.ChannelInfo{{ID: 5, Name: "Lobby"}}})
 	for deadline := time.Now().Add(2 * time.Second); b.State().Connection != bus.StateConnected; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("not connected")

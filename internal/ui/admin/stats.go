@@ -20,7 +20,7 @@ const statsRefresh = 5 * time.Second
 
 // ShowUserStats opens the statistics of a user (version, connection,
 // ping and voice packet counters) and refreshes them while open.
-func ShowUserStats(parent gtk.Widgetter, b *bus.Bus, session uint32, name string) {
+func ShowUserStats(parent gtk.Widgetter, b *bus.Bus, user bus.UserRef, name string) {
 	page := adw.NewPreferencesPage()
 
 	spinner := adw.NewSpinner()
@@ -53,7 +53,7 @@ func ShowUserStats(parent gtk.Widgetter, b *bus.Bus, session uint32, name string
 	rows := newStatRows(page)
 	got := false
 	subscribeWhileOpen(dialog, b, func(ev bus.UserStatsFetched) {
-		if ev.Session != session {
+		if ev.Session != user.Session {
 			return
 		}
 		got = true
@@ -74,7 +74,7 @@ func ShowUserStats(parent gtk.Widgetter, b *bus.Bus, session uint32, name string
 
 	ctx, cancel := context.WithCancel(context.Background())
 	dialog.ConnectClosed(cancel)
-	request := func() { b.Emit(bus.UserStatsRequested{Session: session}) }
+	request := func() { b.Emit(bus.UserStatsRequested{UserRef: user}) }
 	glib.TimeoutAdd(uint(statsRefresh/time.Millisecond), func() bool {
 		if ctx.Err() != nil {
 			return false

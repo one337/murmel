@@ -207,11 +207,11 @@ func (p *dialParams) keeps(token string) bool {
 
 // tryKept looks for passwords kept for the account that the server was not
 // given at the login (they were not read then, or saved since) and asks
-// again to be let into channelID with them; without any, and where the user
+// again to be let into channel with them; without any, and where the user
 // did not unlock the keyring, it runs ask. ask does not run when the
 // connection ended or the user asked for another channel meanwhile. Main
 // loop only.
-func (c *Controller) tryKept(channelID uint32, listen bool, ask func()) {
+func (c *Controller) tryKept(channel bus.ChannelRef, listen bool, ask func()) {
 	c.mu.Lock()
 	p := c.lastDial
 	refused := p != nil && p.refused
@@ -225,17 +225,17 @@ func (c *Controller) tryKept(channelID uint32, listen bool, ask func()) {
 		glib.IdleAdd(func() bool {
 			c.mu.Lock()
 			last := c.lastRequest(listen)
-			current := c.lastDial == p && last.id == 0
+			current := c.lastDial == p && *last == (joinAttempt{}) && channel.Known(c.appBus.State())
 			var tokens []string
 			if current && more {
-				*last = joinAttempt{id: channelID, at: time.Now(), kept: true}
+				*last = joinAttempt{to: channel, at: time.Now(), kept: true}
 				tokens = slices.Clone(p.tokens)
 			}
 			c.mu.Unlock()
 			switch {
 			case !current:
 			case more:
-				c.sendTokens(tokens, channelID, listen)
+				c.sendTokens(channel, tokens, listen)
 			default:
 				ask()
 			}
@@ -253,17 +253,13 @@ func (c *Controller) lastRequest(listen bool) *joinAttempt {
 	return &c.lastJoin
 }
 
-// sendTokens gives the server the access tokens and, with a channelID,
-// joins that channel or listens in on it.
-func (c *Controller) sendTokens(tokens []string, channelID uint32, listen bool) {
-	c.withClient(func(client *gumble.Client) {
+// sendTokens gives the server the access tokens and joins channel or, with
+// listen, listens in on it.
+func (c *Controller) sendTokens(channel bus.ChannelRef, tokens []string, listen bool) {
+	c.request(channel, func(client *gumble.Client) {
 		client.Send(gumble.AccessTokens(tokens))
-		if channelID == 0 || client.Self == nil {
-			return
-		}
-		ch := client.Channels[channelID]
-		switch {
-		case ch == nil:
+		switch ch := client.Channels[channel.ChannelID]; {
+		case client.Self == nil:
 		case listen:
 			client.Self.Listen(ch)
 		default:
@@ -333,7 +329,7 @@ func (c *Controller) passwordAccepted(st bus.State, listen bool, in func(id uint
 	c.mu.Lock()
 	last, p := c.lastRequest(listen), c.lastDial
 	a := *last
-	if p == nil || a.token == "" || !a.remember || !in(a.id) || time.Since(a.at) >= joinPromptWindow {
+	if p == nil || a.token == "" || !a.remember || !a.to.Known(st) || !in(a.to.ChannelID) || time.Since(a.at) >= joinPromptWindow {
 		c.mu.Unlock()
 		return
 	}
@@ -348,7 +344,7 @@ func (c *Controller) passwordAccepted(st bus.State, listen bool, in func(id uint
 	}
 	name := a.keepFor
 	if name == "" {
-		name = st.Channels[a.id].Name
+		name = st.Channels[a.to.ChannelID].Name
 	}
 	c.mu.Lock()
 	maps.DeleteFunc(c.refusedPasswords, func(r refusedPassword, _ bool) bool {

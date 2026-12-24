@@ -57,7 +57,7 @@ func (c *Cache) Apply(a *adw.Avatar, u bus.UserInfo) {
 			c.requested = map[uint32]bool{}
 		}
 		c.requested[u.Session] = true
-		c.b.Emit(bus.UserTextureRequested{Session: u.Session})
+		c.b.Emit(bus.UserTextureRequested{UserRef: u.Ref()})
 	}
 	tex := c.For(u)
 	if tex == nil {

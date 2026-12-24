@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -15,8 +16,9 @@ import (
 
 // ShowBanList opens the ban list management dialog. It emits
 // bus.BanListRequested to trigger a server fetch; when bus.BanListFetched
-// arrives the list is populated. The user can mark entries for removal and
-// click Save to emit bus.BanListWriteRequested. Called on the main loop.
+// arrives the list is populated. The user can mark entries for removal;
+// Save fetches the list again and emits bus.BanListWriteRequested without
+// them. Called on the main loop.
 func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 	listbox := gtk.NewListBox()
 	listbox.SetSelectionMode(gtk.SelectionNone)
@@ -70,31 +72,32 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 	dialog.SetContentHeight(400)
 	dialog.SetChild(toolbar)
 
-	// Track entries and which are marked for removal.
+	// The entries shown and which of them are marked for removal; saving
+	// waits for the server's current list.
 	var entries []bus.BanEntry
-	removed := map[int]bool{}
-
-	awaitReply(dialog, b, listbox, loadingRow, nil, func(ev bus.BanListFetched) {
-		entries = ev.Entries
-		removed = map[int]bool{}
-
-		// Clear loading indicator and populate rows.
-		listbox.Remove(loadingRow)
-
-		if len(entries) == 0 {
-			emptyRow := gtk.NewListBoxRow()
-			emptyRow.SetSelectable(false)
-			emptyRow.SetActivatable(false)
-			lbl := gtk.NewLabel(i18n.Tr("No bans"))
-			lbl.AddCSSClass("dimmed")
-			lbl.SetMarginTop(24)
-			lbl.SetMarginBottom(24)
-			emptyRow.SetChild(lbl)
-			listbox.Append(emptyRow)
+	var removed map[int]bool
+	loaded, saving := false, false
+	var tie *serverTie
+	update := func() { saveBtn.SetSensitive(loaded && !saving && tie.here()) }
+	tie = tieToServer(dialog, toolbar, b, nil, tieTexts{
+		offline: i18n.Tr("Not connected. Saving works again once the connection is back."),
+		// TRANSLATORS: %s is the name of a saved connection or a server address.
+		elsewhere: i18n.Tr("You are now connected to another server. This ban list belongs to “%s”."),
+	}, func() {
+		saving = false
+		update()
+		if tie.here() && !loaded {
+			b.Emit(bus.BanListRequested{ConnRef: tie.conn})
 		}
+	})
 
+	show := func(list []bus.BanEntry) {
+		entries, removed = list, map[int]bool{}
+		listbox.RemoveAll()
+		if len(entries) == 0 {
+			listbox.Append(messageRow(i18n.Tr("No bans")))
+		}
 		for i, e := range entries {
-			idx := i // capture for closure
 			row := adw.NewActionRow()
 			row.SetUseMarkup(false) // names and reasons come from the server
 			row.SetTitle(banEntryTitle(e))
@@ -103,35 +106,101 @@ func ShowBanList(parent gtk.Widgetter, b *bus.Bus) {
 			removeBtn := gtk.NewButtonFromIconName("list-remove-symbolic")
 			removeBtn.AddCSSClass("flat")
 			removeBtn.SetTooltipText(i18n.Tr("Remove ban"))
+			marked := removed
 			rowRef, btnRef := weakref.New(row), weakref.New(removeBtn)
 			removeBtn.ConnectClicked(func() {
-				removed[idx] = true
+				marked[i] = true
 				rowRef.Do(func(row *adw.ActionRow) { row.SetSensitive(false) })
 				btnRef.Do(func(b *gtk.Button) { b.SetSensitive(false) })
 			})
 			row.AddSuffix(removeBtn)
 			listbox.Append(row)
 		}
-
-		saveBtn.SetSensitive(true)
+	}
+	awaitReply(dialog, b, listbox, loadingRow, func(bus.BanListFetched) bool { return tie.here() }, func(ev bus.BanListFetched) {
+		loaded = true
+		show(ev.Entries)
+		update()
 	})
 
+	// Saving replaces the server's whole list. Only the marked bans are
+	// taken out of the list the server has by then, so what others changed
+	// meanwhile stays.
 	dialogRef := weakref.New(dialog)
-	saveBtn.ConnectClicked(func() {
-		remaining := make([]bus.BanEntry, 0, len(entries))
+	subscribeWhileOpen(dialog, b, func(ev bus.BanListFetched) {
+		if !saving || !tie.here() {
+			return
+		}
+		saving = false
+		update()
+		var marked []bus.BanEntry
 		for i, e := range entries {
-			if !removed[i] {
-				remaining = append(remaining, e)
+			if removed[i] {
+				marked = append(marked, e)
 			}
 		}
-		b.Emit(bus.BanListWriteRequested{Entries: remaining})
+		left, ok := withoutBans(ev.Entries, marked)
+		if !ok {
+			show(ev.Entries)
+			dialogRef.Do(func(d *adw.Dialog) { tellBansChanged(d) })
+			return
+		}
+		b.Emit(bus.BanListWriteRequested{ConnRef: tie.conn, Entries: left})
 		dialogRef.Do(func(d *adw.Dialog) { d.Close() })
+	})
+	subscribeWhileOpen(dialog, b, func(bus.PermissionDenied) {
+		saving = false
+		update()
+	})
+	btnRef := weakref.New(saveBtn)
+	saveBtn.ConnectClicked(func() {
+		if len(removed) == 0 { // nothing to save
+			dialogRef.Do(func(d *adw.Dialog) { d.Close() })
+			return
+		}
+		saving = true
+		b.Emit(bus.BanListRequested{ConnRef: tie.conn})
+		btnRef.Do(func(b *gtk.Button) { b.SetSensitive(false) })
 	})
 
 	cancelBtn.ConnectClicked(func() { dialogRef.Do(func(d *adw.Dialog) { d.Close() }) })
 
-	b.Emit(bus.BanListRequested{})
+	b.Emit(bus.BanListRequested{ConnRef: tie.conn})
 	dialog.Present(parent)
+}
+
+// withoutBans returns list without the marked bans; ok is false if one of
+// them is not there as it was, but another ban of the same address is. One
+// that is gone altogether has been lifted already.
+func withoutBans(list, marked []bus.BanEntry) (left []bus.BanEntry, ok bool) {
+	left = slices.Clone(list)
+	for _, m := range marked {
+		if i := slices.IndexFunc(left, func(e bus.BanEntry) bool { return sameBan(e, m) }); i >= 0 {
+			left = slices.Delete(left, i, i+1)
+		} else if slices.ContainsFunc(left, func(e bus.BanEntry) bool { return sameBanned(e, m) }) {
+			return nil, false
+		}
+	}
+	return left, true
+}
+
+// sameBanned reports whether a and b ban the same address and certificate.
+func sameBanned(a, b bus.BanEntry) bool {
+	return a.Address.Equal(b.Address) && slices.Equal(a.Mask, b.Mask) && a.Hash == b.Hash
+}
+
+func sameBan(a, b bus.BanEntry) bool {
+	return sameBanned(a, b) && a.Name == b.Name && a.Reason == b.Reason && a.Start.Equal(b.Start) && a.Duration == b.Duration
+}
+
+// tellBansChanged says why nothing was saved and the list looks different.
+func tellBansChanged(over gtk.Widgetter) {
+	q := adw.NewAlertDialog(i18n.Tr("The Ban List Was Changed Elsewhere Meanwhile"),
+		i18n.Tr("Nothing was saved. The list now shows the new state: mark the bans you want to remove again."))
+	q.AddResponse("ok", i18n.Tr("_OK"))
+	q.SetDefaultResponse("ok")
+	q.SetCloseResponse("ok")
+	q.Present(over)
 }
 
 func banEntryTitle(e bus.BanEntry) string {

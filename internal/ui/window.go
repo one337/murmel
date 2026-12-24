@@ -96,6 +96,7 @@ type Window struct {
 	split       *adw.NavigationSplitView
 	handle      *sidebarHandle
 	toasts      *adw.ToastOverlay
+	uncovered   []func() // see whenUncovered
 	sidebarPage *adw.NavigationPage
 	contentPage *adw.NavigationPage
 	chatBtn     *gtk.Button
@@ -267,6 +268,7 @@ func newWindow(app *App) *Window {
 	w.toasts.AddCSSClass("main-toasts")
 	w.toasts.SetChild(host)
 	w.SetContent(w.toasts)
+	w.NotifyProperty("visible-dialog", w.dialogsChanged)
 
 	w.AddBreakpoint(w.newNarrowBreakpoint())
 	w.registerActions()
@@ -712,6 +714,7 @@ func (w *Window) subscribe() {
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.PasswordProblem) {
 		w.toasts.AddToast(passwordProblemToast(ev, w.VisibleDialog() != nil))
 	})
+	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.NotSent) { w.whenUncovered(func() { w.toasts.AddToast(notSentToast(ev)) }) })
 	bus.SubscribeCtx(w.ctx, w.app.bus, func(ev bus.InputLevel) {
 		w.status.pushLevel(ev)
 	})
@@ -851,6 +854,37 @@ func passwordProblemToast(ev bus.PasswordProblem, dialogOpen bool) *adw.Toast {
 	}
 	OfferRetry(t, ev.Retry)
 	return t
+}
+
+// notSentToast says that something was not sent. It does not wait behind
+// another toast, which may stay until the user closes it.
+func notSentToast(ev bus.NotSent) *adw.Toast {
+	t := adw.NewToast(ev.Text)
+	t.SetTimeout(10)
+	t.SetPriority(adw.ToastPriorityHigh)
+	return t
+}
+
+// whenUncovered runs show once no dialog covers the window: at once, or
+// when the last one closes.
+func (w *Window) whenUncovered(show func()) {
+	if w.VisibleDialog() == nil {
+		show()
+		return
+	}
+	w.uncovered = append(w.uncovered, show)
+}
+
+// dialogsChanged runs what waits for the last dialog to close.
+func (w *Window) dialogsChanged() {
+	if len(w.uncovered) == 0 || w.VisibleDialog() != nil {
+		return
+	}
+	waiting := w.uncovered
+	w.uncovered = nil
+	for _, show := range waiting {
+		show()
+	}
 }
 
 // OfferRetry gives toast a button that runs retry, while the toast shows;

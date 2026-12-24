@@ -198,8 +198,8 @@ func TestGTKChannelPasswordPrompt(t *testing.T) {
 		ask    func()
 		button string
 	}{
-		{func() { s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7}) }, "_Join"},
-		{func() { s.b.Emit(bus.ListeningStartRequested{ChannelID: 7}) }, "_Listen"},
+		{func() { s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)}) }, "_Join"},
+		{func() { s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)}) }, "_Listen"},
 	} {
 		tt.ask()
 		alert := shownPrompt(t, s, "Channel Password")

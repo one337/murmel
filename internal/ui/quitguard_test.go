@@ -15,8 +15,11 @@ import (
 // new name into it, unsaved.
 func editChannelName(t *testing.T, app *App, b *bus.Bus, name string) {
 	t.Helper()
+	info := bus.ChannelInfo{ID: 5, Name: "Lobby", Serial: 5}
+	b.Emit(bus.ChannelAdded{Channel: info})
+	waitMain(t, "the channel", func() bool { return info.Ref().Known(b.State()) })
 	onMain(func() {
-		admin.ShowChannelEditor(app.window, b, bus.ChannelInfo{ID: 5, Name: "Lobby"}, admin.PageGeneral)
+		admin.ShowChannelEditor(app.window, b, info, admin.PageGeneral)
 	})
 	var row *adw.EntryRow
 	waitMain(t, "the channel dialog", func() bool {

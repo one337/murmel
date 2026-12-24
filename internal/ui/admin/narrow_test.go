@@ -54,6 +54,9 @@ func editorOn(t *testing.T, width int, page string) (*channelEditor, *adw.Dialog
 	t.Helper()
 	b := bus.New(nil)
 	t.Cleanup(b.Close)
+	info := bus.ChannelInfo{ID: 5, Name: "Lobby", Description: "<b>Welcome</b>", Serial: 5}
+	b.Emit(bus.ChannelAdded{Channel: info})
+	waitFor(t, "the channel", func() bool { return info.Ref().Known(b.State()) })
 	var win *adw.Window
 	var e *channelEditor
 	var d *adw.Dialog
@@ -63,7 +66,7 @@ func editorOn(t *testing.T, width int, page string) (*channelEditor, *adw.Dialog
 		// request holds the window at this width all the same.
 		win.SetSizeRequest(width, 700)
 		win.Present()
-		e, d = newChannelEditor(b, bus.ChannelInfo{ID: 5, Name: "Lobby", Description: "<b>Welcome</b>"}, page)
+		e, d = newChannelEditor(b, info, page)
 		d.Present(win)
 	})
 	t.Cleanup(func() {

@@ -72,7 +72,7 @@ func TestGTKListeningAsksForTheChannelPassword(t *testing.T) {
 		return ok && ch.PasswordNeeded
 	})
 
-	s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
+	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)})
 	var alert *adw.AlertDialog
 	waitUntil(t, "the password prompt", func() bool { alert = shownAlert(s); return alert != nil })
 	onMain(func() {
@@ -116,7 +116,9 @@ func TestGTKListeningRefusedWithoutPasswordAsksNothing(t *testing.T) {
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
 	waitUntil(t, "the locked channel", func() bool { ch, ok := s.b.State().Channels[7]; return ok && ch.PasswordNeeded })
-	s.b.Emit(bus.AccessTokenAdded{Token: "geheim"})
+	onMain(func() {
+		s.ctrl.request(s.channel(7), func(client *gumble.Client) { client.Send(gumble.AccessTokens{"geheim"}) })
+	})
 	waitUntil(t, "the server to let the user in", func() bool { return !s.b.State().Channels[7].PasswordNeeded })
 	refused := make(chan struct{}, 1)
 	t.Cleanup(bus.Subscribe(s.b, func(ev bus.PermissionDenied) {
@@ -125,7 +127,7 @@ func TestGTKListeningRefusedWithoutPasswordAsksNothing(t *testing.T) {
 		default:
 		}
 	}))
-	s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
+	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)})
 	waitUntil(t, "the request", func() bool { return slices.Contains(c.startedListening(), 7) })
 	c.send(t, &MumbleProto.PermissionDenied{
 		Type: MumbleProto.PermissionDenied_Permission.Enum(), Permission: proto.Uint32(uint32(gumble.PermissionListen)),
@@ -185,7 +187,7 @@ func TestGTKListeningWrongPasswordAsksOnceMore(t *testing.T) {
 	c := s.connect(t, m)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { ch, ok := s.b.State().Channels[7]; return ok && ch.PasswordNeeded })
-	s.b.Emit(bus.ListeningStartRequested{ChannelID: 7})
+	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)})
 	waitUntil(t, "the password prompt", func() bool { return shownAlert(s) != nil })
 	answerPrompt(t, s, "falsch")
 
@@ -244,7 +246,7 @@ func TestGTKListeningBelowAsksForTheChannelPassword(t *testing.T) {
 	m.then(connMode{locked: 7, lockToken: "geheim", below: 8})
 	s.connect(t, m)
 	waitUntil(t, "the channel below", func() bool { return s.b.State().PasswordMissing(8) })
-	s.b.Emit(bus.ListeningStartRequested{ChannelID: 8})
+	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(8)})
 	promptTitled(t, s, "Password")
 	onMain(func() {
 		if got, want := shownAlertNow(s).Body(), "You may not listen in on the channel Below. If it has a password, enter it here."; got != want {
@@ -271,7 +273,7 @@ func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
 	c := s.connect(t, m)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	const body = "You may not enter the channel Locked. If it has a password, enter it here."
 	promptTitled(t, s, "Password")
 	onMain(func() {
@@ -311,7 +313,7 @@ func TestGTKJoiningRightPasswordAfterAWrongOne(t *testing.T) {
 	c := s.connect(t, m)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
-	s.b.Emit(bus.ChannelJoinRequested{ChannelID: 7})
+	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
 	promptTitled(t, s, "Password")
 	answerPrompt(t, s, "falsch")
 	promptTitled(t, s, "Not accepted")

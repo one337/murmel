@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -28,6 +29,7 @@ import (
 	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/avatarpick"
 	"github.com/one337/murmel/internal/ui/clock"
+	"github.com/one337/murmel/internal/ui/closeguard"
 	"github.com/one337/murmel/internal/ui/identities"
 	"github.com/one337/murmel/internal/ui/secrets"
 )
@@ -197,11 +199,11 @@ type givenPassword struct {
 
 // joinAttempt is the user's latest channel join (or listen) request.
 type joinAttempt struct {
-	id uint32
+	to bus.ChannelRef
 	at time.Time
 	// token is the password given for it from the prompt ("" = none), to
 	// keep once it is accepted (remember) with a note of the channel
-	// keepFor ("" = the one of id); again: the prompt already said that a
+	// keepFor ("" = the one of to); again: the prompt already said that a
 	// password was not accepted; kept: asked for again with the passwords
 	// kept for the account.
 	token    string
@@ -237,41 +239,20 @@ func NewController(ctx context.Context, win gtk.Widgetter, appBus *bus.Bus, st s
 	last := settings.ParseSelfMute(st.SelfMuteState())
 	c.selfMuted, c.selfDeafened = last.Muted, last.Deafened
 	// Channel-join and user actions flow through the app bus.
-	bus.SubscribeCtx(ctx, appBus, c.onJoinRequested)
 	c.subscribeMicAccess()
 	c.subscribeLocalAudio()
 	c.subscribeListenVolume()
 	bus.SubscribeCtx(ctx, appBus, c.onSelfMuteToggle)
 	bus.SubscribeCtx(ctx, appBus, c.onSelfDeafenToggle)
-	bus.SubscribeCtx(ctx, appBus, c.onUserMoveRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserMuteRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserUnsuppressRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserDeafenRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserPriorityRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserRegisterRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onListeningStartRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onListeningStopRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserStatsRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserKickRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserBanRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onChannelCreateRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onChannelDeleteRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onChannelEditRequested)
+	bus.SubscribeCtx(ctx, appBus, func(ev bus.ChannelJoinRequested) { c.asked(ev.ChannelRef, false) })
+	bus.SubscribeCtx(ctx, appBus, func(ev bus.ListeningStartRequested) { c.asked(ev.ChannelRef, true) })
+	c.subscribeRequests()
 	bus.SubscribeCtx(ctx, appBus, c.onAccessTokenAdded)
 	bus.SubscribeCtx(ctx, appBus, c.onOwnChannels)
 	bus.SubscribeCtx(ctx, appBus, c.onPermissionDenied)
 	bus.SubscribeCtx(ctx, appBus, c.onDisconnectRequested)
 	bus.SubscribeCtx(ctx, appBus, c.searchConnectionEnded)
 	bus.SubscribeCtx(ctx, appBus, c.onReconnectNowRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onChannelPermissionRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onChannelDescriptionRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserTextureRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onBanListRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserListRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onBanListWriteRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onUserUnregisterRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onACLRequested)
-	bus.SubscribeCtx(ctx, appBus, c.onACLSaveRequested)
 	c.reportLeftPasswords()
 
 	// Audio settings apply live to the running voice engine.
@@ -354,6 +335,11 @@ func (c *Controller) shownName(host string, port int, username string) string {
 		return net.JoinHostPort(host, strconv.Itoa(port))
 	}
 	return host
+}
+
+// serverOf names the server p leads to.
+func (c *Controller) serverOf(p *dialParams) bus.Server {
+	return bus.Server{Address: p.addr, Name: cmp.Or(serverLabel(c.settings.Servers(), p.addr, p.username), p.addr)}
 }
 
 // saveServerEntry stores the connection in the saved list (in place, or at
@@ -487,7 +473,7 @@ func (c *Controller) dial(p *dialParams, a attempt) {
 	// before dialing: gumble emits OnConnect (with the full channel/user
 	// snapshot) from inside DialWithDialer once ServerSync arrives.
 	connBus := bus.NewForConfig(cfg)
-	stopFwd := forwardBus(connBus, c.appBus, c.passFor(a), func(ev bus.Disconnected) {
+	stopFwd := forwardBus(connBus, c.appBus, c.serverOf(p), c.passFor(a), func(ev bus.Disconnected) {
 		// Runs inside connBus's Disconnected handler; tearing the
 		// forwarders down synchronously from there would deadlock on the
 		// subscription's own lock, so defer to the next main-loop turn.
@@ -627,7 +613,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 				// refusal asks for the channel password; an automatic
 				// reconnect is not, and asks nothing.
 				if !resumed {
-					c.lastJoin = joinAttempt{id: ch.ID, at: time.Now()}
+					c.lastJoin = joinAttempt{to: bus.ChannelRef{ChannelID: ch.ID, ChannelSerial: ch.Serial}, at: time.Now()}
 				}
 				client.Self.Move(ch)
 			} else {
@@ -1279,22 +1265,6 @@ func (c *Controller) withClient(f func(*gumble.Client)) bool {
 	return true
 }
 
-// --- Channel join ----------------------------------------------------------
-
-func (c *Controller) onJoinRequested(ev bus.ChannelJoinRequested) {
-	c.mu.Lock()
-	c.lastJoin = joinAttempt{id: ev.ChannelID, at: time.Now()}
-	c.mu.Unlock()
-	c.withClient(func(client *gumble.Client) {
-		if client.Self == nil {
-			return
-		}
-		if ch := client.Channels[ev.ChannelID]; ch != nil {
-			client.Self.Move(ch)
-		}
-	})
-}
-
 // --- User actions ----------------------------------------------------------
 
 func (c *Controller) onSelfMuteToggle(ev bus.SelfMuteToggle) {
@@ -1326,159 +1296,6 @@ func (c *Controller) setSelfMuted(muted, deafened bool) {
 	if c.voiceEngine != nil {
 		c.voiceEngine.SetSelfMuted(muted || deafened)
 	}
-}
-
-func (c *Controller) onUserMoveRequested(ev bus.UserMoveRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if client.Self == nil {
-			return
-		}
-		target := client.Users[ev.Session]
-		if target == nil || target.Channel == nil {
-			return
-		}
-		to := client.Self.Channel
-		if ev.ToChannel {
-			to = client.Channels[ev.ChannelID]
-		}
-		if to == nil || to == target.Channel {
-			return
-		}
-		target.Move(to)
-	})
-}
-
-func (c *Controller) onUserMuteRequested(ev bus.UserMuteRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.SetMuted(ev.Muted)
-		}
-	})
-}
-
-func (c *Controller) onUserUnsuppressRequested(ev bus.UserUnsuppressRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.SetSuppressed(false)
-		}
-	})
-}
-
-func (c *Controller) onUserDeafenRequested(ev bus.UserDeafenRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.SetDeafened(ev.Deafened)
-		}
-	})
-}
-
-func (c *Controller) onUserPriorityRequested(ev bus.UserPriorityRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.SetPrioritySpeaker(ev.Priority)
-		}
-	})
-}
-
-func (c *Controller) onListeningStartRequested(ev bus.ListeningStartRequested) {
-	c.mu.Lock()
-	c.lastListen = joinAttempt{id: ev.ChannelID, at: time.Now()}
-	c.mu.Unlock()
-	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil && client.Self != nil {
-			client.Self.Listen(ch)
-		}
-	})
-}
-
-func (c *Controller) onListeningStopRequested(ev bus.ListeningStopRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if client.Self == nil {
-			return
-		}
-		var chs []*gumble.Channel
-		for _, id := range ev.ChannelIDs {
-			if ch := client.Channels[id]; ch != nil {
-				chs = append(chs, ch)
-			}
-		}
-		client.Self.StopListening(chs...)
-	})
-}
-
-func (c *Controller) onUserRegisterRequested(ev bus.UserRegisterRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.Register()
-		}
-	})
-}
-
-func (c *Controller) onUserStatsRequested(ev bus.UserStatsRequested) {
-	c.withClient(func(client *gumble.Client) {
-		u := client.Users[ev.Session]
-		if u == nil {
-			return
-		}
-		u.RequestStats()
-	})
-}
-
-// --- Admin actions ---------------------------------------------------------
-
-func (c *Controller) onUserKickRequested(ev bus.UserKickRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.Kick(ev.Reason)
-		}
-	})
-}
-
-func (c *Controller) onUserBanRequested(ev bus.UserBanRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil {
-			u.Ban(ev.Reason)
-		}
-	})
-}
-
-func (c *Controller) onChannelCreateRequested(ev bus.ChannelCreateRequested) {
-	c.withClient(func(client *gumble.Client) {
-		parent := client.Channels[ev.ParentID]
-		if parent == nil {
-			return
-		}
-		parent.Add(ev.Name, ev.Temporary)
-	})
-}
-
-func (c *Controller) onChannelDeleteRequested(ev bus.ChannelDeleteRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil {
-			ch.Remove()
-		}
-	})
-}
-
-func (c *Controller) onChannelEditRequested(ev bus.ChannelEditRequested) {
-	c.withClient(func(client *gumble.Client) {
-		ch := client.Channels[ev.ChannelID]
-		if ch == nil {
-			return
-		}
-		if ev.Name != nil {
-			ch.SetName(*ev.Name)
-		}
-		if ev.Description != nil {
-			ch.SetDescription(*ev.Description)
-		}
-		if ev.Position != nil {
-			ch.SetPosition(*ev.Position)
-		}
-		if ev.MaxUsers != nil {
-			ch.SetMaxUsers(*ev.MaxUsers)
-		}
-	})
 }
 
 // joinPromptWindow is how long after a join request a refusal to enter
@@ -1521,27 +1338,27 @@ func (c *Controller) passwordRefused(channelID uint32, listen bool) {
 	a := *last
 	*last = joinAttempt{}
 	c.mu.Unlock()
-	if a.id != channelID || time.Since(a.at) >= joinPromptWindow {
+	if a.to != c.appBus.State().Channels[channelID].Ref() || time.Since(a.at) >= joinPromptWindow {
 		return
 	}
 	if a.token == "" {
-		ask := func() { c.promptChannelPassword(channelID, listen, false, false) }
+		ask := func() { c.promptChannelPassword(a.to, listen, false, false) }
 		if a.kept {
 			ask()
 		} else {
-			c.tryKept(channelID, listen, ask)
+			c.tryKept(a.to, listen, ask)
 		}
 		return
 	}
-	c.dropToken(a.token)
+	c.dropToken(a.to, a.token)
 	if a.again {
 		c.appBus.Emit(bus.ChannelPasswordWrong{ChannelID: channelID, Listen: listen})
 		return
 	}
 	c.mu.Lock()
-	*last = joinAttempt{id: channelID, again: true}
+	*last = joinAttempt{to: a.to, again: true}
 	c.mu.Unlock()
-	c.promptChannelPassword(channelID, listen, true, a.remember)
+	c.promptChannelPassword(a.to, listen, true, a.remember)
 }
 
 // promptMissingCertificate offers to create a certificate when the server
@@ -1612,9 +1429,9 @@ func (c *Controller) useNewIdentity(p *dialParams, meta certs.IdentityMeta) {
 // promptChannelPassword asks for the password of a channel to join (or,
 // with listen, to listen in on). wrong: the server did not accept the one
 // just given; chosen: whether that one was to be remembered.
-func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, chosen bool) {
+func (c *Controller) promptChannelPassword(channel bus.ChannelRef, listen, wrong, chosen bool) {
 	name := ""
-	if ch, ok := c.appBus.State().Channels[channelID]; ok {
+	if ch, ok := c.appBus.State().Channels[channel.ChannelID]; ok {
 		name = ch.Name
 	}
 	// The server does not say whether a password would let the user in.
@@ -1633,7 +1450,7 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, chos
 	p := c.lastDial
 	c.mu.Unlock()
 	remember, saved := c.rememberFor(p)
-	refused := c.refusedName(channelID)
+	refused := c.refusedName(channel.ChannelID)
 	if refused != "" {
 		c.noteRefused(refused)
 		// TRANSLATORS: %s is a channel.
@@ -1657,52 +1474,63 @@ func (c *Controller) promptChannelPassword(channelID uint32, listen, wrong, chos
 	alert.ConnectResponse(func(response string) {
 		if response == "ok" {
 			c.appBus.Emit(bus.AccessTokenAdded{
-				Token: entry.Text(), ChannelID: channelID, Listen: listen, Remember: remember.Active(), KeepFor: refused,
+				ChannelRef: channel, Token: entry.Text(), Listen: listen, Remember: remember.Active(), KeepFor: refused,
 			})
 		}
+	})
+	closeguard.CloseWithout(alert, c.appBus, channel, closeguard.Texts{
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Ended: i18n.Tr("Password not sent: connection ended"),
+		// TRANSLATORS: One-line notification; keep it under about 40 characters.
+		Gone: i18n.Tr("Password not sent: channel removed"),
 	})
 	alert.Present(c.win)
 	entry.GrabFocus()
 }
 
-// onAccessTokenAdded hands the server the token (with all earlier ones of
-// this connection; reconnects send them again) and retries the join or
-// listening in.
-func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
+// asked notes that the user asked to join channel, or to listen in on it.
+func (c *Controller) asked(channel bus.ChannelRef, listen bool) {
 	c.mu.Lock()
-	var tokens []string
-	if p := c.lastDial; p != nil {
-		p.addToken(ev.Token)
-		tokens = slices.Clone(p.tokens)
-	} else {
-		tokens = []string{ev.Token}
-	}
-	if ev.ChannelID != 0 {
-		last := c.lastRequest(ev.Listen)
-		again := last.id == ev.ChannelID && last.again
-		*last = joinAttempt{
-			id: ev.ChannelID, at: time.Now(), token: ev.Token, again: again, remember: ev.Remember, keepFor: ev.KeepFor,
-		}
-	}
+	*c.lastRequest(listen) = joinAttempt{to: channel, at: time.Now()}
 	c.mu.Unlock()
-	c.sendTokens(tokens, ev.ChannelID, ev.Listen)
 }
 
-// dropToken takes token out of the connection's access tokens and tells
-// the server. One kept for the account stays: other channels may need it.
-func (c *Controller) dropToken(token string) {
+// onAccessTokenAdded hands the server the token (with all earlier ones of
+// this connection; reconnects send them again) and retries the join or
+// listening in. A password typed for a channel of another connection goes
+// nowhere: it is neither sent nor kept.
+func (c *Controller) onAccessTokenAdded(ev bus.AccessTokenAdded) {
+	if !c.request(ev, func(*gumble.Client) {}) {
+		c.notSent(ev)
+		return
+	}
 	c.mu.Lock()
-	var tokens []string
-	if p := c.lastDial; p != nil {
-		if p.keeps(token) {
-			c.mu.Unlock()
-			return
-		}
-		p.tokens = slices.DeleteFunc(p.tokens, func(t string) bool { return strings.EqualFold(t, token) })
-		tokens = slices.Clone(p.tokens)
+	p := c.lastDial
+	p.addToken(ev.Token)
+	tokens := slices.Clone(p.tokens)
+	last := c.lastRequest(ev.Listen)
+	again := last.to == ev.ChannelRef && last.again
+	*last = joinAttempt{
+		to: ev.ChannelRef, at: time.Now(), token: ev.Token, again: again, remember: ev.Remember, keepFor: ev.KeepFor,
 	}
 	c.mu.Unlock()
-	c.sendTokens(tokens, 0, false)
+	c.sendTokens(ev.ChannelRef, tokens, ev.Listen)
+}
+
+// dropToken takes the token given for channel out of the connection's
+// access tokens and tells the server. One kept for the account stays: other
+// channels may need it.
+func (c *Controller) dropToken(channel bus.ChannelRef, token string) {
+	c.mu.Lock()
+	p := c.lastDial
+	if p == nil || p.keeps(token) {
+		c.mu.Unlock()
+		return
+	}
+	p.tokens = slices.DeleteFunc(p.tokens, func(t string) bool { return strings.EqualFold(t, token) })
+	tokens := slices.Clone(p.tokens)
+	c.mu.Unlock()
+	c.request(channel, func(client *gumble.Client) { client.Send(gumble.AccessTokens(tokens)) })
 }
 
 // onDisconnectRequested leaves the server on the user's request: no
@@ -1728,147 +1556,6 @@ func (c *Controller) onDisconnectRequested(bus.DisconnectRequested) {
 	if chained {
 		c.appBus.Emit(bus.ReconnectEnded{})
 	}
-}
-
-func (c *Controller) onChannelPermissionRequested(ev bus.ChannelPermissionRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil && ch.Permission() == nil {
-			ch.RequestPermission()
-		}
-	})
-}
-
-func (c *Controller) onChannelDescriptionRequested(ev bus.ChannelDescriptionRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil && ch.Description == "" && len(ch.DescriptionHash) > 0 {
-			ch.RequestDescription()
-		}
-	})
-}
-
-func (c *Controller) onUserTextureRequested(ev bus.UserTextureRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if u := client.Users[ev.Session]; u != nil && len(u.Texture) == 0 && len(u.TextureHash) > 0 {
-			u.RequestTexture()
-		}
-	})
-}
-
-func (c *Controller) onBanListRequested(_ bus.BanListRequested) {
-	c.mu.Lock()
-	client := c.client
-	c.mu.Unlock()
-	if client != nil {
-		client.RequestBanList()
-	}
-}
-
-func (c *Controller) onUserListRequested(_ bus.UserListRequested) {
-	c.mu.Lock()
-	client := c.client
-	c.mu.Unlock()
-	if client != nil {
-		client.RequestUserList()
-	}
-}
-
-func (c *Controller) onBanListWriteRequested(ev bus.BanListWriteRequested) {
-	c.mu.Lock()
-	client := c.client
-	c.mu.Unlock()
-	if client == nil {
-		return
-	}
-	var list gumble.BanList
-	for _, e := range ev.Entries {
-		list.Add(e.Address, e.Mask, e.Reason, e.Duration)
-	}
-	client.Send(list)
-}
-
-func (c *Controller) onUserUnregisterRequested(ev bus.UserUnregisterRequested) {
-	c.mu.Lock()
-	client := c.client
-	c.mu.Unlock()
-	if client == nil {
-		return
-	}
-	u := &gumble.RegisteredUser{UserID: ev.UserID}
-	u.Deregister()
-	client.Send(gumble.RegisteredUsers{u})
-}
-
-func (c *Controller) onACLRequested(ev bus.ACLRequested) {
-	c.withClient(func(client *gumble.Client) {
-		if ch := client.Channels[ev.ChannelID]; ch != nil {
-			ch.RequestACL()
-		}
-	})
-}
-
-func (c *Controller) onACLSaveRequested(ev bus.ACLSaveRequested) {
-	c.withClient(func(client *gumble.Client) {
-		ch := client.Channels[ev.ChannelID]
-		if ch == nil {
-			return
-		}
-		acl := &gumble.ACL{
-			Channel:  ch,
-			Inherits: ev.Inherits,
-		}
-		for _, gi := range ev.Groups {
-			g := &gumble.ACLGroup{
-				Name:         gi.Name,
-				InheritUsers: gi.InheritUsers,
-				Inheritable:  gi.Inheritable,
-				UsersAdd:     make(map[uint32]*gumble.ACLUser, len(gi.UsersAdd)),
-				UsersRemove:  make(map[uint32]*gumble.ACLUser, len(gi.UsersRemove)),
-			}
-			for _, u := range gi.UsersAdd {
-				g.UsersAdd[u.UserID] = &gumble.ACLUser{UserID: u.UserID, Name: u.Name}
-			}
-			for _, u := range gi.UsersRemove {
-				g.UsersRemove[u.UserID] = &gumble.ACLUser{UserID: u.UserID, Name: u.Name}
-			}
-			acl.Groups = append(acl.Groups, g)
-		}
-		for _, ri := range ev.Rules {
-			r := &gumble.ACLRule{
-				AppliesCurrent:  ri.AppliesCurrent,
-				AppliesChildren: ri.AppliesChildren,
-				Granted:         gumble.Permission(ri.Granted),
-				Denied:          gumble.Permission(ri.Denied),
-			}
-			if ri.GroupName != "" {
-				r.Group = &gumble.ACLGroup{Name: ri.GroupName}
-			} else if ri.UserID != 0 {
-				r.User = &gumble.ACLUser{UserID: ri.UserID, Name: ri.UserName}
-			}
-			acl.Rules = append(acl.Rules, r)
-		}
-		client.Send(acl)
-	})
-}
-
-// --- chat.Sender -----------------------------------------------------------
-
-// SendText implements chat.Sender. Called on the main loop.
-func (c *Controller) SendText(channelID, session uint32, message string) error {
-	connected := c.withClient(func(client *gumble.Client) {
-		if session != 0 {
-			if u := client.Users[session]; u != nil {
-				u.Send(message)
-			}
-			return
-		}
-		if ch := client.Channels[channelID]; ch != nil {
-			ch.Send(message, false)
-		}
-	})
-	if !connected {
-		return fmt.Errorf("not connected")
-	}
-	return nil
 }
 
 // --- TOFU dialogs ----------------------------------------------------------

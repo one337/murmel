@@ -13,8 +13,7 @@ package bus
 // (double-click or Enter in the wide tree, the Join button in the narrow
 // drill-down). A controller moves the local user into the channel.
 type ChannelJoinRequested struct {
-	// ChannelID is the ID of the channel to join.
-	ChannelID uint32
+	ChannelRef
 }
 
 // ChatTargetSelected is emitted when the tree selection changes. Exactly one
@@ -47,56 +46,56 @@ type SelfDeafenToggle struct {
 // when ToChannel is set (the root channel is ID 0), otherwise into the
 // local user's current channel.
 type UserMoveRequested struct {
-	Session   uint32
-	ChannelID uint32
+	UserRef
+	ChannelRef
 	ToChannel bool
 }
 
 // UserMuteRequested asks the controller to server-mute or un-mute a user.
 type UserMuteRequested struct {
-	Session uint32
-	Muted   bool
+	UserRef
+	Muted bool
 }
 
 // UserUnsuppressRequested asks the controller to let a user speak who is
 // suppressed in their channel. The server suppresses again on the next
 // channel change.
 type UserUnsuppressRequested struct {
-	Session uint32
+	UserRef
 }
 
 // UserDeafenRequested asks the controller to server-deafen or un-deafen.
 type UserDeafenRequested struct {
-	Session  uint32
+	UserRef
 	Deafened bool
 }
 
 // UserPriorityRequested toggles a user's priority-speaker status.
 type UserPriorityRequested struct {
-	Session  uint32
+	UserRef
 	Priority bool
 }
 
 // ListeningStartRequested asks the controller to listen in on a channel
 // oneself.
 type ListeningStartRequested struct {
-	ChannelID uint32
+	ChannelRef
 }
 
 // ListeningStopRequested asks the controller to stop listening to
 // channels oneself (all in one request).
 type ListeningStopRequested struct {
-	ChannelIDs []uint32
+	Channels []ChannelRef
 }
 
 // UserRegisterRequested asks the controller to register an unregistered user.
 type UserRegisterRequested struct {
-	Session uint32
+	UserRef
 }
 
 // UserStatsRequested asks the controller to fetch and display stats for a user.
 type UserStatsRequested struct {
-	Session uint32
+	UserRef
 }
 
 // UserVolumeChanged carries a local (client-side) volume adjustment for one
@@ -111,8 +110,8 @@ type UserVolumeChanged struct {
 // Volume (1.0 = 100%): servers since Mumble 1.5 are told, with older ones
 // it applies for this connection.
 type ListeningVolumeRequested struct {
-	ChannelID uint32
-	Volume    float64
+	ChannelRef
+	Volume float64
 }
 
 // ListeningVolumesChanged carries the volume of each channel one listens
@@ -142,9 +141,9 @@ type ChannelStepRequested struct {
 // and the local mute of one remote user, for oneself only; the setting is
 // remembered for that user on this server.
 type UserLocalAudioRequested struct {
-	Session uint32
-	Volume  float64
-	Muted   bool
+	UserRef
+	Volume float64
+	Muted  bool
 }
 
 // UserLocalAudioChanged reports a user's local volume and mute, after a
@@ -157,33 +156,33 @@ type UserLocalAudioChanged struct {
 
 // UserKickRequested asks the controller to kick a user from the server.
 type UserKickRequested struct {
-	Session uint32
-	Reason  string
+	UserRef
+	Reason string
 }
 
 // UserBanRequested asks the controller to ban a user from the server.
 type UserBanRequested struct {
-	Session uint32
-	Reason  string
+	UserRef
+	Reason string
 }
 
 // ChannelCreateRequested asks the controller to create a sub-channel.
 type ChannelCreateRequested struct {
-	ParentID  uint32
-	Name      string
-	Temporary bool
+	ChannelRef // the parent
+	Name       string
+	Temporary  bool
 }
 
 // ChannelDeleteRequested asks the controller to remove a channel and its
 // sub-channels from the server tree.
 type ChannelDeleteRequested struct {
-	ChannelID uint32
+	ChannelRef
 }
 
 // ChannelEditRequested asks the controller to change a channel's
 // properties. Nil fields stay unchanged.
 type ChannelEditRequested struct {
-	ChannelID   uint32
+	ChannelRef
 	Name        *string
 	Description *string
 	Position    *int32
@@ -191,29 +190,29 @@ type ChannelEditRequested struct {
 }
 
 // AccessTokenAdded gives the server an access token (a channel password)
-// and, if ChannelID is set, retries joining that channel with it, or with
-// Listen listening in on it. With Remember the token is kept for the
+// the user typed for the channel, and retries joining that channel with it,
+// or with Listen listening in on it. With Remember the token is kept for the
 // account once the server lets the user in with it; KeepFor names the
-// channel to note for it when that is not the one of ChannelID.
+// channel to note for it when that is another one.
 type AccessTokenAdded struct {
-	Token     string
-	ChannelID uint32
-	Listen    bool
-	Remember  bool
-	KeepFor   string
+	ChannelRef
+	Token    string
+	Listen   bool
+	Remember bool
+	KeepFor  string
 }
 
 // ACLRequested asks the controller to fetch a channel's ACL from the server.
 type ACLRequested struct {
-	ChannelID uint32
+	ChannelRef
 }
 
 // ACLSaveRequested asks the controller to write a modified ACL to the server.
 type ACLSaveRequested struct {
-	ChannelID uint32
-	Inherits  bool
-	Groups    []ACLGroupInfo
-	Rules     []ACLRuleInfo
+	ChannelRef
+	Inherits bool
+	Groups   []ACLGroupInfo
+	Rules    []ACLRuleInfo
 }
 
 // DisconnectRequested asks the controller to leave the server (user action).
@@ -227,36 +226,45 @@ type ReconnectNowRequested struct{}
 // ChannelPermissionRequested asks the controller to query the local user's
 // permissions in a channel; the answer arrives as ChannelUpdated.
 type ChannelPermissionRequested struct {
-	ChannelID uint32
+	ChannelRef
 }
 
 // UserTextureRequested asks the controller to fetch a user's avatar (the
 // server sent only its hash).
 type UserTextureRequested struct {
-	Session uint32
+	UserRef
 }
 
 // ChannelDescriptionRequested asks the controller to fetch a channel's
 // long description (the server sent only its hash).
 type ChannelDescriptionRequested struct {
-	ChannelID uint32
+	ChannelRef
 }
 
 // BanListRequested asks the controller to request the server ban list.
-type BanListRequested struct{}
+type BanListRequested struct {
+	ConnRef
+}
 
 // UserListRequested asks the controller to request the registered user list.
-type UserListRequested struct{}
+type UserListRequested struct {
+	ConnRef
+}
 
 // BanListWriteRequested asks the controller to write the given entries back to
 // the server as the new ban list (replaces the full list).
 type BanListWriteRequested struct {
+	ConnRef
 	Entries []BanEntry
 }
 
-// UserUnregisterRequested asks the controller to deregister a registered user.
+// UserUnregisterRequested asks the controller to deregister the registered
+// user UserID, if the server still knows them as Name: it gives the IDs of
+// deregistered users to others.
 type UserUnregisterRequested struct {
+	ConnRef
 	UserID uint32
+	Name   string
 }
 
 func (ChannelJoinRequested) isBusEvent()        {}

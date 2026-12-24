@@ -60,18 +60,18 @@ func TestGTKListeningVolumeGoesToTheServer(t *testing.T) {
 		return maps.Equal(ev.Volumes, map[uint32]float64{0: float64(float32(0.3))})
 	})
 
-	s.b.Emit(bus.ListeningVolumeRequested{ChannelID: 1, Volume: 0.5})
-	s.b.Emit(bus.ListeningVolumeRequested{ChannelID: 0, Volume: 0.5})
+	s.b.Emit(bus.ListeningVolumeRequested{ChannelRef: s.channel(1), Volume: 0.5})
+	s.b.Emit(bus.ListeningVolumeRequested{ChannelRef: s.channel(0), Volume: 0.5})
 	waitUntil(t, "the first change to be sent", func() bool { return len(c.listenVolumes()) == 1 })
 	start := time.Now()
 	for _, v := range []float64{0.6, 0.7, 0.8} {
-		s.b.Emit(bus.ListeningVolumeRequested{ChannelID: 0, Volume: v})
+		s.b.Emit(bus.ListeningVolumeRequested{ChannelRef: s.channel(0), Volume: v})
 	}
 	waitUntil(t, "the last change of the burst to be sent", func() bool { return len(c.listenVolumes()) == 2 })
 	if waited := time.Since(start); waited < 100*time.Millisecond {
 		t.Errorf("the burst was sent after %v, want it held back", waited)
 	}
-	s.b.Emit(bus.ListeningVolumeRequested{ChannelID: 0, Volume: 0.8})
+	s.b.Emit(bus.ListeningVolumeRequested{ChannelRef: s.channel(0), Volume: 0.8})
 	time.Sleep(1500 * time.Millisecond)
 	got := c.listenVolumes()
 	want := []listenVolumeSent{{0, 0.5}, {0, 0.8}}
@@ -109,7 +109,7 @@ func TestGTKListeningVolumeStaysLocalOnOlderServers(t *testing.T) {
 		return ok
 	})
 
-	s.b.Emit(bus.ListeningVolumeRequested{ChannelID: 1, Volume: 0.25})
+	s.b.Emit(bus.ListeningVolumeRequested{ChannelRef: s.channel(1), Volume: 0.25})
 	waitUntil(t, "the window to show the volume", func() bool {
 		ev, _ := shown()
 		return maps.Equal(ev.Volumes, map[uint32]float64{1: 0.25})

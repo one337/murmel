@@ -45,7 +45,7 @@ func TestGTKListeningReachesTheBusAndStops(t *testing.T) {
 	s.waitConnected(t)
 
 	// A channel the client does not know (gone meanwhile) is left out.
-	s.b.Emit(bus.ListeningStopRequested{ChannelIDs: []uint32{99, 0}})
+	s.b.Emit(bus.ListeningStopRequested{Channels: []bus.ChannelRef{s.channel(99), s.channel(0)}})
 	waitUntil(t, "the server to be asked to stop", func() bool { return slices.Equal(c.stoppedListening(), []uint32{0}) })
 	waitUntil(t, "the bus to learn that one stopped", func() bool { got, n := last(); return n == 2 && len(got) == 0 })
 }
@@ -68,7 +68,7 @@ func TestGTKListeningStarts(t *testing.T) {
 	c := s.connect(t, m)
 	waitUntil(t, "the server sync", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.synced })
 	s.waitConnected(t)
-	s.b.Emit(bus.ListeningStartRequested{ChannelID: 0})
+	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(0)})
 	waitUntil(t, "the server to be asked to listen", func() bool { return slices.Equal(c.startedListening(), []uint32{0}) })
 	waitUntil(t, "the bus to learn that one listens", func() bool {
 		mu.Lock()

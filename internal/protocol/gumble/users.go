@@ -13,6 +13,7 @@ type Users map[uint32]*User
 func (u Users) create(session uint32) *User {
 	user := &User{
 		Session: session,
+		Serial:  nextSerial(),
 	}
 	u[session] = user
 	return user

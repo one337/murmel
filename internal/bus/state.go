@@ -21,7 +21,11 @@ const (
 // form the tree; users per channel are the UserInfo entries with that
 // channel ID.
 type State struct {
-	Connection  ConnectionState
+	Connection ConnectionState
+	// Conn numbers the connection (see ConnRef), Server names its server;
+	// zero while there is none.
+	Conn        uint64
+	Server      Server
 	SelfSession uint32
 	// LastError is the text of the most recent ConnectError ("" once a
 	// subsequent Connected event arrives).
@@ -86,6 +90,7 @@ func (s *store) apply(ev Event) {
 	switch e := ev.(type) {
 	case Connected:
 		s.state.Connection = StateConnected
+		s.state.Conn, s.state.Server = e.Conn, e.Server
 		s.state.SelfSession = e.SelfSession
 		s.state.ChannelListeners = e.ChannelListeners
 		s.state.LastError = ""
@@ -102,6 +107,7 @@ func (s *store) apply(ev Event) {
 		}
 	case Disconnected:
 		s.state.Connection = StateDisconnected
+		s.state.Conn, s.state.Server = 0, Server{}
 		s.state.Channels = make(map[uint32]ChannelInfo)
 		s.state.Users = make(map[uint32]UserInfo)
 		s.state.MaxMessageLength, s.state.MaxImageMessageLength = 0, 0
@@ -115,6 +121,7 @@ func (s *store) apply(ev Event) {
 		}
 	case ConnectError:
 		s.state.Connection = StateDisconnected
+		s.state.Conn, s.state.Server = 0, Server{}
 		s.state.LastError = e.Text
 	case ChannelAdded:
 		s.putChannel(e.Channel)
@@ -145,6 +152,8 @@ func (s *store) snapshot() State {
 
 	snap := State{
 		Connection:  s.state.Connection,
+		Conn:        s.state.Conn,
+		Server:      s.state.Server,
 		SelfSession: s.state.SelfSession,
 		LastError:   s.state.LastError,
 		Channels:    make(map[uint32]ChannelInfo, len(s.state.Channels)),
