@@ -67,6 +67,7 @@ func TestGTKListeningAsksForTheChannelPassword(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	s.waitConnected(t)
 	waitUntil(t, "the window to learn that the channel needs a password", func() bool {
 		ch, ok := s.b.State().Channels[7]
 		return ok && ch.PasswordNeeded
@@ -115,6 +116,7 @@ func TestGTKListeningRefusedWithoutPasswordAsksNothing(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	s.waitConnected(t)
 	waitUntil(t, "the locked channel", func() bool { ch, ok := s.b.State().Channels[7]; return ok && ch.PasswordNeeded })
 	onMain(func() {
 		s.ctrl.request(s.channel(7), func(client *gumble.Client) { client.Send(gumble.AccessTokens{"geheim"}) })
@@ -185,6 +187,7 @@ func TestGTKListeningWrongPasswordAsksOnceMore(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	s.waitConnected(t)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { ch, ok := s.b.State().Channels[7]; return ok && ch.PasswordNeeded })
 	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(7)})
@@ -245,6 +248,7 @@ func TestGTKListeningBelowAsksForTheChannelPassword(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim", below: 8})
 	s.connect(t, m)
+	s.waitConnected(t)
 	waitUntil(t, "the channel below", func() bool { return s.b.State().PasswordMissing(8) })
 	s.b.Emit(bus.ListeningStartRequested{ChannelRef: s.channel(8)})
 	promptTitled(t, s, "Password")
@@ -271,6 +275,7 @@ func TestGTKJoiningWrongPasswordAsksOnceMore(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	s.waitConnected(t)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
 	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})
@@ -311,6 +316,7 @@ func TestGTKJoiningRightPasswordAfterAWrongOne(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	c := s.connect(t, m)
+	s.waitConnected(t)
 	wrong := wrongPasswords(t, s)
 	waitUntil(t, "the locked channel", func() bool { _, ok := s.b.State().Channels[7]; return ok })
 	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(7)})

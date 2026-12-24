@@ -17,7 +17,7 @@ func TestGTKLiftingABanKeepsTheOthers(t *testing.T) {
 	needGTK(t)
 	s, m := newSession(t), startMurmur(t)
 	c := s.connect(t, m)
-	c.waitSynced(t)
+	s.waitConnected(t)
 	entry := func(address string, mask uint32, name string) *MumbleProto.BanList_BanEntry {
 		return &MumbleProto.BanList_BanEntry{
 			Address: net.ParseIP(address), Mask: proto.Uint32(mask), Name: &name, Hash: proto.String("c0ffee"),

@@ -193,6 +193,7 @@ func TestGTKChannelPasswordPrompt(t *testing.T) {
 	m := startMurmur(t)
 	m.then(connMode{locked: 7, lockToken: "geheim"})
 	s.connect(t, m)
+	s.waitConnected(t)
 	waitUntil(t, "the locked channel", func() bool { return s.b.State().Channels[7].PasswordNeeded })
 	for _, tt := range []struct {
 		ask    func()
