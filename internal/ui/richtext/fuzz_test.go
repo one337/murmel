@@ -15,6 +15,7 @@ func FuzzParse(f *testing.F) {
 	f.Add(`<table><tr><th colspan="2">a</th></tr><tr><td rowspan="9">b<table><tr><td>c</td></tr></table></td>d<td>e</table>`)
 	f.Add("plain &amp; text\n<script>x</script>")
 	f.Add(`a < b</i><!-- x -- y --><a href=javascript:x>c</a href><p a="1" a=2>d<p>`)
+	f.Add(`<b>a<hr>b<table><tr><td>c<hr/></td><td>d</td></tr></table>`)
 	f.Add("<!DOCTYPE html><?xml version=\"1.0\" encoding=\"latin1\"?>a\x01<o:p>b</o:p>]]><![CDATA[c]]><!x<>")
 	f.Fuzz(func(t *testing.T, s string) {
 		tidy := Tidy(s)

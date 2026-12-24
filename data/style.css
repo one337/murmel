@@ -290,6 +290,12 @@ button.rich-image-button {
 .rich-cell.header {
   font-weight: bold;
 }
+/* A separator line in a message, in the colour of the text like those of a
+   table: it has to show in every bubble. */
+.rich-rule {
+  background: alpha(currentColor, 0.25);
+  margin: 4px 0;
+}
 
 /* A chat image at full size: opaque and dark in light and dark style,
    like image viewers, so the image is seen as it is. */

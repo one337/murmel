@@ -18,11 +18,17 @@ import (
 // maxImageBytes bounds one decoded embedded image.
 const maxImageBytes = 4 << 20
 
-// Block is one paragraph (Markup), one embedded image (Image) or a table.
+// maxRules is how many separator lines of a message are shown; further ones
+// only start a new line.
+const maxRules = 100
+
+// Block is one paragraph (Markup), one embedded image (Image), a table or a
+// separator line (Rule).
 type Block struct {
-	Markup string // Pango markup; "" for an image or a table
+	Markup string // Pango markup; "" for anything but a paragraph
 	Image  []byte // decoded image file (PNG, JPEG, …)
 	Table  *Table
+	Rule   bool
 	// Links are the links in Markup with the text they show.
 	Links []Link
 	// hangs: a tab stands at the start of the further lines of list items,
@@ -61,7 +67,7 @@ func Parse(s string) []Block {
 		return plainBlocks(html.UnescapeString(s))
 	}
 
-	p := &parser{}
+	p := &parser{rules: new(int)}
 	d := decoder(s)
 	for {
 		tok, err := d.Token()
@@ -124,8 +130,10 @@ type parser struct {
 	link     string
 	linkText strings.Builder
 	links    []Link
-	// cells counts the cells of the tables so far.
+	// cells counts the cells of the tables so far, rules the separator lines
+	// of the whole message.
 	cells int
+	rules *int
 }
 
 // text adds character data; addresses in it that are not inside a link
@@ -227,6 +235,12 @@ func (p *parser) start(t xml.StartElement) {
 		p.item = true
 	case "pre":
 		p.pre++
+	case "hr":
+		if *p.rules < maxRules {
+			*p.rules++
+			p.flush()
+			p.blocks = append(p.blocks, Block{Rule: true})
+		}
 	case "img":
 		p.image(attr(t, "src"))
 		return
@@ -256,7 +270,7 @@ func (p *parser) end(element string) {
 		p.pre--
 	}
 	p.pop(name)
-	if block[name] {
+	if block[name] && name != "hr" { // nothing is in an hr
 		p.newline()
 	}
 	if name == "li" || name == "ul" || name == "ol" {

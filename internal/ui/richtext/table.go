@@ -103,7 +103,7 @@ func (p *parser) table(d *xml.Decoder) {
 				closeCell()
 				t.Rows = max(t.Rows, 1)
 				t.Cells = append(t.Cells, newCell(tok, t.Rows-1))
-				cell = &parser{bol: true}
+				cell = &parser{bol: true, rules: p.rules}
 			case name != "thead" && name != "tbody" && name != "tfoot" && name != "colgroup" && name != "col":
 				to.start(tok)
 			}
@@ -235,7 +235,9 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 		box := gtk.NewBox(gtk.OrientationVertical, 4)
 		addCellClasses(&box.Widget, c)
 		n := len(b.paragraphs)
+		b.inCell = true
 		b.add(box, c.Blocks)
+		b.inCell = false
 		for _, l := range b.paragraphs[n:] {
 			l.SetXAlign(c.Align)
 			switch c.Align {

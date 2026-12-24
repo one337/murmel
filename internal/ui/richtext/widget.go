@@ -53,13 +53,27 @@ type builder struct {
 	links      []Link
 	images     int
 	paragraphs []*gtk.Label
+	inCell     bool // of a table
 }
+
+// ruleWidth is how wide a separator line is at least (px), so that it shows
+// beside a short text, too.
+const ruleWidth = 120
 
 // add appends the widgets of blocks to box.
 func (b *builder) add(box *gtk.Box, blocks []Block) {
 	for _, block := range blocks {
 		if block.Table != nil {
 			box.Append(b.table(block.Table))
+			continue
+		}
+		if block.Rule {
+			line := gtk.NewSeparator(gtk.OrientationHorizontal)
+			line.AddCSSClass("rich-rule")
+			if !b.inCell {
+				line.SetSizeRequest(ruleWidth, -1)
+			}
+			box.Append(line)
 			continue
 		}
 		if block.Image != nil {

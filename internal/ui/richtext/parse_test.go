@@ -191,3 +191,56 @@ func TestFaultyHTMLKeepsTheEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestSeparatorLines(t *testing.T) {
+	for html, want := range map[string]string{
+		`a<hr/>b`:                   "a|-|b",
+		`<p>a<hr width="50%">b</p>`: "a|-|b",
+		`<hr/><hr/>`:                "-|-",
+		`a<br/><hr/>b`:              "a|-|b",
+		`<b>a<hr/>b</b>`:            "<b>a</b>|-|<b>b</b>",
+		`<ul><li>a<hr/>b</li></ul>`: "• a|-|\tb",
+		`<img src="data:image/png;base64,QUJD"/><hr/>`:       "image|-",
+		`<table><tr><td>a<hr/>b</td><td>c</td></tr></table>`: "[a|-|b][c]",
+		`<script><hr/></script>a`:                            "a",
+	} {
+		if got := outline(Parse(html)); got != want {
+			t.Errorf("%s: %q, want %q", html, got, want)
+		}
+	}
+	// Of too many some are shown, and nothing between them is lost.
+	for _, html := range []string{strings.Repeat("a<hr/>", 1000), "<table><tr><td>" + strings.Repeat("a<hr/>", 500) + "</td><td>" + strings.Repeat("a<hr/>", 500) + "</td></tr></table>"} {
+		rules, texts := 0, 0
+		eachBlock(Parse(html), func(b Block) {
+			if b.Rule {
+				rules++
+			}
+			texts += strings.Count(b.Markup, "a")
+		})
+		if rules != maxRules || texts != 1000 {
+			t.Errorf("%d lines and %d texts, want %d and 1000", rules, texts, maxRules)
+		}
+	}
+}
+
+// outline is a short form of blocks.
+func outline(blocks []Block) string {
+	var out []string
+	for _, b := range blocks {
+		switch {
+		case b.Rule:
+			out = append(out, "-")
+		case b.Image != nil:
+			out = append(out, "image")
+		case b.Table != nil:
+			cells := ""
+			for _, c := range b.Table.Cells {
+				cells += "[" + outline(c.Blocks) + "]"
+			}
+			out = append(out, cells)
+		default:
+			out = append(out, b.Markup)
+		}
+	}
+	return strings.Join(out, "|")
+}
