@@ -937,3 +937,15 @@ address, mask, reason and duration, so lifting one ban took the name and the
 certificate from all others and started their time again.
 
 **Upstream**: layeh/gumble `gumble/bans.go`, `gumble/handlers.go`.
+
+## P58 - Voice goes to the address the server answered on
+
+**What**: The UDP socket is dialed to the remote address of the TCP
+connection instead of the server's name.
+
+**Why**: A name can lead to several addresses, and the server need not be on
+all of them. Dialing the name again took its first address for UDP, while TCP
+had moved on to the one that answered: voice then stayed on TCP, with its
+longer delays. The certificate is still checked against the name.
+
+**Upstream**: layeh/gumble has no UDP transport (see P8); not affected.

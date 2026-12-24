@@ -157,9 +157,11 @@ func DialContext(ctx context.Context, dialer *net.Dialer, addr string, config *C
 	client := newClient(conn, config)
 
 	if config.UDPVoice {
-		// A UDP socket that cannot even be dialed is a permanent
-		// fallback: voice keeps flowing through the TCP tunnel.
-		if udpConn, err := net.DialTimeout("udp", addr, 5*time.Second); err == nil {
+		// To the address that answered, not to addr: a name can lead to
+		// several, and the server need not be on all of them. A UDP
+		// socket that cannot even be dialed is a permanent fallback:
+		// voice keeps flowing through the TCP tunnel.
+		if udpConn, err := net.DialTimeout("udp", conn.RemoteAddr().String(), 5*time.Second); err == nil {
 			client.udpVoice = newUDPTransport(client, udpConn)
 		}
 	}
