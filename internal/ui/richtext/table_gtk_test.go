@@ -123,6 +123,89 @@ func TestGTKTableShowsEveryCell(t *testing.T) {
 	}
 }
 
+// Words break in a table only as long as that spares scrolling sideways;
+// very long ones always do.
+func TestGTKTableWords(t *testing.T) {
+	needGTK(t)
+	const word, long = "Wochenendveranstaltung", "Donaudampfschifffahrtsgesellschaftskapitänsmütze"
+	html := "<table><tr>" + strings.Repeat("<td>"+word+"</td>", 4) + `</tr><tr><td colspan="2">` + word + "</td><td>a</td><td>b</td><td>" + long + "</td></tr></table>"
+	var win *gtk.Window
+	var texts []*gtk.Label
+	var scroll *gtk.ScrolledWindow
+	onMain(func() {
+		var box *gtk.Box
+		box, texts = BuildText(Parse(html), Options{})
+		scroll = find[*gtk.ScrolledWindow](box)[0]
+		win = gtk.NewWindow()
+		win.SetDefaultSize(260, 400)
+		win.SetChild(box)
+		win.Present()
+	})
+	t.Cleanup(func() { onMain(win.Destroy) })
+	// broken reports whether the text of l, one word, is on several lines.
+	broken := func(l *gtk.Label) bool { return l.Layout().LineCount() > 1 }
+	scrolls := func() bool { adj := scroll.HAdjustment(); return adj.Upper() > adj.PageSize() }
+	state := func(whole bool) func() bool {
+		return func() bool {
+			return win.Width() > 0 && broken(texts[0]) != whole && broken(texts[4]) != whole && scrolls() == whole
+		}
+	}
+	waitFor(t, "whole words in the narrow window", state(true))
+	onMain(func() {
+		for i, l := range texts {
+			if got := broken(l); got != (l.Text() == long) {
+				t.Errorf("text %d, %q, in several lines: %v", i, l.Text(), got)
+			}
+			if n := l.Layout().LineCount(); n > 3 {
+				t.Errorf("text %d, %q, in %d lines", i, l.Text(), n)
+			}
+		}
+	})
+	// As narrow as it gets without scrolling: words break.
+	onMain(func() { win.SetDefaultSize(560, 400) })
+	waitFor(t, "broken words in a window they fit", func() bool { return broken(texts[0]) && !scrolls() })
+	onMain(func() { win.SetDefaultSize(260, 400) })
+	waitFor(t, "whole words again", state(true))
+}
+
+// Beside a picture of the sender a table is as high as its text, and it is
+// no stop for the keyboard while all of it is in view.
+func TestGTKTableInARow(t *testing.T) {
+	needGTK(t)
+	for _, width := range []int{360, 900} {
+		var row, box *gtk.Box
+		onMain(func() {
+			box = Build(Parse("<p>a</p>"+tableHTML(2, 2, "Every Thursday at eight, all are welcome")), Options{})
+			box.SetHExpand(true)
+			row = gtk.NewBox(gtk.OrientationHorizontal, 8)
+			row.Append(gtk.NewLabel("x"))
+			row.Append(box)
+			row.SetVAlign(gtk.AlignStart)
+			win := gtk.NewWindow()
+			win.SetDefaultSize(width, 600)
+			win.SetChild(row)
+			win.Present()
+			t.Cleanup(func() { onMain(win.Destroy) })
+		})
+		var got, want int
+		waitFor(t, fmt.Sprintf("the table at %d px", width), func() bool {
+			grid := find[*gtk.Grid](box)[0]
+			if grid.Width() == 0 {
+				return false
+			}
+			_, table, _, _ := grid.Measure(gtk.OrientationVertical, grid.Width())
+			_, text, _, _ := gtk.BaseWidget(box.FirstChild()).Measure(gtk.OrientationVertical, box.Width())
+			got, want = row.Height(), table+text+box.Spacing()
+			return got == want
+		})
+		onMain(func() {
+			if row.ChildFocus(gtk.DirTabForward) {
+				t.Errorf("at %d px: the table takes the focus", width)
+			}
+		})
+	}
+}
+
 // Cells stand in their place, headers stand out, and links in cells open
 // like others.
 func TestGTKTableCells(t *testing.T) {

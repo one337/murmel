@@ -218,16 +218,16 @@ func (t *Table) Size() string {
 }
 
 const (
-	// tableFits is the width a table may need at least to be shown without
-	// a scrolled window (px): it wraps in the narrowest window.
-	tableFits = 220
 	// A column gets no narrower than its longest word, up to wordChars
 	// characters; longer words break.
 	wordChars = 14
+	// In a table that scrolls sideways words break only when they are
+	// longer than wholeWordChars characters.
+	wholeWordChars = 30
 )
 
 // table builds a table. One that cannot get narrow enough scrolls
-// sideways.
+// sideways, and then its words need not break.
 func (b *builder) table(t *Table) gtk.Widgetter {
 	grid := newTableGrid()
 	grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
@@ -247,15 +247,11 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 				l.SetJustify(gtk.JustifyRight)
 			}
 			l.SetMaxWidthChars(-1)
-			if c.ColumnSpan == 1 {
-				l.SetWidthChars(min(wordChars, longest(strings.Fields(l.Text()))))
-			}
 		}
 		grid.Attach(box, c.Column, c.Row, c.ColumnSpan, c.RowSpan)
 	}
-	if least, _, _, _ := grid.Measure(gtk.OrientationHorizontal, -1); least <= tableFits {
-		return grid
-	}
+	wrapCells(grid, false)
+	narrowest, _, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
 	scroll := gtk.NewScrolledWindow()
 	// External: the height is the one set below.
 	scroll.SetPolicy(gtk.PolicyAutomatic, gtk.PolicyExternal)
@@ -264,16 +260,21 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	view := NewViewport()
 	view.SetChild(grid)
 	scroll.SetChild(view)
-	// GTK would give it the height the table needs when it is as narrow as
-	// can be. It gets the one for the width there is.
+	// GTK would give a table the height it needs when it is as narrow as can
+	// be. It gets the one for the width there is.
 	ref := weakref.New(scroll)
+	whole := false
 	fit := func() {
 		ref.Do(func(scroll *gtk.ScrolledWindow) {
 			view, _ := scroll.Child().(*gtk.Viewport)
 			if view == nil || view.Child() == nil {
 				return
 			}
-			grid := gtk.BaseWidget(view.Child())
+			grid := view.Child().(*gtk.Grid)
+			if scrolls := view.Width() > 0 && narrowest > view.Width(); scrolls != whole {
+				whole = scrolls
+				wrapCells(grid, whole)
+			}
 			least, width, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
 			if view.Width() > 0 {
 				width = max(least, min(width, view.Width()))
@@ -344,6 +345,30 @@ func (t *Table) Text() string {
 		b.WriteString(c.Text())
 	}
 	return b.String()
+}
+
+// wrapCells sets where the text in the cells of grid wraps: between words,
+// and inside those longer than a column has to be. whole keeps all but very
+// long words in one piece.
+func wrapCells(grid *gtk.Grid, whole bool) {
+	for cell := grid.FirstChild(); cell != nil; cell = gtk.BaseWidget(cell).NextSibling() {
+		for w := gtk.BaseWidget(cell).FirstChild(); w != nil; w = gtk.BaseWidget(w).NextSibling() {
+			l, ok := w.(*gtk.Label)
+			if !ok || !l.Wrap() {
+				continue
+			}
+			word := longest(strings.Fields(l.Text()))
+			mode, chars := pango.WrapWordChar, min(wordChars, word)
+			switch {
+			case whole && word <= wholeWordChars:
+				mode, chars = pango.WrapWord, -1
+			case whole:
+				chars = wholeWordChars
+			}
+			l.SetWrapMode(mode)
+			l.SetWidthChars(chars)
+		}
+	}
 }
 
 func addCellClasses(w *gtk.Widget, c Cell) {
