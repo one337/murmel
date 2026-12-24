@@ -2,6 +2,7 @@ package gumble
 
 import (
 	"net"
+	"slices"
 	"time"
 
 	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
@@ -47,6 +48,59 @@ type Ban struct {
 	Duration time.Duration
 
 	unban bool
+	// The entry as the server sent it, nil for a new ban.
+	received *MumbleProto.BanList_BanEntry
+}
+
+func banFromEntry(entry *MumbleProto.BanList_BanEntry) *Ban {
+	ban := &Ban{
+		Address:  net.IP(entry.Address),
+		Name:     entry.GetName(),
+		Hash:     entry.GetHash(),
+		Reason:   entry.GetReason(),
+		Duration: time.Duration(entry.GetDuration()) * time.Second,
+		received: entry,
+	}
+	if entry.Mask != nil {
+		size := net.IPv4len * 8
+		if len(ban.Address) == net.IPv6len {
+			size = net.IPv6len * 8
+		}
+		ban.Mask = net.CIDRMask(int(*entry.Mask), size)
+	}
+	if entry.Start != nil {
+		ban.Start, _ = time.Parse(time.RFC3339, *entry.Start)
+	}
+	return ban
+}
+
+// entry returns the ban for the server. One that is as the server sent it
+// goes back exactly so, with what Ban has no field for.
+func (b *Ban) entry() *MumbleProto.BanList_BanEntry {
+	if b.received != nil {
+		was := banFromEntry(b.received)
+		if b.Address.Equal(was.Address) && slices.Equal(b.Mask, was.Mask) && b.Name == was.Name && b.Hash == was.Hash &&
+			b.Reason == was.Reason && b.Start.Equal(was.Start) && b.Duration == was.Duration {
+			return b.received
+		}
+	}
+	maskSize, _ := b.Mask.Size()
+	entry := &MumbleProto.BanList_BanEntry{
+		Address:  b.Address,
+		Mask:     proto.Uint32(uint32(maskSize)),
+		Reason:   &b.Reason,
+		Duration: proto.Uint32(uint32(b.Duration / time.Second)),
+	}
+	if b.Name != "" {
+		entry.Name = &b.Name
+	}
+	if b.Hash != "" {
+		entry.Hash = &b.Hash
+	}
+	if !b.Start.IsZero() {
+		entry.Start = proto.String(b.Start.UTC().Format(time.RFC3339))
+	}
+	return entry
 }
 
 // SetAddress sets the banned IP address.
@@ -87,13 +141,7 @@ func (b BanList) writeMessage(client *Client) error {
 
 	for _, ban := range b {
 		if !ban.unban {
-			maskSize, _ := ban.Mask.Size()
-			packet.Bans = append(packet.Bans, &MumbleProto.BanList_BanEntry{
-				Address:  ban.Address,
-				Mask:     proto.Uint32(uint32(maskSize)),
-				Reason:   &ban.Reason,
-				Duration: proto.Uint32(uint32(ban.Duration / time.Second)),
-			})
+			packet.Bans = append(packet.Bans, ban.entry())
 		}
 	}
 

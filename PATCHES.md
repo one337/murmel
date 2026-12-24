@@ -925,3 +925,15 @@ and compares it before it sends anything about it.
 
 **Upstream**: layeh/gumble `gumble/client.go`, `gumble/channel.go`,
 `gumble/user.go`.
+
+## P57 - Bans go back to the server as they came
+
+**What**: `Ban` keeps the entry it was received in, and `BanList` sends that
+entry for a ban nobody changed. A changed or new ban is sent with its name,
+certificate hash and start too.
+
+**Why**: Saving replaces the server's whole list. Upstream sends only
+address, mask, reason and duration, so lifting one ban took the name and the
+certificate from all others and started their time again.
+
+**Upstream**: layeh/gumble `gumble/bans.go`, `gumble/handlers.go`.

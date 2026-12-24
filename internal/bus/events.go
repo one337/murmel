@@ -26,6 +26,8 @@ package bus
 import (
 	"net"
 	"time"
+
+	"github.com/one337/murmel/internal/protocol/gumble"
 )
 
 // Event is the sealed interface implemented by every bus event type.
@@ -623,6 +625,8 @@ type BanEntry struct {
 	Reason   string
 	Start    time.Time
 	Duration time.Duration
+
+	ban *gumble.Ban // as the server sent it
 }
 
 // BanListFetched is emitted when the server delivers the ban list in response

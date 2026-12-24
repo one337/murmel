@@ -766,32 +766,7 @@ func (c *Client) handleBanList(buffer []byte) error {
 	}
 
 	for _, banPacket := range packet.Bans {
-		ban := &Ban{
-			Address: net.IP(banPacket.Address),
-		}
-		if banPacket.Mask != nil {
-			size := net.IPv4len * 8
-			if len(ban.Address) == net.IPv6len {
-				size = net.IPv6len * 8
-			}
-			ban.Mask = net.CIDRMask(int(*banPacket.Mask), size)
-		}
-		if banPacket.Name != nil {
-			ban.Name = *banPacket.Name
-		}
-		if banPacket.Hash != nil {
-			ban.Hash = *banPacket.Hash
-		}
-		if banPacket.Reason != nil {
-			ban.Reason = *banPacket.Reason
-		}
-		if banPacket.Start != nil {
-			ban.Start, _ = time.Parse(time.RFC3339, *banPacket.Start)
-		}
-		if banPacket.Duration != nil {
-			ban.Duration = time.Duration(*banPacket.Duration) * time.Second
-		}
-		event.BanList = append(event.BanList, ban)
+		event.BanList = append(event.BanList, banFromEntry(banPacket))
 	}
 
 	c.Config.Listeners.onBanList(&event)

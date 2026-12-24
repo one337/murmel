@@ -187,9 +187,19 @@ func (g *gumbleBridge) OnBanList(e *gumble.BanListEvent) {
 			Reason:   ban.Reason,
 			Start:    ban.Start,
 			Duration: ban.Duration,
+			ban:      ban,
 		})
 	}
 	g.bus.Emit(ev)
+}
+
+// GumbleBan returns the ban for the server. One from its list goes back as
+// it came, with what BanEntry has no field for.
+func (e BanEntry) GumbleBan() *gumble.Ban {
+	if e.ban != nil {
+		return e.ban
+	}
+	return &gumble.Ban{Address: e.Address, Mask: e.Mask, Name: e.Name, Hash: e.Hash, Reason: e.Reason, Start: e.Start, Duration: e.Duration}
 }
 
 func (g *gumbleBridge) OnUserList(e *gumble.UserListEvent) {

@@ -67,7 +67,7 @@ func (c *Controller) subscribeRequests() {
 	onAction(c, func(client *gumble.Client, ev bus.BanListWriteRequested) {
 		var list gumble.BanList
 		for _, e := range ev.Entries {
-			list.Add(e.Address, e.Mask, e.Reason, e.Duration)
+			list = append(list, e.GumbleBan())
 		}
 		client.Send(list)
 	})

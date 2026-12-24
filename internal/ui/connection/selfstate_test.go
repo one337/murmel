@@ -39,6 +39,7 @@ const (
 	murmurUDPTunnel    = 1
 	murmurPing         = 3
 	murmurUserState    = 9
+	murmurBanList      = 10
 	murmurSession      = 1
 )
 
@@ -158,6 +159,8 @@ type murmurConn struct {
 	started  []uint32   // the channels the client asked to listen in on
 	volumes  []listenVolumeSent
 	kinds    []uint16 // the messages since the login, without pings and voice
+
+	bans []*MumbleProto.BanList_BanEntry // the server's ban list
 }
 
 // listenVolumeSent is a listening volume the client sent.
@@ -321,6 +324,20 @@ func (c *murmurConn) serve() {
 			c.mu.Unlock()
 		}
 		switch typ {
+		case murmurBanList:
+			var list MumbleProto.BanList
+			if proto.Unmarshal(body, &list) != nil {
+				continue
+			}
+			c.mu.Lock()
+			if !list.GetQuery() {
+				c.bans = list.Bans
+			}
+			reply := &MumbleProto.BanList{Bans: c.bans}
+			c.mu.Unlock()
+			if list.GetQuery() {
+				_ = c.conn.WriteProto(reply)
+			}
 		case murmurAuthenticate: // access tokens changed
 			var auth MumbleProto.Authenticate
 			if proto.Unmarshal(body, &auth) != nil {
