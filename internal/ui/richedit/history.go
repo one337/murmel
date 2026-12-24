@@ -67,7 +67,7 @@ func (e *Editor) state() state {
 			s.lines = append(s.lines, *img)
 			continue
 		}
-		line := Line{}
+		line := Line{origin: e.lineOrigin(l)}
 		switch e.lineTag(l) {
 		case e.heading:
 			line.Kind = HeadingLine

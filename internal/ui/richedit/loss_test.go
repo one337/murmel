@@ -64,16 +64,21 @@ func TestLosses(t *testing.T) {
 		{`<span style="font-family:'Serif'">a</span>`, []Loss{LostFonts}},
 		{`<p align="center">a</p>`, []Loss{LostAlignment}},
 		{`<p style="text-align:right">a</p>`, []Loss{LostAlignment}},
-		{`<center>a</center>`, []Loss{LostAlignment}},
-		{`<blockquote>a</blockquote>`, []Loss{LostIndents}},
+		{`<p><center>a</center></p>`, []Loss{LostAlignment}},
+		{`<p><blockquote>a</blockquote></p>`, []Loss{LostIndents}},
 		{`<p style="margin-left:40px">a</p>`, []Loss{LostIndents}},
 		{`<p style="-qt-block-indent:1">a</p>`, []Loss{LostIndents}},
 		{`H<sub>2</sub>O`, []Loss{LostScripts}},
 		{`<span style="vertical-align:super">2</span>`, []Loss{LostScripts}},
-		{`<ol><li>a</li></ol>`, []Loss{LostNumbering}},
 		{`<ul><li>a<ul><li>b</li></ul></li></ul>`, []Loss{LostNestedLists}},
-		// Qt puts the inner list beside the item, not into it.
-		{`<ul><li>a</li><ul><li>b</li></ul></ul>`, []Loss{LostNestedLists}},
+		{`<ul><li>a<ol><li>b</li></ol></li></ul>`, []Loss{LostNumbering, LostNestedLists}},
+		// What holds the paragraphs stays when one is edited. Qt puts an
+		// inner list beside the item, not into it.
+		{`<center><p>a</p><ol><li>b</li></ol></center><blockquote>c</blockquote><ul><li>a</li><ul><li>b</li></ul></ul>`, nil},
+		{`<div style="color:red">a</div>`, nil},
+		{`<font color="red"><p>a</p></font>`, []Loss{LostColors}},
+		// Also behind a fault that ends what the XML reader reads.
+		{`a < b</i> <u>c</u>`, []Loss{LostUnderline}},
 		{`<table><tr><td>a</td></tr></table>`, []Loss{LostTables}},
 		{`a<hr/>b`, []Loss{LostSeparators}},
 		{`a<hr>b`, []Loss{LostSeparators}},

@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/png"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/ui/closeguard"
+	"github.com/one337/murmel/internal/ui/richedit"
 )
 
 // discardEditor is a channel editor in a window of its own, with the ACL
@@ -683,13 +685,14 @@ func TestGTKForeignDescriptionStaysUnsent(t *testing.T) {
 }
 
 // Changing a word of a description keeps its empty lines, also those
-// another client wrote.
+// another client wrote. Those away from the change stay as they were
+// written; a line break next to it becomes a paragraph.
 func TestGTKEmptyLinesSurviveSaving(t *testing.T) {
 	needGTK(t)
-	const want = "<p>Rules</p><p><br/></p><p>Be kind</p><p><br/></p><ul><li>one</li></ul><p><br/></p><p>End new</p>"
-	for _, c := range []struct{ name, desc string }{
-		{"Murmel 0.8.0", oldEmptyLines},
-		{"official client", officialEmptyLines},
+	const shown = "<p>Rules</p><p><br/></p><p>Be kind</p><p><br/></p><ul><li>one</li></ul><p><br/></p><p>End new</p>"
+	for _, c := range []struct{ name, desc, want string }{
+		{"Murmel 0.8.0", oldEmptyLines, "<p>Rules</p><br/><p>Be kind</p><br/><ul><li>one</li></ul><p><br/></p><p>End new</p>"},
+		{"official client", officialEmptyLines, strings.TrimSuffix(officialEmptyLines, "\n<p>End</p>") + "<p>End new</p>"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: c.desc}, 1000)
@@ -702,8 +705,12 @@ func TestGTKEmptyLinesSurviveSaving(t *testing.T) {
 			if len(edits) != 1 || edits[0].Description == nil {
 				t.Fatalf("sent %+v, want one description", edits)
 			}
-			if got := *edits[0].Description; got != want {
-				t.Errorf("saved\n%s\nwant\n%s", got, want)
+			got := *edits[0].Description
+			if got != c.want {
+				t.Errorf("saved\n%s\nwant\n%s", got, c.want)
+			}
+			if got := richedit.HTML(richedit.Parse(got)); got != shown {
+				t.Errorf("shows\n%s\nwant\n%s", got, shown)
 			}
 		})
 	}

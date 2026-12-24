@@ -15,7 +15,7 @@ import (
 
 const (
 	lossHTML    = `<p>Rules: <u>be nice</u>, <span style="color:#ff0000">no spam</span></p>`
-	lossWarning = "Not everything is kept when you edit\nIf you change the description, it loses underlining and colors. The text stays."
+	lossWarning = "Not everything is kept when you edit\nIf you change a paragraph with underlines or colors, it loses them. The text stays."
 )
 
 // The warning stands above the editor, names what is lost and has no close
@@ -25,9 +25,9 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 	for _, tt := range []struct{ html, want string }{
 		{"", ""},
 		{`<h2 style=" margin-left:0px;"><b><span style="font-size:x-large">Rules</span></b></h2><a href="https://example.org/"><span style="color:#0b8eb2">Link</span></a>`, ""},
-		{`<u>a</u>`, "Not everything is kept when you edit\nIf you change the description, it loses underlining. The text stays."},
+		{`<u>a</u>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, it loses them. The text stays."},
 		{lossHTML, lossWarning},
-		{lossHTML + `<hr/>`, "Not everything is kept when you edit\nIf you change the description, it loses underlining, colors and separator lines. The text stays."},
+		{lossHTML + `<hr/>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, colors or separator lines, it loses them. The text stays."},
 	} {
 		x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: tt.html}, 900)
 		onMain(func() {
@@ -105,4 +105,28 @@ func TestGTKDescriptionLossWarningOverATSPI(t *testing.T) {
 	show(PageGeneral)
 	show(PageDescription)
 	expect(1, "the page again")
+}
+
+// Saving a changed description sends the paragraphs left alone as they
+// were, with what the editor does not know.
+func TestGTKDescriptionSavesUntouchedParagraphs(t *testing.T) {
+	needGTK(t)
+	x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: lossHTML + `<p>See you</p>`}, 900)
+	onMain(func() {
+		x.e.stack.SetVisibleChildName(PageDescription)
+		if x.e.desc.Changed() {
+			t.Error("changed after loading")
+		}
+		b := x.e.desc.ed.Buffer()
+		b.PlaceCursor(b.EndIter())
+		x.e.desc.ed.View().Emit("insert-at-cursor", " there")
+		x.e.saveBtn.Emit("clicked")
+	})
+	edits, _ := x.sent()
+	if len(edits) != 1 || edits[0].Description == nil {
+		t.Fatalf("sent %+v, want one description", edits)
+	}
+	if got, want := *edits[0].Description, lossHTML+`<p>See you there</p>`; got != want {
+		t.Errorf("sent\n%s\nwant\n%s", got, want)
+	}
 }

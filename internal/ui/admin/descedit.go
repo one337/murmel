@@ -74,7 +74,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	view.SetLeftMargin(12)
 	view.SetRightMargin(12)
 	view.SetVExpand(true)
-	e.ed.Load(richedit.Parse(html))
+	e.ed.LoadHTML(html)
 
 	// --- toolbar
 	toolbar := gtk.NewBox(gtk.OrientationHorizontal, 2)

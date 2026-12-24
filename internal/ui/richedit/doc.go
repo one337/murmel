@@ -4,9 +4,10 @@
 // It works on a small document model: what the editor can produce.
 // Paragraphs, headings and list items hold runs of text that may be bold,
 // italic and/or a link; images stand on their own line. Existing HTML is
-// imported into it (anything else becomes plain text) and it is written
-// back as well-formed XML, which murmur requires for long or image-bearing
-// text.
+// imported into it (anything else is shown as plain text). Saved is
+// well-formed XML, which murmur requires for long or image-bearing text:
+// the paragraphs that were changed anew, the others as they were loaded,
+// with the formatting the model does not have (source.go, write.go).
 package richedit
 
 import (
@@ -58,6 +59,9 @@ type Line struct {
 	// whether Murmel can show it or not; an image inserted in the editor
 	// has none.
 	Attrs []Attr
+	// origin is the line of the loaded HTML this one is, counted from 1; 0
+	// for a line made in the editor. A changed line may still have one.
+	origin int
 }
 
 // Attr is an attribute of an HTML element.
@@ -75,39 +79,24 @@ func Parse(s string) []Line {
 		}
 		return trimLines(lines)
 	}
-	p := &parser{}
-	d := xml.NewDecoder(strings.NewReader(s))
-	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
-	d.Entity = xml.HTMLEntity
-	for {
-		tok, err := d.Token()
-		if tok == nil || err != nil {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.CharData:
-			if p.skip == 0 {
-				p.text(string(t))
-			}
-		case xml.StartElement:
-			p.start(t)
-		case xml.EndElement:
-			p.end(strings.ToLower(t.Name.Local))
-		}
-	}
-	p.breakLine()
-	return trimLines(p.lines)
+	return parse(tidy(s)).lines
 }
 
 type parser struct {
-	lines  []Line
-	cur    Line
-	bold   int
-	italic int
-	links  []string
-	skip   int
-	space  bool // a collapsed whitespace is pending
+	lines []Line
+	// spans are the places of lines in the HTML; at is where the token
+	// being read starts and ends.
+	spans   []span
+	at      span
+	cur     Line
+	curAt   span
+	root    *node // the elements read
+	deepest int   // how deep they are nested
+	bold    int
+	italic  int
+	links   []string
+	skip    int
+	space   bool // a collapsed whitespace is pending
 	// image: the line on the screen holds an image, which is a line of
 	// its own here; a line break after it only ends that line.
 	image bool
@@ -159,6 +148,10 @@ func (p *parser) text(s string) {
 
 // addText adds s to the current line in the formatting that applies.
 func (p *parser) addText(s string) {
+	if len(p.cur.Runs) == 0 {
+		p.curAt.from = p.at.from
+	}
+	p.curAt.to = p.at.to
 	run := Run{Text: s, Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
@@ -170,12 +163,18 @@ func (p *parser) addText(s string) {
 	p.cur.Runs = append(p.cur.Runs, run)
 }
 
+// add appends a line read at the place at.
+func (p *parser) add(l Line, at span) {
+	p.lines = append(p.lines, l)
+	p.spans = append(p.spans, at)
+}
+
 // breakLine ends the current line (if it has content) and starts a
 // paragraph.
 func (p *parser) breakLine() {
 	p.cur.trimBreaks()
 	if len(p.cur.Runs) > 0 {
-		p.lines = append(p.lines, p.cur)
+		p.add(p.cur, p.curAt)
 	}
 	p.cur = Line{}
 	p.space = false
@@ -186,7 +185,7 @@ func (p *parser) breakBlock() {
 	empty := p.broken && p.cur.Kind != ItemLine
 	p.breakLine()
 	if empty {
-		p.lines = append(p.lines, Line{})
+		p.add(Line{}, span{p.at.from, p.at.from})
 	}
 	p.image, p.broken = false, false
 }
@@ -203,7 +202,7 @@ func (p *parser) lineBreak() {
 	if len(p.cur.Runs) > 0 || p.image {
 		p.broken = true
 	} else {
-		p.lines = append(p.lines, Line{})
+		p.add(Line{}, span{p.at.from, p.at.from})
 	}
 	p.breakLine()
 	p.image = false
@@ -267,7 +266,7 @@ func (p *parser) start(t xml.StartElement) {
 			attrs = append(attrs, Attr{Name: name, Value: a.Value})
 		}
 		p.breakLine()
-		p.lines = append(p.lines, Line{Kind: ImageLine, Image: data, Attrs: attrs})
+		p.add(Line{Kind: ImageLine, Image: data, Attrs: attrs}, p.at)
 		p.image, p.broken = true, false
 	}
 }
@@ -304,15 +303,22 @@ func attrOf(t xml.StartElement, name string) string {
 	return ""
 }
 
-// trimLines drops empty lines at both ends and trailing spaces in runs.
+// trimLines drops empty lines at both ends.
 func trimLines(lines []Line) []Line {
-	for len(lines) > 0 && lines[0].empty() {
-		lines = lines[1:]
+	from, to := trimmed(lines)
+	return lines[from:to]
+}
+
+// trimmed is what is left of lines without the empty ones at both ends.
+func trimmed(lines []Line) (from, to int) {
+	to = len(lines)
+	for from < to && lines[from].empty() {
+		from++
 	}
-	for len(lines) > 0 && lines[len(lines)-1].empty() {
-		lines = lines[:len(lines)-1]
+	for from < to && lines[to-1].empty() {
+		to--
 	}
-	return lines
+	return from, to
 }
 
 func (l Line) empty() bool {

@@ -1,6 +1,7 @@
 package richedit
 
 import (
+	"math/bits"
 	"strconv"
 	"strings"
 	"time"
@@ -50,6 +51,15 @@ type Editor struct {
 	// form HTML writes it.
 	hist     history
 	original string
+	// src is the HTML the text came from (LoadHTML), nil if there is none
+	// to keep.
+	src *source
+	// originTags mark which line of src text is from (Line.origin): a pair
+	// for each binary digit of its number, one for 0 and one for 1. They
+	// change nothing on screen, but go along when text is moved. A tag for
+	// each line would make long texts slow, and with one for each digit
+	// text typed between two lines could get the number of a third.
+	originTags [][2]*gtk.TextTag
 	// menuActions are the context menu's actions (menu.go); menu is the
 	// menu itself while the view is realized.
 	menuActions map[string]*gio.SimpleAction
@@ -934,7 +944,34 @@ func (e *Editor) texture(data []byte) *gdk.Texture {
 
 // Load puts lines into the buffer in place of its text; the history
 // starts afresh.
-func (e *Editor) Load(lines []Line) {
+func (e *Editor) Load(lines []Line) { e.show(lines, nil) }
+
+// LoadHTML is Load for a text in HTML. What the user does not change in it
+// is saved as it was, with formatting the editor does not know.
+func (e *Editor) LoadHTML(s string) {
+	if src := readSource(s); src != nil {
+		e.show(src.lines, src)
+	} else {
+		e.Load(Parse(s))
+	}
+}
+
+// show replaces the text with lines, which are from src (nil: no source).
+func (e *Editor) show(lines []Line, src *source) {
+	e.src = src
+	for _, pair := range e.originTags {
+		e.buffer.TagTable().Remove(pair[0])
+		e.buffer.TagTable().Remove(pair[1])
+	}
+	e.originTags = nil
+	if src != nil {
+		for range bits.Len(uint(len(lines))) {
+			pair := [2]*gtk.TextTag{gtk.NewTextTag(""), gtk.NewTextTag("")}
+			e.buffer.TagTable().Add(pair[0])
+			e.buffer.TagTable().Add(pair[1])
+			e.originTags = append(e.originTags, pair)
+		}
+	}
 	e.busy = true
 	e.clear()
 	e.load(lines)
@@ -957,6 +994,7 @@ func (e *Editor) load(lines []Line) {
 			e.insertImage(e.buffer.EndIter(), l)
 			continue
 		}
+		from := e.buffer.EndIter().Offset()
 		for _, r := range l.Runs {
 			off := e.buffer.EndIter().Offset()
 			e.buffer.Insert(e.buffer.EndIter(), r.Text)
@@ -969,6 +1007,11 @@ func (e *Editor) load(lines []Line) {
 			}
 			if r.Link != "" {
 				e.buffer.ApplyTag(e.linkTag(r.Link), start, end)
+			}
+		}
+		if l.origin > 0 {
+			for i, pair := range e.originTags {
+				e.buffer.ApplyTag(pair[l.origin>>i&1], e.buffer.IterAtOffset(from), e.buffer.EndIter())
 			}
 		}
 		switch l.Kind {
@@ -984,6 +1027,32 @@ func (e *Editor) load(lines []Line) {
 	}
 }
 
+// lineOrigin is the line of the source all of the text of line is from, 0
+// if there is none.
+func (e *Editor) lineOrigin(line int) int {
+	if len(e.originTags) == 0 {
+		return 0
+	}
+	start, end := e.lineBounds(line)
+	if e.hasBullet(line) {
+		start.ForwardChars(bulletLen)
+	}
+	n := 0
+	for i, pair := range e.originTags {
+		digit := 0
+		if start.HasTag(pair[1]) {
+			digit = 1
+		} else if !start.HasTag(pair[0]) {
+			return 0
+		}
+		if it := start.Copy(); it.ForwardToTagToggle(pair[digit]) && it.Compare(end) < 0 {
+			return 0
+		}
+		n |= digit << i
+	}
+	return n
+}
+
 const itemBreakRune = 0x2028 // ItemBreak
 
 // Lines reads the buffer back into the document model.
@@ -991,7 +1060,7 @@ func (e *Editor) Lines() []Line {
 	var out []Line
 	for l := 0; l < e.buffer.LineCount(); l++ {
 		start, end := e.lineBounds(l)
-		line := Line{}
+		line := Line{origin: e.lineOrigin(l)}
 		switch e.lineTag(l) {
 		case e.heading:
 			line.Kind = HeadingLine
@@ -1054,7 +1123,12 @@ func (e *Editor) Lines() []Line {
 }
 
 // HTML is the edited text.
-func (e *Editor) HTML() string { return HTML(e.Lines()) }
+func (e *Editor) HTML() string {
+	if e.src != nil {
+		return e.src.write(e.Lines())
+	}
+	return HTML(e.Lines())
+}
 
 // Changed reports whether the text differs from the one loaded, compared
 // as HTML writes them: a change taken back again is no change, and a text

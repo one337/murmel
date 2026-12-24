@@ -13,8 +13,8 @@ import (
 )
 
 // newLossRow is the warning above the editor that names the formatting of
-// the description html that the editor does not keep; hidden when there is
-// none.
+// the description html that a paragraph loses when it is edited; hidden when
+// there is none.
 func newLossRow(html string) *imagerefusal.Row {
 	// TRANSLATORS: Heading of a warning above the editor of a channel
 	// description that has formatting Murmel's editor does not know.
@@ -25,13 +25,13 @@ func newLossRow(html string) *imagerefusal.Row {
 			names[i] = lossName(l)
 		}
 		// TRANSLATORS: %s is one or more kinds of formatting, for example
-		// "underlining, colors and tables".
-		r.Show(fmt.Sprintf(i18n.Tr("If you change the description, it loses %s. The text stays."), joinNames(names)))
+		// "underlining, colors or tables".
+		r.Show(fmt.Sprintf(i18n.Tr("If you change a paragraph with %s, it loses them. The text stays."), joinNames(names)))
 	}
 	return r
 }
 
-// joinNames lists names as in a sentence: "a", "a and b", "a, b and c".
+// joinNames lists names as in a sentence: "a", "a or b", "a, b or c".
 func joinNames(names []string) string {
 	last := len(names) - 1
 	if last == 0 {
@@ -39,7 +39,7 @@ func joinNames(names []string) string {
 	}
 	// TRANSLATORS: The end of a list: %[1]s is one or more names separated
 	// by commas, %[2]s the last name.
-	return fmt.Sprintf(i18n.Tr("%[1]s and %[2]s"), strings.Join(names[:last], ", "), names[last])
+	return fmt.Sprintf(i18n.Tr("%[1]s or %[2]s"), strings.Join(names[:last], ", "), names[last])
 }
 
 // lossName names a kind of formatting inside the sentence of the warning.
@@ -47,13 +47,13 @@ func lossName(l richedit.Loss) string {
 	switch l {
 	case richedit.LostUnderline:
 		// TRANSLATORS: This and the following messages are kinds of
-		// formatting for "If you change the description, it loses %s."
-		return i18n.Tr("underlining")
+		// formatting for "If you change a paragraph with %s, it loses them."
+		return i18n.Tr("underlines")
 	case richedit.LostStrikethrough:
-		return i18n.Tr("strikethrough")
+		return i18n.Tr("struck-through words")
 	case richedit.LostEmphasis:
 		// TRANSLATORS: Bold and italic text, as a kind of formatting.
-		return i18n.Tr("emphasis")
+		return i18n.Tr("bold or italic words")
 	case richedit.LostColors:
 		return i18n.Tr("colors")
 	case richedit.LostSizes:
@@ -61,13 +61,13 @@ func lossName(l richedit.Loss) string {
 	case richedit.LostFonts:
 		return i18n.Tr("fonts")
 	case richedit.LostAlignment:
-		return i18n.Tr("alignment")
+		return i18n.Tr("alignments")
 	case richedit.LostIndents:
 		return i18n.Tr("indents")
 	case richedit.LostScripts:
-		return i18n.Tr("super- and subscript")
+		return i18n.Tr("super- and subscripts")
 	case richedit.LostNumbering:
-		return i18n.Tr("numbering")
+		return i18n.Tr("numbers")
 	case richedit.LostNestedLists:
 		return i18n.Tr("nested lists")
 	case richedit.LostTables:

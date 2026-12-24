@@ -9,6 +9,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -96,7 +97,7 @@ func shown(t *testing.T, html string) *Editor {
 	var win *gtk.Window
 	onMain(func() {
 		e = New(320)
-		e.Load(Parse(html))
+		e.LoadHTML(html)
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
 		box.Append(e.BoldButton())
 		box.Append(e.ItalicButton())
@@ -130,6 +131,13 @@ func lines(t *testing.T, e *Editor) []Line {
 
 func wantLines(t *testing.T, what string, got, want []Line) {
 	t.Helper()
+	// For the origins see TestGTKEditorKeepsUntouchedParagraphs.
+	got, want = slices.Clone(got), slices.Clone(want)
+	for _, lines := range [][]Line{got, want} {
+		for i := range lines {
+			lines[i].origin = 0
+		}
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%s:\n got %+v\nwant %+v", what, got, want)
 	}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:24+0100\n"
+"POT-Creation-Date: 2026-12-24 01:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -704,34 +704,32 @@ msgid "Not everything is kept when you edit"
 msgstr ""
 
 #. TRANSLATORS: %s is one or more kinds of formatting, for example
-#. "underlining, colors and tables".
+#. "underlining, colors or tables".
 #: internal/ui/admin/descloss.go
 #, go-format
-msgid "If you change the description, it loses %s. The text stays."
+msgid "If you change a paragraph with %s, it loses them. The text stays."
 msgstr ""
 
 #. TRANSLATORS: The end of a list: %[1]s is one or more names separated
 #. by commas, %[2]s the last name.
-#. TRANSLATORS: A list of channels: %[1]s is all but the last one,
-#. separated by commas.
-#: internal/ui/admin/descloss.go internal/ui/connection/savedpasswords.go
+#: internal/ui/admin/descloss.go
 #, go-format
-msgid "%[1]s and %[2]s"
+msgid "%[1]s or %[2]s"
 msgstr ""
 
 #. TRANSLATORS: This and the following messages are kinds of
-#. formatting for "If you change the description, it loses %s."
+#. formatting for "If you change a paragraph with %s, it loses them."
 #: internal/ui/admin/descloss.go
-msgid "underlining"
+msgid "underlines"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
-msgid "strikethrough"
+msgid "struck-through words"
 msgstr ""
 
 #. TRANSLATORS: Bold and italic text, as a kind of formatting.
 #: internal/ui/admin/descloss.go
-msgid "emphasis"
+msgid "bold or italic words"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
@@ -747,7 +745,7 @@ msgid "fonts"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
-msgid "alignment"
+msgid "alignments"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
@@ -755,11 +753,11 @@ msgid "indents"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
-msgid "super- and subscript"
+msgid "super- and subscripts"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
-msgid "numbering"
+msgid "numbers"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
@@ -2615,6 +2613,13 @@ msgstr ""
 #: internal/ui/connection/savedpasswords.go
 #, go-format
 msgid "Channels %s"
+msgstr ""
+
+#. TRANSLATORS: A list of channels: %[1]s is all but the last one,
+#. separated by commas.
+#: internal/ui/connection/savedpasswords.go
+#, go-format
+msgid "%[1]s and %[2]s"
 msgstr ""
 
 #. TRANSLATORS: %s is a server.
