@@ -2,6 +2,7 @@ package richtext
 
 import (
 	"encoding/base64"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -132,5 +133,61 @@ func TestDataURIVariants(t *testing.T) {
 	}
 	if _, ok := decodeDataURI("data:text/html;base64," + std); ok {
 		t.Error("non-image data URI accepted")
+	}
+}
+
+// A fault does not hide what comes after it, and what comes after it gets
+// the same checks.
+func TestFaultyHTML(t *testing.T) {
+	for _, tt := range []struct{ name, html, markup, plain string }{
+		{"less-than sign", `a < b <b>c</b>`, "a &lt; b <b>c</b>", "a < b c"},
+		{"stray end", `a</i> <b>b</b>`, "a <b>b</b>", "a b"},
+		{"end with an attribute", `<b>a</b href>b`, "<b>a</b>b", "ab"},
+		{"dashes in a comment", `a<!-- x -- y -->b`, "ab", "ab"},
+		{"comment without an end", `a<!-- b`, "a&lt;!-- b", "a<!-- b"},
+		{"control character", "a\x01b<b>c</b>", "ab<b>c</b>", "abc"},
+		{"control character without markup", "a\x01b", "ab", "ab"},
+		{"encoding", `<?xml version="1.0" encoding="latin1"?>a<b>b</b>`, "a<b>b</b>", "ab"},
+		{"quotes", `<a href="https://example.org>x</a> <b>c</b>`, `&lt;a href="<a href="https://example.org">https://example.org</a>&gt;x <b>c</b>`, `<a href="https://example.org>x c`},
+		{"unclosed block", `<b><div>a`, "<b>\na</b>", "\na\n"},
+		{"script", `a < b<script>x</script>c`, "a &lt; bc", "a < bxc"},
+		{"unsafe link", `a < b<a href="javascript:x">c</a>`, "a &lt; bc", "a < bc"},
+		{"image on the web", `a < b<img src="https://example.org/i.png">`, `a &lt; b<a href="https://example.org/i.png">[image]</a>`, "a < b"},
+	} {
+		blocks := Parse(tt.html)
+		if len(blocks) != 1 {
+			t.Errorf("%s: %d paragraphs", tt.name, len(blocks))
+			continue
+		}
+		if got := strings.ReplaceAll(blocks[0].Markup, "&#34;", `"`); got != tt.markup {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.markup)
+		}
+		if got := PlainText(tt.html); got != tt.plain {
+			t.Errorf("%s: plain text %q, want %q", tt.name, got, tt.plain)
+		}
+	}
+	if got := Parse(`a < b<table><tr><td>c</i></td><td>d</td></tr></table>`); len(got) != 2 || got[1].Table == nil || len(got[1].Table.Cells) != 2 {
+		t.Errorf("table after a fault: %+v", got)
+	}
+}
+
+// Whatever the faults in a text are, its end is shown.
+func TestFaultyHTMLKeepsTheEnd(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	parts := []string{"<", ">", "&", `"`, "'", "=", "/", "a", " ", "<p>", "</p>", "<b>", "</i>", "</b x>", "<br>", "<a href=x>", "</a>", "<table>", "<td>", "</tr>", "<li>", "<ul", "<o:p>", "]]>", "\x02", "&foo;", "<p a=1 a=2>"}
+	for range 20000 {
+		var b strings.Builder
+		for range 1 + r.IntN(8) {
+			b.WriteString(parts[r.IntN(len(parts))])
+		}
+		s := b.String() + "<u>ENDE</u>"
+		if strings.Contains(s, `="`) || strings.Contains(s, "='") {
+			continue // the rest may be the value of an attribute
+		}
+		shown := ""
+		eachBlock(Parse(s), func(b Block) { shown += PlainText(b.Markup) })
+		if !strings.Contains(shown, "ENDE") || !strings.Contains(PlainText(s), "ENDE") {
+			t.Fatalf("%q shows %q, as plain text %q", s, shown, PlainText(s))
+		}
 	}
 }

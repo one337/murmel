@@ -84,7 +84,7 @@ func Parse(s string) []Line {
 		}
 		return trimLines(lines)
 	}
-	return parse(tidy(s)).lines
+	return parse(richtext.Tidy(s)).lines
 }
 
 type parser struct {

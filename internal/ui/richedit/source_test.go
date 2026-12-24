@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // Descriptions as the official client (1.4.287) saved them, and one of an
@@ -70,7 +72,7 @@ func TestSourceKeepsClientHTML(t *testing.T) {
 				continue
 			}
 			got := s.write(changedLine(s.lines, p.first, "NEU"))
-			if strings.Count(got, "NEU") != 1 || !wellFormed(got) {
+			if strings.Count(got, "NEU") != 1 || !richtext.WellFormed(got) {
 				t.Errorf("%s, line %d changed: saved as\n%s", name, p.first, got)
 			}
 			for o, q := range s.pieces {
@@ -184,43 +186,6 @@ func TestSourceWrite(t *testing.T) {
 		got := s.write(tt.edit(slices.Clone(s.lines)))
 		if got != tt.want {
 			t.Errorf("%s: saved as\n%s\nwant\n%s", tt.name, got, tt.want)
-		}
-	}
-}
-
-// Faulty HTML: only the faulty places change, and no formatting is lost,
-// also behind a fault that ends what the XML reader reads.
-func TestTidy(t *testing.T) {
-	for _, tt := range []struct{ html, want string }{
-		{`<u>a</u><br>b`, `<u>a</u><br/>b`},
-		{`<p>a<p><u>b</u>`, `<p>a</p><p><u>b</u></p>`},
-		{`<ul><li>a<li><u>b</u></ul>c`, `<ul><li>a</li><li><u>b</u></li></ul>c`},
-		{`<b><i>x</b></i>rest <u>text</u>`, `<b><i>x</i></b>rest <u>text</u>`},
-		{`a < b <u>c</u>`, `a &lt; b <u>c</u>`},
-		{`a & b&nbsp;<u>c</u> &foo;`, "a &amp; b\u00a0<u>c</u> &amp;foo;"},
-		{`<FONT COLOR=red>a</font>`, `<FONT COLOR="red">a</FONT>`},
-		{`<font color=#ff0000>a</font>`, `<font color="#ff0000">a</font>`},
-		{`<td nowrap>a</td>`, `<td nowrap="nowrap">a</td>`},
-		{`<u>a</u x>b`, `<u>a</u>b`},
-		{`<p a="1" a=2>x</p>`, `<p a="1">x</p>`},
-		{`<o:p>x</o:p><br><u>y</u>`, `x<br/><u>y</u>`},
-		{"a\x01b<u>c</u>", `ab<u>c</u>`},
-		{`a]]>b<u>c</u>`, `a]]&gt;b<u>c</u>`},
-		{`<p>a</p><!-- x -- y --><u>c</u>`, `<p>a</p><u>c</u>`},
-		{`</p><u>c</u>`, `<u>c</u>`},
-		{`<img src="a>b" alt=x><u>c</u>`, `<img src="a&gt;b" alt="x"/><u>c</u>`},
-		{`a</d><d>b`, `ab`},
-		{`<p>a <`, `<p>a &lt;</p>`},
-	} {
-		got := tidy(tt.html)
-		if tt.html == `a</d><d>b` {
-			got = strings.NewReplacer("<d>", "", "</d>", "").Replace(got)
-		}
-		if got != tt.want {
-			t.Errorf("%q: %q, want %q", tt.html, got, tt.want)
-		}
-		if again := tidy(got); again != got || !wellFormed(got) {
-			t.Errorf("%q: %q is not well-formed", tt.html, got)
 		}
 	}
 }
@@ -361,7 +326,7 @@ func TestSourceRandomEdits(t *testing.T) {
 			continue
 		}
 		got := s.write(lines)
-		if !wellFormed(got) {
+		if !richtext.WellFormed(got) {
 			t.Fatalf("%d: %s\nsaved as\n%s", n, html, got)
 		}
 		plain := HTML(lines)

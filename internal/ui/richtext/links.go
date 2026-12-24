@@ -75,7 +75,9 @@ func Addresses(s string) [][2]int {
 		}
 		start := at + loc[0]
 		end := start + len(trimLink(s[start:at+loc[1]]))
-		out = append(out, [2]int{start, end})
+		if safeLink(s[start:end]) {
+			out = append(out, [2]int{start, end})
+		}
 		at = end
 	}
 	return out

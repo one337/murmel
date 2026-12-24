@@ -48,6 +48,7 @@ func TestBareAddressesBecomeLinks(t *testing.T) {
 		{"ampersand", "https://example.org/?a=1&b=2", `<a href="https://example.org/?a=1&amp;b=2">https://example.org/?a=1&amp;b=2</a>`},
 		{"not inside a link", `<a href="https://example.org/">https://example.org/</a>`, `<a href="https://example.org/">https://example.org/</a>`},
 		{"other schemes stay text", "ftp://example.org/ javascript:alert(1) file:///x", "ftp://example.org/ javascript:alert(1) file:///x"},
+		{"no valid address stays text", "https://example.org:x/", "https://example.org:x/"},
 		{"no scheme stays text", "example.org www.example.org", "example.org www.example.org"},
 	} {
 		got := markup(Parse(tt.in))

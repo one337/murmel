@@ -6,15 +6,31 @@ import (
 	"testing"
 )
 
-// FuzzParse feeds arbitrary markup to Parse and PlainText; neither may
-// panic.
+// FuzzParse feeds arbitrary markup to Parse and PlainText. Neither may
+// panic, what they read must be well-formed, every link must be one a click
+// may open and every markup one that can be read again.
 func FuzzParse(f *testing.F) {
 	f.Add(`<p>a<b>b</b><a href="https://example.org">link</a><br/><img src="data:image/png;base64,iVBORw0KGgo="/></p>`)
 	f.Add(`<i><u>unclosed <a href="javascript:x">x</a>`)
 	f.Add(`<table><tr><th colspan="2">a</th></tr><tr><td rowspan="9">b<table><tr><td>c</td></tr></table></td>d<td>e</table>`)
 	f.Add("plain &amp; text\n<script>x</script>")
+	f.Add(`a < b</i><!-- x -- y --><a href=javascript:x>c</a href><p a="1" a=2>d<p>`)
+	f.Add("<!DOCTYPE html><?xml version=\"1.0\" encoding=\"latin1\"?>a\x01<o:p>b</o:p>]]><![CDATA[c]]><!x<>")
 	f.Fuzz(func(t *testing.T, s string) {
-		_ = Parse(s)
+		tidy := Tidy(s)
+		if !WellFormed(tidy) {
+			t.Fatalf("%q repaired as %q: not well-formed", s, tidy)
+		}
+		eachBlock(Parse(s), func(b Block) {
+			if !WellFormed(b.Markup) {
+				t.Fatalf("%q: markup %q is not well-formed", s, b.Markup)
+			}
+			for _, l := range b.Links {
+				if !SafeLink(l.Href) {
+					t.Fatalf("%q: link to %q", s, l.Href)
+				}
+			}
+		})
 		_ = PlainText(s)
 	})
 }

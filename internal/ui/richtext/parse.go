@@ -54,17 +54,15 @@ var block = map[string]bool{
 var skipped = map[string]bool{"script": true, "style": true, "head": true, "title": true}
 
 // Parse converts Mumble HTML into blocks. Text without any markup keeps
-// its line breaks (some clients send plain text).
+// its line breaks (some clients send plain text). Faulty HTML is read as
+// Tidy repairs it.
 func Parse(s string) []Block {
 	if !strings.Contains(s, "<") {
 		return plainBlocks(html.UnescapeString(s))
 	}
 
 	p := &parser{}
-	d := xml.NewDecoder(strings.NewReader(s))
-	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
-	d.Entity = xml.HTMLEntity
+	d := decoder(s)
 	for {
 		tok, err := d.Token()
 		if tok == nil || err != nil {
@@ -94,7 +92,7 @@ func Parse(s string) []Block {
 // line breaks, its addresses made links.
 func plainBlocks(s string) []Block {
 	p := &parser{pre: 1, bol: true}
-	p.text(strings.TrimSpace(s))
+	p.text(strings.TrimSpace(strings.Map(onlyLegal, s)))
 	p.flush()
 	return p.blocks
 }
@@ -307,7 +305,7 @@ func (p *parser) flush() {
 	for _, v := range slices.Backward(p.stack) {
 		p.b.WriteString("</" + v.tag + ">")
 	}
-	m := strings.TrimRight(strings.TrimLeft(p.b.String(), "\n "), "\n ")
+	m := trimEnd(strings.TrimLeft(p.b.String(), "\n "))
 	if p.link != "" {
 		// The link goes on in the next paragraph: what it showed so far
 		// belongs to this one.
@@ -327,6 +325,21 @@ func (p *parser) flush() {
 	for _, o := range p.stack {
 		p.b.WriteString(o.start)
 	}
+}
+
+// trimEnd drops line breaks and spaces at the end of markup, also those
+// right before its last closing tags.
+func trimEnd(markup string) string {
+	markup = strings.TrimRight(markup, "\n ")
+	text := markup
+	for strings.HasSuffix(text, ">") {
+		i := strings.LastIndexByte(text, '<')
+		if !strings.HasPrefix(text[i:], "</") {
+			break
+		}
+		text = text[:i]
+	}
+	return strings.TrimRight(text, "\n ") + markup[len(text):]
 }
 
 // image adds an embedded image as its own block. A remote image is not

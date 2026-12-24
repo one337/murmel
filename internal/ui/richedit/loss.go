@@ -45,13 +45,13 @@ func Losses(s string) []Loss {
 		return nil
 	}
 	stays := readSource(s) != nil
-	s = withoutFixed(tidy(s))
+	s = withoutFixed(richtext.Tidy(s))
 	var (
 		found [lossKinds]bool
 		open  []openElement
 	)
 	d := xml.NewDecoder(strings.NewReader(s))
-	d.CharsetReader = sameCharset
+	d.CharsetReader = richtext.SameCharset
 	for {
 		tok, err := d.Token()
 		if tok == nil || err != nil {

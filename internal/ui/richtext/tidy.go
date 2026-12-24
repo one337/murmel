@@ -1,4 +1,4 @@
-package richedit
+package richtext
 
 import (
 	"encoding/xml"
@@ -9,13 +9,14 @@ import (
 	"unicode/utf8"
 )
 
-// tidy returns s as well-formed XML. A well-formed s comes back as it is;
+// Tidy returns s as well-formed XML. A well-formed s comes back as it is;
 // in any other only the faulty places change: tags left open are closed,
 // stray ones go, attributes get their quotes and characters that need it
 // are escaped. Nothing of the text is lost, also behind a fault that ends
-// what xml.Decoder reads.
-func tidy(s string) string {
-	if wellFormed(s) {
+// what xml.Decoder reads. As s may come from anyone, the time this takes
+// grows with its length only, whatever the faults.
+func Tidy(s string) string {
+	if WellFormed(s) {
 		return s
 	}
 	t := &tidier{src: s}
@@ -28,10 +29,10 @@ func tidy(s string) string {
 	return t.out.String()
 }
 
-// wellFormed reports whether s is well-formed inside an element.
-func wellFormed(s string) bool {
+// WellFormed reports whether s is well-formed inside an element.
+func WellFormed(s string) bool {
 	d := xml.NewDecoder(strings.NewReader("<d>" + s + "</d>"))
-	d.CharsetReader = sameCharset
+	d.CharsetReader = SameCharset
 	depth := 0
 	for {
 		tok, err := d.Token()
@@ -50,15 +51,30 @@ func wellFormed(s string) bool {
 	}
 }
 
-// sameCharset: what is read is a string in UTF-8, whatever it says.
-func sameCharset(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+// SameCharset: what is read is a string in UTF-8, whatever it says.
+func SameCharset(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+
+// decoder reads the HTML s to its end, repaired where it is faulty.
+func decoder(s string) *xml.Decoder {
+	d := xml.NewDecoder(strings.NewReader(Tidy(s)))
+	d.CharsetReader = SameCharset
+	return d
+}
 
 type tidier struct {
 	src  string
 	pos  int
 	out  strings.Builder
 	open []string // the names of the open elements as written
+	// simple: a declaration or instruction had no end the decoder knows; it
+	// is not asked again. noEnd are the endings known not to follow.
+	simple bool
+	noEnd  map[string]bool
 }
+
+// maxOpen is how many elements may be open inside each other when faulty
+// HTML is repaired. The tags of deeper ones go, their text stays.
+const maxOpen = 256
 
 // voidElements have no content and no end tag in HTML.
 var voidElements = map[string]bool{
@@ -75,13 +91,28 @@ var (
 // next reads one token at pos and writes it.
 func (t *tidier) next() {
 	rest := t.src[t.pos:]
+	if strings.HasPrefix(rest, "<!--") {
+		if n := t.upTo(rest, "-->"); n == 0 {
+			t.asText(rest)
+		} else {
+			t.pos += n
+			t.keep(rest[:n])
+		}
+		return
+	}
+	declaration := strings.HasPrefix(rest, "<!") || strings.HasPrefix(rest, "<?")
+	if declaration && t.simple {
+		t.faulty(rest)
+		return
+	}
 	d := xml.NewDecoder(strings.NewReader(rest))
 	d.Strict = false
 	d.Entity = xml.HTMLEntity
-	d.CharsetReader = sameCharset
+	d.CharsetReader = SameCharset
 	tok, err := d.RawToken()
 	n := int(d.InputOffset())
 	if err != nil {
+		t.simple = t.simple || declaration
 		t.faulty(rest)
 		return
 	}
@@ -93,16 +124,37 @@ func (t *tidier) next() {
 	case xml.EndElement:
 		t.end(name(tok.Name))
 	case xml.CharData:
-		if wellFormed(raw) {
+		// Text may be parted by something that went: no "]]>" may come of it.
+		if WellFormed(raw) && raw[0] != ']' && raw[0] != '>' {
 			t.out.WriteString(raw)
 		} else {
 			t.text(string(tok))
 		}
-	default: // comments and the like
-		if wellFormed(raw) {
-			t.out.WriteString(raw)
-		}
+	default: // declarations and instructions
+		t.keep(raw)
 	}
+}
+
+// keep writes raw, a comment or the like, unless something is wrong in it.
+func (t *tidier) keep(raw string) {
+	if WellFormed(raw) {
+		t.out.WriteString(raw)
+	}
+}
+
+// upTo is the length of rest up to and with end, 0 if there is none.
+func (t *tidier) upTo(rest, end string) int {
+	if t.noEnd[end] {
+		return 0
+	}
+	if i := strings.Index(rest, end); i >= 0 {
+		return i + len(end)
+	}
+	if t.noEnd == nil {
+		t.noEnd = map[string]bool{}
+	}
+	t.noEnd[end] = true
+	return 0
 }
 
 // faulty reads what the decoder does not.
@@ -121,17 +173,18 @@ func (t *tidier) faulty(rest string) {
 		t.start(tok, m[0])
 		return
 	}
-	if strings.HasPrefix(rest, "<!--") || strings.HasPrefix(rest, "<!") || strings.HasPrefix(rest, "<?") {
-		end := ">"
-		if strings.HasPrefix(rest, "<!--") {
-			end = "-->"
-		}
-		if i := strings.Index(rest, end); i >= 0 {
-			t.pos += i + len(end)
+	if strings.HasPrefix(rest, "<!") || strings.HasPrefix(rest, "<?") {
+		if n := t.upTo(rest, ">"); n > 0 {
+			t.pos += n
 			return
 		}
 	}
-	// Text, up to the next tag; a "<" that starts none is part of it.
+	t.asText(rest)
+}
+
+// asText reads rest as text up to the next tag; a "<" that starts none is
+// part of it.
+func (t *tidier) asText(rest string) {
 	n := strings.IndexByte(rest[1:], '<') + 1
 	if n == 0 {
 		n = len(rest)
@@ -149,12 +202,15 @@ func name(n xml.Name) string {
 }
 
 func (t *tidier) text(s string) {
-	t.out.WriteString(html.EscapeString(strings.Map(func(r rune) rune {
-		if legal(r) {
-			return r
-		}
-		return -1
-	}, s)))
+	t.out.WriteString(html.EscapeString(strings.Map(onlyLegal, s)))
+}
+
+// onlyLegal is for strings.Map: it drops what XML does not allow.
+func onlyLegal(r rune) rune {
+	if legal(r) {
+		return r
+	}
+	return -1
 }
 
 // legal reports whether XML allows the character.
@@ -172,8 +228,11 @@ func (t *tidier) start(tok xml.StartElement, raw string) {
 	t.closeImplied(strings.ToLower(n))
 	void := voidElements[strings.ToLower(n)]
 	closed := strings.HasSuffix(raw, "/>")
+	if !closed && !void && len(t.open) >= maxOpen {
+		return
+	}
 	switch {
-	case closed && wellFormed(raw), !closed && !void && wellFormed(raw+"</"+n+">"):
+	case closed && WellFormed(raw), !closed && !void && WellFormed(raw+"</"+n+">"):
 		t.out.WriteString(raw)
 	default:
 		t.out.WriteString("<" + n)

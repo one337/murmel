@@ -12,7 +12,7 @@ import (
 // each line came from. Lines the user leaves alone are saved as that part,
 // with all the formatting the editor does not know (write).
 type source struct {
-	html   string // well-formed (tidy)
+	html   string // well-formed (richtext.Tidy)
 	lines  []Line
 	pieces []piece
 	// envelope is the head of a whole document before its first piece:
@@ -83,7 +83,7 @@ func parse(s string) *parser {
 	p := &parser{root: &node{span: span{0, len(s)}, inner: span{0, len(s)}}}
 	p.root.block = p.root
 	d := xml.NewDecoder(strings.NewReader(s))
-	d.CharsetReader = sameCharset
+	d.CharsetReader = richtext.SameCharset
 	in := p.root
 	for {
 		p.at.from = int(d.InputOffset())
@@ -171,7 +171,7 @@ func isFixed(n *node, html string) bool {
 // text.
 func tableOf(html string) *richtext.Table {
 	d := xml.NewDecoder(strings.NewReader(html))
-	d.CharsetReader = sameCharset
+	d.CharsetReader = richtext.SameCharset
 	if _, err := d.Token(); err != nil { // its start tag
 		return nil
 	}
@@ -198,7 +198,7 @@ func readSource(html string) *source {
 	if !strings.Contains(html, "<") {
 		return nil
 	}
-	s := &source{html: tidy(html)}
+	s := &source{html: richtext.Tidy(html)}
 	p := parse(s.html)
 	s.lines = p.lines
 	if p.deepest > maxDepth || len(p.lines) > maxLines {

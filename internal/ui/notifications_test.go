@@ -243,6 +243,7 @@ func TestMessagePreview(t *testing.T) {
 		{"entities", "a &amp; b &lt;c&gt; &#39;q&#39;", "a & b <c> 'q'"},
 		{"whitespace", "  lots\t\tof\n\nspaces  ", "lots of spaces"},
 		{"unclosed tag", "<i>italic", "italic"},
+		{"text after a fault", "a < b</i> <b>c</b>", "a < b c"},
 		{"empty", "", ""},
 		{"only tags", "<br/><hr>", ""},
 		{"line breaks separate words", "a<br>b<p>c</p><div>d</div>", "a b c d"},

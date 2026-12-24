@@ -20,15 +20,11 @@ var blockElements = map[string]bool{
 // dropped, entities decoded, and <br> and the start and end of a block
 // element start a new line. A <br> after text right before a block or its
 // end leaves an empty line, as Parse shows it.
-// Text after markup the decoder cannot read is left out.
 func PlainText(markup string) string {
 	if markup == "" {
 		return ""
 	}
-	d := xml.NewDecoder(strings.NewReader(markup))
-	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
-	d.Entity = xml.HTMLEntity
+	d := decoder(markup)
 
 	var b strings.Builder
 	atBreak := false
