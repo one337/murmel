@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 15:42+0100\n"
+"POT-Creation-Date: 2026-12-24 16:03+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -392,8 +392,10 @@ msgstr "Bann aufheben"
 #, go-format
 msgid "%d ban is marked for removal. Without saving it stays."
 msgid_plural "%d bans are marked for removal. Without saving they stay."
-msgstr[0] "%d Bann ist zum Aufheben vorgemerkt. Ohne Speichern bleibt er bestehen."
-msgstr[1] "%d Banns sind zum Aufheben vorgemerkt. Ohne Speichern bleiben sie bestehen."
+msgstr[0] ""
+"%d Bann ist zum Aufheben vorgemerkt. Ohne Speichern bleibt er bestehen."
+msgstr[1] ""
+"%d Banns sind zum Aufheben vorgemerkt. Ohne Speichern bleiben sie bestehen."
 
 #: internal/ui/admin/banlist.go
 msgid "The Ban List Was Changed Elsewhere Meanwhile"
@@ -1799,6 +1801,20 @@ msgstr "Betreten von %s abgelehnt: Passwort nicht angenommen."
 #, go-format
 msgid "The channel “%s” from the link does not exist on this server."
 msgstr "Den Kanal „%s“ aus dem Link gibt es auf diesem Server nicht."
+
+#. TRANSLATORS: Shown in the chat after the connection came back;
+#. %s is the channel, like "Games / Chess".
+#: internal/ui/chat/deny.go
+#, go-format
+msgid "The channel “%s” you were in last no longer exists."
+msgstr "Den Kanal „%s“, in dem du zuletzt warst, gibt es nicht mehr."
+
+#. TRANSLATORS: Shown in the chat after the connection came back; %s is
+#. the channel, like "Games / Chess".
+#: internal/ui/chat/deny.go
+#, go-format
+msgid "You may no longer enter the channel “%s” you were in last."
+msgstr "Du darfst den Kanal „%s“, in dem du zuletzt warst, nicht mehr betreten."
 
 #. TRANSLATORS: Shown in the chat after connecting. The first %s is the
 #. name the server uses, the second one the connection's username.

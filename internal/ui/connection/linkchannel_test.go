@@ -79,63 +79,6 @@ func TestGTKReconnectAfterALinkAsksNothing(t *testing.T) {
 	}
 }
 
-// After a link an automatic reconnect leads to the channel the user was in
-// last, not back to the link's.
-func TestGTKReconnectAfterALinkGoesWhereTheUserWas(t *testing.T) {
-	needGTK(t)
-	for _, tt := range []struct {
-		name  string
-		moves []uint32 // each before the connection drops once
-	}{
-		{"another channel", []uint32{8}},
-		{"still the link's", []uint32{7}},
-		{"the root channel", []uint32{0}},
-		{"moving on between two drops", []uint32{0, 8, 7}},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			s, m, _, _ := lockedServer(t, chpw("geheim", "Locked"))
-			mode := connMode{locked: 7, lockToken: "geheim", below: 8}
-			m.then(mode, mode)
-			s.fast()
-			c := followLink(t, s, m)
-			waitUntil(t, "the user to be in the link's channel", func() bool { return s.inChannel(7) })
-			for _, to := range tt.moves {
-				s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(to)})
-				waitUntil(t, "the move", func() bool { return s.inChannel(to) })
-				c.drop()
-				c = m.next(t)
-				c.waitSynced(t)
-				s.waitConnected(t)
-				waitUntil(t, "the user to be back", func() bool { return s.inChannel(to) })
-				time.Sleep(50 * time.Millisecond) // a move elsewhere would come
-				if !s.inChannel(to) {
-					t.Errorf("not in channel %d any more", to)
-				}
-			}
-		})
-	}
-}
-
-// Without a link a reconnect moves the user nowhere: the server decides.
-func TestGTKReconnectWithoutALinkMovesNowhere(t *testing.T) {
-	needGTK(t)
-	s, m, _, _ := lockedServer(t, chpw("geheim", "Locked"))
-	s.fast()
-	c := s.connect(t, m)
-	c.waitSynced(t)
-	s.waitConnected(t)
-	s.b.Emit(bus.ChannelJoinRequested{ChannelRef: s.channel(8)})
-	waitUntil(t, "the move", func() bool { return s.inChannel(8) })
-	c.drop()
-	c = m.next(t)
-	c.waitSynced(t)
-	s.waitConnected(t)
-	time.Sleep(100 * time.Millisecond)
-	if !s.inChannel(0) {
-		t.Error("moved after a reconnect")
-	}
-}
-
 // A link into a channel the server does not have is told once, after the
 // server's welcome; the user stays where the server put them.
 func TestGTKLinkIntoAMissingChannel(t *testing.T) {

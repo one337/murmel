@@ -73,13 +73,31 @@ func wrongPasswordText(ev bus.ChannelPasswordWrong, st bus.State) string {
 // missingChannelText says that the server does not have the channel of a
 // link. Anyone can write a link, so the name is kept short and on one line.
 func missingChannelText(path []string) string {
+	// TRANSLATORS: Shown in the chat after connecting through a mumble://
+	// link; %s is the channel, like "Games / Chess".
+	return fmt.Sprintf(i18n.Tr("The channel “%s” from the link does not exist on this server."), pathText(path))
+}
+
+// pathText names a channel with those around it, short and on one line.
+func pathText(path []string) string {
 	name := []rune(strings.Join(strings.Fields(strings.Join(path, " / ")), " "))
 	if len(name) > maxLinkChannel {
 		name = append(name[:maxLinkChannel-1], '…')
 	}
-	// TRANSLATORS: Shown in the chat after connecting through a mumble://
-	// link; %s is the channel, like "Games / Chess".
-	return fmt.Sprintf(i18n.Tr("The channel “%s” from the link does not exist on this server."), string(name))
+	return string(name)
+}
+
+// notReturnedText says why the user is not in their last channel after a
+// reconnect.
+func notReturnedText(ev bus.NotReturned) string {
+	if ev.Gone {
+		// TRANSLATORS: Shown in the chat after the connection came back;
+		// %s is the channel, like "Games / Chess".
+		return fmt.Sprintf(i18n.Tr("The channel “%s” you were in last no longer exists."), pathText(ev.Path))
+	}
+	// TRANSLATORS: Shown in the chat after the connection came back; %s is
+	// the channel, like "Games / Chess".
+	return fmt.Sprintf(i18n.Tr("You may no longer enter the channel “%s” you were in last."), pathText(ev.Path))
 }
 
 // registeredNameText says that the server uses another name for the user

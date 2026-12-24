@@ -103,7 +103,10 @@ type Controller struct {
 	// accept (see noteRefused).
 	refusedPasswords map[refusedPassword]bool
 
-	lastJoin   joinAttempt // for the channel password prompt
+	lastJoin joinAttempt // for the channel password prompt
+	// returning is the channel a reconnect asked the server to move the
+	// user back to.
+	returning  bus.ChannelRef
 	lastListen joinAttempt // the same for listening in
 
 	// gen numbers the connection attempts (see attempt); it is read by
@@ -149,9 +152,12 @@ type dialParams struct {
 	password string
 	identity *certs.Identity
 	// channelPath is the channel a mumble:// link points to (joined after
-	// connecting; nil for a plain connect). Once such a connection dropped
-	// it is the one the user was in.
+	// connecting; nil for a plain connect).
 	channelPath []string
+	// returnTo is the channel the user was in when the connection dropped,
+	// empty for the root channel; nil once they are back there or cannot
+	// be.
+	returnTo []string
 	// rememberPassword saves password to the keyring (and the connection
 	// to the saved list) once the server accepted it.
 	rememberPassword bool
@@ -607,7 +613,9 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 				connBus.Emit(bus.RegisteredNameUsed{Name: name, Username: p.username})
 			}
 		}
-		if p := c.lastDial; p != nil && len(p.channelPath) > 0 {
+		if p := c.lastDial; p != nil && p.returnTo != nil {
+			c.goBackLocked(client, connBus, p)
+		} else if p != nil && len(p.channelPath) > 0 {
 			if ch := client.Channels.Find(p.channelPath...); ch != nil {
 				// Following the link is the user's own request to join, so a
 				// refusal asks for the channel password; an automatic
@@ -1045,8 +1053,8 @@ func (c *Controller) onConnectionDropped(a attempt, connBus *bus.Bus, reason bus
 	}
 	p := c.lastDial
 	enabled := c.settings.AutoReconnect()
-	if p != nil && p.channelPath != nil && c.client != nil {
-		c.client.Do(func() { p.channelPath = ownChannel(c.client) })
+	if p != nil && p.returnTo == nil && c.client != nil {
+		c.client.Do(func() { p.returnTo = ownChannel(c.client) })
 	}
 	c.disconnectLocked()
 	c.mu.Unlock()
@@ -1062,6 +1070,42 @@ func (c *Controller) onConnectionDropped(a attempt, connBus *bus.Bus, reason bus
 	when := plan.afterFailure(time.Now())
 	c.mu.Unlock()
 	c.scheduleReconnect(p, when)
+}
+
+// goBackLocked moves the user back to the channel they were in when the
+// connection dropped; the server may have put them there itself. Without
+// that channel they stay where they are, and the chat says so. With c.mu
+// held, on client's own goroutine (Do).
+func (c *Controller) goBackLocked(client *gumble.Client, connBus *bus.Bus, p *dialParams) {
+	c.returning = bus.ChannelRef{}
+	switch ch := client.Channels.Find(p.returnTo...); ch {
+	case nil:
+		slog.Info("last channel not found", "depth", len(p.returnTo))
+		// The way of the server's own messages, so behind its welcome.
+		connBus.Emit(bus.NotReturned{Path: p.returnTo, Gone: true})
+		p.returnTo = nil
+	case client.Self.Channel:
+		p.returnTo = nil
+	default:
+		c.returning = bus.ChannelRef{ChannelID: ch.ID, ChannelSerial: ch.Serial}
+		client.Self.Move(ch)
+	}
+}
+
+// returned ends the way back to the last channel once the server has
+// answered: the user is in a channel, there or elsewhere, or was refused
+// (see onPermissionDenied). It reports the path that was asked for, nil if
+// none was.
+func (c *Controller) returned() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.lastDial
+	if p == nil || c.returning == (bus.ChannelRef{}) {
+		return nil
+	}
+	path := p.returnTo
+	p.returnTo, c.returning = nil, bus.ChannelRef{}
+	return path
 }
 
 // ownChannel is the path of the channel the user is in, empty for the root
@@ -1310,11 +1354,21 @@ func (c *Controller) onPermissionDenied(ev bus.PermissionDenied) {
 		c.promptMissingCertificate()
 		return
 	}
+	c.mu.Lock()
+	returning := c.returning.ChannelID
+	c.mu.Unlock()
+	if ev.Reason == bus.DenyChannelFull && returning != 0 {
+		c.returned() // the chat shows the server's answer
+	}
 	if ev.Reason != bus.DenyPermission || ev.ChannelID == 0 {
 		return
 	}
 	switch {
 	case ev.Permission&int(gumble.PermissionEnter) != 0:
+		if ev.ChannelID == returning {
+			c.appBus.Emit(bus.NotReturned{Path: c.returned()})
+			return
+		}
 		c.passwordRefused(ev.ChannelID, false)
 	case ev.Permission&int(gumble.PermissionListen) != 0:
 		// Only where the password is what is missing: other refusals to

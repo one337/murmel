@@ -201,14 +201,18 @@ func TestGTKNotesAfterConnectingAreQuietLines(t *testing.T) {
 	v, b := chatWindowIn(t, lookClassic)
 	b.Emit(bus.LinkChannelMissing{Path: []string{"Games", "Chess"}})
 	b.Emit(bus.RegisteredNameUsed{Name: "Alex", Username: "Simon"})
-	waitUntil(t, "the rows", func() bool { return len(v.channel.hist.items) >= 2 })
+	b.Emit(bus.NotReturned{Path: []string{"Games", "Chess"}, Gone: true})
+	b.Emit(bus.NotReturned{Path: []string{"Games", "Chess"}})
+	waitUntil(t, "the rows", func() bool { return len(v.channel.hist.items) >= 4 })
 	onMain(func() {
 		items := v.channel.hist.items
 		for i, want := range []string{
 			"The channel “Games / Chess” from the link does not exist on this server.",
 			"This server knows you as Alex: your certificate is registered here under that name. The username Simon of the connection does not apply here.",
+			"The channel “Games / Chess” you were in last no longer exists.",
+			"You may no longer enter the channel “Games / Chess” you were in last.",
 		} {
-			_, classes, labels := rowShape(items[len(items)-2+i].row)
+			_, classes, labels := rowShape(items[len(items)-4+i].row)
 			if len(labels) == 0 || labels[len(labels)-1] != want {
 				t.Errorf("labels %q, want %q", labels, want)
 			}

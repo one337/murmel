@@ -317,6 +317,7 @@ func (v *View) subscribe(ctx context.Context) {
 		v.nav.Announce(text, gtk.AccessibleAnnouncementPriorityMedium)
 	}
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.LinkChannelMissing) { tell(missingChannelText(ev.Path)) })
+	bus.SubscribeCtx(ctx, v.bus, func(ev bus.NotReturned) { tell(notReturnedText(ev)) })
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.RegisteredNameUsed) { tell(registeredNameText(ev)) })
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.PermissionDenied) {
 		text, ok := denialText(ev, v.bus.State())

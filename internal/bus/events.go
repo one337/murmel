@@ -527,6 +527,14 @@ type LinkChannelMissing struct {
 	Path []string
 }
 
+// NotReturned reports that an automatic reconnect could not lead back to
+// the channel the user was in: it is gone, or they may no longer enter it.
+// Path is its name after those of the channels around it.
+type NotReturned struct {
+	Path []string
+	Gone bool
+}
+
 // RegisteredNameUsed reports that the server knows the user's certificate
 // under Name, not under the Username of the connection.
 type RegisteredNameUsed struct {
@@ -666,6 +674,7 @@ func (PasswordStorageChanged) isBusEvent()       {}
 func (PasswordProblem) isBusEvent()              {}
 func (ChannelPasswordWrong) isBusEvent()         {}
 func (LinkChannelMissing) isBusEvent()           {}
+func (NotReturned) isBusEvent()                  {}
 func (RegisteredNameUsed) isBusEvent()           {}
 func (ConnectionInfo) isBusEvent()               {}
 func (LatencyStats) isBusEvent()                 {}

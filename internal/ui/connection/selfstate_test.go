@@ -79,6 +79,8 @@ type connMode struct {
 	// noAnswer is a channel the server neither lets the user into nor
 	// refuses.
 	noAnswer uint32
+	// full is a channel that takes no more users.
+	full uint32
 	// registered is the name the user is registered under; "" for a user
 	// who is not and keeps the name of the login.
 	registered string
@@ -407,6 +409,8 @@ func (c *murmurConn) serve() {
 						Type: MumbleProto.PermissionDenied_Permission.Enum(), Permission: proto.Uint32(uint32(gumble.PermissionEnter)),
 						ChannelId: proto.Uint32(to), Session: proto.Uint32(murmurSession),
 					}
+				} else if c.mode.full != 0 && to == c.mode.full {
+					answer = &MumbleProto.PermissionDenied{Type: MumbleProto.PermissionDenied_ChannelFull.Enum()}
 				}
 				if err := c.conn.WriteProto(answer); err != nil {
 					return

@@ -316,6 +316,7 @@ func (c *Controller) onOwnChannels(ev bus.UserUpdated) {
 		return
 	}
 	if joined {
+		c.returned()
 		c.passwordAccepted(st, false, func(id uint32) bool { return ev.User.Channel == id })
 	}
 	if listens {

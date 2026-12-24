@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 15:42+0100\n"
+"POT-Creation-Date: 2026-12-24 16:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1745,6 +1745,20 @@ msgstr ""
 #: internal/ui/chat/deny.go
 #, go-format
 msgid "The channel “%s” from the link does not exist on this server."
+msgstr ""
+
+#. TRANSLATORS: Shown in the chat after the connection came back;
+#. %s is the channel, like "Games / Chess".
+#: internal/ui/chat/deny.go
+#, go-format
+msgid "The channel “%s” you were in last no longer exists."
+msgstr ""
+
+#. TRANSLATORS: Shown in the chat after the connection came back; %s is
+#. the channel, like "Games / Chess".
+#: internal/ui/chat/deny.go
+#, go-format
+msgid "You may no longer enter the channel “%s” you were in last."
 msgstr ""
 
 #. TRANSLATORS: Shown in the chat after connecting. The first %s is the
