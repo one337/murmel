@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:39+0100\n"
+"POT-Creation-Date: 2026-12-24 02:54+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4400,15 +4400,6 @@ msgstr "Bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt sie."
 #: internal/ui/richedit/fixed.go
 msgid "Table · kept"
 msgstr "Tabelle · bleibt unverändert"
-
-#. TRANSLATORS: Below a table in the channel description editor that
-#. has more rows than shown there. "kept" means: saved unchanged.
-#: internal/ui/richedit/fixed.go
-#, go-format
-msgid "Table · kept · %d more row"
-msgid_plural "Table · kept · %d more rows"
-msgstr[0] "Tabelle · bleibt unverändert · %d weitere Zeile"
-msgstr[1] "Tabelle · bleibt unverändert · %d weitere Zeilen"
 
 #. TRANSLATORS: A horizontal line in a text, for screen readers.
 #: internal/ui/richedit/fixed.go

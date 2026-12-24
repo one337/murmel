@@ -68,13 +68,13 @@ func TestGTKEditorDeletesTables(t *testing.T) {
 	}
 }
 
-// The editor shows the first rows of a table and says how many more there
-// are; nothing in it takes the focus. It never gets wider than the text.
+// The editor shows all of a table; nothing in it takes the focus. It never
+// gets wider than the text, but scrolls.
 func TestGTKEditorShowsTables(t *testing.T) {
 	needGTK(t)
 	var rows strings.Builder
 	for r := range 8 {
-		fmt.Fprintf(&rows, `<tr><td>row %d</td><td><a href="https://example.org/">a rather long text that needs its room</a></td><td>c</td><td>d and more text</td></tr>`, r)
+		fmt.Fprintf(&rows, `<tr><td>row %d</td><td><a href="https://example.org/">a rather long text that needs its room</a></td><td>c</td><td>Wochenendveranstaltung</td><td>Wochenendveranstaltung</td></tr>`, r)
 	}
 	const width = 300
 	var e *Editor
@@ -99,13 +99,25 @@ func TestGTKEditorShowsTables(t *testing.T) {
 		box, _ = e.placeholders[0].box.Get()
 		return len(e.placeholders) == 2
 	})
+	waitOnMain(t, "all of the table's height", func() bool {
+		view := scrollIn(box).Child().(*gtk.Viewport)
+		grid := gtk.BaseWidget(view.Child())
+		_, needs, _, _ := grid.Measure(gtk.OrientationVertical, max(1, grid.Width()))
+		return grid.Height() == needs && view.Height() == needs && box.Height() > needs
+	})
 	onMain(func() {
 		labels := labelsIn(box)
-		if n := len(labels); n != fixedRows*4+1 || labels[n-1] != "Table · kept · 3 more rows" {
+		if n := len(labels); n != 8*5+1 || labels[n-1] != "Table · kept" || labels[n-5] != "a rather long text that needs its room" {
 			t.Errorf("shows %q", labels)
+		}
+		if adj := scrollIn(box).HAdjustment(); adj.Upper() <= adj.PageSize() {
+			t.Error("a table wider than the text does not scroll")
 		}
 		if box.ChildFocus(gtk.DirTabForward) {
 			t.Error("something in the table takes the focus")
+		}
+		if _, ok := box.Pick(20, 20, gtk.PickDefault).(*gtk.Label); ok {
+			t.Error("the text of the table takes clicks")
 		}
 	})
 	small := shown(t, fixedTable)
@@ -207,4 +219,14 @@ func TestGTKEditorSaysTables(t *testing.T) {
 	line(1)
 	move(gtk.MovementDisplayLines, 1)
 	expect("down to the line", table, table, "Separator line")
+}
+
+// scrollIn is the scrolled window of the table in box.
+func scrollIn(box *gtk.Box) *gtk.ScrolledWindow {
+	for w := box.FirstChild(); w != nil; w = gtk.BaseWidget(w).NextSibling() {
+		if s, ok := w.(*gtk.ScrolledWindow); ok {
+			return s
+		}
+	}
+	panic("no table")
 }

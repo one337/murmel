@@ -230,7 +230,11 @@ const (
 // sideways, and then its words need not break.
 func (b *builder) table(t *Table) gtk.Widgetter {
 	grid := newTableGrid()
-	grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
+	if b.still {
+		grid.SetCanTarget(false)
+	} else {
+		grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
+	}
 	for _, c := range t.Cells {
 		box := gtk.NewBox(gtk.OrientationVertical, 4)
 		addCellClasses(&box.Widget, c)
@@ -253,6 +257,7 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	wrapCells(grid, false)
 	narrowest, _, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
 	scroll := gtk.NewScrolledWindow()
+	scroll.SetCanFocus(!b.still)
 	// External: the height is the one set below.
 	scroll.SetPolicy(gtk.PolicyAutomatic, gtk.PolicyExternal)
 	scroll.SetPropagateNaturalWidth(true)
@@ -292,29 +297,13 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	return scroll
 }
 
-// ShortTable shows the first rows of t with one line for each cell, cut
-// off where there is no room, for the editor: nothing in it can be clicked
-// or focused. more is the number of rows left out.
-func ShortTable(t *Table, rows int) (grid *gtk.Grid, more int) {
-	grid = gtk.NewGrid()
-	for _, c := range t.Cells {
-		if c.Row >= rows {
-			break
-		}
-		l := gtk.NewLabel("")
-		l.SetXAlign(c.Align)
-		l.SetEllipsize(pango.EllipsizeEnd)
-		l.SetSingleLineMode(true)
-		l.SetText(c.Text())
-		l.SetMaxWidthChars(shortChars * c.ColumnSpan)
-		addCellClasses(&l.Widget, c)
-		grid.Attach(l, c.Column, c.Row, c.ColumnSpan, min(c.RowSpan, rows-c.Row))
-	}
-	return grid, max(0, t.Rows-rows)
+// ShowTable is t as Build shows it, for the editor: it can be scrolled
+// sideways, but nothing in it can be clicked or focused, and it has no name
+// for screen readers.
+func ShowTable(t *Table, opt Options) gtk.Widgetter {
+	b := &builder{opt: opt, still: true}
+	return b.table(t)
 }
-
-// shortChars is how long the text of a cell gets in ShortTable.
-const shortChars = 24
 
 // Text is what the cell shows, on one line.
 func (c Cell) Text() string {

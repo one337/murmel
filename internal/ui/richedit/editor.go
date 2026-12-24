@@ -885,7 +885,7 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 // an image without attributes (inserted in the editor) must be readable.
 func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
 	if l.Kind == FixedLine {
-		e.insertWidget(it, l, newFixed(l))
+		e.insertWidget(it, l, newFixed(l, e.imagePx))
 		return true
 	}
 	if tex := e.texture(l.Image); tex != nil {

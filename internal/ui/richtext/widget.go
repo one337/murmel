@@ -54,6 +54,7 @@ type builder struct {
 	images     int
 	paragraphs []*gtk.Label
 	inCell     bool // of a table
+	still      bool // see ShowTable
 }
 
 // ruleWidth is how wide a separator line is at least (px), so that it shows

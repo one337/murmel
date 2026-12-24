@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 02:39+0100\n"
+"POT-Creation-Date: 2026-12-24 02:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4205,15 +4205,6 @@ msgstr ""
 #: internal/ui/richedit/fixed.go
 msgid "Table · kept"
 msgstr ""
-
-#. TRANSLATORS: Below a table in the channel description editor that
-#. has more rows than shown there. "kept" means: saved unchanged.
-#: internal/ui/richedit/fixed.go
-#, go-format
-msgid "Table · kept · %d more row"
-msgid_plural "Table · kept · %d more rows"
-msgstr[0] ""
-msgstr[1] ""
 
 #. TRANSLATORS: A horizontal line in a text, for screen readers.
 #: internal/ui/richedit/fixed.go

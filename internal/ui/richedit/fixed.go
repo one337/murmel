@@ -1,7 +1,6 @@
 package richedit
 
 import (
-	"fmt"
 	"math"
 	"strings"
 
@@ -14,12 +13,10 @@ import (
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
-// fixedRows is how many rows of a table the editor shows.
-const fixedRows = 5
-
 // newFixed shows a table or a separator line in the text. Like an image it
-// is one character there: it can be selected and deleted, not changed.
-func newFixed(l Line) stand {
+// is one character there: it can be selected and deleted, not changed. Images
+// in a table are at most imagePx wide.
+func newFixed(l Line, imagePx int) stand {
 	// The role can only be given when the box is created.
 	b := gtk.NewBuilderFromString(`<interface><object class="GtkBox" id="b">
 <property name="accessible-role">img</property></object></interface>`)
@@ -37,17 +34,10 @@ func newFixed(l Line) stand {
 		announceAs(box, name, content)
 		return stand{box, math.MaxInt32, -1}
 	}
-	grid, more := richtext.ShortTable(t, fixedRows)
-	box.Append(grid)
+	box.Append(richtext.ShowTable(t, richtext.Options{MaxImageWidth: imagePx, MaxImageHeight: imagePx}))
 	// TRANSLATORS: Below a table in the channel description editor. "kept"
 	// means: saved unchanged.
-	note := i18n.Tr("Table · kept")
-	if more > 0 {
-		// TRANSLATORS: Below a table in the channel description editor that
-		// has more rows than shown there. "kept" means: saved unchanged.
-		note = fmt.Sprintf(i18n.TrN("Table · kept · %d more row", "Table · kept · %d more rows", more), more)
-	}
-	caption := gtk.NewLabel(note)
+	caption := gtk.NewLabel(i18n.Tr("Table · kept"))
 	caption.SetXAlign(0)
 	caption.SetWrap(true)
 	caption.SetWrapMode(pango.WrapWordChar)
