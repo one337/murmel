@@ -318,7 +318,9 @@ func (m *Manager) keyringChannels(k Key) (list []ChannelPassword, err error) {
 	return list, err
 }
 
-// SaveChannels implements Store: like Save and Delete.
+// SaveChannels implements Store: like Save. Without passwords in list they
+// go from a file left from before first: when one of the two fails, the
+// keyring still has its own, and trying again deletes the rest.
 func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 	m.ready()
 	switch m.State() {
@@ -333,20 +335,25 @@ func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 		}
 		return m.file.SaveChannels(k, list)
 	case InKeyring:
+		if len(list) == 0 && m.fileExists() {
+			if err := m.keyringCall(m.keyring.Unlock); err != nil {
+				return err
+			}
+			if err := m.file.SaveChannels(k, nil); err != nil {
+				return err
+			}
+			m.onChange()
+		}
 		if err := m.keyringCall(func() error { return m.keyring.SaveChannels(k, list) }); err != nil {
 			return err
 		}
-		if !m.fileExists() {
+		if len(list) == 0 || !m.fileExists() {
 			return nil
 		}
-		err := m.file.SaveChannels(k, nil)
-		if err != nil {
+		if err := m.file.SaveChannels(k, nil); err != nil {
 			slog.Warn("passwords: not removed from the password file", "err", err)
 		}
 		m.onChange()
-		if len(list) == 0 {
-			return err // left there, they would be found again
-		}
 		return nil
 	}
 	return ErrNoKeyring

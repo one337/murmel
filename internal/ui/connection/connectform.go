@@ -73,6 +73,7 @@ type connectForm struct {
 	// holds what is saved (see fill), not what a link brought.
 	channels      *adw.ActionRow
 	openPasswords func()
+	resetChannels func() // asks to delete damaged channel passwords
 	filled        bool
 	reads         int // counts the times what is saved was read
 
@@ -549,9 +550,16 @@ func (f *connectForm) fill(e settings.ServerEntry) {
 }
 
 // readAgain is the notice's button: it asks to unlock the keyring if that is
-// locked, and reads the passwords of the edited connection again.
+// locked, and reads the passwords of the edited connection again. Damaged
+// channel passwords it offers to delete.
 func (f *connectForm) readAgain() {
 	if f.notice.busy {
+		return
+	}
+	if f.notice.why.damaged {
+		if f.resetChannels != nil {
+			f.resetChannels()
+		}
 		return
 	}
 	f.notice.busy = true // turned off, the button would lose the focus

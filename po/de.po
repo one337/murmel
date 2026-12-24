@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:25+0100\n"
+"POT-Creation-Date: 2026-12-24 22:11+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -333,7 +333,8 @@ msgstr "Der Benutzer wird dauerhaft vom Server gebannt."
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/kick.go internal/ui/connection/controller.go
-#: internal/ui/connection/passwordprompt.go internal/ui/connection/search.go
+#: internal/ui/connection/passwordprompt.go
+#: internal/ui/connection/resetchannels.go internal/ui/connection/search.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
 #: internal/ui/richedit/linkdialog.go internal/ui/richtext/links.go
 #: internal/ui/window.go
@@ -2646,8 +2647,18 @@ msgid "Unlock"
 msgstr "Entsperren"
 
 #: internal/ui/connection/keyringnotice.go
+msgid "Couldn't Read Channel Passwords"
+msgstr "Kanalpasswörter nicht lesbar"
+
+#: internal/ui/connection/keyringnotice.go
 msgid "The keyring holds damaged data for this connection."
 msgstr "Der Schlüsselbund enthält für diese Verbindung beschädigte Daten."
+
+#. TRANSLATORS: Button: delete the damaged channel passwords of
+#. a connection.
+#: internal/ui/connection/keyringnotice.go
+msgid "Reset"
+msgstr "Zurücksetzen"
 
 #: internal/ui/connection/keyringnotice.go
 msgid "Murmel did not get access to the keyring."
@@ -2742,7 +2753,7 @@ msgid "Password not saved: keyring locked"
 msgstr "Nicht gespeichert: Schlüsselbund gesperrt"
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
-#: internal/ui/connection/passwords.go
+#: internal/ui/connection/passwords.go internal/ui/connection/resetchannels.go
 msgid "Password not deleted: no keyring"
 msgstr "Nicht gelöscht: kein Schlüsselbund"
 
@@ -2760,6 +2771,24 @@ msgstr "Nicht gelöscht: Fehler im Schlüsselbund"
 #: internal/ui/connection/request.go
 msgid "Nothing sent: no longer up to date"
 msgstr "Nichts gesendet: Stand ist veraltet"
+
+#: internal/ui/connection/resetchannels.go
+msgid "Reset Channel Passwords?"
+msgstr "Kanalpasswörter zurücksetzen?"
+
+#: internal/ui/connection/resetchannels.go
+msgid ""
+"The saved channel passwords of this connection will be deleted. They are "
+"damaged and can no longer be read. The server password stays."
+msgstr ""
+"Die gespeicherten Kanalpasswörter dieser Verbindung werden gelöscht. Sie sind "
+"beschädigt und lassen sich nicht mehr lesen. Das Serverpasswort bleibt."
+
+#. TRANSLATORS: Button: delete the damaged channel passwords of a
+#. connection.
+#: internal/ui/connection/resetchannels.go
+msgid "_Reset"
+msgstr "_Zurücksetzen"
 
 #: internal/ui/connection/savedlist.go
 msgid "Saved Connections"

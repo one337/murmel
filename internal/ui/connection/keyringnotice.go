@@ -13,11 +13,12 @@ import (
 )
 
 // unreadable is why saved passwords do not show, and the button that tries
-// to read them again ("": trying again cannot help). locked: the keyring
-// says that it is.
+// to read them again. locked: the keyring says that it is. damaged: the
+// channel passwords of one connection are; trying again cannot help, the
+// button deletes them.
 type unreadable struct {
 	title, text, button string
-	locked              bool
+	locked, damaged     bool
 }
 
 // whyUnreadable sorts why reading saved passwords failed with err, by the
@@ -39,10 +40,12 @@ func whyUnreadable(err error) unreadable {
 	case secrets.Gone:
 		return unreadable{}
 	case secrets.Refused:
-		return unreadable{i18n.Tr("Keyring Locked"), i18n.Tr("Unlock it to see your saved passwords."), i18n.Tr("Unlock"), true}
+		return unreadable{i18n.Tr("Keyring Locked"), i18n.Tr("Unlock it to see your saved passwords."), i18n.Tr("Unlock"), true, false}
 	case secrets.Damaged:
-		u.text, u.button = i18n.Tr("The keyring holds damaged data for this connection."), ""
-		return u
+		return unreadable{i18n.Tr("Couldn't Read Channel Passwords"), i18n.Tr("The keyring holds damaged data for this connection."),
+			// TRANSLATORS: Button: delete the damaged channel passwords of
+			// a connection.
+			i18n.Tr("Reset"), false, true}
 	}
 	u.text = i18n.Tr("Murmel did not get access to the keyring.")
 	return u
@@ -53,7 +56,7 @@ func whyUnreadable(err error) unreadable {
 const noticeTextChars = 26
 
 // keyringNotice is a row that says why saved passwords do not show, with a
-// button that tries again.
+// button that tries again or deletes damaged ones.
 type keyringNotice struct {
 	row    *adw.PreferencesRow
 	icon   *gtk.Image
@@ -64,7 +67,8 @@ type keyringNotice struct {
 	busy   bool // reading again, until say
 }
 
-func newKeyringNotice(again func()) *keyringNotice {
+// newKeyringNotice builds the row; pressed runs when its button is.
+func newKeyringNotice(pressed func()) *keyringNotice {
 	n := &keyringNotice{
 		row: adw.NewPreferencesRow(), icon: gtk.NewImage(),
 		title: gtk.NewLabel(""), text: gtk.NewLabel(""), button: gtk.NewButton(),
@@ -85,7 +89,7 @@ func newKeyringNotice(again func()) *keyringNotice {
 	about.Append(n.icon)
 	about.Append(texts)
 	n.button.SetVAlign(gtk.AlignCenter)
-	n.button.ConnectClicked(again)
+	n.button.ConnectClicked(pressed)
 
 	wrap := adw.NewWrapBox()
 	wrap.SetChildSpacing(12)
@@ -124,7 +128,6 @@ func (n *keyringNotice) say(why unreadable) {
 	n.title.SetText(why.title)
 	n.text.SetText(why.text)
 	n.button.SetLabel(why.button)
-	n.button.SetVisible(why.button != "")
 	said := why.title + ". " + why.text
 	n.button.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyDescription},
 		[]coreglib.Value{*coreglib.NewValue(said)})

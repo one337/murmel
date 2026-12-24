@@ -149,6 +149,7 @@ func (c *Controller) newManager(req ui.ConnectRequest) (*adw.Dialog, *manager) {
 	m.form = c.newConnectForm(dialog, ctx, req)
 	m.form.changed = m.with((*manager).update)
 	m.form.openPasswords = m.with(func(m *manager) { m.openPasswords() })
+	m.form.resetChannels = m.with((*manager).resetChannels)
 	m.list = c.savedServersGroup(dialog)
 	edit := m.self
 	m.list.edit = func(e settings.ServerEntry) {
@@ -362,6 +363,19 @@ func (m *manager) openPasswords() *passwordPage {
 	m.nav.Push(page.NavigationPage)
 	p.load()
 	return p
+}
+
+// resetChannels asks to delete the damaged channel passwords of the edited
+// connection.
+func (m *manager) resetChannels() {
+	wm, key := m.self, accountOf(m.form.editing)
+	m.c.askReset(m.nav, weakref.New(m.toasts), key, func() {
+		if m := wm.Value(); m != nil && m.form.hasEditing && accountOf(m.form.editing) == key {
+			// The button that asked goes, and the focus with it.
+			m.form.password.GrabFocus()
+			m.form.readPasswords(m.form.editing, false)
+		}
+	})
 }
 
 // setDefault makes Enter press the form's button for the usual way on, as

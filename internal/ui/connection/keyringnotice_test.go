@@ -109,10 +109,10 @@ func TestGTKServerPasswordBesideDamagedOnes(t *testing.T) {
 	x := savedChannels(t)
 	x.m.damaged = accountOf(editB)
 	x.choose(t, editB)
-	eventually(t, "the notice", func() bool { return x.notice() == "Couldn't Read Passwords" })
+	eventually(t, "the notice", func() bool { return x.notice() == "Couldn't Read Channel Passwords" })
 	onMain(func() {
-		if got := x.f.password.Text(); got != "server-b" || x.f.notice.button.IsVisible() {
-			t.Errorf("the form holds %q, the notice has a button: %v", got, x.f.notice.button.IsVisible())
+		if got := x.f.password.Text(); got != "server-b" {
+			t.Errorf("the form holds %q", got)
 		}
 		x.f.password.SetText("typed")
 	})

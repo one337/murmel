@@ -491,8 +491,8 @@ func TestGTKDamagedPasswordsOfOneConnection(t *testing.T) {
 	x.says(t, "The keyring holds damaged data for this connection.", "")
 	x.waitRows(t, 1, "Server Password"+dots)
 	onMain(func() {
-		if a := x.p.sections[0]; a.add != nil || findButton(a.list, "Try Again") != nil {
-			t.Error("something to do with the damaged passwords")
+		if a := x.p.sections[0]; a.add != nil || findButton(a.list, "Try Again") != nil || findButton(a.list, "Reset") == nil {
+			t.Error("the damaged passwords can only be reset")
 		}
 	})
 }

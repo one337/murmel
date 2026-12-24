@@ -185,6 +185,9 @@ func (m *memStore) SaveChannels(k secrets.Key, list []secrets.ChannelPassword) e
 	}
 	if len(list) == 0 {
 		delete(m.channels, k)
+		if m.damaged == k {
+			m.damaged = secrets.Key{}
+		}
 		return nil
 	}
 	m.channels[k] = list
@@ -582,8 +585,8 @@ func TestGTKPasswordTitleWithoutKeyring(t *testing.T) {
 // Why saved passwords could not be read is sorted only by the general
 // failure kinds, the same for every keyring. Only one that says so is locked.
 func TestWhyUnreadable(t *testing.T) {
-	locked := unreadable{"Keyring Locked", "Unlock it to see your saved passwords.", "Unlock", true}
-	access := unreadable{"Couldn't Read Passwords", "Murmel did not get access to the keyring.", "Try Again", false}
+	locked := unreadable{"Keyring Locked", "Unlock it to see your saved passwords.", "Unlock", true, false}
+	access := unreadable{"Couldn't Read Passwords", "Murmel did not get access to the keyring.", "Try Again", false, false}
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -595,8 +598,8 @@ func TestWhyUnreadable(t *testing.T) {
 		{"refused", errRefused, locked},
 		{"other", errOther, access},
 		{"plain error", errors.New("x"), access},
-		{"file", &secrets.FileError{}, unreadable{access.title, "The file with your saved passwords could not be read.", access.button, false}},
-		{"damaged", &secrets.Error{Kind: secrets.Damaged}, unreadable{access.title, "The keyring holds damaged data for this connection.", "", false}},
+		{"file", &secrets.FileError{}, unreadable{access.title, "The file with your saved passwords could not be read.", access.button, false, false}},
+		{"damaged", &secrets.Error{Kind: secrets.Damaged}, unreadable{"Couldn't Read Channel Passwords", "The keyring holds damaged data for this connection.", "Reset", false, true}},
 	} {
 		if got := whyUnreadable(tc.err); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)

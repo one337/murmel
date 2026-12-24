@@ -265,7 +265,8 @@ func (p *passwordPage) newSection(a accountPasswords) *passwordSection {
 	s.list.SetSelectionMode(gtk.SelectionNone)
 	s.group.Add(s.list)
 	if a.err != nil {
-		notice := newKeyringNotice(p.with((*passwordPage).load))
+		// Only damaged ones leave the page with the others.
+		notice := newKeyringNotice(p.withSection(s, (*passwordPage).reset))
 		s.list.Append(notice.row)
 		notice.say(whyUnreadable(a.err))
 		return s
@@ -277,6 +278,18 @@ func (p *passwordPage) newSection(a accountPasswords) *passwordSection {
 	s.list.Append(s.add)
 	p.update(s)
 	return s
+}
+
+// reset asks to delete the damaged channel passwords of s and then shows
+// the passwords again, the server password of s among them.
+func (p *passwordPage) reset(s *passwordSection) {
+	wp, key := p.self, accountOf(s.entry)
+	p.c.askReset(p.content, p.toasts, key, func() {
+		if p := wp.Value(); p != nil {
+			p.start, p.hasStart = key, true
+			p.load()
+		}
+	})
 }
 
 func newWarning() *gtk.Image {

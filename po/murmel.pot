@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:25+0100\n"
+"POT-Creation-Date: 2026-12-24 22:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -320,7 +320,8 @@ msgstr ""
 
 #: internal/ui/admin/ban.go internal/ui/admin/channel.go
 #: internal/ui/admin/kick.go internal/ui/connection/controller.go
-#: internal/ui/connection/passwordprompt.go internal/ui/connection/search.go
+#: internal/ui/connection/passwordprompt.go
+#: internal/ui/connection/resetchannels.go internal/ui/connection/search.go
 #: internal/ui/prefs/passwords.go internal/ui/prefs/window.go
 #: internal/ui/richedit/linkdialog.go internal/ui/richtext/links.go
 #: internal/ui/window.go
@@ -2543,7 +2544,17 @@ msgid "Unlock"
 msgstr ""
 
 #: internal/ui/connection/keyringnotice.go
+msgid "Couldn't Read Channel Passwords"
+msgstr ""
+
+#: internal/ui/connection/keyringnotice.go
 msgid "The keyring holds damaged data for this connection."
+msgstr ""
+
+#. TRANSLATORS: Button: delete the damaged channel passwords of
+#. a connection.
+#: internal/ui/connection/keyringnotice.go
+msgid "Reset"
 msgstr ""
 
 #: internal/ui/connection/keyringnotice.go
@@ -2634,7 +2645,7 @@ msgid "Password not saved: keyring locked"
 msgstr ""
 
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
-#: internal/ui/connection/passwords.go
+#: internal/ui/connection/passwords.go internal/ui/connection/resetchannels.go
 msgid "Password not deleted: no keyring"
 msgstr ""
 
@@ -2651,6 +2662,22 @@ msgstr ""
 #. TRANSLATORS: One-line notification; keep it under about 40 characters.
 #: internal/ui/connection/request.go
 msgid "Nothing sent: no longer up to date"
+msgstr ""
+
+#: internal/ui/connection/resetchannels.go
+msgid "Reset Channel Passwords?"
+msgstr ""
+
+#: internal/ui/connection/resetchannels.go
+msgid ""
+"The saved channel passwords of this connection will be deleted. They are "
+"damaged and can no longer be read. The server password stays."
+msgstr ""
+
+#. TRANSLATORS: Button: delete the damaged channel passwords of a
+#. connection.
+#: internal/ui/connection/resetchannels.go
+msgid "_Reset"
 msgstr ""
 
 #: internal/ui/connection/savedlist.go

@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -294,6 +295,79 @@ func TestManagerChannelsLeftNextToKeyring(t *testing.T) {
 	if err := m.SaveChannels(k, nil); KindOf(err) != Gone || m.State() != NoKeyring {
 		t.Errorf("keyring gone: %v, state %v", err, m.State())
 	}
+}
+
+// Removing the channel passwords that both the keyring and a file left next
+// to it hold: when either fails, trying again removes the rest, and until
+// then the keyring still has its own.
+func TestManagerRemovesChannelsFromBoth(t *testing.T) {
+	kr, f := newMemKeyring(), newTestFile(t)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	m := settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+	list := []ChannelPassword{cp("one")}
+	both := func() {
+		for _, x := range []Key{k, k2} {
+			kr.channels[x] = list
+			if err := f.SaveChannels(x, list); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	holds := func(what string, keyring, file bool) {
+		t.Helper()
+		left, err := f.Channels(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(kr.channels[k]) > 0; got != keyring || (len(left) > 0) != file {
+			t.Errorf("%s: in the keyring %v, in the file %v, want %v and %v", what, got, len(left) > 0, keyring, file)
+		}
+		if other, _ := f.Channels(k2); !sameChannels(other, list) || !sameChannels(kr.channels[k2], list) {
+			t.Errorf("%s: those of another account changed", what)
+		}
+	}
+	both()
+	kr.locked = true
+	if err := m.SaveChannels(k, nil); KindOf(err) != Refused {
+		t.Errorf("locked: %v", err)
+	}
+	holds("locked", true, true)
+
+	kr.locked = false
+	// A file from a newer version is read, but not changed.
+	const newer = `{"version": 2, "passwords": [], "channel-passwords": [
+		{"host": "example.invalid", "port": 1, "username": "a", "passwords": [{"password": "one"}]},
+		{"host": "two.invalid", "port": 2, "username": "b", "passwords": [{"password": "one"}]}]}`
+	if err := os.WriteFile(f.Path(), []byte(newer), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var fe *FileError
+	if err := m.SaveChannels(k, nil); !errors.As(err, &fe) {
+		t.Errorf("file not writable: %v", err)
+	}
+	holds("file not writable", true, true)
+	if err := os.WriteFile(f.Path(), []byte(`{"version": 1, "passwords": []}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	both()
+	if err := m.SaveChannels(k, nil); err != nil {
+		t.Errorf("again: %v", err)
+	}
+	holds("again", false, false)
+
+	both()
+	kr.failChannels = &Error{Kind: Other, msg: "x"}
+	if err := m.SaveChannels(k, nil); KindOf(err) != Other {
+		t.Errorf("keyring fails: %v", err)
+	}
+	holds("keyring fails", true, false)
+	kr.failChannels = nil
+	if err := m.SaveChannels(k, nil); err != nil {
+		t.Errorf("again: %v", err)
+	}
+	holds("again after the keyring", false, false)
 }
 
 // Moving into the keyring takes the channel passwords along and joins them
