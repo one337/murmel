@@ -90,3 +90,41 @@ func TestPlainTextDecodesEntitiesToInertText(t *testing.T) {
 		}
 	}
 }
+
+// Cells and rows of a table stay apart, in the text and in the preview.
+func TestPlainTextOfTables(t *testing.T) {
+	for _, tt := range []struct{ name, html, plain, preview string }{
+		{"rows", `<table><tr><th>Day</th><th>Time</th></tr><tr><td>Friday</td><td>8 pm</td></tr></table>`,
+			"\nDay\tTime\nFriday\t8 pm\n", "Day | Time\nFriday | 8 pm"},
+		{"text around", `Dates:<table><tr><td>a</td><td>b</td></tr></table>See you`,
+			"Dates:\na\tb\nSee you", "Dates:\na | b\nSee you"},
+		{"spaces between the tags", "<p>x</p>\n<table>\n <tr>\n  <td>a</td>\n  <td>b</td>\n </tr>\n <tr>\n  <td>c</td></tr>\n</table>",
+			"\nx\n\n\na\tb\nc\n", "x\na | b\nc"},
+		{"empty cells", `<table><tr><td></td><td>a</td><td></td></tr><tr><td></td><td></td><td>b</td></tr></table>`,
+			"\n\ta\t\n\t\tb\n", " | a | \n |  | b"},
+		{"paragraphs and lists in cells", `<table><tr><td><p>a</p><p>b</p></td><td>c<br/>d<ul><li>e</li><li>f</li></ul></td></tr></table>`,
+			"\na b\tc d e f\n", "a b | c d e f"},
+		{"formatting", `<table><tr><td><b>a</b>b</td><td><a href="https://example.org/">c</a></td></tr></table>`,
+			"\nab\tc\n", "ab | c"},
+		{"a table in a cell", `<table><tr><td>a<table><tr><td>b</td><td>c</td></tr><tr><td>d</td></tr></table></td><td>e</td></tr><tr><td>f</td></tr></table>g`,
+			"\na b c d\te\nf\ng", "a b c d | e\nf\ng"},
+		{"a frame around text", `<table><tr><td><p>a</p><p>b</p></td></tr></table>`, "\na\nb\n", "a b"},
+		{"a frame around a table", `<table><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>`, "\na\tb\n", "a | b"},
+		{"caption and sections", `<table><caption>Plan</caption><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>c</td><td>d</td></tr></tbody></table>`,
+			"\nPlan\na\tb\nc\td\n", "Plan\na | b\nc | d"},
+		{"text before a cell without a row", `<table>Plan<td>a<td>b</table>`, "\nPlan\na\tb\n", "Plan\na | b"},
+		{"empty rows", `<table><tr><td></td><td></td></tr><tr><td>a</td><td>b</td></tr></table>`, "\n\t\na\tb\n", "a | b"},
+		{"ends left out", `<TABLE><TR><TD>a<TD>b<TR><TD>c<TD>d</TABLE>e`, "\na\tb\nc\td\ne", "a | b\nc | d\ne"},
+		{"two tables", `<table><tr><td>a</td><td>b</td></tr></table><table><tr><td>c</td><td>d</td></tr></table>`,
+			"\na\tb\nc\td\n", "a | b\nc | d"},
+		{"separators as characters", "a\x1fb\x1ec<b>d</b>", "abcd", "abcd"},
+		{"no table", "<p>a\tb</p><p>c</p>", "\na\tb\nc\n", "a b c"},
+	} {
+		if got := PlainText(tt.html); got != tt.plain {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.plain)
+		}
+		if got := Preview(tt.html); got != tt.preview {
+			t.Errorf("%s: preview %q, want %q", tt.name, got, tt.preview)
+		}
+	}
+}

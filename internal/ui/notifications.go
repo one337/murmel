@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
@@ -248,11 +247,11 @@ func isPrivateMessage(ev bus.TextMessage, self uint32) bool {
 	return slices.Contains(ev.UserSessions, self)
 }
 
-// messagePreview renders a chat message as a single-line notification body:
-// its plain text with whitespace and line breaks collapsed, truncated to
+// messagePreview renders a chat message as a notification body: its text on
+// one line (the rows of a table on lines of their own), truncated to
 // previewMaxRunes at a rune boundary.
 func messagePreview(msg string) string {
-	preview := strings.Join(strings.Fields(richtext.PlainText(msg)), " ")
+	preview := richtext.Preview(msg)
 	if preview == "" {
 		return ""
 	}

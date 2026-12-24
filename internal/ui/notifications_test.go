@@ -244,6 +244,7 @@ func TestMessagePreview(t *testing.T) {
 		{"whitespace", "  lots\t\tof\n\nspaces  ", "lots of spaces"},
 		{"unclosed tag", "<i>italic", "italic"},
 		{"text after a fault", "a < b</i> <b>c</b>", "a < b c"},
+		{"table", "Dates:<table><tr><td>Fri</td><td>8 pm</td></tr><tr><td>Sat</td><td>9 pm</td></tr></table>", "Dates:\nFri | 8 pm\nSat | 9 pm"},
 		{"empty", "", ""},
 		{"only tags", "<br/><hr>", ""},
 		{"line breaks separate words", "a<br>b<p>c</p><div>d</div>", "a b c d"},

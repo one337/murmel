@@ -3,6 +3,7 @@ package richtext
 import (
 	"bytes"
 	"image"
+	"strings"
 	"testing"
 )
 
@@ -32,7 +33,9 @@ func FuzzParse(f *testing.F) {
 				}
 			}
 		})
-		_ = PlainText(s)
+		if text := PlainText(s) + Preview(s); strings.ContainsAny(text, cellEnd+rowEnd) {
+			t.Fatalf("%q: marks of a table in the text %q", s, text)
+		}
 	})
 }
 
