@@ -16,6 +16,7 @@ import (
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui"
 	"github.com/one337/murmel/internal/ui/dragicon"
 	"github.com/one337/murmel/internal/ui/movebar"
 	"github.com/one337/murmel/internal/ui/rowmenu"
@@ -594,14 +595,16 @@ func (s *savedList) finishPending() {
 
 // reporter shows a problem's text as a toast in the dialog while it is
 // open, then in the window; it may run on any goroutine.
-func (s *savedList) reporter() func(string) {
+func (s *savedList) reporter() func(text string, retry func()) {
 	toasts, ws, b := s.toasts, s.self, s.c.appBus
-	return func(text string) {
+	return func(text string, retry func()) {
 		glib.IdleAdd(func() bool {
 			if s := ws.Value(); s != nil && s.hasToasts && !s.closed {
-				toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(adw.NewToast(text)) })
+				toast := adw.NewToast(text)
+				ui.OfferRetry(toast, retry)
+				toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(toast) })
 			} else {
-				b.Emit(bus.PasswordProblem{Text: text})
+				b.Emit(bus.PasswordProblem{Text: text, Retry: retry})
 			}
 			return false
 		})

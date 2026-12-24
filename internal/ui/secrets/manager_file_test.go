@@ -338,3 +338,55 @@ func TestFileInfoLeftNextTo(t *testing.T) {
 		}
 	}
 }
+
+// Deleting a password that both the keyring and a file left next to it hold
+// changes neither while the keyring stays locked or the file cannot be
+// written: the one from the file would count again otherwise. Trying again
+// deletes the rest.
+func TestManagerDeletesFromTheFileFirst(t *testing.T) {
+	kr, f := newMemKeyring(), fileWithTwo(t)
+	inFile, _ := f.Lookup(k)
+	kr.pw[k], kr.pw[k2] = "newer", "other"
+	changes := 0
+	m := settled(t, NewManager(kr, f, detected(InKeyring), func() { changes++ }))
+	holds := func(what, keyring, file string) {
+		t.Helper()
+		if left, _ := f.Lookup(k); kr.has(k) != keyring || left != file {
+			t.Errorf("%s: keyring %q, file %q, want %q and %q", what, kr.has(k), left, keyring, file)
+		}
+		if left, _ := f.Lookup(k2); left == "" || kr.has(k2) != "other" {
+			t.Errorf("%s: that of another account changed: keyring %q, file %q", what, kr.has(k2), left)
+		}
+	}
+	kr.locked = true // Unlock alone must stop it
+	if err := m.Delete(k); KindOf(err) != Refused {
+		t.Errorf("locked: %v", err)
+	}
+	holds("locked", "newer", inFile)
+	kr.locked = false
+
+	write := writeAtomic
+	t.Cleanup(func() { writeAtomic = write })
+	writeAtomic = func(string, []byte) error { return errors.New("no space") }
+	var fe *FileError
+	if err := m.Delete(k); !errors.As(err, &fe) {
+		t.Errorf("file not writable: %v", err)
+	}
+	holds("file not writable", "newer", inFile)
+	writeAtomic = write
+
+	kr.failDelete = &Error{Kind: Other, msg: "x"}
+	before := changes
+	if err := m.Delete(k); KindOf(err) != Other || errors.As(err, &fe) {
+		t.Errorf("keyring fails: %v", err)
+	}
+	holds("keyring fails", "newer", "")
+	if changes == before {
+		t.Error("nobody is told that the file changed")
+	}
+	kr.failDelete = nil
+	if err := m.Delete(k); err != nil {
+		t.Errorf("again: %v", err)
+	}
+	holds("again", "", "")
+}

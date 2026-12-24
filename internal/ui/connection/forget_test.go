@@ -13,6 +13,7 @@ import (
 	"github.com/one337/murmel/internal/settings"
 	"github.com/one337/murmel/internal/ui/atspitest"
 	"github.com/one337/murmel/internal/ui/avatarpick"
+	"github.com/one337/murmel/internal/ui/secrets"
 )
 
 // rowMenu returns the popover of r's menu, where the menu's entries find
@@ -342,5 +343,51 @@ func TestGTKForgetKeepsAnAccountSavedAgain(t *testing.T) {
 	time.Sleep(time.Second)
 	if pw, ok := x.m.stored(accountOf(editB)); !ok || pw != "new-bee-secret" {
 		t.Errorf("the account saved again lost its password (%q, %v)", pw, ok)
+	}
+}
+
+// When the passwords of a forgotten connection could not be removed, the
+// notification offers Retry, in the dialog and, once it is closed, in the
+// window: nothing else leads to them any more. An account saved again
+// meanwhile keeps its new password.
+func TestGTKForgetWithTheFileFailingOffersRetry(t *testing.T) {
+	needGTK(t)
+	fails := func(x *managerFixture, err error) { x.m.mu.Lock(); x.m.err = err; x.m.mu.Unlock() }
+	const text = "Password not deleted: file error"
+
+	x, avatars := forgetB(t)
+	fails(x, &secrets.FileError{})
+	onMain(func() { closeToast(x.dialog) })
+	x.dialogSays(t, text)
+	fails(x, nil)
+	if pw, _ := keptB(x, avatars); !pw {
+		t.Error("the password went although the file failed")
+	}
+	x.press(t, "Retry")
+	eventually(t, "the password still there after Retry", func() bool { pw, _ := keptB(x, avatars); return !pw })
+
+	x, avatars = forgetB(t)
+	problems := make(chan bus.PasswordProblem, 4)
+	bus.SubscribeCtx(t.Context(), x.c.appBus, func(ev bus.PasswordProblem) { problems <- ev })
+	fails(x, &secrets.FileError{})
+	onMain(func() { x.dialog.Close() })
+	select {
+	case ev := <-problems:
+		if ev.Text != text || ev.Retry == nil {
+			t.Fatalf("the window says %q, retry %v", ev.Text, ev.Retry != nil)
+		}
+		fails(x, nil)
+		onMain(func() { x.c.saveServer(editB, "new-bee-secret") })
+		eventually(t, "the new password not stored", func() bool { pw, _ := x.m.stored(accountOf(editB)); return pw == "new-bee-secret" })
+		onMain(ev.Retry)
+		onMain(func() { x.c.removals.Wait() })
+		if pw, _ := x.m.stored(accountOf(editB)); pw != "new-bee-secret" {
+			t.Errorf("Retry left the account saved again with %q", pw)
+		}
+		onMain(func() { x.c.setServers(removeServer(x.c.settings.Servers(), editB.Host, editB.Port, editB.Username)) })
+		onMain(ev.Retry)
+		eventually(t, "the password still there after Retry in the window", func() bool { pw, _ := keptB(x, avatars); return !pw })
+	case <-time.After(5 * time.Second):
+		t.Fatal("the window says nothing")
 	}
 }

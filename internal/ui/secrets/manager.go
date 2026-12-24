@@ -262,7 +262,9 @@ func (m *Manager) Unlock() error {
 	return m.keyringCall(m.keyring.Unlock)
 }
 
-// Delete implements Store.
+// Delete implements Store. The password goes from a file left from before
+// first: when one of the two fails, the keyring still has its own, and trying
+// again deletes the rest.
 func (m *Manager) Delete(k Key) error {
 	m.ready()
 	switch m.State() {
@@ -272,14 +274,16 @@ func (m *Manager) Delete(k Key) error {
 		}
 		return m.file.Delete(k)
 	case InKeyring:
-		err := m.keyringCall(func() error { return m.keyring.Delete(k) })
-		if KindOf(err) != Refused && m.fileExists() {
-			if ferr := m.file.Delete(k); ferr != nil && err == nil {
-				err = ferr
+		if m.fileExists() {
+			if err := m.keyringCall(m.keyring.Unlock); err != nil {
+				return err
+			}
+			if err := m.file.Delete(k); err != nil {
+				return err
 			}
 			m.onChange()
 		}
-		return err
+		return m.keyringCall(func() error { return m.keyring.Delete(k) })
 	}
 	return ErrNoKeyring
 }
@@ -318,9 +322,8 @@ func (m *Manager) keyringChannels(k Key) (list []ChannelPassword, err error) {
 	return list, err
 }
 
-// SaveChannels implements Store: like Save. Without passwords in list they
-// go from a file left from before first: when one of the two fails, the
-// keyring still has its own, and trying again deletes the rest.
+// SaveChannels implements Store: like Save. When list only leaves some out,
+// or all, those go from a file left from before first, as in Delete.
 func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 	m.ready()
 	switch m.State() {
@@ -335,11 +338,11 @@ func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 		}
 		return m.file.SaveChannels(k, list)
 	case InKeyring:
-		if len(list) == 0 && m.fileExists() {
+		if m.fileExists() {
 			if err := m.keyringCall(m.keyring.Unlock); err != nil {
 				return err
 			}
-			if err := m.file.SaveChannels(k, nil); err != nil {
+			if err := m.removeFromFile(k, list); err != nil {
 				return err
 			}
 			m.onChange()
@@ -357,6 +360,33 @@ func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 		return nil
 	}
 	return ErrNoKeyring
+}
+
+// removeFromFile takes the channel passwords that list leaves out from the
+// file, if list has no new ones. Those it keeps stay in the file until the
+// keyring has them.
+func (m *Manager) removeFromFile(k Key, list []ChannelPassword) error {
+	left, ferr := m.file.Channels(k)
+	if len(list) > 0 {
+		have, err := m.keyringChannels(k)
+		if err != nil && KindOf(err) != Damaged {
+			return err
+		}
+		if len(have) == 0 {
+			have = left
+		}
+		if len(withChannels(have, list)) == len(have) || len(withChannels(list, have)) < len(list) {
+			return nil
+		}
+	}
+	if ferr != nil {
+		return ferr
+	}
+	kept := withChannels(left, list)
+	if len(kept) == len(left) {
+		return nil
+	}
+	return m.file.SaveChannels(k, kept)
 }
 
 // UseFile implements Passwords.

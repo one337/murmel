@@ -59,6 +59,13 @@ func saveRetryable(err error) bool {
 	return err != nil && !errors.As(err, &fileErr) && secrets.KindOf(err) == secrets.Refused
 }
 
+// removeRetryable reports whether removing may work when it is tried again:
+// also after the password file failed, as nothing was removed then.
+func removeRetryable(err error) bool {
+	var fileErr *secrets.FileError
+	return saveRetryable(err) || errors.As(err, &fileErr)
+}
+
 // announce asks screen readers to say msg. Without an accessibility bus
 // GTK falls back to a context that cannot announce and crashes when asked
 // to (GTK 4.24), so it is only asked where a screen reader can listen.

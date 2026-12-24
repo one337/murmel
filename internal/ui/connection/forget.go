@@ -46,12 +46,17 @@ func (c *Controller) undoForget(f *forgotten) bool {
 
 // finishForgetting removes f's password and avatar, unless the account
 // was saved again meanwhile; report gets the text of a problem with the
-// password store.
-func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
+// password store, and what tries again if that may help.
+func (c *Controller) finishForgetting(f *forgotten, report func(text string, retry func())) {
 	if f.done {
 		return
 	}
 	c.settle(f)
+	c.finishRemoving(f, report)
+}
+
+// finishRemoving is finishForgetting for f already settled; main loop only.
+func (c *Controller) finishRemoving(f *forgotten, report func(text string, retry func())) {
 	if !c.dropAvatar(f) {
 		return
 	}
@@ -63,7 +68,11 @@ func (c *Controller) finishForgetting(f *forgotten, report func(string)) {
 			return
 		}
 		slog.Info("keyring delete failed", "err", err)
-		report(text)
+		var retry func()
+		if removeRetryable(err) {
+			retry = func() { c.finishRemoving(f, report) }
+		}
+		report(text, retry)
 	})
 }
 

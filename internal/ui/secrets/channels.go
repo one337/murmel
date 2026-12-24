@@ -82,6 +82,13 @@ func RemoveChannel(list []ChannelPassword, password string) []ChannelPassword {
 	return slices.DeleteFunc(cloneChannels(list), func(p ChannelPassword) bool { return p.Password == password })
 }
 
+// withChannels returns those of list whose password is also in other.
+func withChannels(list, other []ChannelPassword) []ChannelPassword {
+	return slices.DeleteFunc(cloneChannels(list), func(p ChannelPassword) bool {
+		return !slices.ContainsFunc(other, func(o ChannelPassword) bool { return strings.EqualFold(o.Password, p.Password) })
+	})
+}
+
 // NoteChannel returns list with password noted for channel. With replace
 // another password noted for channel loses that note, and goes when it was
 // its only one: channel has a new password. Without it (other channels have

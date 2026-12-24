@@ -1,7 +1,6 @@
 package connection
 
 import (
-	"errors"
 	"log/slog"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -73,8 +72,7 @@ func (c *Controller) reset(toasts weakref.Ref[*adw.ToastOverlay], key secrets.Ke
 				return false
 			}
 			toast := adw.NewToast(text)
-			var fileErr *secrets.FileError
-			if saveRetryable(err) || errors.As(err, &fileErr) {
+			if removeRetryable(err) {
 				ui.OfferRetry(toast, func() { c.reset(toasts, key, done) })
 			}
 			o.AddToast(toast)

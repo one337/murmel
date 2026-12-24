@@ -393,6 +393,22 @@ func TestGTKDeleteSavedPasswords(t *testing.T) {
 	x.keeps(t, "", chpw("one", "VIP"))
 }
 
+// A password file next to the keyring that cannot be changed is told, the
+// passwords stay in the list, and Retry deletes once it can.
+func TestGTKDeleteSavedPasswordsWithTheFileFailing(t *testing.T) {
+	needGTK(t)
+	x := openPasswords(t, chpw("one", "VIP"), chpw("two", "Den"))
+	fails := func(err error) { x.m.mu.Lock(); x.m.err, x.m.channelsErr = err, err; x.m.mu.Unlock() }
+	fails(&secrets.FileError{})
+	x.press(t, x.row(t, "Server Password"), "Delete password")
+	x.says(t, "Password not deleted: file error", "")
+	x.waitRows(t, 1, "Server Password"+dots, "Channel VIP"+dots, "Channel Den"+dots)
+	fails(nil)
+	x.says(t, "Password not deleted: file error", "Retry")
+	x.waitRows(t, 1, "Channel VIP"+dots, "Channel Den"+dots)
+	x.keeps(t, "", chpw("one", "VIP"), chpw("two", "Den"))
+}
+
 // Undo brings the server password back, but not over one saved meanwhile.
 func TestGTKUndoDeletedServerPassword(t *testing.T) {
 	needGTK(t)

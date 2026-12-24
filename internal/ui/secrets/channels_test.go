@@ -370,6 +370,87 @@ func TestManagerRemovesChannelsFromBoth(t *testing.T) {
 	holds("again after the keyring", false, false)
 }
 
+// Leaving one of several channel passwords out takes it from a file left
+// next to the keyring first: when that fails, nothing changes, or it would
+// come back with the next move to the keyring. Those that only the file has
+// are never without a place. New ones are saved whatever the file does.
+func TestManagerRemovesOneChannelPassword(t *testing.T) {
+	kr, f := newMemKeyring(), newTestFile(t)
+	if err := f.Create(); err != nil {
+		t.Fatal(err)
+	}
+	m := settled(t, NewManager(kr, f, detected(InKeyring), func() {}))
+	one, two, three := cp("one", "VIP"), cp("two"), cp("three")
+	all := []ChannelPassword{one, two}
+	put := func(keyring, file []ChannelPassword) {
+		t.Helper()
+		kr.channels[k] = keyring
+		if err := f.SaveChannels(k, file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds := func(what string, keyring, file []ChannelPassword) {
+		t.Helper()
+		if left, err := f.Channels(k); err != nil || !sameChannels(left, file) || !sameChannels(kr.channels[k], keyring) {
+			t.Errorf("%s: keyring %+v, file %+v (%v), want %+v and %+v", what, kr.channels[k], left, err, keyring, file)
+		}
+	}
+	write := writeAtomic
+	t.Cleanup(func() { writeAtomic = write })
+	fails := func(string, []byte) error { return errors.New("no space") }
+	var fe *FileError
+
+	put(all, all)
+	kr.locked = true
+	if err := m.SaveChannels(k, []ChannelPassword{two}); KindOf(err) != Refused {
+		t.Errorf("locked: %v", err)
+	}
+	holds("locked", all, all)
+	kr.locked = false
+
+	writeAtomic = fails
+	if err := m.SaveChannels(k, []ChannelPassword{two}); !errors.As(err, &fe) {
+		t.Errorf("file not writable: %v", err)
+	}
+	holds("file not writable", all, all)
+	for what, list := range map[string][]ChannelPassword{"added": {one, two, three}, "changed": {three, two}, "noted": {noted("Bar", one), two}} {
+		if err := m.SaveChannels(k, list); err != nil {
+			t.Errorf("%s with the file failing: %v", what, err)
+		}
+		holds(what+" with the file failing", list, all)
+		kr.channels[k] = all
+	}
+	writeAtomic = write
+
+	if err := m.SaveChannels(k, []ChannelPassword{two}); err != nil {
+		t.Errorf("again: %v", err)
+	}
+	holds("again", []ChannelPassword{two}, nil)
+
+	// Only the file has them, and the keyring takes nothing.
+	put(nil, all)
+	kr.failChannels = &Error{Kind: Other, msg: "x"}
+	if err := m.SaveChannels(k, []ChannelPassword{two}); KindOf(err) != Other {
+		t.Errorf("keyring fails: %v", err)
+	}
+	holds("keyring fails", nil, []ChannelPassword{two})
+	kr.failChannels = nil
+
+	// The keyring's are the ones that show; one that only the file has
+	// besides is not what is being removed.
+	put(all, []ChannelPassword{three})
+	kr.failLookup = refused()
+	if err := m.SaveChannels(k, []ChannelPassword{two}); KindOf(err) != Refused {
+		t.Errorf("keyring not readable: %v", err)
+	}
+	kr.failLookup = nil
+	holds("keyring not readable", all, []ChannelPassword{three})
+	if err := m.SaveChannels(k, []ChannelPassword{two}); err != nil {
+		t.Error(err)
+	}
+	holds("others in the file", []ChannelPassword{two}, nil)
+}
+
 // Moving into the keyring takes the channel passwords along and joins them
 // with those the keyring has; the server passwords move as before.
 func TestManagerMovesChannelsToKeyring(t *testing.T) {

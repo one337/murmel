@@ -639,7 +639,7 @@ func (p *passwordPage) store(s *passwordSection, removing bool, work func() (fun
 					return false
 				}
 				toast := adw.NewToast(text)
-				if saveRetryable(err) {
+				if saveRetryable(err) || removing && removeRetryable(err) {
 					ui.OfferRetry(toast, p.withSection(s, func(p *passwordPage, s *passwordSection) { p.store(s, removing, work, done) }))
 				}
 				p.toasts.Do(func(o *adw.ToastOverlay) { o.AddToast(toast) })
