@@ -451,9 +451,17 @@ func (e *Editor) dropCell() {
 	}
 	e.cell.ed.OnChange(nil)
 	e.cell = nil
-	e.view.SetCursorVisible(e.editable())
 	e.tableBtn.SetSensitive(true)
 	e.syncButtons()
+}
+
+// showCursor shows the text's cursor if the text has the focus, no cell is
+// open and it can be edited. GTK draws a cursor made visible before that
+// only if the focus comes from outside of the text, not from a cell.
+func (e *Editor) showCursor() {
+	if e.cell == nil && e.view.HasFocus() {
+		e.view.SetCursorVisible(e.editable())
+	}
 }
 
 // leaveTable goes out of the table with the open cell: before it, or to the

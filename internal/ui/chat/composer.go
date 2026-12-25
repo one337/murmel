@@ -328,7 +328,6 @@ func (c *composer) SetLocked(reason string) {
 	c.locked = reason
 	on := reason == ""
 	c.ed.SetEditable(on)
-	c.view.SetCursorVisible(on)
 	c.toolbar.SetSensitive(on)
 	c.hint.SetText(c.locked)
 	c.hint.SetVisible(c.locked != "")

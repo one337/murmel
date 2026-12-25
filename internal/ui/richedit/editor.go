@@ -291,6 +291,8 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 		})
 	}))
 	e.view.AddController(focus)
+	// The text does not have the focus yet when the controller is told.
+	e.view.NotifyProperty("has-focus", e.on((*Editor).showCursor))
 	if e.outer.Value() == nil {
 		e.installMenu() // it is for the cells as well
 	}
@@ -505,12 +507,13 @@ func (e *Editor) SetFormatting(on bool) {
 	e.plain = !on
 }
 
-// SetEditable locks the text or unlocks it.
+// SetEditable locks the text, which then has no cursor, or unlocks it.
 func (e *Editor) SetEditable(on bool) {
 	if !on {
 		e.closeCell()
 	}
 	e.view.SetEditable(on)
+	e.showCursor()
 	e.listBtn.SetSensitive(on)
 	e.tableBtn.SetSensitive(on && e.cell == nil)
 }
