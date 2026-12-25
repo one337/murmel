@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -55,7 +56,7 @@ func text(s string) Line { return Line{Runs: []Run{{Text: s}}} }
 // changed is lines with the text of line i replaced.
 func changedLine(lines []Line, i int, s string) []Line {
 	out := slices.Clone(lines)
-	out[i] = Line{Kind: lines[i].Kind, Level: lines[i].Level, Runs: []Run{{Text: s}}}
+	out[i] = Line{Kind: lines[i].Kind, Level: lines[i].Level, Item: lines[i].Item, Runs: []Run{{Text: s}}}
 	return out
 }
 
@@ -138,10 +139,10 @@ func TestSourceWrite(t *testing.T) {
 		// Lists stay with their numbers; an item with a list in it is one.
 		{"item changed", `<ol type="a"><li><font face="Serif">1</font></li><li>2</li></ol>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ol type="a"><li><font face="Serif">1</font></li><li>neu</li></ol>`},
 		{"item added", `<ol><li><font face="Serif">1</font></li></ol>` + a, func(l []Line) []Line {
-			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "2"}}}, l[1]}
+			return []Line{l[0], {Kind: ItemLine, Item: l[0].Item, Runs: []Run{{Text: "2"}}}, l[1]}
 		}, `<ol><li><font face="Serif">1</font></li><li>2</li></ol>` + a},
 		{"item added first", a + `<ol><li><font face="Serif">1</font></li></ol>`, func(l []Line) []Line {
-			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "0"}}}, l[1]}
+			return []Line{l[0], {Kind: ItemLine, Item: l[1].Item, Runs: []Run{{Text: "0"}}}, l[1]}
 		}, a + `<ol><li>0</li><li><font face="Serif">1</font></li></ol>`},
 		{"item made a paragraph", `<ul><li><font face="Serif">1</font></li><li>2</li><li><font face="Serif">3</font></li></ul>`, func(l []Line) []Line {
 			return []Line{l[0], text("2"), l[2]}
@@ -150,7 +151,7 @@ func TestSourceWrite(t *testing.T) {
 			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "1"}}}, {Kind: ItemLine, Runs: []Run{{Text: "2"}}}, l[1]}
 		}, a + `<ul><li>1</li><li>2</li></ul>` + b},
 		{"list in an item", `<ul><li>1<ul><li><font face="Serif">1a</font></li></ul></li><li><font face="Serif">2</font></li></ul>`, func(l []Line) []Line { return changedLine(l, 1, "neu") },
-			`<ul><li>1</li><li>neu</li><li><font face="Serif">2</font></li></ul>`},
+			`<ul><li>1<ul><li>neu</li></ul></li><li><font face="Serif">2</font></li></ul>`},
 		{"list beside an item", `<ul><li>1</li><ul><li>1a</li></ul></ul>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ul><li>1</li><ul><li>neu</li></ul></ul>`},
 
 		// What holds paragraphs stays around an edited one.
@@ -231,7 +232,7 @@ func randomHTML(r *rand.Rand) (html string, marks []string) {
 	}
 	nl := []string{"", "\n"}[r.IntN(2)]
 	for range 1 + r.IntN(6) {
-		switch r.IntN(11) {
+		switch r.IntN(13) {
 		case 9:
 			b.WriteString("<hr/>")
 			marks = append(marks, "")
@@ -246,6 +247,10 @@ func randomHTML(r *rand.Rand) (html string, marks []string) {
 				b.WriteString("<li>" + mark() + "</li>" + nl)
 			}
 			b.WriteString("</ol>")
+		case 11: // a list in an item, one beside it, and one that starts later
+			b.WriteString(`<ul><li>` + mark() + `<ol type="a"><li>` + mark() + `</li></ol></li>` + nl + `<li>` + mark() + `</li><ul><li>` + mark() + `</li></ul></ul>`)
+		case 12:
+			b.WriteString(`<ol start="` + strconv.Itoa(r.IntN(5)) + `"><li>` + mark() + `</li>` + nl + `<li>` + mark() + `</li></ol>`)
 		case 2:
 			b.WriteString("<center>" + mark() + "<br/>" + mark() + "</center>")
 		case 3:
@@ -295,19 +300,21 @@ func TestSourceRandomEdits(t *testing.T) {
 			i := r.IntN(len(now) + 1)
 			fresh := tracked{Line: text(fmt.Sprintf("neu %d", e))}
 			next := slices.Clone(now)
-			switch op := r.IntN(6); {
+			switch op := r.IntN(7); {
 			case op == 0 || i == len(now):
 				next = slices.Insert(next, i, fresh)
 			case op == 1:
 				next = slices.Delete(next, i, i+1)
 			case op == 2 && now[i].Kind != FixedLine: // changed
-				next[i] = tracked{Line: Line{Kind: now[i].Kind, Runs: fresh.Runs}}
+				next[i] = tracked{Line: Line{Kind: now[i].Kind, Item: now[i].Item, Runs: fresh.Runs}}
 			case op == 3: // moved
 				l := next[i]
 				next = slices.Delete(next, i, i+1)
 				next = slices.Insert(next, r.IntN(len(next)+1), l)
 			case op == 4 && !now[i].empty() && now[i].Kind != FixedLine: // another kind
-				next[i].Kind, next[i].Level, next[i].mark = (now[i].Kind+1)%3, 0, "?"
+				next[i].Kind, next[i].Level, next[i].Item, next[i].mark = (now[i].Kind+1)%3, 0, Item{}, "?"
+			case op == 6 && now[i].Kind == ItemLine: // another list
+				next[i].Item = Item{Depth: r.IntN(3), Mark: []string{"", "decimal", "upper-roman", "none"}[r.IntN(4)]}
 			default: // an empty line
 				next = slices.Insert(next, i, tracked{})
 			}
@@ -333,10 +340,11 @@ func TestSourceRandomEdits(t *testing.T) {
 		if HTML(Parse(got)) != HTML(Parse(plain)) {
 			t.Fatalf("%d: %s\nsaved as\n%s\nwhich does not show\n%s", n, html, got, plain)
 		}
-		// Tables and empty lines are written the same way anew.
+		// Tables and empty lines are written the same way anew, and so are
+		// items of a list that is cut in two.
 		if slices.ContainsFunc(s.kept(lines), func(k keeping) bool {
 			l := s.lines[s.pieces[k.piece].first]
-			return l.Kind != FixedLine && !l.empty()
+			return l.Kind != FixedLine && l.Kind != ItemLine && !l.empty()
 		}) {
 			total++
 			if got == plain {

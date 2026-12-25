@@ -33,6 +33,7 @@ type Editor struct {
 	buffer *gtk.TextBuffer
 
 	formatTags
+	itemTags
 	heading, item, bulletTag *gtk.TextTag
 	// levels mark a heading's level when it is not 2 (Line.Level) and give
 	// it the size of that level.
@@ -81,11 +82,13 @@ type Editor struct {
 	// cells. The menus act on the open cell if there is one. menuInCell:
 	// cellMenu is open.
 	menuActions    map[string]*gio.SimpleAction
+	actions        *gio.SimpleActionGroup // the same ones
 	menu, cellMenu *gtk.PopoverMenu
 	menuInCell     bool
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	styles             []styleButton // the buttons that switch a formatting
+	listBtn            *gtk.MenuButton
 	tableBtn           *gtk.Button
 	typing             Format // of what is typed next
 	pending            struct {
@@ -148,8 +151,9 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 			e.levels[l] = e.newTag("level"+strconv.Itoa(l), "scale", richtext.HeadingSize(l))
 		}
 	}
-	e.item = e.newTag("item", "left-margin", 28)
-	glib.BaseObject(e.item).SetObjectProperty("indent", -14)
+	e.item = gtk.NewTextTag("item")
+	e.buffer.TagTable().Add(e.item)
+	e.newItemTags()
 	e.bulletTag = gtk.NewTextTag("bullet")
 	e.buffer.TagTable().Add(e.bulletTag)
 	e.swatch = gtk.NewBox(gtk.OrientationHorizontal, 0)
@@ -209,6 +213,9 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 
 	e.view = gtk.NewTextViewWithBuffer(e.buffer)
 	e.view.SetWrapMode(gtk.WrapWordChar)
+	// Tab indents a list item and goes through a table (onKey); elsewhere it
+	// moves the focus on. HTML has no tabs.
+	e.view.SetAcceptsTab(false)
 	// Formatting the inserted text changes the buffer again, so it waits
 	// until the view, connected before, has told screen readers of the
 	// insertion. at is GTK's own iterator: whoever inserts goes on with it
@@ -304,6 +311,7 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.formatTags.italic, func(f *Format) *bool { return &f.Italic })
 	e.styleToggle("format-text-underline-symbolic", i18n.Tr("Underline (Ctrl+U)"), e.formatTags.underline, func(f *Format) *bool { return &f.Underline })
 
+	e.listBtn = e.newListButton()
 	e.tableBtn = e.newTableButton()
 
 	// Link marks follow the link colour while the view is shown.
@@ -363,7 +371,14 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 	mods := state & gtk.AcceleratorGetDefaultModMask()
 	switch keyval {
 	case gdk.KEY_Tab, gdk.KEY_KP_Tab, gdk.KEY_ISO_Left_Tab:
-		return mods&^gdk.ShiftMask == 0 && e.enterTable(mods != 0)
+		if mods&^gdk.ShiftMask != 0 {
+			return false
+		}
+		by := 1
+		if mods != 0 {
+			by = -1
+		}
+		return e.enterTable(by < 0) || e.MoveItems(by)
 	}
 	if state&gtk.AcceleratorGetDefaultModMask() == gdk.AltMask &&
 		(keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter || keyval == gdk.KEY_ISO_Enter) {
@@ -419,6 +434,13 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		if e.formats() {
 			e.ToggleList()
 		}
+	case gdk.KEY_n, gdk.KEY_N:
+		if !shift {
+			return false
+		}
+		if e.formats() {
+			e.ToggleNumbers()
+		}
 	case gdk.KEY_t, gdk.KEY_T:
 		if !shift {
 			return false
@@ -452,7 +474,7 @@ func (e *Editor) FormatButtons() []gtk.Widgetter {
 	for _, s := range e.styles {
 		all = append(all, s.btn)
 	}
-	return all
+	return append(all, e.listBtn)
 }
 
 // TableButton inserts a table.
@@ -476,6 +498,7 @@ func (e *Editor) SetEditable(on bool) {
 		e.closeCell()
 	}
 	e.view.SetEditable(on)
+	e.listBtn.SetSensitive(on)
 	e.tableBtn.SetSensitive(on && e.cell == nil)
 }
 
@@ -614,34 +637,70 @@ func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
 	if n > 1 && e.hist.actions > 0 {
 		e.listIn = true // GTK marks pasted text after this
 	}
-	if l := end.Line(); start.LineOffset() < bulletLen && e.lineTag(l) == e.item && !e.hasBullet(l) {
-		e.setKind(l, e.item, 0)
+	if l := end.Line(); !e.hasBullet(l) {
+		if i, ok := e.itemOf(l); ok && e.textBefore(start) {
+			e.setKind(l, lineKind{tag: e.item, item: i})
+			e.renumber()
+			start = e.buffer.IterAtOffset(offset)
+		}
 	}
 	kind := e.kindBefore(start)
-	if kind != nil {
-		e.applyLine(firstLine, kind)
+	if kind.tag == e.item && !e.hasBullet(firstLine) {
+		// GTK is pasting: the text of an item came without its marker. What
+		// the lines are shows at the end (tidyPasted).
+		e.listIn = true
+		return e.buffer.IterAtMark(mark)
+	}
+	switch kind.tag {
+	case e.item:
+		e.tagItem(firstLine, kind.item)
+	case e.heading:
+		e.applyLine(firstLine, e.heading)
 	}
 	if !strings.Contains(text, "\n") {
+		if kind.tag == e.item {
+			e.renumber()
+		}
 		return e.buffer.IterAtMark(mark)
 	}
 	lastLine := e.buffer.IterAtMark(mark).Line()
-	switch kind {
+	switch kind.tag {
 	case e.item:
 		if text == "\n" && e.lineText(firstLine) == "" && e.lineText(lastLine) == "" {
-			// Enter on an empty item: the list ends, without a new line.
+			// Enter on an empty item: it goes on in the list around, or the
+			// list ends, without a new line.
 			e.buffer.Delete(e.buffer.IterAtOffset(offset), e.buffer.IterAtOffset(offset+n))
-			e.clearLine(firstLine)
+			if d := kind.item.Depth - 1; d >= 0 {
+				e.makeItem(firstLine, Item{Depth: d, Mark: e.markAt(firstLine, d, kind.item.Numbered(), func(Item) bool { return true })})
+			} else {
+				e.clearLine(firstLine)
+			}
+			e.renumber()
 			return e.buffer.IterAtMark(mark)
 		}
+		next := kind.item
+		next.Restart, next.Number = false, 0
 		for l := firstLine + 1; l <= lastLine; l++ {
-			e.makeItem(l)
+			e.makeItem(l, next)
 		}
 	case e.heading:
 		for l := firstLine + 1; l <= lastLine; l++ {
 			e.clearLine(l)
 		}
 	}
+	e.renumber()
 	return e.buffer.IterAtMark(mark)
+}
+
+// textBefore reports whether it is where the marker of its line would be.
+func (e *Editor) textBefore(it *gtk.TextIter) bool {
+	start, _ := e.lineBounds(it.Line())
+	for ; start.Compare(it) < 0; start.ForwardChar() {
+		if !start.HasTag(e.bulletTag) {
+			return false
+		}
+	}
+	return true
 }
 
 // lineBounds returns the start and end (before the newline) of line.
@@ -671,7 +730,8 @@ func (e *Editor) lineTag(line int) *gtk.TextTag {
 // lineText is the line's text without the bullet.
 func (e *Editor) lineText(line int) string {
 	start, end := e.lineBounds(line)
-	return strings.TrimSpace(strings.TrimPrefix(e.buffer.Text(start, end, true), bullet))
+	start.ForwardChars(e.markerLen(line))
+	return strings.TrimSpace(e.buffer.Text(start, end, true))
 }
 
 func (e *Editor) applyLine(line int, tag *gtk.TextTag) {
@@ -715,31 +775,16 @@ func (e *Editor) removeLevels(start, end *gtk.TextIter) {
 // clearLine makes line a plain paragraph (removing a bullet).
 func (e *Editor) clearLine(line int) {
 	start, end := e.lineBounds(line)
-	if e.buffer.Text(start, end, true) != "" && start.HasTag(e.bulletTag) {
+	if n := e.markerLen(line); n > 0 {
 		bEnd := start.Copy()
-		bEnd.ForwardChars(bulletLen)
+		bEnd.ForwardChars(n)
 		e.buffer.Delete(start, bEnd)
 		start, end = e.lineBounds(line)
 	}
 	end.ForwardChar()
 	e.buffer.RemoveTag(e.heading, start, end)
 	e.removeLevels(start, end)
-	e.buffer.RemoveTag(e.item, start, end)
-}
-
-func (e *Editor) makeItem(line int) {
-	start, _ := e.lineBounds(line)
-	if !start.HasTag(e.bulletTag) {
-		off := start.Offset()
-		e.buffer.Insert(start, bullet)
-		bs := e.buffer.IterAtOffset(off)
-		be := e.buffer.IterAtOffset(off + bulletLen)
-		e.buffer.ApplyTag(e.bulletTag, bs, be)
-	}
-	ls, le := e.lineRange(line)
-	e.buffer.RemoveTag(e.heading, ls, le)
-	e.removeLevels(ls, le)
-	e.applyLine(line, e.item)
+	e.untagItem(start, end)
 }
 
 func (e *Editor) lineRange(line int) (*gtk.TextIter, *gtk.TextIter) {
@@ -750,50 +795,37 @@ func (e *Editor) lineRange(line int) (*gtk.TextIter, *gtk.TextIter) {
 
 // ToggleHeading makes the selected lines (or the cursor's line) headings,
 // or paragraphs again if they all are headings.
-func (e *Editor) ToggleHeading() { e.toggleLines(e.heading) }
+func (e *Editor) ToggleHeading() {
+	all := e.allHeadings()
+	e.changeLines(func(l int) {
+		if e.clearLine(l); !all && e.lineText(l) != "" {
+			e.applyLine(l, e.heading)
+		}
+	})
+}
 
-// ToggleList makes the selected lines (or the cursor's line) list items,
-// or paragraphs again if they all are items.
-func (e *Editor) ToggleList() { e.toggleLines(e.item) }
-
-func (e *Editor) toggleLines(tag *gtk.TextTag) {
+// changeLines runs change on the selected lines (or the cursor's line) that
+// are no images, as one step.
+func (e *Editor) changeLines(change func(line int)) {
 	e.checkpoint()
 	e.busy = true
 	defer func() { e.busy = false }()
-	start, end, ok := e.buffer.SelectionBounds()
-	if !ok {
-		start = e.buffer.IterAtMark(e.buffer.GetInsert())
-		end = start
-	}
-	first, last := start.Line(), end.Line()
-	all := e.allLines(tag)
+	first, last := e.selectedLines()
 	for l := first; l <= last; l++ {
-		if e.isImageLine(l) {
-			continue
-		}
-		e.clearLine(l)
-		if all {
-			continue
-		}
-		if tag == e.item {
-			e.makeItem(l)
-		} else if e.lineText(l) != "" {
-			e.applyLine(l, tag)
+		if !e.isImageLine(l) {
+			change(l)
 		}
 	}
+	e.renumber()
 	e.notify()
 }
 
-// allLines reports whether every selected line (or the cursor's line) has
-// the line tag (heading or item).
-func (e *Editor) allLines(tag *gtk.TextTag) bool {
-	start, end, ok := e.buffer.SelectionBounds()
-	if !ok {
-		start = e.buffer.IterAtMark(e.buffer.GetInsert())
-		end = start
-	}
-	for l := start.Line(); l <= end.Line(); l++ {
-		if e.lineTag(l) != tag {
+// allHeadings reports whether every selected line (or the cursor's line) is
+// a heading.
+func (e *Editor) allHeadings() bool {
+	first, last := e.selectedLines()
+	for l := first; l <= last; l++ {
+		if e.lineTag(l) != e.heading {
 			return false
 		}
 	}
@@ -985,7 +1017,7 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 	e.busy = true
 	defer func() { e.busy = false }()
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
-	if it.LineOffset() == bulletLen && e.hasBullet(it.Line()) {
+	if n := e.markerLen(it.Line()); n > 0 && it.LineOffset() == n {
 		it.SetLineOffset(0) // the start of an item is that of its line
 	}
 	if !it.StartsLine() {
@@ -1174,9 +1206,10 @@ func (e *Editor) load(lines []Line) {
 				e.buffer.ApplyTag(e.levels[l.Level], ls, le)
 			}
 		case ItemLine:
-			e.makeItem(line)
+			e.makeItem(line, l.Item)
 		}
 	}
+	e.renumber()
 }
 
 // lineOrigin is the line of the source all of the text of line is from, 0
@@ -1186,9 +1219,7 @@ func (e *Editor) lineOrigin(line int) int {
 		return 0
 	}
 	start, end := e.lineBounds(line)
-	if e.hasBullet(line) {
-		start.ForwardChars(bulletLen)
-	}
+	start.ForwardChars(e.markerLen(line))
 	n := 0
 	for i, pair := range e.originTags {
 		digit := 0
@@ -1219,6 +1250,7 @@ func (e *Editor) Lines() []Line {
 			line.Level = e.headingLevel(l)
 		case e.item:
 			line.Kind = ItemLine
+			line.Item, _ = e.itemOf(l)
 		}
 		var cur Run
 		var text []rune
@@ -1238,7 +1270,8 @@ func (e *Editor) Lines() []Line {
 				if img := e.imageAt(it); img != nil {
 					out = append(out, *img)
 				}
-				line = Line{Kind: line.Kind}
+				line = Line{Kind: line.Kind, Item: line.Item}
+				line.Restart, line.Number = false, 0
 				continue
 			}
 			if it.Char() == 0xFFFC {

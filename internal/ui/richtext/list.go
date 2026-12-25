@@ -15,8 +15,8 @@ const maxItems = 500
 
 // Lists are indented this far per level (px), and no further than so many.
 const (
-	listIndent    = 20
-	maxListIndent = 6
+	ListIndent    = 20
+	MaxListIndent = 6
 )
 
 // List is what the items of a list have in common.
@@ -40,9 +40,10 @@ var listKinds = map[string]string{
 	"disc": "disc", "circle": "circle", "square": "square", "none": "",
 }
 
-// kindOfList is the marker that the attributes of a list or an item ask for,
-// else the one it has.
-func kindOfList(t xml.StartElement, kind string) string {
+// ListKind is the marker that the attributes of a list or an item ask for,
+// else the one it has: decimal, lower-alpha, …, disc, circle or square; "" for
+// no markers.
+func ListKind(t xml.StartElement, kind string) string {
 	asked := strings.TrimSpace(attr(t, "type"))
 	if len(asked) > 1 {
 		asked = strings.ToLower(asked)
@@ -68,8 +69,8 @@ func kindOfList(t xml.StartElement, kind string) string {
 	return kind
 }
 
-// marker is what stands before the item with the number n.
-func marker(kind string, n int) string {
+// Marker is what stands before the item with the number n.
+func Marker(kind string, n int) string {
 	switch kind {
 	case "":
 		return ""
@@ -121,9 +122,9 @@ func roman(n int) string {
 	return b.String()
 }
 
-// number reads a number of a list, def if there is none. It is bounded, so
+// ListNumber reads a number of a list, def if there is none. It is bounded, so
 // that counting on from it never overflows.
-func number(t xml.StartElement, name string, def int) int {
+func ListNumber(t xml.StartElement, name string, def int) int {
 	n, err := strconv.Atoi(strings.TrimSpace(attr(t, name)))
 	if err != nil {
 		return def
@@ -150,24 +151,36 @@ func (p *parser) part() {
 	p.flush()
 }
 
+// ListLevel is the level of the list t inside one of the level outer (0:
+// none). Clients built on Qt also write lists that belong into others after
+// them, with the level.
+func ListLevel(t xml.StartElement, outer int) int {
+	level := outer + 1
+	for name, value := range Declarations(attr(t, "style")) {
+		if n, err := strconv.Atoi(value); err == nil && name == "-qt-list-indent" {
+			level = min(max(level, n), 100)
+		}
+	}
+	return level
+}
+
+// BulletKind is the bullet of a list of that level that asks for none.
+func BulletKind(level int) string {
+	return []string{"disc", "circle", "square"}[min(level, 3)-1]
+}
+
 func (p *parser) startList(t xml.StartElement, name string) {
 	p.part()
 	p.endItem()
-	l := list{of: &List{Level: 1}, kind: "decimal", next: number(t, "start", 1)}
-	if outer := p.list(); outer != nil {
-		l.of.Level = outer.of.Level + 1
+	outer := 0
+	if o := p.list(); o != nil {
+		outer = o.of.Level
 	}
-	// Clients built on Qt also write lists that belong into others after them,
-	// with the level.
-	for name, value := range Declarations(attr(t, "style")) {
-		if n, err := strconv.Atoi(value); err == nil && name == "-qt-list-indent" {
-			l.of.Level = min(max(l.of.Level, n), 100)
-		}
-	}
+	l := list{of: &List{Level: ListLevel(t, outer)}, kind: "decimal", next: ListNumber(t, "start", 1)}
 	if name == "ul" {
-		l.kind = []string{"disc", "circle", "square"}[min(l.of.Level, 3)-1]
+		l.kind = BulletKind(l.of.Level)
 	}
-	l.kind = kindOfList(t, l.kind)
+	l.kind = ListKind(t, l.kind)
 	l.flat = *p.items >= maxItems
 	p.lists = append(p.lists, l)
 }
@@ -189,11 +202,11 @@ func (p *parser) startItem(t xml.StartElement) {
 	l := p.list()
 	*p.items++
 	l.flat = l.flat || *p.items > maxItems
-	n := number(t, "value", l.next)
+	n := ListNumber(t, "value", l.next)
 	l.next = n + 1
-	m := marker(kindOfList(t, l.kind), n)
+	m := Marker(ListKind(t, l.kind), n)
 	if l.flat {
-		p.b.WriteString(strings.Repeat("\u2003", min(l.of.Level, maxListIndent)-1))
+		p.b.WriteString(strings.Repeat("\u2003", min(l.of.Level, MaxListIndent)-1))
 		if m != "" {
 			p.b.WriteString(m + " ")
 		}
@@ -237,7 +250,7 @@ func (b Block) text() bool { return b.Image == nil && b.Table == nil && !b.Rule 
 func item(block Block, content gtk.Widgetter) *gtk.Box {
 	row := gtk.NewBox(gtk.OrientationHorizontal, 6)
 	row.AddCSSClass("rich-item")
-	row.SetMarginStart(listIndent * (min(block.List.Level, maxListIndent) - 1))
+	row.SetMarginStart(ListIndent * (min(block.List.Level, MaxListIndent) - 1))
 	m := gtk.NewLabel(block.Marker)
 	m.SetXAlign(1)
 	m.SetWidthChars(max(block.List.Chars, 2))

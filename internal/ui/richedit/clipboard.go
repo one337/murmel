@@ -172,7 +172,7 @@ func (e *Editor) insertWidgets(widgets []copiedWidget, at []int) {
 	e.busy = true
 	for _, w := range slices.Backward(widgets) {
 		it := e.buffer.IterAtOffset(at[w.at])
-		if line := it.Line(); it.LineOffset() == bulletLen && e.hasBullet(line) {
+		if line := it.Line(); e.hasBullet(line) && it.LineOffset() == e.markerLen(line) {
 			if it.EndsLine() {
 				e.clearLine(line) // empty: the widget's own
 				it, _ = e.buffer.IterAtLine(line)
@@ -191,6 +191,7 @@ func (e *Editor) insertWidgets(widgets []copiedWidget, at []int) {
 	if it := e.buffer.IterAtMark(e.buffer.GetInsert()); !it.StartsLine() && it.BackwardChar() && it.ChildAnchor() != nil {
 		e.buffer.PlaceCursor(e.lineBelow(it.Line()))
 	}
+	e.renumber()
 	e.busy = false
 	e.notify()
 }

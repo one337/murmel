@@ -2,31 +2,33 @@ package richedit
 
 import (
 	"math/bits"
-	"unicode/utf8"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 )
 
-// A list item's bullet is text at the start of its line, marked with
-// bulletTag. It belongs to the line, not to the text the user edits: the
-// cursor never rests before or in it, and a deletion that touches it takes
-// all of it, which makes the item a paragraph. So Backspace at the start
-// of an item removes the bullet first, and joins the line with the one
-// before it the second time.
+// A list item's marker, a bullet or a number, is text at the start of its
+// line, marked with bulletTag; it ends with its only space. It belongs to the
+// line, not to the text the user edits: the cursor never rests before or in
+// it, and a deletion that touches it takes all of it, which makes the item a
+// paragraph. So Backspace at the start of an item removes the bullet first,
+// and joins the line with the one before it the second time.
 
-const bullet = "• "
-
-var bulletLen = utf8.RuneCountInString(bullet)
+// lineKind is what a line is: a heading of level level, the item item, or
+// (no tag) a paragraph.
+type lineKind struct {
+	tag   *gtk.TextTag
+	level int
+	item  Item
+}
 
 // deletion is a deletion under way: what its line becomes.
 type deletion struct {
 	active bool
 	line   int
 	// set: the deletion joins lines or takes from a bullet, and the line
-	// becomes kind, a heading of level level.
-	set   bool
-	kind  *gtk.TextTag
-	level int
+	// becomes kind.
+	set  bool
+	kind lineKind
 }
 
 // planDelete notes what the line becomes once the text between start and
@@ -52,9 +54,7 @@ func (e *Editor) planDelete(start, end *gtk.TextIter) {
 		}
 		from = end.Line()
 	}
-	if d.kind = e.lineTag(from); d.kind == e.heading {
-		d.level = e.headingLevel(from)
-	}
+	d.kind = e.kindOf(from)
 }
 
 // afterDelete gives the line of the deletion its kind and takes stray
@@ -66,52 +66,68 @@ func (e *Editor) afterDelete() {
 	defer func() { e.busy = false }()
 	if d.set {
 		before := e.buffer.CharCount()
-		e.setKind(d.line, d.kind, d.level)
+		e.setKind(d.line, d.kind)
 		if e.buffer.CharCount() != before {
 			// The next Backspace is a step of its own to undo.
 			e.hist.group = noGroup
 		}
+		e.renumber()
 	}
 	e.keepOffBullet()
 }
 
-// setKind makes line a heading, an item or (nil) a paragraph, whatever its
-// parts were.
-func (e *Editor) setKind(line int, kind *gtk.TextTag, level int) {
-	e.stripBullets(line, kind == e.item)
+// kindOf is what line is.
+func (e *Editor) kindOf(line int) lineKind {
+	switch e.lineTag(line) {
+	case e.heading:
+		return lineKind{tag: e.heading, level: e.headingLevel(line)}
+	case e.item:
+		i, _ := e.itemOf(line)
+		return lineKind{tag: e.item, item: i}
+	}
+	return lineKind{}
+}
+
+// setKind makes line that kind, whatever its parts were.
+func (e *Editor) setKind(line int, kind lineKind) {
+	e.stripBullets(line, kind.tag == e.item)
 	start, end := e.lineRange(line)
 	e.buffer.RemoveTag(e.heading, start, end)
 	e.removeLevels(start, end)
-	e.buffer.RemoveTag(e.item, start, end)
-	switch kind {
+	e.untagItem(start, end)
+	switch kind.tag {
 	case e.item:
-		e.makeItem(line)
+		e.makeItem(line, kind.item)
 	case e.heading:
 		e.buffer.ApplyTag(e.heading, start, end)
-		if level != 0 {
-			e.buffer.ApplyTag(e.levels[level], start, end)
+		if kind.level != 0 {
+			e.buffer.ApplyTag(e.levels[kind.level], start, end)
 		}
 	}
 }
 
-// hasBullet reports whether line starts with a whole bullet.
-func (e *Editor) hasBullet(line int) bool {
+// hasBullet reports whether line starts with a whole marker.
+func (e *Editor) hasBullet(line int) bool { return e.markerLen(line) > 0 }
+
+// markerLen is how many characters the marker of line has, 0 if it starts
+// with no whole one.
+func (e *Editor) markerLen(line int) int {
 	it, end := e.lineBounds(line)
-	for _, r := range bullet {
-		if it.Compare(end) >= 0 || !it.HasTag(e.bulletTag) || rune(it.Char()) != r { //nolint:gosec // a Unicode code point from GTK
-			return false
+	for n := 1; it.Compare(end) < 0 && it.HasTag(e.bulletTag); n++ {
+		if it.Char() == ' ' {
+			return n
 		}
 		it.ForwardChar()
 	}
-	return true
+	return 0
 }
 
 // stripBullets takes what there is of bullets out of line; with keep, a
 // whole one at its start stays.
 func (e *Editor) stripBullets(line int, keep bool) {
 	it, _ := e.lineBounds(line)
-	if keep && e.hasBullet(line) {
-		it.ForwardChars(bulletLen)
+	if keep {
+		it.ForwardChars(e.markerLen(line))
 	}
 	for !it.EndsLine() {
 		next := it.Copy()
@@ -126,18 +142,18 @@ func (e *Editor) stripBullets(line int, keep bool) {
 
 // kindBefore is the kind of the line text was put into at it: what the
 // line is at its start, as pasted text may bring marks of its own.
-func (e *Editor) kindBefore(it *gtk.TextIter) *gtk.TextTag {
+func (e *Editor) kindBefore(it *gtk.TextIter) lineKind {
 	if it.StartsLine() {
-		return e.lineTag(it.Line())
+		return e.kindOf(it.Line())
 	}
 	start, _ := e.lineBounds(it.Line())
 	switch {
 	case start.HasTag(e.heading):
-		return e.heading
+		return lineKind{tag: e.heading}
 	case start.HasTag(e.item):
-		return e.item
+		return lineKind{tag: e.item, item: e.itemAt(start)}
 	}
-	return nil
+	return lineKind{}
 }
 
 // tidyPasted puts the line marks right once the user action that may have
@@ -158,6 +174,7 @@ func (e *Editor) tidyPasted() {
 			changed = true
 		}
 	}
+	e.renumber()
 	e.keepOffBullet()
 	e.busy = false
 	if changed {
@@ -167,12 +184,11 @@ func (e *Editor) tidyPasted() {
 
 // tidyLine does so for one line; it reports whether there was need to.
 func (e *Editor) tidyLine(line int) bool {
-	whole := e.hasBullet(line)
+	n := e.markerLen(line)
+	whole := n > 0
 	it, end := e.lineBounds(line)
-	item := whole || it.HasTag(e.bulletTag)
-	if whole {
-		it.ForwardChars(bulletLen)
-	}
+	item, as := whole || it.HasTag(e.bulletTag), e.itemAt(it)
+	it.ForwardChars(n)
 	stray, heading, other := false, false, false
 	all, some := ^0, 0 // the levels all and some of the heading text is marked with
 	for ; it.Compare(end) < 0; it.ForwardChar() {
@@ -197,11 +213,11 @@ func (e *Editor) tidyLine(line int) bool {
 	}
 	switch {
 	case item:
-		e.setKind(line, e.item, 0)
+		e.setKind(line, lineKind{tag: e.item, item: as})
 	case heading && !other:
-		e.setKind(line, e.heading, levelOf(all))
+		e.setKind(line, lineKind{tag: e.heading, level: levelOf(all)})
 	default:
-		e.setKind(line, nil, 0)
+		e.setKind(line, lineKind{})
 	}
 	return true
 }
@@ -227,10 +243,11 @@ func levelOf(marks int) int {
 // bulletEnd is the offset behind the bullet of it's line; ok is false if it
 // is not before or in one.
 func (e *Editor) bulletEnd(it *gtk.TextIter) (offset int, ok bool) {
-	if it.LineOffset() >= bulletLen || !e.hasBullet(it.Line()) {
+	n := e.markerLen(it.Line())
+	if it.LineOffset() >= n {
 		return 0, false
 	}
-	return it.Offset() - it.LineOffset() + bulletLen, true
+	return it.Offset() - it.LineOffset() + n, true
 }
 
 // keepOffBullet moves the cursor out of a bullet: behind it, or, when it
@@ -249,7 +266,7 @@ func (e *Editor) keepOffBullet() {
 		return // everything is selected, the first bullet too
 	}
 	if back == to && ins.Line() > 0 {
-		to -= bulletLen + 1
+		to -= e.markerLen(ins.Line()) + 1
 	}
 	it := e.buffer.IterAtOffset(to)
 	if ins.Equal(bound) {
@@ -263,11 +280,12 @@ func (e *Editor) keepOffBullet() {
 // it reports false if the cursor is elsewhere or text is selected.
 func (e *Editor) backspaceItem() bool {
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
-	if !e.editable() || e.buffer.HasSelection() || it.LineOffset() != bulletLen || !e.hasBullet(it.Line()) {
+	n := e.markerLen(it.Line())
+	if !e.editable() || e.buffer.HasSelection() || n == 0 || it.LineOffset() != n {
 		return false
 	}
 	start := it.Copy()
-	start.BackwardChars(bulletLen)
+	start.BackwardChars(n)
 	e.buffer.BeginUserAction()
 	e.buffer.Delete(start, it)
 	e.buffer.EndUserAction()

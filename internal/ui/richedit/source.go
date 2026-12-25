@@ -48,6 +48,7 @@ type node struct {
 	// block is the innermost element here or further out that has nothing
 	// but wrappers around it and is one itself.
 	block *node
+	list  listInfo // of a list
 }
 
 // How deep elements may be nested, and how many lines there may be, for the
@@ -127,6 +128,9 @@ func parse(s string) *parser {
 				continue
 			}
 			p.start(t)
+			if isList(n) {
+				n.list = p.lists[len(p.lists)-1]
+			}
 		case xml.EndElement:
 			if out := in.parent; out != nil {
 				in.inner.to, in.to = p.at.from, p.at.to
@@ -145,6 +149,7 @@ func parse(s string) *parser {
 	}
 	p.at = span{len(s), len(s)}
 	p.breakLine()
+	numberItems(p.lines)
 	from, to := trimmed(p.lines)
 	p.lines, p.spans = p.lines[from:to], p.spans[from:to]
 	return p

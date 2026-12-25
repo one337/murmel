@@ -306,7 +306,7 @@ func TestGTKTextPutInAtBullets(t *testing.T) {
 			}
 			// The list marks agree with the bullets shown.
 			for l, text := range strings.Split(bufferText(e), "\n") {
-				if item := e.lineTag(l) == e.item; item != strings.HasPrefix(text, bullet) {
+				if item := e.lineTag(l) == e.item; item != strings.HasPrefix(text, "• ") {
 					t.Errorf("pasted %q: line %q an item: %v", c.copied, text, item)
 				}
 			}

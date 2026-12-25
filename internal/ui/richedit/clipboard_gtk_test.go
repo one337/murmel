@@ -145,7 +145,7 @@ func TestGTKPasteTablesIntoAList(t *testing.T) {
 				end.ForwardToLineEnd()
 				e.buffer.SelectRange(e.buffer.StartIter(), end)
 				e.view.Emit("copy-clipboard")
-				at, _ := e.buffer.IterAtLineOffset(3, bulletLen+1)
+				at, _ := e.buffer.IterAtLineOffset(3, len([]rune("• "))+1)
 				e.buffer.PlaceCursor(at)
 				e.view.Emit("copy-clipboard") // nothing selected
 			})

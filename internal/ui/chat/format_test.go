@@ -40,6 +40,9 @@ func TestMessageHTML(t *testing.T) {
 	item := func(s string) richedit.Line {
 		return richedit.Line{Kind: richedit.ItemLine, Runs: []richedit.Run{text(s)}}
 	}
+	numbered := func(depth int, mark, s string) richedit.Line {
+		return richedit.Line{Kind: richedit.ItemLine, Item: richedit.Item{Depth: depth, Mark: mark}, Runs: []richedit.Run{text(s)}}
+	}
 	head := func(s string) richedit.Line {
 		return richedit.Line{Kind: richedit.HeadingLine, Runs: []richedit.Run{text(s)}}
 	}
@@ -67,6 +70,9 @@ func TestMessageHTML(t *testing.T) {
 			"<ul><li>a</li></ul><br/>b<br/><ul><li>c</li></ul>", "• a\n\nb\n\n• c"},
 		{"empty line between lists", []richedit.Line{item("a"), para(), item("b")},
 			"<ul><li>a</li></ul><br/><ul><li>b</li></ul>", "• a\n\n• b"},
+		{"numbers and a list in a list", []richedit.Line{
+			numbered(0, "decimal", "a"), numbered(1, "lower-alpha", "b"), numbered(1, "lower-alpha", "c"), numbered(0, "decimal", "d"), item("e")},
+			`<ol><li>a<ol type="a"><li>b</li><li>c</li></ol></li><li>d</li></ol><ul><li>e</li></ul>`, "1. a\n  a. b\n  b. c\n2. d\n• e"},
 		{"heading", []richedit.Line{head("News"), para(text("text"))}, "<h2>News</h2>text", "News\ntext"},
 		{"links", []richedit.Line{para(text("see "), richedit.Run{Text: "the <wiki>", Link: "https://example.org/?a=1&b=2", Format: richedit.Format{Bold: true}}),
 			item("https://example.org/x")},
@@ -90,7 +96,7 @@ func TestMessageHTML(t *testing.T) {
 			}
 			shown = append(shown, text)
 		}
-		if got := strings.Join(shown, "\n"); got != tt.plain {
+		if got := strings.Join(shown, "\n"); got != strings.ReplaceAll(tt.plain, "\n  ", "\n") {
 			t.Errorf("%s: shown as %q, want %q", tt.name, got, tt.plain)
 		}
 	}

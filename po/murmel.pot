@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 16:56+0100\n"
+"POT-Creation-Date: 2026-12-25 17:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -793,14 +793,6 @@ msgstr ""
 
 #: internal/ui/admin/descloss.go
 msgid "indents"
-msgstr ""
-
-#: internal/ui/admin/descloss.go
-msgid "numbers"
-msgstr ""
-
-#: internal/ui/admin/descloss.go
-msgid "nested lists"
 msgstr ""
 
 #: internal/ui/admin/descloss.go
@@ -4381,6 +4373,13 @@ msgstr ""
 msgid "Tab goes into the table."
 msgstr ""
 
+#. TRANSLATORS: Said by screen readers when a list item was indented: its
+#. level (1 is the outermost list) and its number or bullet.
+#: internal/ui/richedit/items.go
+#, go-format
+msgid "Level %d, %s"
+msgstr ""
+
 #. TRANSLATORS: Error below the address field of the link dialog
 #. in the text fields.
 #: internal/ui/richedit/linkdialog.go
@@ -4420,6 +4419,28 @@ msgstr ""
 
 #: internal/ui/richedit/linkdialog.go
 msgid "Link Text"
+msgstr ""
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+msgid "Bullet List"
+msgstr ""
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+msgid "Numbered List"
+msgstr ""
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+#: internal/ui/richedit/shortcuts.go
+msgid "Indent"
+msgstr ""
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+#: internal/ui/richedit/shortcuts.go
+msgid "Outdent"
+msgstr ""
+
+#: internal/ui/richedit/listbutton.go
+msgid "Lists"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
@@ -4468,10 +4489,6 @@ msgstr ""
 
 #: internal/ui/richedit/menu.go
 msgid "Heading"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Bullet List"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
@@ -4568,12 +4585,6 @@ msgstr ""
 msgid "Underline"
 msgstr ""
 
-#. TRANSLATORS: In the shortcuts window: starts a new line inside a
-#. bullet point, without a new bullet.
-#: internal/ui/richedit/shortcuts.go
-msgid "New line within a list item"
-msgstr ""
-
 #. TRANSLATORS: In the shortcuts window: with the text cursor at a
 #. table in the text.
 #: internal/ui/richedit/shortcuts.go
@@ -4582,6 +4593,12 @@ msgstr ""
 
 #: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
+msgstr ""
+
+#. TRANSLATORS: In the shortcuts window: starts a new line inside a
+#. bullet point, without a new bullet.
+#: internal/ui/richedit/shortcuts.go
+msgid "New line within a list item"
 msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
@@ -4859,6 +4876,12 @@ msgstr ""
 
 #: internal/ui/shortcutsdialog.go
 msgid "Editing Text"
+msgstr ""
+
+#. TRANSLATORS: Section of the shortcuts window: the keys in a list
+#. that is being written.
+#: internal/ui/shortcutsdialog.go
+msgid "In a List"
 msgstr ""
 
 #. TRANSLATORS: Section of the shortcuts window: the keys in a table

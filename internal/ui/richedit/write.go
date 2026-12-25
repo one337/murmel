@@ -18,8 +18,33 @@ func (s *source) write(lines []Line) string {
 		return plain
 	}
 	want := HTML(Parse(plain))
+	// An item that gets a list in it is written anew with that, if it loses
+	// nothing by it: other clients show a list beside it less well.
+	kept = slices.DeleteFunc(kept, func(k keeping) bool {
+		p := s.pieces[k.piece]
+		next := k.at + p.lines
+		if lines[k.at].Kind != ItemLine || next == len(lines) || lines[next].Kind != ItemLine || lines[next].Depth <= lines[k.at].Depth ||
+			lines[next].origin == p.first+p.lines+1 && lines[next].Item == s.lines[p.first+p.lines].Item {
+			return false
+		}
+		return len(Losses(s.html[p.from:p.to])) == 0
+	})
+	var c counter
+	numbers := make([]int, len(lines))
+	for i, l := range lines {
+		numbers[i] = c.number(l)
+	}
 	for _, inline := range []bool{true, false} {
-		w := &writer{source: s, lines: lines, inline: inline}
+		w := &writer{source: s, lines: lines, numbers: numbers, inline: inline}
+		if out := w.write(kept); HTML(Parse(out)) == want {
+			return out
+		}
+	}
+	// Two lists of the source that are now one, or the other way round: at
+	// least what is no list stays.
+	kept = slices.DeleteFunc(kept, func(k keeping) bool { return lines[k.at].Kind == ItemLine })
+	if len(kept) > 0 {
+		w := &writer{source: s, lines: lines, numbers: numbers, inline: true}
 		if out := w.write(kept); HTML(Parse(out)) == want {
 			return out
 		}
@@ -92,13 +117,17 @@ func (s *source) places(lines []Line) []int {
 // writer puts kept pieces and lines written anew together.
 type writer struct {
 	*source
-	lines []Line
+	lines   []Line
+	numbers []int // of the items
 	// inline: lines that take the place of text outside of a paragraph are
 	// written like it.
 	inline bool
 	out    strings.Builder
 	in     *node // the innermost open element of the source
-	list   bool  // in a list of the writer's own
+	// lists are the lists around the item written last, if it was written
+	// anew; fresh is the list of the source that has just begun.
+	lists listWriter
+	fresh *node
 	// text: the last thing written is text or an image outside of a
 	// paragraph; <br/> parts it from what follows.
 	text bool
@@ -135,16 +164,23 @@ func (w *writer) write(kept []keeping) string {
 		case j == 0 && k.at == 0 && k.piece == 0:
 			w.out.WriteString(w.html[:p.to])
 			w.in, w.text = p.in, p.inline
+		case isList(p.in) && !w.within(p.in) && !w.starts(p.in, k.at):
+			// Its list was cut in two.
+			copied[n] = false
+			for i := range p.lines {
+				w.line(k.at+i, p.in, false)
+			}
 		default:
 			w.begin()
 			w.enter(p.in, false)
+			w.fresh = nil
 			w.part(p.inline)
 			w.out.WriteString(w.html[p.from:p.to])
 			w.text = p.inline
 		}
 		j, last = k.at+p.lines, k.piece
 	}
-	if j == len(w.lines) && last == len(w.pieces)-1 {
+	if j == len(w.lines) && last == len(w.pieces)-1 && w.lists.b == nil {
 		w.out.WriteString(w.html[w.pieces[last].to:])
 		return w.out.String()
 	}
@@ -187,10 +223,15 @@ func (w *writer) anew(from, to, before, after int) {
 			like = w.pieces[after]
 		}
 		in := like.in.block
-		if l := w.lines[j]; l.Kind == ItemLine && !isList(in) && gone == 0 && after < len(w.pieces) {
-			// Before the first item of a list.
-			if next := w.pieces[after].in.block; isList(next) {
-				in = next
+		if w.lines[j].Kind == ItemLine && !isList(in) {
+			// An item joins the list before it, or the one after it.
+			switch {
+			case j > from && w.lines[j-1].Kind == ItemLine && isList(w.in):
+				in = w.in
+			case j == from && before >= 0 && w.lines[max(j-1, 0)].Kind == ItemLine && isList(w.pieces[before].in.block):
+				in = w.pieces[before].in.block
+			case after < len(w.pieces) && isList(w.pieces[after].in.block):
+				in = w.pieces[after].in.block
 			}
 		}
 		w.line(j, in, like.inline && w.inline)
@@ -202,13 +243,22 @@ func (w *writer) line(j int, in *node, inline bool) {
 	l := w.lines[j]
 	if l.Kind == ItemLine {
 		w.begin()
+		in = w.listFor(in, j)
 		w.enter(in, true)
-		if !isList(w.in) && !w.list {
-			w.out.WriteString("<ul>")
-			w.list = true
+		if isList(in) && l.Depth == in.list.level-1 {
+			l.Restart = false // it does with the list it is in
 		}
-		w.out.WriteString("<li>" + runsHTML(l.Runs) + "</li>")
-		w.text = false
+		if w.lists.b == nil {
+			w.lists = listWriter{b: &w.out}
+			if isList(in) {
+				w.lists.outer = in.list.level
+				w.lists.open = make([]openList, in.list.level)
+				w.lists.open[in.list.level-1].mark = in.list.item(in.list.kind).Mark
+			}
+			l.Restart, l.Number = l.Numbered(), w.numbers[j]
+		}
+		w.lists.write(l, runsHTML(l.Runs))
+		w.fresh, w.text = nil, false
 		return
 	}
 	for isList(in) {
@@ -260,9 +310,9 @@ func (w *writer) part(inline bool) {
 // enter closes and opens elements until in is the innermost one, and ends
 // the writer's own list unless another item follows in it.
 func (w *writer) enter(in *node, item bool) {
-	if w.list && (!item || w.in != in) {
-		w.out.WriteString("</ul>")
-		w.list = false
+	if !item || w.in != in {
+		w.lists.finish()
+		w.lists.b = nil
 	}
 	var open []*node
 	to := in
@@ -281,8 +331,42 @@ func (w *writer) enter(in *node, item bool) {
 	for _, n := range slices.Backward(open) {
 		w.out.WriteString(w.html[n.from:n.inner.from])
 		w.text = w.text && !blockElements[n.name]
+		w.fresh = n
 	}
 	w.in = in
+}
+
+// listFor is where item j goes that takes a place inside in: into that list
+// or one around it if it has the same markers there, or is in a list inside
+// it; else outside of them, into a list of its own.
+func (w *writer) listFor(in *node, j int) *node {
+	l := w.lines[j]
+	for ; isList(in); in = in.parent {
+		depth, own := in.list.level-1, in.list.item(in.list.kind)
+		if l.Depth > depth && (in.list.start == 1 || w.within(in)) {
+			return in
+		}
+		begins := w.fresh == in || !w.within(in)
+		if l.Depth == depth && l.Mark == own.Mark && (begins && w.starts(in, j) || !begins && !l.Restart) {
+			return in
+		}
+	}
+	return in
+}
+
+// starts reports whether the list n starts with the number of item j.
+func (w *writer) starts(n *node, j int) bool {
+	return !w.lines[j].Numbered() || w.lines[j].Depth != n.list.level-1 || n.list.start == w.numbers[j]
+}
+
+// within reports whether n is open.
+func (w *writer) within(n *node) bool {
+	for in := w.in; in != nil; in = in.parent {
+		if in == n {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *writer) leave() {

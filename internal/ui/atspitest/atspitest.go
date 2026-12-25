@@ -94,6 +94,7 @@ const (
 	accessibleIface = "org.a11y.atspi.Accessible"
 	rootPath        = "/org/a11y/atspi/accessible/root"
 	// Bits of AT-SPI's state set.
+	stateChecked = 4
 	stateShowing = 25
 	stateVisible = 30
 )
@@ -172,17 +173,19 @@ func (n Node) Children() []Node {
 
 // Showing reports AT-SPI's showing and visible states: both are what a
 // screen reader takes for "on screen".
-func (n Node) Showing() bool {
+func (n Node) Showing() bool { return n.has(stateShowing) && n.has(stateVisible) }
+
+// Checked reports AT-SPI's checked state.
+func (n Node) Checked() bool { return n.has(stateChecked) }
+
+// has reports whether the object has the state, one of the first 32.
+func (n Node) has(state uint) bool {
 	v, err := n.call(accessibleIface, "GetState", nil)
 	if err != nil {
 		return false
 	}
 	set := v.ChildValue(0)
-	if set.NChildren() == 0 {
-		return false
-	}
-	low := set.ChildValue(0).Uint32()
-	return low&(1<<stateShowing) != 0 && low&(1<<stateVisible) != 0
+	return set.NChildren() > 0 && set.ChildValue(0).Uint32()&(1<<state) != 0
 }
 
 // Actions are the names of the actions the object offers, in order: a

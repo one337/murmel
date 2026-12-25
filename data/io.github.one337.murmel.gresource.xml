@@ -26,6 +26,8 @@
     <file alias="document-edit-symbolic.svg">icons/adwaita/document-edit-symbolic.svg</file>
     <file alias="document-properties-symbolic.svg">icons/adwaita/document-properties-symbolic.svg</file>
     <file alias="folder-open-symbolic.svg">icons/adwaita/folder-open-symbolic.svg</file>
+    <file alias="format-indent-less-symbolic.svg">icons/adwaita/format-indent-less-symbolic.svg</file>
+    <file alias="format-indent-more-symbolic.svg">icons/adwaita/format-indent-more-symbolic.svg</file>
     <file alias="format-justify-left-symbolic.svg">icons/adwaita/format-justify-left-symbolic.svg</file>
     <file alias="format-text-bold-symbolic.svg">icons/adwaita/format-text-bold-symbolic.svg</file>
     <file alias="format-text-italic-symbolic.svg">icons/adwaita/format-text-italic-symbolic.svg</file>
@@ -42,6 +44,8 @@
     <file alias="send-to-symbolic.svg">icons/adwaita/send-to-symbolic.svg</file>
     <file alias="starred-symbolic.svg">icons/adwaita/starred-symbolic.svg</file>
     <file alias="system-users-symbolic.svg">icons/adwaita/system-users-symbolic.svg</file>
+    <file alias="view-list-bullet-symbolic.svg">icons/adwaita/view-list-bullet-symbolic.svg</file>
+    <file alias="view-list-ordered-symbolic.svg">icons/adwaita/view-list-ordered-symbolic.svg</file>
   </gresource>
   <gresource prefix="/io/github/one337/murmel">
     <file>style.css</file>

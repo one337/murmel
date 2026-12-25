@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 16:56+0100\n"
+"POT-Creation-Date: 2026-12-25 17:07+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -839,14 +839,6 @@ msgstr "Ausrichtungen"
 #: internal/ui/admin/descloss.go
 msgid "indents"
 msgstr "Einzügen"
-
-#: internal/ui/admin/descloss.go
-msgid "numbers"
-msgstr "Nummerierungen"
-
-#: internal/ui/admin/descloss.go
-msgid "nested lists"
-msgstr "Unterlisten"
 
 #: internal/ui/admin/descloss.go
 msgid "tables"
@@ -4599,6 +4591,13 @@ msgstr "Trennlinie"
 msgid "Tab goes into the table."
 msgstr "Tab führt in die Tabelle."
 
+#. TRANSLATORS: Said by screen readers when a list item was indented: its
+#. level (1 is the outermost list) and its number or bullet.
+#: internal/ui/richedit/items.go
+#, go-format
+msgid "Level %d, %s"
+msgstr "Ebene %d, %s"
+
 #. TRANSLATORS: Error below the address field of the link dialog
 #. in the text fields.
 #: internal/ui/richedit/linkdialog.go
@@ -4641,6 +4640,28 @@ msgstr "Link bearbeiten"
 #: internal/ui/richedit/linkdialog.go
 msgid "Link Text"
 msgstr "Linktext"
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+msgid "Bullet List"
+msgstr "Aufzählung"
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+msgid "Numbered List"
+msgstr "Nummerierung"
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+#: internal/ui/richedit/shortcuts.go
+msgid "Indent"
+msgstr "Einrücken"
+
+#: internal/ui/richedit/listbutton.go internal/ui/richedit/menu.go
+#: internal/ui/richedit/shortcuts.go
+msgid "Outdent"
+msgstr "Ausrücken"
+
+#: internal/ui/richedit/listbutton.go
+msgid "Lists"
+msgstr "Listen"
 
 #: internal/ui/richedit/menu.go
 msgid "Cut"
@@ -4689,10 +4710,6 @@ msgstr "Link entfernen"
 #: internal/ui/richedit/menu.go
 msgid "Heading"
 msgstr "Überschrift"
-
-#: internal/ui/richedit/menu.go
-msgid "Bullet List"
-msgstr "Aufzählung"
 
 #: internal/ui/richedit/menu.go
 msgid "Insert Table"
@@ -4789,12 +4806,6 @@ msgstr "Kursiv"
 msgid "Underline"
 msgstr "Unterstrichen"
 
-#. TRANSLATORS: In the shortcuts window: starts a new line inside a
-#. bullet point, without a new bullet.
-#: internal/ui/richedit/shortcuts.go
-msgid "New line within a list item"
-msgstr "Neue Zeile im selben Listenpunkt"
-
 #. TRANSLATORS: In the shortcuts window: with the text cursor at a
 #. table in the text.
 #: internal/ui/richedit/shortcuts.go
@@ -4804,6 +4815,12 @@ msgstr "In die Tabelle am Cursor gehen"
 #: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
+
+#. TRANSLATORS: In the shortcuts window: starts a new line inside a
+#. bullet point, without a new bullet.
+#: internal/ui/richedit/shortcuts.go
+msgid "New line within a list item"
+msgstr "Neue Zeile im selben Listenpunkt"
 
 #: internal/ui/richedit/shortcuts.go
 msgid "Next cell; from the last one, a new row"
@@ -5085,6 +5102,12 @@ msgstr "Neue Zeile"
 #: internal/ui/shortcutsdialog.go
 msgid "Editing Text"
 msgstr "Text bearbeiten"
+
+#. TRANSLATORS: Section of the shortcuts window: the keys in a list
+#. that is being written.
+#: internal/ui/shortcutsdialog.go
+msgid "In a List"
+msgstr "In einer Liste"
 
 #. TRANSLATORS: Section of the shortcuts window: the keys in a table
 #. that is being written.
@@ -5417,6 +5440,12 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "numbers"
+#~ msgstr "Nummerierungen"
+
+#~ msgid "nested lists"
+#~ msgstr "Unterlisten"
 
 #~ msgid "underlines"
 #~ msgstr "Unterstreichungen"

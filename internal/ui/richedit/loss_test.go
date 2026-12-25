@@ -57,8 +57,8 @@ func TestLosses(t *testing.T) {
 		{`<p><blockquote>a</blockquote></p>`, []Loss{LostIndents}},
 		{`<p style="margin-left:40px">a</p>`, []Loss{LostIndents}},
 		{`<p style="-qt-block-indent:1">a</p>`, []Loss{LostIndents}},
-		{`<ul><li>a<ul><li>b</li></ul></li></ul>`, []Loss{LostNestedLists}},
-		{`<ul><li>a<ol><li>b</li></ol></li></ul>`, []Loss{LostNumbering, LostNestedLists}},
+		{`<ul><li>a<ul><li>b</li></ul></li></ul>`, nil},
+		{`<ul><li>a<ol><li>b</li></ol></li></ul>`, nil},
 		// What holds the paragraphs stays when one is edited. Qt puts an
 		// inner list beside the item, not into it.
 		{`<center><p>a</p><ol><li>b</li></ol></center><blockquote>c</blockquote><ul><li>a</li><ul><li>b</li></ul></ul>`, nil},

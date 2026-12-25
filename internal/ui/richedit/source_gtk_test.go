@@ -49,7 +49,7 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 		list = `<ol><li><font face="Serif">eins</font></li><li><font face="Sans">zwei</font></li></ol>`
 		all  = red + list + blue
 	)
-	// The text is "Regel", "• eins", "• zwei", "Regel".
+	// The text is "Regel", "1. eins", "2. zwei", "Regel".
 	for _, tt := range []struct {
 		name string
 		do   func(e *Editor)
@@ -86,7 +86,7 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 			e.ToggleHeading()
 		}, `<h2>Regel</h2>` + list + blue},
 		{"Enter at the end of an item", func(e *Editor) {
-			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(12))
+			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(13))
 			typeText(e, "\n")
 			typeText(e, "neu")
 		}, red + `<ol><li><font face="Serif">eins</font></li><li>neu</li><li><font face="Sans">zwei</font></li></ol>` + blue},
@@ -95,11 +95,11 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 			typeText(e, "\n")
 		}, `<p>Re</p><p>gel</p>` + list + blue},
 		{"two paragraphs joined", func(e *Editor) {
-			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(20))
+			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(22))
 			keyBackspace(e)
 		}, red + `<ol><li><font face="Serif">eins</font></li><li>zweiRegel</li></ol>`},
 		{"a line put together of two equal ones", func(e *Editor) {
-			selectRange(e, 2, 22)
+			selectRange(e, 2, 24)
 			e.Buffer().DeleteSelection(true, true)
 		}, `<p>Regel</p>`},
 		{"the first of two equal lines deleted", func(e *Editor) {
@@ -114,8 +114,9 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 	} {
 		e := shown(t, all)
 		onMain(func() {
-			if got := bufferText(e); got != "Regel\n• eins\n• zwei\nRegel" {
-				t.Fatalf("loaded as %q", got)
+			if got := bufferText(e); got != "Regel\n1. eins\n2. zwei\nRegel" {
+				t.Errorf("loaded as %q", got)
+				return
 			}
 			tt.do(e)
 			if got := e.HTML(); got != tt.want {

@@ -59,6 +59,9 @@ func shortcutSections() []shortcutSection {
 		}},
 		// The text fields' shortcuts, in the order of their context menu.
 		{i18n.Tr("Editing Text"), richedit.Shortcuts()},
+		// TRANSLATORS: Section of the shortcuts window: the keys in a list
+		// that is being written.
+		{i18n.Tr("In a List"), richedit.ListShortcuts()},
 		// TRANSLATORS: Section of the shortcuts window: the keys in a table
 		// that is being written.
 		{i18n.Tr("In a Table"), richedit.TableShortcuts()},

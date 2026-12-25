@@ -2,8 +2,8 @@
 // editors share.
 //
 // It works on a small document model: what the editor can produce.
-// Paragraphs, headings and list items hold runs of text with one formatting
-// (format.go) and/or a link; images stand on their own line. Existing HTML is
+// Paragraphs, headings and list items (list.go) hold runs of text with one
+// formatting (format.go) and/or a link; images stand on their own line. Existing HTML is
 // imported into it (anything else is shown as plain text). Saved is
 // well-formed XML, which murmur requires for long or image-bearing text:
 // the paragraphs that were changed anew, the others as they were loaded,
@@ -56,6 +56,7 @@ type Line struct {
 	// h3–h6); 0 is h2, the level Murmel gives a heading. It is written
 	// back as it was.
 	Level int
+	Item  // ItemLine
 	Runs  []Run
 	Image []byte // ImageLine: the encoded image file, nil if it could not be read
 	// Attrs are the attributes of an image read from HTML, in their
@@ -99,6 +100,7 @@ type parser struct {
 	deepest int   // how deep they are nested
 	formats []styled
 	links   []string
+	lists   []listInfo
 	skip    int
 	space   bool // a collapsed whitespace is pending
 	// image: the line on the screen holds an image, which is a line of
@@ -196,6 +198,16 @@ func (p *parser) breakBlock() {
 	p.image, p.broken = false, false
 }
 
+// breakInItem ends the current line at the start or end of a paragraph or the
+// like, unless that is at the start of a list item: then the line is still the
+// item's.
+func (p *parser) breakInItem() {
+	if p.cur.Kind == ItemLine && len(p.cur.Runs) == 0 {
+		return
+	}
+	p.breakBlock()
+}
+
 // lineBreak reads a <br>. On a line with text or an image it ends the
 // line; otherwise it is an empty line. In a list item it stays part of the
 // item, except at the item's start and end.
@@ -249,11 +261,18 @@ func (p *parser) start(t xml.StartElement) {
 		}
 	case "li":
 		p.breakBlock()
-		p.cur.Kind = ItemLine
+		p.cur.Kind, p.cur.Item = ItemLine, p.startItem(t)
 	case "br":
 		p.lineBreak()
-	case "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center", "hr":
+	case "ul", "ol":
 		p.breakBlock()
+		outer := 0
+		if n := len(p.lists); n > 0 {
+			outer = p.lists[n-1].level
+		}
+		p.lists = append(p.lists, readList(t, outer))
+	case "p", "div", "table", "tr", "blockquote", "pre", "center", "hr":
+		p.breakInItem()
 	case "img":
 		src := attrOf(t, "src")
 		if strings.TrimSpace(src) == "" {
@@ -285,8 +304,15 @@ func (p *parser) end(name string) {
 		if len(p.links) > 0 {
 			p.links = p.links[:len(p.links)-1]
 		}
-	case "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "center":
+	case "ul", "ol":
 		p.breakBlock()
+		if n := len(p.lists); n > 0 {
+			p.lists = p.lists[:n-1]
+		}
+	case "h1", "h2", "h3", "h4", "h5", "h6", "li":
+		p.breakBlock()
+	case "p", "div", "table", "tr", "blockquote", "pre", "center":
+		p.breakInItem()
 	}
 }
 
@@ -332,55 +358,53 @@ func (l Line) empty() bool {
 // HTML writes lines as well-formed HTML/XML.
 func HTML(lines []Line) string {
 	var b strings.Builder
-	inList := false
-	for _, l := range lines {
-		if l.Kind != ItemLine && inList {
-			b.WriteString("</ul>")
-			inList = false
+	for i := 0; i < len(lines); {
+		if lines[i].Kind == ItemLine {
+			list, n := ListsHTML(lines[i:], runsHTML)
+			b.WriteString(list)
+			i += n
+			continue
 		}
-		switch l.Kind {
-		case FixedLine:
-			b.WriteString(l.Raw)
-		case ImageLine:
-			if len(l.Attrs) > 0 {
-				b.WriteString("<img")
-				for _, a := range l.Attrs {
-					b.WriteString(" " + a.Name + `="` + html.EscapeString(a.Value) + `"`)
-				}
-				b.WriteString("/>")
-				break
-			}
-			mime := http.DetectContentType(l.Image)
-			if !strings.HasPrefix(mime, "image/") {
-				mime = "image/png"
-			}
-			b.WriteString(`<img src="data:` + mime + `;base64,` + base64.StdEncoding.EncodeToString(l.Image) + `"/>`)
-		case HeadingLine:
-			h := "h2"
-			if l.Level >= 1 && l.Level <= 6 {
-				h = "h" + strconv.Itoa(l.Level)
-			}
-			b.WriteString("<" + h + ">" + runsHTML(l.Runs) + "</" + h + ">")
-		case ItemLine:
-			if !inList {
-				b.WriteString("<ul>")
-				inList = true
-			}
-			b.WriteString("<li>" + runsHTML(l.Runs) + "</li>")
-		default:
-			if l.empty() {
-				// A paragraph of its own: a bare <br/> after an image
-				// only ends the image's line.
-				b.WriteString("<p><br/></p>")
-			} else {
-				b.WriteString("<p>" + runsHTML(l.Runs) + "</p>")
-			}
-		}
-	}
-	if inList {
-		b.WriteString("</ul>")
+		b.WriteString(lines[i].html())
+		i++
 	}
 	return b.String()
+}
+
+// html is a line that is no list item.
+func (l Line) html() string {
+	switch l.Kind {
+	case FixedLine:
+		return l.Raw
+	case ImageLine:
+		if len(l.Attrs) > 0 {
+			var b strings.Builder
+			b.WriteString("<img")
+			for _, a := range l.Attrs {
+				b.WriteString(" " + a.Name + `="` + html.EscapeString(a.Value) + `"`)
+			}
+			b.WriteString("/>")
+			return b.String()
+		}
+		mime := http.DetectContentType(l.Image)
+		if !strings.HasPrefix(mime, "image/") {
+			mime = "image/png"
+		}
+		return `<img src="data:` + mime + `;base64,` + base64.StdEncoding.EncodeToString(l.Image) + `"/>`
+	case HeadingLine:
+		h := "h2"
+		if l.Level >= 1 && l.Level <= 6 {
+			h = "h" + strconv.Itoa(l.Level)
+		}
+		return "<" + h + ">" + runsHTML(l.Runs) + "</" + h + ">"
+	default:
+		if l.empty() {
+			// A paragraph of its own: a bare <br/> after an image only ends
+			// the image's line.
+			return "<p><br/></p>"
+		}
+		return "<p>" + runsHTML(l.Runs) + "</p>"
+	}
 }
 
 func runsHTML(runs []Run) string {

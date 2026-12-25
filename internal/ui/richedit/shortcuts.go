@@ -15,9 +15,10 @@ type Shortcut struct {
 }
 
 // Shortcuts are the editor's shortcuts in the order of its context menu,
-// bold, italic and underlined first, the line break in a list item, going into a table
-// and opening the menu last: each menu entry with a shortcut once
-// (inserting and editing a link share theirs), without the menu's "…".
+// bold, italic and underlined first, going into a table and opening the
+// menu last: each menu entry with a shortcut once (inserting and editing a
+// link share theirs), without the menu's "…". Those for list items are
+// ListShortcuts.
 func Shortcuts() []Shortcut {
 	out := []Shortcut{
 		{i18n.Tr("Bold"), "<Control>b"},
@@ -35,7 +36,7 @@ func Shortcuts() []Shortcut {
 		for j := 0; j < sec.NItems(); j++ {
 			label := sec.ItemAttributeValue(j, gio.MENU_ATTRIBUTE_LABEL, nil)
 			accel := sec.ItemAttributeValue(j, "accel", nil)
-			if label == nil || accel == nil || seen[accel.String()] {
+			if label == nil || accel == nil || seen[accel.String()] || strings.HasSuffix(accel.String(), "Tab") {
 				continue
 			}
 			seen[accel.String()] = true
@@ -47,13 +48,21 @@ func Shortcuts() []Shortcut {
 		}
 	}
 	return append(out,
-		// TRANSLATORS: In the shortcuts window: starts a new line inside a
-		// bullet point, without a new bullet.
-		Shortcut{i18n.Tr("New line within a list item"), "<Alt>Return"},
 		// TRANSLATORS: In the shortcuts window: with the text cursor at a
 		// table in the text.
 		Shortcut{i18n.Tr("Go into the table at the cursor"), "Tab"},
 		Shortcut{i18n.Tr("Open the context menu"), "Menu <Shift>F10"})
+}
+
+// ListShortcuts are the keys in a list.
+func ListShortcuts() []Shortcut {
+	return []Shortcut{
+		{i18n.Tr("Indent"), "Tab"},
+		{i18n.Tr("Outdent"), "<Shift>Tab"},
+		// TRANSLATORS: In the shortcuts window: starts a new line inside a
+		// bullet point, without a new bullet.
+		{i18n.Tr("New line within a list item"), "<Alt>Return"},
+	}
 }
 
 // TableShortcuts are the keys in a table.

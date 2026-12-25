@@ -100,8 +100,9 @@ func shown(t *testing.T, html string) *Editor {
 		e = New(320)
 		e.LoadHTML(html)
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
-		box.Append(e.BoldButton())
-		box.Append(e.ItalicButton())
+		for _, b := range e.FormatButtons() {
+			box.Append(b)
+		}
 		box.Append(e.View())
 		box.Append(e.Swatch())
 		win = gtk.NewWindow()
@@ -464,8 +465,9 @@ func TestGTKEditorIsFreed(t *testing.T) {
 		coreglib.WeakRefObject(e.View(), func() { viewFreed.Store(true) })
 		e.Load(Parse(`<h2>T</h2><ul><li>a</li></ul><p><a href="https://example.org">l</a></p>`))
 		box := gtk.NewBox(gtk.OrientationVertical, 0)
-		box.Append(e.BoldButton())
-		box.Append(e.ItalicButton())
+		for _, b := range e.FormatButtons() {
+			box.Append(b)
+		}
 		box.Append(e.View())
 		box.Append(e.Swatch())
 		win := gtk.NewWindow()

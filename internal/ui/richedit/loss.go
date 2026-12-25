@@ -18,8 +18,6 @@ const (
 	LostFonts                   // but not whether all letters have the same width
 	LostAlignment
 	LostIndents
-	LostNumbering
-	LostNestedLists
 	LostTables
 	LostSeparators
 	LostLinks // on an image, or to an address Murmel does not open
@@ -138,12 +136,6 @@ func readElement(t xml.StartElement) openElement {
 // countLosses marks in found what the editor drops around a text inside
 // the elements open.
 func countLosses(open []openElement, found *[lossKinds]bool) {
-	lists := 0
-	for _, e := range open {
-		if e.name == "ul" || e.name == "ol" {
-			lists++
-		}
-	}
 	for _, e := range open {
 		if e.stays {
 			continue
@@ -161,11 +153,6 @@ func countLosses(open []openElement, found *[lossKinds]bool) {
 			found[LostIndents] = true
 		case "table":
 			found[LostTables] = true
-		case "ol":
-			found[LostNumbering] = true
-			mark(found, LostNestedLists, lists > 1)
-		case "ul":
-			mark(found, LostNestedLists, lists > 1)
 		case "a":
 			mark(found, LostLinks, e.href != "" && !richtext.SafeLink(e.href))
 		}

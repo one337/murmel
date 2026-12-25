@@ -88,7 +88,6 @@ func newComposer() *composer {
 	c.view, c.buffer = c.ed.View(), c.ed.Buffer()
 	c.ed.OnChange(c.update)
 	c.ed.SetPastes(func(f *gdk.ContentFormats) bool { return offersFiles(f) || offersImage(f) })
-	c.view.SetAcceptsTab(false)
 	c.view.SetTopMargin(10)
 	c.view.SetBottomMargin(4)
 	c.view.SetLeftMargin(12)

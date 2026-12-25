@@ -53,6 +53,8 @@ func menuActions() []menuAction {
 		{"insert-link", func(e *Editor) bool { return e.formats() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
 		{"edit-link", func(e *Editor) bool { return e.formats() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
 		{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
+		{"indent", func(e *Editor) bool { return e.canMove(1) }, func(e *Editor) { e.MoveItems(1) }},
+		{"outdent", func(e *Editor) bool { return e.canMove(-1) }, func(e *Editor) { e.MoveItems(-1) }},
 		{"insert-table", func(e *Editor) bool { return e.formats() }, func(e *Editor) { e.InsertTable() }},
 	}
 }
@@ -61,11 +63,12 @@ func menuActions() []menuAction {
 // at the cursor are headings or list items.
 var lineActions = []struct {
 	name   string
-	tag    func(e *Editor) *gtk.TextTag
+	on     func(e *Editor) bool
 	toggle func(e *Editor)
 }{
-	{"heading", func(e *Editor) *gtk.TextTag { return e.heading }, (*Editor).ToggleHeading},
-	{"list", func(e *Editor) *gtk.TextTag { return e.item }, (*Editor).ToggleList},
+	{"heading", (*Editor).allHeadings, (*Editor).ToggleHeading},
+	{"list", func(e *Editor) bool { return e.allItems(false) }, (*Editor).ToggleList},
+	{"numbers", func(e *Editor) bool { return e.allItems(true) }, (*Editor).ToggleNumbers},
 }
 
 func (e *Editor) editable() bool { return e.view.Editable() }
@@ -143,6 +146,7 @@ func (e *Editor) installMenu() {
 		group.AddAction(act)
 	}
 	e.view.InsertActionGroup(menuGroup, group)
+	e.actions = group
 	// The menu is built and attached when the view is realized, not when
 	// it opens: GTK adds a menu's section separators from an idle, and a
 	// popover opened at once keeps the size it had without them (the last
@@ -204,6 +208,9 @@ func menuModel(inCell bool) *gio.Menu {
 		hidden(gio.NewMenuItem(i18n.Tr("Remove Link"), menuGroup+".remove-link")),
 		item(i18n.Tr("Heading"), "heading", "<Shift><Control>h"),
 		item(i18n.Tr("Bullet List"), "list", "<Shift><Control>l"),
+		item(i18n.Tr("Numbered List"), "numbers", "<Shift><Control>n"),
+		hidden(item(i18n.Tr("Indent"), "indent", "Tab")),
+		hidden(item(i18n.Tr("Outdent"), "outdent", "<Shift>Tab")),
 	)
 	model.AppendSection("", formats)
 	if !inCell {
@@ -238,7 +245,7 @@ func (e *Editor) syncMenu() {
 	for _, a := range lineActions {
 		act := e.menuActions[a.name]
 		act.SetEnabled(e.formats())
-		act.SetState(glib.NewVariantBoolean(in.allLines(a.tag(in))))
+		act.SetState(glib.NewVariantBoolean(a.on(in)))
 	}
 }
 

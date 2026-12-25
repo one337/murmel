@@ -47,6 +47,7 @@ func TestGTKShortcutSections(t *testing.T) {
 		"Message Field": {{gdk.KEY_Return, 0}, {gdk.KEY_Return, gdk.ShiftMask}},
 		"Editing Text": {{gdk.KEY_b, gdk.ControlMask}, {gdk.KEY_l, gdk.ControlMask | gdk.ShiftMask},
 			{gdk.KEY_t, gdk.ControlMask | gdk.ShiftMask}, {gdk.KEY_Tab, 0}},
+		"In a List": {{gdk.KEY_Tab, 0}, {gdk.KEY_Tab, gdk.ShiftMask}, {gdk.KEY_Return, gdk.AltMask}},
 		"In a Table": {{gdk.KEY_Tab, 0}, {gdk.KEY_Tab, gdk.ShiftMask}, {gdk.KEY_Return, 0}, {gdk.KEY_Return, gdk.AltMask},
 			{gdk.KEY_Escape, 0}},
 		"Image View": {{gdk.KEY_s, gdk.ControlMask}},

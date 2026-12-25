@@ -76,6 +76,7 @@ func (e *Editor) state() state {
 			line.Level = e.headingLevel(l)
 		case e.item:
 			line.Kind = ItemLine
+			line.Item, _ = e.itemOf(l)
 		}
 		var cur Run
 		var text []rune

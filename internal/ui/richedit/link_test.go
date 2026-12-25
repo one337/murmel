@@ -82,8 +82,7 @@ func TestShortcutsFollowTheMenu(t *testing.T) {
 		"Paste Without Formatting=<Shift><Control>v", "Delete=Delete", "Select All=<Control>a",
 		"Insert Emoji=<Control>period", "Undo=<Control>z", "Redo=<Shift><Control>z <Control>y",
 		"Insert Link=<Control>k", "Heading=<Shift><Control>h", "Bullet List=<Shift><Control>l",
-		"Insert Table=<Shift><Control>t",
-		"New line within a list item=<Alt>Return", "Go into the table at the cursor=Tab",
+		"Numbered List=<Shift><Control>n", "Insert Table=<Shift><Control>t", "Go into the table at the cursor=Tab",
 		"Open the context menu=Menu <Shift>F10",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
@@ -30,7 +31,7 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 		{lossHTML, lossWarning},
 		{lossHTML + `<hr/><table><tr><td>a</td><td>b</td></tr></table>`, lossWarning},
 		{`<table><tr><td>a</td><td><pre>b</pre></td></tr></table>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, it loses them. The text stays."},
-		{`<ol><li><pre>a</pre><ol><li>b</li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, numbers or nested lists, it loses them. The text stays."},
+		{`<ol><li><pre>a</pre><ol><li>b</li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, it loses them. The text stays."},
 	} {
 		x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: tt.html}, 900)
 		onMain(func() {
@@ -56,6 +57,13 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 // saved with what was written into it; the toolbar fits a narrow window.
 func TestGTKDescriptionWithATable(t *testing.T) {
 	needGTK(t)
+	onMain(func() {
+		sheet := gtk.NewCSSProvider()
+		sheet.LoadFromPath("../../../data/style.css")
+		display := gdk.DisplayGetDefault()
+		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+		t.Cleanup(func() { onMain(func() { gtk.StyleContextRemoveProviderForDisplay(display, sheet) }) })
+	})
 	x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: "Rules"}, 360)
 	onMain(func() {
 		for _, b := range x.e.desc.ed.FormatButtons() {

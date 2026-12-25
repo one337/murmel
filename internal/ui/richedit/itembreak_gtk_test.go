@@ -99,7 +99,7 @@ func TestGTKItemWithBreaksChanges(t *testing.T) {
 			t.Errorf("a heading from an item with an empty line: %s, want %s", got, want)
 		}
 		e.Load(Parse(in))
-		e.buffer.PlaceCursor(e.buffer.IterAtOffset(bulletLen + 5 + 2)) // eins⏎zw|ei
+		e.buffer.PlaceCursor(e.buffer.IterAtOffset(len([]rune("• ")) + 5 + 2)) // eins⏎zw|ei
 		typeText(e, "\n")
 		if got, want := e.HTML(), "<ul><li>eins<br/><b>zw</b></li><li><b>ei</b></li></ul>"; got != want {
 			t.Errorf("Enter in the second line: %s, want %s", got, want)

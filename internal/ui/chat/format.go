@@ -32,11 +32,9 @@ func messageHTML(lines []richedit.Line) string {
 			b.WriteString("<" + h + ">" + spansToHTML(runSpans(nil, lines[i].Runs)) + "</" + h + ">")
 			i++
 		case richedit.ItemLine:
-			b.WriteString("<ul>")
-			for ; i < len(lines) && lines[i].Kind == richedit.ItemLine; i++ {
-				b.WriteString("<li>" + spansToHTML(runSpans(nil, lines[i].Runs)) + "</li>")
-			}
-			b.WriteString("</ul>")
+			list, n := richedit.ListsHTML(lines[i:], func(runs []richedit.Run) string { return spansToHTML(runSpans(nil, runs)) })
+			b.WriteString(list)
+			i += n
 		case richedit.FixedLine:
 			b.WriteString(lines[i].Raw)
 			i++
@@ -81,12 +79,16 @@ func runSpans(spans []span, runs []richedit.Run) []span {
 // its cells.
 func messageText(lines []richedit.Line) string {
 	var b strings.Builder
+	markers := richedit.Markers(lines)
 	for i, l := range lines {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
 		if l.Kind == richedit.ItemLine {
-			b.WriteString("• ")
+			b.WriteString(strings.Repeat("  ", l.Depth))
+			if markers[i] != "" {
+				b.WriteString(markers[i] + " ")
+			}
 		}
 		if l.Kind == richedit.FixedLine {
 			b.WriteString(strings.Trim(richtext.PlainText(l.Raw), "\n"))

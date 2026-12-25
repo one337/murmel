@@ -55,10 +55,6 @@ func lossName(l richedit.Loss) string {
 		return i18n.Tr("alignments")
 	case richedit.LostIndents:
 		return i18n.Tr("indents")
-	case richedit.LostNumbering:
-		return i18n.Tr("numbers")
-	case richedit.LostNestedLists:
-		return i18n.Tr("nested lists")
 	case richedit.LostTables:
 		return i18n.Tr("tables")
 	case richedit.LostSeparators:
