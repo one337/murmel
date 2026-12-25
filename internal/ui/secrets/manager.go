@@ -73,6 +73,10 @@ var errNotHere = errors.New("secrets: not possible in this state")
 // With a keyring and a file left from before, passwords are read from the
 // keyring first and from the file second; whatever is saved goes to the
 // keyring and leaves the file.
+//
+// While the file is chosen, the keyring is not asked to delete anything:
+// the file notes what was deleted. Those passwords are not used any more,
+// and leave the keyring once it is in use again and unlocked.
 type Manager struct {
 	keyring  Store
 	file     *File // nil: no file
@@ -213,12 +217,16 @@ func (m *Manager) Save(k Key, password string) error {
 }
 
 // leaveFile removes k from a file left from before, now that the keyring
-// has it.
+// has it: also the note that it was deleted.
 func (m *Manager) leaveFile(k Key) {
 	if !m.fileExists() {
 		return
 	}
-	if err := m.file.Delete(k); err != nil {
+	err := m.file.Delete(k)
+	if err == nil {
+		err = m.file.settle(k, true, false)
+	}
+	if err != nil {
 		slog.Warn("passwords: not removed from the password file", "err", err)
 	}
 	m.onChange()
@@ -240,8 +248,13 @@ func (m *Manager) Lookup(k Key) (string, error) {
 			pw, err = m.keyring.Lookup(k)
 			return err
 		})
-		if err != nil || pw != "" || !m.fileExists() {
+		if err != nil || !m.fileExists() {
 			return pw, err
+		}
+		if pw != "" {
+			if note, _, err := m.file.deleted(k); err != nil || !note.Server {
+				return pw, nil
+			}
 		}
 		pw, err = m.file.Lookup(k)
 		if err != nil {
@@ -253,13 +266,37 @@ func (m *Manager) Lookup(k Key) (string, error) {
 	return "", ErrNoKeyring
 }
 
-// Unlock implements Store.
+// Unlock implements Store. An unlocked keyring loses what was deleted while
+// passwords were kept in a file left from before.
 func (m *Manager) Unlock() error {
 	m.ready()
 	if m.State() != InKeyring {
 		return nil
 	}
-	return m.keyringCall(m.keyring.Unlock)
+	if err := m.keyringCall(m.keyring.Unlock); err != nil || !m.fileExists() {
+		return err
+	}
+	if err := m.catchUp(); err != nil {
+		slog.Warn("passwords: deleted ones are still in the keyring", "err", err)
+	}
+	return nil
+}
+
+// forget runs fn, which deletes something from the file in use and notes
+// it. Without a file there is nothing to delete, but a keyring may have it.
+func (m *Manager) forget(fn func() error) error {
+	if m.isFixed() && !m.file.Exists() {
+		m.mu.Lock()
+		none := m.state == NoKeyring
+		m.mu.Unlock()
+		if none {
+			return nil
+		}
+		if err := m.file.Create(); err != nil {
+			return err
+		}
+	}
+	return fn()
 }
 
 // Delete implements Store. The password goes from a file left from before
@@ -269,10 +306,7 @@ func (m *Manager) Delete(k Key) error {
 	m.ready()
 	switch m.State() {
 	case InFile:
-		if m.isFixed() && !m.file.Exists() {
-			return nil
-		}
-		return m.file.Delete(k)
+		return m.forget(func() error { return m.file.Forget(k) })
 	case InKeyring:
 		if m.fileExists() {
 			if err := m.keyringCall(m.keyring.Unlock); err != nil {
@@ -283,7 +317,10 @@ func (m *Manager) Delete(k Key) error {
 			}
 			m.onChange()
 		}
-		return m.keyringCall(func() error { return m.keyring.Delete(k) })
+		if err := m.keyringCall(func() error { return m.keyring.Delete(k) }); err != nil || !m.fileExists() {
+			return err
+		}
+		return m.file.settle(k, true, false)
 	}
 	return ErrNoKeyring
 }
@@ -313,7 +350,21 @@ func (m *Manager) Channels(k Key) ([]ChannelPassword, error) {
 	return nil, ErrNoKeyring
 }
 
-func (m *Manager) keyringChannels(k Key) (list []ChannelPassword, err error) {
+// keyringChannels are the keyring's channel passwords for k without those
+// the file notes as deleted.
+func (m *Manager) keyringChannels(k Key) ([]ChannelPassword, error) {
+	list, err := m.allKeyringChannels(k)
+	if err != nil || len(list) == 0 || !m.fileExists() {
+		return list, err
+	}
+	note, kept, err := m.file.deleted(k)
+	if err != nil || note.none() {
+		return list, nil
+	}
+	return note.from(list, kept), nil
+}
+
+func (m *Manager) allKeyringChannels(k Key) (list []ChannelPassword, err error) {
 	err = m.keyringCall(func() error {
 		var err error
 		list, err = m.keyring.Channels(k)
@@ -328,15 +379,15 @@ func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 	m.ready()
 	switch m.State() {
 	case InFile:
+		if len(list) == 0 {
+			return m.forget(func() error { return m.file.ChangeChannels(k, nil) })
+		}
 		if m.isFixed() {
-			if len(list) == 0 && !m.file.Exists() {
-				return nil
-			}
 			if err := m.file.Create(); err != nil {
 				return err
 			}
 		}
-		return m.file.SaveChannels(k, list)
+		return m.file.ChangeChannels(k, list)
 	case InKeyring:
 		if m.fileExists() {
 			if err := m.keyringCall(m.keyring.Unlock); err != nil {
@@ -350,10 +401,17 @@ func (m *Manager) SaveChannels(k Key, list []ChannelPassword) error {
 		if err := m.keyringCall(func() error { return m.keyring.SaveChannels(k, list) }); err != nil {
 			return err
 		}
-		if len(list) == 0 || !m.fileExists() {
+		if !m.fileExists() {
 			return nil
 		}
-		if err := m.file.SaveChannels(k, nil); err != nil {
+		if len(list) == 0 {
+			return m.file.settle(k, false, true)
+		}
+		err := m.file.SaveChannels(k, nil)
+		if err == nil {
+			err = m.file.settle(k, false, true)
+		}
+		if err != nil {
 			slog.Warn("passwords: not removed from the password file", "err", err)
 		}
 		m.onChange()
@@ -409,7 +467,8 @@ func (m *Manager) UseFile() error {
 }
 
 // StopUsingFile implements Passwords. It also deletes a file left from
-// before next to a keyring.
+// before next to a keyring, once the keyring has lost what the file notes as
+// deleted.
 func (m *Manager) StopUsingFile() error {
 	<-m.detected
 	m.mu.Lock()
@@ -417,6 +476,16 @@ func (m *Manager) StopUsingFile() error {
 	m.mu.Unlock()
 	if m.file == nil || given {
 		return errNotHere
+	}
+	if m.State() == InKeyring && m.fileExists() {
+		if keys, err := m.file.Deleted(); err == nil && len(keys) > 0 {
+			if err := m.keyringCall(m.keyring.Unlock); err != nil {
+				return err
+			}
+			if err := m.catchUp(); err != nil {
+				return err
+			}
+		}
 	}
 	err := m.file.Remove()
 	if err == nil {
@@ -431,7 +500,8 @@ func (m *Manager) StopUsingFile() error {
 // MoveToKeyring implements Passwords: each password is saved, read back
 // and compared; only when all of them are in the keyring is the file
 // deleted, with the damaged copies set aside next to it. Channel passwords
-// join those the keyring has for the account. A keyring that stays locked
+// join those the keyring has for the account. What was deleted while the
+// file was in use leaves the keyring first. A keyring that stays locked
 // moves nothing.
 func (m *Manager) MoveToKeyring() error {
 	<-m.detected
@@ -439,6 +509,9 @@ func (m *Manager) MoveToKeyring() error {
 		return errNotHere
 	}
 	if err := m.keyringCall(m.keyring.Unlock); err != nil {
+		return err
+	}
+	if err := m.catchUp(); err != nil {
 		return err
 	}
 	keys, err := m.file.Entries()
@@ -530,6 +603,11 @@ func (m *Manager) ChooseFile(keys []Key) error {
 	for _, k := range keys {
 		// What the file has stays: only missing passwords are copied.
 		if existed {
+			if note, _, err := m.file.deleted(k); err != nil {
+				return err
+			} else if note.Server {
+				continue
+			}
 			if have, err := m.file.Lookup(k); err != nil {
 				return err
 			} else if have != "" {

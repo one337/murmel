@@ -36,7 +36,8 @@ func TestOpenFileNeverTouchesTheKeyring(t *testing.T) {
 	if pw, err := m.Lookup(k); pw != "" || err != nil {
 		t.Errorf("Lookup without a file: %q, %v", pw, err)
 	}
-	if err := m.Delete(k); err != nil || f.Exists() {
+	// The keyring may have one: the file notes that it was deleted.
+	if err := m.Delete(k); err != nil || !f.Exists() {
 		t.Errorf("Delete without a file: %v, file there %v", err, f.Exists())
 	}
 	if err := m.Save(k, "pw"); err != nil {

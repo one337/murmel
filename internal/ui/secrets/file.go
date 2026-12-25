@@ -65,6 +65,8 @@ type fileData struct {
 	// not know it goes on using the server passwords (and drops these when
 	// it writes the file).
 	Channels []fileChannels `json:"channel-passwords,omitempty"`
+	// Deleted came later as well.
+	Deleted []fileDeleted `json:"deleted,omitempty"`
 }
 
 // fileChannels are the channel passwords of an account.
@@ -263,23 +265,16 @@ func (f *File) Unlock() error { return nil }
 
 // Save implements Store.
 func (f *File) Save(k Key, password string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	d, readOnly, err := f.load()
-	if err != nil {
-		return err
-	}
-	if readOnly {
-		return &FileError{msg: "from a newer version of Murmel, not changed"}
-	}
-	for i, e := range d.Passwords {
-		if e.key() == k {
-			d.Passwords[i].Password = password
-			return f.write(d)
+	return f.change(func(d *fileData) {
+		d.deletedFor(k).Server = false
+		for i, e := range d.Passwords {
+			if e.key() == k {
+				d.Passwords[i].Password = password
+				return
+			}
 		}
-	}
-	d.Passwords = append(d.Passwords, fileEntry{Host: k.Host, Port: k.Port, Username: k.Username, Password: password})
-	return f.write(d)
+		d.Passwords = append(d.Passwords, fileEntry{Host: k.Host, Port: k.Port, Username: k.Username, Password: password})
+	})
 }
 
 // Lookup implements Store.
@@ -322,38 +317,20 @@ func (f *File) Delete(k Key) error {
 	return f.write(d)
 }
 
-// Channels implements Store.
-func (f *File) Channels(k Key) ([]ChannelPassword, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	d, _, err := f.load()
-	if err != nil {
-		return nil, err
-	}
+// channels are the channel passwords of k.
+func (d *fileData) channels(k Key) []ChannelPassword {
 	for _, e := range d.Channels {
 		if e.key() == k {
-			return e.Passwords, nil
+			return e.Passwords
 		}
 	}
-	return nil, nil
+	return nil
 }
 
-// SaveChannels implements Store.
-func (f *File) SaveChannels(k Key, list []ChannelPassword) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	d, readOnly, err := f.load()
-	if err != nil {
-		return err
-	}
+func (d *fileData) setChannels(k Key, list []ChannelPassword) {
 	i := slices.IndexFunc(d.Channels, func(e fileChannels) bool { return e.key() == k })
-	if i < 0 && len(list) == 0 {
-		return nil
-	}
-	if readOnly {
-		return &FileError{msg: "from a newer version of Murmel, not changed"}
-	}
 	switch {
+	case i < 0 && len(list) == 0:
 	case len(list) == 0:
 		d.Channels = slices.Delete(d.Channels, i, i+1)
 	case i < 0:
@@ -361,7 +338,24 @@ func (f *File) SaveChannels(k Key, list []ChannelPassword) error {
 	default:
 		d.Channels[i].Passwords = list
 	}
-	return f.write(d)
+}
+
+// Channels implements Store.
+func (f *File) Channels(k Key) ([]ChannelPassword, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, _, err := f.load()
+	return d.channels(k), err
+}
+
+// SaveChannels implements Store.
+func (f *File) SaveChannels(k Key, list []ChannelPassword) error {
+	if len(list) == 0 {
+		if have, err := f.Channels(k); err != nil || len(have) == 0 {
+			return err
+		}
+	}
+	return f.change(func(d *fileData) { d.setChannels(k, list) })
 }
 
 // ChannelEntries returns the accounts with channel passwords in the file.
