@@ -492,7 +492,7 @@ func (v *View) openDM(key convKey, name string) {
 		v.nav.Push(c.page)
 	}
 	v.markVisibleRead()
-	c.composer.view.GrabFocus()
+	c.composer.ed.Focus()
 }
 
 // send delivers a message from conversation c (session 0 = the local
@@ -556,7 +556,7 @@ func (v *View) visibleTag() string {
 
 // FocusComposer moves the keyboard focus into the message field of the
 // conversation on screen and reports whether it got there.
-func (v *View) FocusComposer() bool { return v.visible().composer.view.GrabFocus() }
+func (v *View) FocusComposer() bool { return v.visible().composer.ed.Focus() }
 
 // visible is the conversation on screen.
 func (v *View) visible() *conversation {

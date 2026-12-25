@@ -21,8 +21,8 @@ type span struct {
 
 // messageHTML writes the lines of the message field as a message.
 // Paragraphs are lines of text, not <p>: that is what clients send, and
-// shorter, as servers limit the length with the tags. Only headings and
-// lists are elements of their own. Images do not occur in the field.
+// shorter, as servers limit the length with the tags. Only headings, lists
+// and tables are elements of their own. Images do not occur in the field.
 func messageHTML(lines []richedit.Line) string {
 	var b strings.Builder
 	for i := 0; i < len(lines); {
@@ -37,17 +37,20 @@ func messageHTML(lines []richedit.Line) string {
 				b.WriteString("<li>" + spansToHTML(runSpans(nil, lines[i].Runs)) + "</li>")
 			}
 			b.WriteString("</ul>")
+		case richedit.FixedLine:
+			b.WriteString(lines[i].Raw)
+			i++
 		default:
 			var spans []span
 			first := i
-			for ; i < len(lines) && lines[i].Kind != richedit.HeadingLine && lines[i].Kind != richedit.ItemLine; i++ {
+			for ; i < len(lines) && lines[i].Kind == richedit.ParaLine; i++ {
 				if i > first {
 					spans = append(spans, lineBreak(spans))
 				}
 				spans = runSpans(spans, lines[i].Runs)
 			}
-			// After text, a line break right before a heading or list is
-			// an empty line already, as clients built on Qt show it. Empty
+			// After text, a line break right before a heading, list or table
+			// is an empty line already, as clients built on Qt show it. Empty
 			// lines alone need one break each.
 			if i < len(lines) && !slices.ContainsFunc(lines[first:i], func(l richedit.Line) bool { return len(l.Runs) > 0 }) {
 				spans = append(spans, lineBreak(spans))
@@ -74,7 +77,8 @@ func runSpans(spans []span, runs []richedit.Run) []span {
 	return spans
 }
 
-// messageText is the message without formatting.
+// messageText is the message without formatting; a table has tabs between
+// its cells.
 func messageText(lines []richedit.Line) string {
 	var b strings.Builder
 	for i, l := range lines {
@@ -83,6 +87,9 @@ func messageText(lines []richedit.Line) string {
 		}
 		if l.Kind == richedit.ItemLine {
 			b.WriteString("• ")
+		}
+		if l.Kind == richedit.FixedLine {
+			b.WriteString(strings.Trim(richtext.PlainText(l.Raw), "\n"))
 		}
 		for _, r := range l.Runs {
 			b.WriteString(strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"))
@@ -152,9 +159,10 @@ func writeLine(b *strings.Builder, line string) {
 }
 
 // trimMessage drops white space and empty lines at both ends of the
-// message. It changes the lines' runs.
+// message. It changes the lines' runs. A table without any text or image is
+// nothing there.
 func trimMessage(lines []richedit.Line) []richedit.Line {
-	for len(lines) > 0 {
+	for len(lines) > 0 && !isTable(lines[0]) {
 		l := &lines[0]
 		for len(l.Runs) > 0 {
 			if l.Runs[0].Text = strings.TrimLeft(l.Runs[0].Text, " \t\n"+richedit.ItemBreak); l.Runs[0].Text != "" {
@@ -167,7 +175,7 @@ func trimMessage(lines []richedit.Line) []richedit.Line {
 		}
 		lines = lines[1:]
 	}
-	for len(lines) > 0 {
+	for len(lines) > 0 && !isTable(lines[len(lines)-1]) {
 		l := &lines[len(lines)-1]
 		for n := len(l.Runs); n > 0; n = len(l.Runs) {
 			if l.Runs[n-1].Text = strings.TrimRight(l.Runs[n-1].Text, " \t\n"+richedit.ItemBreak); l.Runs[n-1].Text != "" {
@@ -181,4 +189,9 @@ func trimMessage(lines []richedit.Line) []richedit.Line {
 		lines = lines[:len(lines)-1]
 	}
 	return lines
+}
+
+// isTable reports whether l is a table with something in it.
+func isTable(l richedit.Line) bool {
+	return l.Kind == richedit.FixedLine && (strings.TrimSpace(richtext.PlainText(l.Raw)) != "" || strings.Contains(l.Raw, "<img"))
 }

@@ -84,11 +84,11 @@ func TestParseTableLimits(t *testing.T) {
 		name, html    string
 		tables, texts int
 	}{
-		{"most columns", table(2, maxTableColumns), 1, 0},
-		{"one column more", table(2, maxTableColumns+1), 0, 2 * (maxTableColumns + 1)},
+		{"most columns", table(2, MaxTableColumns), 1, 0},
+		{"one column more", table(2, MaxTableColumns+1), 0, 2 * (MaxTableColumns + 1)},
 		{"a cell over too many columns", `<table><tr><td colspan="51">a</td><td>b</td></tr></table>`, 0, 2},
-		{"most cells", table(maxTableCells/10, 10), 1, 0},
-		{"one row more", table(maxTableCells/10+1, 10), 0, maxTableCells + 10},
+		{"most cells", table(MaxTableCells/10, 10), 1, 0},
+		{"one row more", table(MaxTableCells/10+1, 10), 0, MaxTableCells + 10},
 		{"many tables", strings.Repeat(table(50, 10), 3), 2, 500},
 	} {
 		tables, texts := 0, 0

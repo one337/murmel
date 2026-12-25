@@ -451,7 +451,7 @@ func (c *composer) insertLinks(links []*gio.File) {
 
 func (c *composer) insertText(text string) {
 	c.buffer.InsertInteractiveAtCursor(text, c.view.Editable())
-	c.view.GrabFocus()
+	c.ed.Focus()
 }
 
 // takesImageData reports whether a drag is taken as image data: not when it

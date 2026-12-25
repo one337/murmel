@@ -27,7 +27,8 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 		{`<h2 style=" margin-left:0px;"><b><span style="font-size:x-large">Rules</span></b></h2><a href="https://example.org/"><span style="color:#0b8eb2">Link</span></a>`, ""},
 		{`<u>a</u>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, it loses them. The text stays."},
 		{lossHTML, lossWarning},
-		{lossHTML + `<hr/><table><tr><td>a</td><td><s>b</s></td></tr></table>`, lossWarning},
+		{lossHTML + `<hr/><table><tr><td>a</td><td>b</td></tr></table>`, lossWarning},
+		{`<table><tr><td>a</td><td><s>b</s></td></tr></table>`, "Not everything is kept when you edit\nIf you change a paragraph with struck-through words, it loses them. The text stays."},
 		{`<ol><li><u>a</u><ol><li><s>b</s></li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, struck-through words, numbers or nested lists, it loses them. The text stays."},
 	} {
 		x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: tt.html}, 900)
@@ -48,6 +49,33 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A table is put into a description with the button in the toolbar and
+// saved with what was written into it; the toolbar fits a narrow window.
+func TestGTKDescriptionWithATable(t *testing.T) {
+	needGTK(t)
+	x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: "Rules"}, 360)
+	onMain(func() {
+		b := buttonWithTooltip(x.e.desc.root, "Insert table (Ctrl+Shift+T)")
+		if b == nil {
+			t.Error("no button for a table")
+			return
+		}
+		b.Emit("clicked")
+		cell, ok := x.e.desc.root.Root().Focus().(*gtk.TextView)
+		if !ok {
+			t.Error("the focus is not in a cell")
+			return
+		}
+		cell.Emit("insert-at-cursor", "Day")
+		if got := x.e.desc.HTML(); !strings.Contains(got, "Rules") || !strings.Contains(got, "<tr><th>Day</th><th></th><th></th></tr>") {
+			t.Errorf("the description is %s", got)
+		}
+		if w, _, _, _ := x.e.desc.root.Measure(gtk.OrientationHorizontal, -1); w > 336 {
+			t.Errorf("the description needs %d px", w)
+		}
+	})
 }
 
 // Every kind of loss has a name of its own.

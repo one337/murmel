@@ -45,11 +45,16 @@ func Losses(s string) []Loss {
 		return nil
 	}
 	stays := readSource(s) != nil
-	s = withoutFixed(richtext.Tidy(s))
+	s, cells := withoutFixed(richtext.Tidy(s))
 	var (
 		found [lossKinds]bool
 		open  []openElement
 	)
+	for _, c := range cells {
+		for _, l := range Losses(c) {
+			found[l] = true
+		}
+	}
 	d := xml.NewDecoder(strings.NewReader(s))
 	d.CharsetReader = richtext.SameCharset
 	for {
@@ -90,8 +95,9 @@ func Losses(s string) []Loss {
 }
 
 // withoutFixed is the well-formed html without its tables and separator
-// lines: they cannot be edited, so nothing in them is lost.
-func withoutFixed(html string) string {
+// lines, and the cells of the tables: a cell is edited like a text of its
+// own. What cannot be edited loses nothing.
+func withoutFixed(html string) (rest string, cells []string) {
 	p := parse(html)
 	var b strings.Builder
 	at := 0
@@ -99,9 +105,14 @@ func withoutFixed(html string) string {
 		if l.Kind == FixedLine {
 			b.WriteString(html[at:p.spans[i].from])
 			at = p.spans[i].to
+			if t := readTable(l.Raw); t != nil {
+				for i := range t.cells {
+					cells = append(cells, t.cell(i))
+				}
+			}
 		}
 	}
-	return b.String() + html[at:]
+	return b.String() + html[at:], cells
 }
 
 // openElement is an element around the text being read.

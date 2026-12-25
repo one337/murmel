@@ -97,7 +97,7 @@ func (v *View) refreshHold(st bus.State) {
 		return
 	}
 	if !show && h.button.HasFocus() {
-		v.channel.composer.view.GrabFocus()
+		v.channel.composer.ed.Focus()
 	}
 	h.root.SetVisible(show)
 	if show && v.silentLine && v.silentIn == st.Users[st.SelfSession].Channel {

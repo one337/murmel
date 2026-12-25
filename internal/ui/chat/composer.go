@@ -122,7 +122,7 @@ func newComposer() *composer {
 	emojiBtn.SetTooltipText(i18n.Tr("Insert emoji (Ctrl+.)"))
 	emojiBtn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
 		[]coreglib.Value{*coreglib.NewValue(true)})
-	emojiBtn.ConnectClicked(func() { c.view.ActivateAction("misc.insert-emoji", nil) })
+	emojiBtn.ConnectClicked(c.ed.InsertEmoji)
 
 	// Attachment preview above the text: a thumbnail (a fixed size, whatever
 	// the image's own), the note beside it and a remove button at the end.
@@ -157,7 +157,7 @@ func newComposer() *composer {
 	// TRANSLATORS: Heading of the row above the message field; below it stands why.
 	c.refusal = imagerefusal.New(i18n.Tr("Image not attached"), func() {
 		c.describe()
-		c.view.GrabFocus()
+		c.ed.Focus()
 	})
 	refusalBox := gtk.NewBox(gtk.OrientationVertical, 0)
 	refusalBox.AddCSSClass("composer-refusal")
@@ -189,6 +189,7 @@ func newComposer() *composer {
 	c.toolbar.Append(c.ed.ItalicButton())
 	c.toolbar.Append(emojiBtn)
 	c.toolbar.Append(c.imageBtn)
+	c.toolbar.Append(c.ed.TableButton())
 	c.toolbar.Append(spacer)
 	c.toolbar.Append(c.counter)
 	c.toolbar.Append(c.sendBtn)
@@ -219,7 +220,7 @@ func newComposer() *composer {
 
 	// Clicking anywhere in the frame focuses the text.
 	click := gtk.NewGestureClick()
-	click.ConnectPressed(func(int, float64, float64) { c.view.GrabFocus() })
+	click.ConnectPressed(func(int, float64, float64) { c.ed.Focus() })
 	scroll.AddController(click)
 	return c
 }
@@ -250,7 +251,7 @@ func (c *composer) setImage(uri string, thumb *gdkpixbuf.Pixbuf) {
 		c.thumb.Clear()
 	}
 	c.update()
-	c.view.GrabFocus()
+	c.ed.Focus()
 }
 
 // setImageNote shows beside the attached image what was changed to send
@@ -304,6 +305,7 @@ func (c *composer) SetHTMLAllowed(on bool) {
 	c.ed.SetFormatting(on)
 	c.ed.BoldButton().SetVisible(on)
 	c.ed.ItalicButton().SetVisible(on)
+	c.ed.TableButton().SetVisible(on)
 	c.imageBtn.SetVisible(on && c.imageLimit > 0)
 }
 
@@ -318,7 +320,7 @@ func (c *composer) SetSend(f func(html, plain string)) { c.send = f }
 func (c *composer) SetLocked(reason string) {
 	c.locked = reason
 	on := reason == ""
-	c.view.SetEditable(on)
+	c.ed.SetEditable(on)
 	c.view.SetCursorVisible(on)
 	c.toolbar.SetSensitive(on)
 	c.hint.SetText(c.locked)

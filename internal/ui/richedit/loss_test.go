@@ -83,7 +83,9 @@ func TestLosses(t *testing.T) {
 		// A table and a separator line stay whole; those in an item or a
 		// heading are not shown, and a frame around text is that text.
 		{`a<hr/>b<hr>c`, nil},
-		{`<table><tr><td><u>a</u></td><td bgcolor="#ff0000"><hr/>b</td></tr></table>`, nil},
+		{`<table><tr><td>a</td><td bgcolor="#ff0000"><hr/>b</td></tr></table>`, nil},
+		// The text in its cells can be edited.
+		{`<table><tr><td><u>a</u></td><td>b</td></tr></table>`, []Loss{LostUnderline}},
 		{`<ul><li>a<hr/>b<table><tr><td>c</td><td>d</td></tr></table></li></ul>`, []Loss{LostTables, LostSeparators}},
 		{`<a href="https://example.org/"><img src="data:image/png;base64,AA=="/></a>`, []Loss{LostLinks}},
 		{`<a href="javascript:alert(1)">a</a>`, []Loss{LostLinks}},

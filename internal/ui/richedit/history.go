@@ -26,6 +26,8 @@ type state struct {
 	lines         []Line
 	insert, bound int
 	size          int // characters of text, for historyText
+	// cell is the table cell being edited, nil for none.
+	cell *cellPlace
 }
 
 // groupKind is the kind of input the current step collects.
@@ -103,6 +105,7 @@ func (e *Editor) state() state {
 	ins := e.buffer.IterAtMark(e.buffer.GetInsert())
 	bound := e.buffer.IterAtMark(e.buffer.SelectionBound())
 	s.insert, s.bound = ins.Offset(), bound.Offset()
+	s.cell = e.place()
 	return s
 }
 
@@ -207,39 +210,60 @@ func (e *Editor) cursorMoved(offset int) {
 }
 
 // CanUndo and CanRedo report whether there is a step to undo or redo.
-func (e *Editor) CanUndo() bool { return len(e.hist.undo) > 0 }
+func (e *Editor) CanUndo() bool { return len(e.hist.undo) > 0 || e.cell != nil && e.cell.ed.CanUndo() }
 
 // CanRedo reports whether there is an undone step to redo.
-func (e *Editor) CanRedo() bool { return len(e.hist.redo) > 0 }
+func (e *Editor) CanRedo() bool { return len(e.hist.redo) > 0 || e.cell != nil && e.cell.ed.CanRedo() }
 
-// Undo takes back the last change; it reports false without one.
+// Undo takes back the last change; it reports false without one. In an open
+// cell it goes back step by step; a cell the user has left is one step.
 func (e *Editor) Undo() bool {
+	if e.cell != nil {
+		if e.cell.ed.Undo() {
+			return true
+		}
+		e.settleCell()
+	}
 	h := &e.hist
 	if len(h.undo) == 0 {
 		return false
 	}
 	prev := h.undo[len(h.undo)-1]
 	h.undo = h.undo[:len(h.undo)-1]
-	h.redo = append(h.redo, e.state())
+	h.redo = append(h.redo, e.stateFor(prev))
 	e.restore(prev)
 	return true
 }
 
 // Redo makes an undone change again; it reports false without one.
 func (e *Editor) Redo() bool {
+	if e.cell != nil && e.cell.ed.Redo() {
+		return true
+	}
 	h := &e.hist
 	if len(h.redo) == 0 {
 		return false
 	}
 	next := h.redo[len(h.redo)-1]
 	h.redo = h.redo[:len(h.redo)-1]
-	h.undo = append(h.undo, e.state())
+	h.undo = append(h.undo, e.stateFor(next))
 	e.restore(next)
 	return true
 }
 
+// stateFor is the state to come back to from other. A step in a table cell
+// opens that cell both ways, wherever the user went since.
+func (e *Editor) stateFor(other state) state {
+	s := e.state()
+	if other.cell != nil {
+		s.cell = other.cell
+	}
+	return s
+}
+
 // restore puts s into the buffer in place of the text there.
 func (e *Editor) restore(s state) {
+	inCell := e.cellFocused()
 	e.busy = true
 	e.clear()
 	e.load(s.lines)
@@ -247,13 +271,20 @@ func (e *Editor) restore(s state) {
 	e.busy = false
 	e.hist.group = noGroup
 	e.syncButtons()
-	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+	if (s.cell == nil || !e.openCellAt(*s.cell)) && inCell {
+		e.view.GrabFocus()
+	}
+	if e.cell == nil {
+		e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+	}
 	e.notify()
 }
 
 // clear empties the buffer and forgets its images and placeholders. The
 // link marks stay, one per address: text copied before keeps its links.
 func (e *Editor) clear() {
+	e.dropCell()
+	e.tables = nil
 	e.buffer.Delete(e.buffer.StartIter(), e.buffer.EndIter())
 	e.images = map[uintptr]Line{}
 	e.placeholders = nil

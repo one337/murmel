@@ -271,7 +271,7 @@ func TestGTKContextMenuEntries(t *testing.T) {
 		for _, n := range on {
 			set[n] = true
 		}
-		for _, a := range menuActions {
+		for _, a := range menuActions() {
 			if got[a.name] != set[a.name] {
 				t.Errorf("%s: %s enabled %v, want %v", what, a.name, got[a.name], set[a.name])
 			}
@@ -279,26 +279,26 @@ func TestGTKContextMenuEntries(t *testing.T) {
 	}
 	onMain(func() {
 		e.View().Clipboard().SetContent(nil)
-		want("unchanged, no selection", open(), "select-all", "insert-emoji", "insert-link")
+		want("unchanged, no selection", open(), "select-all", "insert-emoji", "insert-link", "insert-table")
 		selectRange(e, 0, 5)
-		want("with a selection", open(), "cut", "copy", "delete", "select-all", "insert-emoji", "insert-link")
+		want("with a selection", open(), "cut", "copy", "delete", "select-all", "insert-emoji", "insert-link", "insert-table")
 
 		choose("copy")
 	})
 	waitClipboard(t, e, "Hallo")
 	onMain(func() {
-		want("text in the clipboard", open(), "cut", "copy", "paste", "paste-plain", "delete", "select-all", "insert-emoji", "insert-link")
+		want("text in the clipboard", open(), "cut", "copy", "paste", "paste-plain", "delete", "select-all", "insert-emoji", "insert-link", "insert-table")
 		cursorToEnd(e)
 		choose("paste")
 	})
 	waitText(t, e, "Hallo WeltHallo")
 	onMain(func() {
-		want("after pasting", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "undo")
+		want("after pasting", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "insert-table", "undo")
 		choose("undo")
 		if got := bufferText(e); got != "Hallo Welt" {
 			t.Errorf("after Undo from the menu: %q", got)
 		}
-		want("after undo", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "redo")
+		want("after undo", open(), "paste", "paste-plain", "select-all", "insert-emoji", "insert-link", "insert-table", "redo")
 		choose("redo")
 		if got := bufferText(e); got != "Hallo WeltHallo" {
 			t.Errorf("after Redo from the menu: %q", got)
@@ -335,10 +335,11 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 		{{"select-all", "<Control>a"}, {"insert-emoji", "<Control>period"}},
 		{{"undo", "<Control>z"}, {"redo", "<Shift><Control>z"}},
 		{{"insert-link", "<Control>k"}, {"edit-link", "<Control>k"}, {"remove-link", ""},
-			{"heading", "<Shift><Control>h"}, {"list", "<Shift><Control>l"}},
+			{"heading", "<Shift><Control>h"}, {"list", "<Shift><Control>l"},
+			{"insert-table", "<Shift><Control>t"}},
 	}
 	onMain(func() {
-		model := menuModel()
+		model := menuModel(false)
 		if n := model.NItems(); n != len(want) {
 			t.Errorf("%d sections, want %d", n, len(want)) // on the main loop: no Fatal
 			return
@@ -374,7 +375,7 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 				// Paste without formatting, undo and redo are the editor's
 				// own shortcuts, before the view; the others the view's.
 				own := w.action == "paste-plain" || w.action == "undo" || w.action == "redo" ||
-					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list"
+					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list" || w.action == "insert-table"
 				if got := New(100).onKey(key, mods); got != own {
 					t.Errorf("%s: the editor takes %s: %v, want %v", w.action, w.accel, got, own)
 				}
@@ -598,8 +599,8 @@ func TestGTKContextMenuLeavesWithoutTheEditor(t *testing.T) {
 		onMain(func() {})
 	}
 	onMain(func() {
-		if n := len(menusOn(view)); n != 1 {
-			t.Errorf("%d menus on the realized view, want 1", n)
+		if n := len(menusOn(view)); n != 2 {
+			t.Errorf("%d menus on the realized view, want 2", n)
 		}
 		win.Destroy()
 		for _, m := range menusOn(view) {
@@ -636,8 +637,8 @@ func TestGTKContextMenuOnlyWhileRealized(t *testing.T) {
 		second.Present()
 	})
 	onMain(func() {
-		if n := len(menusOn(e.View())); n != 1 {
-			t.Errorf("in another window: %d menus on the view, want 1", n)
+		if n := len(menusOn(e.View())); n != 2 {
+			t.Errorf("in another window: %d menus on the view, want 2", n)
 		}
 		pressMenuKey(e, gdk.KEY_Menu, 0)
 	})

@@ -15,17 +15,16 @@ type Shortcut struct {
 }
 
 // Shortcuts are the editor's shortcuts in the order of its context menu,
-// bold and italic first, the line break in a list item and opening the
-// menu last: each menu entry with
-// a shortcut once (inserting and editing a link share theirs), without
-// the menu's "…".
+// bold and italic first, the line break in a list item, going into a table
+// and opening the menu last: each menu entry with a shortcut once
+// (inserting and editing a link share theirs), without the menu's "…".
 func Shortcuts() []Shortcut {
 	out := []Shortcut{
 		{i18n.Tr("Bold"), "<Control>b"},
 		{i18n.Tr("Italic"), "<Control>i"},
 	}
 	seen := map[string]bool{}
-	model := menuModel()
+	model := menuModel(false)
 	for i := 0; i < model.NItems(); i++ {
 		link := model.ItemLink(i, gio.MENU_LINK_SECTION)
 		if link == nil {
@@ -50,7 +49,21 @@ func Shortcuts() []Shortcut {
 		// TRANSLATORS: In the shortcuts window: starts a new line inside a
 		// bullet point, without a new bullet.
 		Shortcut{i18n.Tr("New line within a list item"), "<Alt>Return"},
+		// TRANSLATORS: In the shortcuts window: with the text cursor at a
+		// table in the text.
+		Shortcut{i18n.Tr("Go into the table at the cursor"), "Tab"},
 		Shortcut{i18n.Tr("Open the context menu"), "Menu <Shift>F10"})
+}
+
+// TableShortcuts are the keys in a table.
+func TableShortcuts() []Shortcut {
+	return []Shortcut{
+		{i18n.Tr("Next cell; from the last one, a new row"), "Tab"},
+		{i18n.Tr("Previous cell"), "<Shift>Tab"},
+		{i18n.Tr("Cell below"), "Return"},
+		{i18n.Tr("New line within the cell"), "<Alt>Return"},
+		{i18n.Tr("Leave the table; then Enter sends the message"), "Escape"},
+	}
 }
 
 // moreKeys are further keys for a menu entry than the one it shows.

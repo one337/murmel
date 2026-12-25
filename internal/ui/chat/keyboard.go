@@ -63,7 +63,7 @@ func (c *conversation) onKey(keyval uint, state gdk.ModifierType) bool {
 		return row.ChildFocus(gtk.DirTabForward)
 	case gdk.KEY_Escape:
 		if onRow {
-			return c.composer.view.GrabFocus()
+			return c.composer.ed.Focus()
 		}
 		if !row.GrabFocus() {
 			return false

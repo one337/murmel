@@ -45,8 +45,11 @@ func TestGTKShortcutSections(t *testing.T) {
 			{gdk.KEY_Page_Down, 0}, {gdk.KEY_Right, 0}, {gdk.KEY_Left, 0}, {gdk.KEY_Return, 0}, {gdk.KEY_Escape, 0}},
 		"Message List":  {{gdk.KEY_Up, 0}, {gdk.KEY_Down, 0}, {gdk.KEY_Return, 0}, {gdk.KEY_Escape, 0}},
 		"Message Field": {{gdk.KEY_Return, 0}, {gdk.KEY_Return, gdk.ShiftMask}},
-		"Editing Text":  {{gdk.KEY_b, gdk.ControlMask}, {gdk.KEY_l, gdk.ControlMask | gdk.ShiftMask}},
-		"Image View":    {{gdk.KEY_s, gdk.ControlMask}},
+		"Editing Text": {{gdk.KEY_b, gdk.ControlMask}, {gdk.KEY_l, gdk.ControlMask | gdk.ShiftMask},
+			{gdk.KEY_t, gdk.ControlMask | gdk.ShiftMask}, {gdk.KEY_Tab, 0}},
+		"In a Table": {{gdk.KEY_Tab, 0}, {gdk.KEY_Tab, gdk.ShiftMask}, {gdk.KEY_Return, 0}, {gdk.KEY_Return, gdk.AltMask},
+			{gdk.KEY_Escape, 0}},
+		"Image View": {{gdk.KEY_s, gdk.ControlMask}},
 	} {
 		for _, k := range want {
 			if got[sec][k] == "" {

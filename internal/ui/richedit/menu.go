@@ -7,6 +7,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
+	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
@@ -28,29 +29,32 @@ type menuAction struct {
 // menuActions are the context menu's actions. The text commands go to the
 // view's own keybinding signals, so they behave as GTK's menu entries do;
 // undo and redo use the editor's history.
-var menuActions = []menuAction{
-	{"cut", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
-		func(e *Editor) { e.view.Emit("cut-clipboard") }},
-	{"copy", func(e *Editor) bool { return e.buffer.HasSelection() },
-		func(e *Editor) { e.view.Emit("copy-clipboard") }},
-	{"paste", func(e *Editor) bool {
-		return canPaste(e) || e.editable() && e.pastes != nil && e.pastes(e.view.Clipboard().Formats())
-	},
-		func(e *Editor) { e.view.Emit("paste-clipboard") }},
-	{"paste-plain", canPaste, func(e *Editor) { e.pastePlain() }},
-	{"delete", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
-		func(e *Editor) { e.buffer.DeleteSelection(true, e.editable()) }},
-	{"select-all", func(e *Editor) bool { return e.buffer.CharCount() > 0 },
-		func(e *Editor) { e.view.Emit("select-all", true) }},
-	{"insert-emoji", func(e *Editor) bool { return e.editable() },
-		func(e *Editor) { e.view.Emit("insert-emoji") }},
-	{"undo", func(e *Editor) bool { return e.editable() && e.CanUndo() }, func(e *Editor) { e.Undo() }},
-	{"redo", func(e *Editor) bool { return e.editable() && e.CanRedo() }, func(e *Editor) { e.Redo() }},
-	// Only one of inserting and editing a link shows (hidden-when in
-	// menuModel): on a link the menu edits it.
-	{"insert-link", func(e *Editor) bool { return e.formats() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
-	{"edit-link", func(e *Editor) bool { return e.formats() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
-	{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
+func menuActions() []menuAction {
+	return []menuAction{
+		{"cut", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
+			func(e *Editor) { e.view.Emit("cut-clipboard") }},
+		{"copy", func(e *Editor) bool { return e.buffer.HasSelection() },
+			func(e *Editor) { e.view.Emit("copy-clipboard") }},
+		{"paste", func(e *Editor) bool {
+			return canPaste(e) || e.editable() && e.pastes != nil && e.pastes(e.view.Clipboard().Formats())
+		},
+			func(e *Editor) { e.view.Emit("paste-clipboard") }},
+		{"paste-plain", canPaste, func(e *Editor) { e.pastePlain() }},
+		{"delete", func(e *Editor) bool { return e.editable() && e.buffer.HasSelection() },
+			func(e *Editor) { e.buffer.DeleteSelection(true, e.editable()) }},
+		{"select-all", func(e *Editor) bool { return e.buffer.CharCount() > 0 },
+			func(e *Editor) { e.view.Emit("select-all", true) }},
+		{"insert-emoji", func(e *Editor) bool { return e.editable() },
+			func(e *Editor) { e.view.Emit("insert-emoji") }},
+		{"undo", func(e *Editor) bool { return e.editable() && e.root().CanUndo() }, func(e *Editor) { e.root().Undo() }},
+		{"redo", func(e *Editor) bool { return e.editable() && e.root().CanRedo() }, func(e *Editor) { e.root().Redo() }},
+		// Only one of inserting and editing a link shows (hidden-when in
+		// menuModel): on a link the menu edits it.
+		{"insert-link", func(e *Editor) bool { return e.formats() && !e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+		{"edit-link", func(e *Editor) bool { return e.formats() && e.onLink() }, func(e *Editor) { e.openLinkDialog() }},
+		{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
+		{"insert-table", func(e *Editor) bool { return e.formats() }, func(e *Editor) { e.InsertTable() }},
+	}
 }
 
 // lineActions are the menu's entries with a check mark: whether the lines
@@ -106,12 +110,12 @@ func (e *Editor) installMenu() {
 	ws := e.self
 	group := gio.NewSimpleActionGroup()
 	e.menuActions = map[string]*gio.SimpleAction{}
-	for _, a := range menuActions {
+	for _, a := range menuActions() {
 		act := gio.NewSimpleAction(a.name, nil)
 		run := a.run
 		act.ConnectActivate(func(*glib.Variant) {
 			if e := ws.Value(); e != nil {
-				run(e)
+				run(e.active())
 			}
 		})
 		group.AddAction(act)
@@ -122,11 +126,21 @@ func (e *Editor) installMenu() {
 		toggle := a.toggle
 		act.ConnectActivate(func(*glib.Variant) {
 			if e := ws.Value(); e != nil && e.formats() {
-				toggle(e)
+				toggle(e.active())
 			}
 		})
 		group.AddAction(act)
 		e.menuActions[a.name] = act
+	}
+	for _, a := range tableActions() {
+		act := gio.NewSimpleAction(a.name, nil)
+		run := a.run
+		act.ConnectActivate(func(*glib.Variant) {
+			if e := ws.Value(); e != nil && e.cell != nil {
+				run(e, e.cell.table, e.cell.table.shape.Cells[e.cell.at])
+			}
+		})
+		group.AddAction(act)
 	}
 	e.view.InsertActionGroup(menuGroup, group)
 	// The menu is built and attached when the view is realized, not when
@@ -147,8 +161,8 @@ func (e *Editor) installMenu() {
 
 // menuModel is the context menu: the text commands of GTK's own menu and
 // pasting without formatting, then undo and redo; each entry with its
-// shortcut.
-func menuModel() *gio.Menu {
+// shortcut. In a table cell the menu has the table's own entries.
+func menuModel(inCell bool) *gio.Menu {
 	item := func(label, action, accel string) *gio.MenuItem {
 		it := gio.NewMenuItem(label, menuGroup+"."+action)
 		it.SetAttributeValue("accel", glib.NewVariantString(accel))
@@ -184,73 +198,146 @@ func menuModel() *gio.Menu {
 		it.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
 		return it
 	}
-	model.AppendSection("", section(
+	formats := section(
 		hidden(item(i18n.Tr("Insert Link…"), "insert-link", "<Control>k")),
 		hidden(item(i18n.Tr("Edit Link…"), "edit-link", "<Control>k")),
 		hidden(gio.NewMenuItem(i18n.Tr("Remove Link"), menuGroup+".remove-link")),
 		item(i18n.Tr("Heading"), "heading", "<Shift><Control>h"),
 		item(i18n.Tr("Bullet List"), "list", "<Shift><Control>l"),
+	)
+	model.AppendSection("", formats)
+	if !inCell {
+		formats.AppendItem(item(i18n.Tr("Insert Table"), "insert-table", "<Shift><Control>t"))
+		return model
+	}
+	plain := func(label, action string) *gio.MenuItem { return gio.NewMenuItem(label, menuGroup+"."+action) }
+	table := gio.NewMenu()
+	table.AppendSection("", section(
+		plain(i18n.Tr("Insert Row Above"), "row-above"),
+		plain(i18n.Tr("Insert Row Below"), "row-below"),
+		plain(i18n.Tr("Insert Column Before"), "column-before"),
+		plain(i18n.Tr("Insert Column After"), "column-after"),
 	))
+	table.AppendSection("", section(
+		plain(i18n.Tr("Delete Row"), "delete-row"),
+		plain(i18n.Tr("Delete Column"), "delete-column"),
+		plain(i18n.Tr("Delete Table"), "delete-table"),
+	))
+	// TRANSLATORS: Submenu of the context menu in a table: its rows and
+	// columns.
+	model.AppendSection("", section(gio.NewMenuItemSubmenu(i18n.Tr("Table"), table)))
 	return model
 }
 
 // syncMenu sets the menu's entries for the cursor and the selection.
 func (e *Editor) syncMenu() {
-	for _, a := range menuActions {
-		e.menuActions[a.name].SetEnabled(a.enabled(e))
+	in := e.active()
+	for _, a := range menuActions() {
+		e.menuActions[a.name].SetEnabled(a.enabled(in))
 	}
 	for _, a := range lineActions {
 		act := e.menuActions[a.name]
 		act.SetEnabled(e.formats())
-		act.SetState(glib.NewVariantBoolean(e.allLines(a.tag(e))))
+		act.SetState(glib.NewVariantBoolean(in.allLines(a.tag(in))))
 	}
 }
 
 // openMenu opens the context menu pointing at at. Opened by the pointer
 // outside the selection, the menu first moves the cursor there, as GTK's
-// menu does, so that pasting goes where the click was.
+// menu does, so that pasting goes where the click was. In a table cell it
+// opens the cell and is the menu for that.
 func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
 	if e.menu == nil {
 		return // not realized: nothing to open a menu on
 	}
-	if pointer {
-		bx, by := e.view.WindowToBufferCoords(gtk.TextWindowWidget, at.X(), at.Y())
-		if it, ok := e.view.IterAtLocation(bx, by); ok {
-			start, end, sel := e.buffer.SelectionBounds()
-			if !sel || it.Compare(start) < 0 || it.Compare(end) > 0 {
-				e.buffer.PlaceCursor(it)
+	in, menu := e, e.menu
+	switch {
+	case pointer:
+		if ed, opened := e.cellForMenu(at.X(), at.Y()); ed != nil {
+			in, menu = ed, e.cellMenu
+			if opened {
+				e.cursorToPoint(e.view, float64(at.X()), float64(at.Y()))
+				break
 			}
+		} else if e.cell != nil {
+			e.view.GrabFocus() // the menu is for the text: this closes the cell
+		}
+		if p, ok := e.view.ComputePoint(in.view, graphene.NewPointAlloc().Init(float32(at.X()), float32(at.Y()))); ok {
+			in.cursorForMenu(int(p.X()), int(p.Y()))
+		}
+	case e.cellFocused():
+		in, menu = e.cell.ed, e.cellMenu
+		at = rowmenu.TextCursor(in.view)
+		if p, ok := in.view.ComputePoint(e.view, graphene.NewPointAlloc().Init(float32(at.X()), float32(at.Y()))); ok {
+			at = gdk.NewRectangle(int(p.X()), int(p.Y()), at.Width(), at.Height())
 		}
 	}
+	e.menuInCell = in != e
 	e.syncMenu()
-	e.menu.SetPointingTo(&at)
-	e.menu.Popup()
+	menu.SetPointingTo(&at)
+	menu.Popup()
 }
 
-// attachMenu builds the context menu and attaches it to the view, where it
-// stays until the view is unrealized. It leaves the view then whether or
-// not the editor still exists: GTK never finishes freeing a text view with
-// a child it did not add itself.
+// cursorForMenu moves the cursor to the point x, y of the view if that is
+// outside the selection.
+func (e *Editor) cursorForMenu(x, y int) {
+	bx, by := e.view.WindowToBufferCoords(gtk.TextWindowWidget, x, y)
+	if it, ok := e.view.IterAtLocation(bx, by); ok {
+		start, end, sel := e.buffer.SelectionBounds()
+		if !sel || it.Compare(start) < 0 || it.Compare(end) > 0 {
+			e.buffer.PlaceCursor(it)
+		}
+	}
+}
+
+// attachMenu builds the context menu, and the one for table cells, and
+// attaches them to the view, where they stay until the view is unrealized.
+// They leave the view then whether or not the editor still exists: GTK
+// never finishes freeing a text view with a child it did not add itself.
 func (e *Editor) attachMenu() {
 	if e.menu != nil {
 		return
 	}
-	pm := gtk.NewPopoverMenuFromModel(menuModel())
-	pm.SetHasArrow(false)
-	pm.SetHAlign(gtk.AlignStart)
-	pm.SetPosition(gtk.PosBottom)
-	pm.SetParent(e.view)
-	e.menu = pm
+	attach := func(inCell bool) *gtk.PopoverMenu {
+		pm := gtk.NewPopoverMenuFromModel(menuModel(inCell))
+		pm.SetHasArrow(false)
+		pm.SetHAlign(gtk.AlignStart)
+		pm.SetPosition(gtk.PosBottom)
+		pm.SetParent(e.view)
+		return pm
+	}
+	e.menu, e.cellMenu = attach(false), attach(true)
+	// GTK gives the focus to the view when a menu closes: from there it
+	// goes back into the cell.
+	e.cellMenu.ConnectClosed(e.on(func(e *Editor) {
+		ws := e.self
+		glib.IdleAdd(func() {
+			e := ws.Value()
+			if e == nil {
+				return
+			}
+			e.menuInCell = false
+			if e.cell == nil || e.view.Root() == nil {
+				return
+			}
+			// Unless an entry has taken it elsewhere, e.g. into a dialog.
+			if f := e.view.Root().Focus(); f == nil || key(f) == key(e.view) {
+				e.Focus()
+			}
+		})
+	}))
 
-	ws, menu, view := e.self, weakref.New(pm), weakref.New(e.view)
+	ws, menu, cellMenu, view := e.self, weakref.New(e.menu), weakref.New(e.cellMenu), weakref.New(e.view)
 	var unrealized coreglib.SignalHandle
 	unrealized = e.view.ConnectUnrealize(func() {
-		menu.Do(func(m *gtk.PopoverMenu) {
-			m.Popdown()
-			m.Unparent()
-		})
+		for _, r := range []weakref.Ref[*gtk.PopoverMenu]{menu, cellMenu} {
+			r.Do(func(m *gtk.PopoverMenu) {
+				m.Popdown()
+				m.Unparent()
+			})
+		}
 		if e := ws.Value(); e != nil {
-			e.menu = nil
+			e.menu, e.cellMenu = nil, nil
 		}
 		view.Do(func(v *gtk.TextView) { v.HandlerDisconnect(unrealized) })
 	})

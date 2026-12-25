@@ -51,6 +51,15 @@ type Editor struct {
 	// readers were last told the cursor is at, 0 while it is elsewhere.
 	saidFixed    uintptr
 	placeholderW int
+	// tables are the tables in the text that can be edited; cell is the
+	// cell being edited, nil for none (tableedit.go). outer is the editor
+	// with the table when this one is the field in a cell.
+	tables []*shownTable
+	cell   *cellEdit
+	outer  weak.Pointer[Editor]
+	// scrolling is in how many more frames the text scrolls to the cursor in
+	// the open cell.
+	scrolling int
 	// hist is the undo history; original is the text as loaded, in the
 	// form HTML writes it.
 	hist     history
@@ -65,11 +74,15 @@ type Editor struct {
 	// text typed between two lines could get the number of a third.
 	originTags [][2]*gtk.TextTag
 	// menuActions are the context menu's actions (menu.go); menu is the
-	// menu itself while the view is realized.
-	menuActions map[string]*gio.SimpleAction
-	menu        *gtk.PopoverMenu
+	// menu itself while the view is realized, cellMenu the one for table
+	// cells. The menus act on the open cell if there is one. menuInCell:
+	// cellMenu is open.
+	menuActions    map[string]*gio.SimpleAction
+	menu, cellMenu *gtk.PopoverMenu
+	menuInCell     bool
 
 	boldBtn, italicBtn *gtk.ToggleButton
+	tableBtn           *gtk.Button
 	typing             struct{ bold, italic bool }
 	pending            struct {
 		active    bool
@@ -102,9 +115,14 @@ type placeholder struct {
 }
 
 // New returns an empty editor; images in it are at most imagePx wide.
-func New(imagePx int) *Editor {
+func New(imagePx int) *Editor { return newEditor(imagePx, weak.Pointer[Editor]{}) }
+
+// newEditor returns an editor, for a cell of a table in outer if there is
+// one.
+func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	e := &Editor{
 		imagePx: imagePx,
+		outer:   outer,
 		links:   map[uintptr]string{},
 		images:  map[uintptr]Line{},
 
@@ -230,7 +248,25 @@ func New(imagePx int) *Editor {
 		return e != nil && e.onKey(keyval, state)
 	})
 	e.view.AddController(keys)
-	e.installMenu()
+	// The open cell closes when the text around it gets the focus, not when
+	// a button or a dialog does.
+	focus := gtk.NewEventControllerFocus()
+	focusRef := weakref.New(focus)
+	focus.NotifyProperty("is-focus", e.on(func(e *Editor) {
+		focusRef.Do(func(c *gtk.EventControllerFocus) {
+			switch {
+			case !c.IsFocus():
+			case e.cell != nil && e.menuInCell:
+				e.cell.ed.view.GrabFocus()
+			default:
+				e.closeCell()
+			}
+		})
+	}))
+	e.view.AddController(focus)
+	if e.outer.Value() == nil {
+		e.installMenu() // it is for the cells as well
+	}
 	e.watchClipboard()
 	// Placeholders follow the width of the text area. A text view tells
 	// no change of its size; in a scrolled window its horizontal
@@ -258,6 +294,8 @@ func New(imagePx int) *Editor {
 
 	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.bold, func(e *Editor, on bool) { e.typing.bold = on })
 	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.italic, func(e *Editor, on bool) { e.typing.italic = on })
+
+	e.tableBtn = e.newTableButton()
 
 	// Link marks follow the link colour while the view is shown.
 	var styleWatch []glib.SignalHandle
@@ -306,6 +344,17 @@ func (e *Editor) breakItem() {
 // onKey handles the editor's shortcuts.
 func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 	e.copied.pasting = false // what comes now is not the paste
+	if e.cellFocused() {
+		return false // the key goes to the field in the cell
+	}
+	if o := e.outer.Value(); o != nil && o.onCellKey(keyval, state) {
+		return true
+	}
+	mods := state & gtk.AcceleratorGetDefaultModMask()
+	switch keyval {
+	case gdk.KEY_Tab, gdk.KEY_KP_Tab, gdk.KEY_ISO_Left_Tab:
+		return mods&^gdk.ShiftMask == 0 && e.enterTable(mods != 0)
+	}
 	if state&gtk.AcceleratorGetDefaultModMask() == gdk.AltMask &&
 		(keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter || keyval == gdk.KEY_ISO_Enter) {
 		e.breakItem()
@@ -318,12 +367,12 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 	switch keyval {
 	case gdk.KEY_z, gdk.KEY_Z:
 		if shift {
-			e.Redo()
+			e.root().Redo()
 		} else {
-			e.Undo()
+			e.root().Undo()
 		}
 	case gdk.KEY_y, gdk.KEY_Y:
-		e.Redo()
+		e.root().Redo()
 	case gdk.KEY_BackSpace:
 		// Not the word before the item.
 		return e.backspaceItem()
@@ -359,6 +408,11 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		if e.formats() {
 			e.ToggleList()
 		}
+	case gdk.KEY_t, gdk.KEY_T:
+		if !shift {
+			return false
+		}
+		e.InsertTable()
 	default:
 		return false
 	}
@@ -381,14 +435,29 @@ func (e *Editor) BoldButton() *gtk.ToggleButton { return e.boldBtn }
 // ItalicButton formats the selection, or what is typed next, italic.
 func (e *Editor) ItalicButton() *gtk.ToggleButton { return e.italicBtn }
 
+// TableButton inserts a table.
+func (e *Editor) TableButton() *gtk.Button { return e.tableBtn }
+
 // OnChange sets what runs after every change of the text or its
 // formatting.
 func (e *Editor) OnChange(f func()) { e.changed = f }
 
 // SetFormatting allows or refuses formatting (allowed at first): without
 // it the shortcuts do nothing and the menu offers none. The owner hides
-// the bold and italic buttons.
-func (e *Editor) SetFormatting(on bool) { e.plain = !on }
+// the buttons.
+func (e *Editor) SetFormatting(on bool) {
+	e.closeCell()
+	e.plain = !on
+}
+
+// SetEditable locks the text or unlocks it.
+func (e *Editor) SetEditable(on bool) {
+	if !on {
+		e.closeCell()
+	}
+	e.view.SetEditable(on)
+	e.tableBtn.SetSensitive(on && e.cell == nil)
+}
 
 // formats reports whether the user can format the text.
 func (e *Editor) formats() bool { return e.editable() && !e.plain }
@@ -435,6 +504,14 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 			return
 		}
 		on := b.Active()
+		if c := e.cell; c != nil {
+			if tag == e.bold {
+				c.ed.boldBtn.SetActive(on)
+			} else {
+				c.ed.italicBtn.SetActive(on)
+			}
+			return
+		}
 		setTyping(e, on)
 		if start, end, ok := e.buffer.SelectionBounds(); ok {
 			e.checkpoint()
@@ -445,25 +522,42 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 			}
 			e.notify()
 		}
+		e.syncOuter()
 		e.view.GrabFocus()
 	}))
 	return b
 }
 
+// syncOuter shows the formatting at the cursor in the open cell on the
+// buttons of the editor with the table.
+func (e *Editor) syncOuter() {
+	o := e.outer.Value()
+	if o == nil || o.cell == nil || o.cell.ed != e {
+		return
+	}
+	busy := o.busy
+	o.busy = true
+	o.boldBtn.SetActive(e.typing.bold)
+	o.italicBtn.SetActive(e.typing.italic)
+	o.busy = busy
+}
+
 // syncButtons shows the formatting at the cursor.
 func (e *Editor) syncButtons() {
-	if e.boldBtn == nil {
+	if e.boldBtn == nil || e.cell != nil {
 		return
 	}
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
 	if !it.StartsLine() {
 		it.BackwardChar()
 	}
+	busy := e.busy
 	e.busy = true
 	e.typing.bold, e.typing.italic = it.HasTag(e.bold), it.HasTag(e.italic)
 	e.boldBtn.SetActive(e.typing.bold)
 	e.italicBtn.SetActive(e.typing.italic)
-	e.busy = false
+	e.busy = busy
+	e.syncOuter()
 }
 
 // afterInsert formats typed text like its surroundings: the pending
@@ -855,6 +949,9 @@ func (e *Editor) removeLinks(start, end *gtk.TextIter) {
 // InsertImageAtCursor puts the image file data on its own line at the
 // cursor; it reports false if data is no image.
 func (e *Editor) InsertImageAtCursor(data []byte) bool {
+	if e.cell != nil {
+		return e.cell.ed.InsertImageAtCursor(data)
+	}
 	// The check that texture makes first, without decoding twice.
 	if !richtext.CheckImage(data, richtext.MaxImageSide) {
 		return false
@@ -885,6 +982,11 @@ func (e *Editor) InsertImageAtCursor(data []byte) bool {
 // an image without attributes (inserted in the editor) must be readable.
 func (e *Editor) insertImage(it *gtk.TextIter, l Line) bool {
 	if l.Kind == FixedLine {
+		// A table in a cell cannot be edited there.
+		if t := readTable(l.Raw); t != nil && e.outer.Value() == nil {
+			e.addTable(it, l, t)
+			return true
+		}
 		e.insertWidget(it, l, newFixed(l, e.imagePx))
 		return true
 	}
@@ -908,12 +1010,13 @@ type stand struct {
 	width, height int
 }
 
-func (e *Editor) insertWidget(it *gtk.TextIter, l Line, s stand) {
+func (e *Editor) insertWidget(it *gtk.TextIter, l Line, s stand) *gtk.TextChildAnchor {
 	anchor := e.buffer.CreateChildAnchor(it)
 	e.images[key(anchor)] = l
 	s.box.SetSizeRequest(e.fitting(s.width), s.height)
 	e.placeholders = append(e.placeholders, placeholder{weakref.New(s.box), s.width, s.height})
 	e.view.AddChildAtAnchor(s.box, anchor)
+	return anchor
 }
 
 // fitting is w, but no wider than the text area (that of images as long as

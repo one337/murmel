@@ -40,7 +40,7 @@ func (c *conversation) setupInfoPage(toolbar *adw.ToolbarView) {
 		c.pin = true
 		c.jump.SetRevealChild(false)
 		c.scrollToBottomSoon()
-		c.composer.view.GrabFocus()
+		c.composer.ed.Focus()
 	}
 
 	// Escape anywhere on the page (the composer too) folds it up, once
@@ -97,7 +97,7 @@ func (c *conversation) closeInfo(toButton bool) {
 		b = c.info.heroToggle
 	}
 	if !b.IsVisible() || !b.GrabFocus() {
-		c.composer.view.GrabFocus()
+		c.composer.ed.Focus()
 	}
 }
 

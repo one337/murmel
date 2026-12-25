@@ -103,11 +103,11 @@ func TestGTKEditorShowsTables(t *testing.T) {
 		view := scrollIn(box).Child().(*gtk.Viewport)
 		grid := gtk.BaseWidget(view.Child())
 		_, needs, _, _ := grid.Measure(gtk.OrientationVertical, max(1, grid.Width()))
-		return grid.Height() == needs && view.Height() == needs && box.Height() > needs
+		return grid.Height() == needs && view.Height() == needs && box.Height() >= needs
 	})
 	onMain(func() {
 		labels := labelsIn(box)
-		if n := len(labels); n != 8*5+1 || labels[n-1] != "Table · kept" || labels[n-5] != "a rather long text that needs its room" {
+		if n := len(labels); n != 8*5 || labels[n-4] != "a rather long text that needs its room" {
 			t.Errorf("shows %q", labels)
 		}
 		if adj := scrollIn(box).HAdjustment(); adj.Upper() <= adj.PageSize() {
@@ -123,7 +123,7 @@ func TestGTKEditorShowsTables(t *testing.T) {
 	small := shown(t, fixedTable)
 	onMain(func() {
 		box, _ := small.placeholders[0].box.Get()
-		if got := strings.Join(labelsIn(box), "|"); got != "Day|Time|Thursday|eight|Table · kept" {
+		if got := strings.Join(labelsIn(box), "|"); got != "Day|Time|Thursday|eight" {
 			t.Errorf("small table shows %q", got)
 		}
 	})
@@ -206,7 +206,7 @@ func TestGTKEditorSaysTables(t *testing.T) {
 			t.Error("the text field did not get the focus")
 		}
 	})
-	const table = "Table with 2 rows and 2 columns\nDay, Time; Thursday, eight"
+	const table = "Table with 2 rows and 2 columns\nDay, Time; Thursday, eight\nTab goes into the table."
 	move(gtk.MovementDisplayLines, -1)
 	expect("up to the table", table)
 	move(gtk.MovementLogicalPositions, 1)

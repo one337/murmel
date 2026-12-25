@@ -8,7 +8,8 @@
 // well-formed XML, which murmur requires for long or image-bearing text:
 // the paragraphs that were changed anew, the others as they were loaded,
 // with the formatting the model does not have (source.go, write.go).
-// Tables and separator lines are lines that can only be deleted (fixed.go).
+// Tables are lines whose cells are edited each in a field of its own
+// (tableedit.go); separator lines can only be deleted (fixed.go).
 package richedit
 
 import (
@@ -31,8 +32,7 @@ const (
 	HeadingLine
 	ItemLine
 	ImageLine
-	// FixedLine is a table or a separator line: it can be deleted, but not
-	// changed.
+	// FixedLine is a table or a separator line, kept as its HTML.
 	FixedLine
 )
 

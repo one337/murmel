@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 22:11+0100\n"
+"POT-Creation-Date: 2026-12-24 23:50+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -2781,8 +2781,8 @@ msgid ""
 "The saved channel passwords of this connection will be deleted. They are "
 "damaged and can no longer be read. The server password stays."
 msgstr ""
-"Die gespeicherten Kanalpasswörter dieser Verbindung werden gelöscht. Sie sind "
-"beschädigt und lassen sich nicht mehr lesen. Das Serverpasswort bleibt."
+"Die gespeicherten Kanalpasswörter dieser Verbindung werden gelöscht. Sie "
+"sind beschädigt und lassen sich nicht mehr lesen. Das Serverpasswort bleibt."
 
 #. TRANSLATORS: Button: delete the damaged channel passwords of a
 #. connection.
@@ -4612,6 +4612,10 @@ msgstr "Tabelle · bleibt unverändert"
 msgid "Separator line"
 msgstr "Trennlinie"
 
+#: internal/ui/richedit/fixed.go
+msgid "Tab goes into the table."
+msgstr "Tab führt in die Tabelle."
+
 #. TRANSLATORS: Error below the address field of the link dialog
 #. in the text fields.
 #: internal/ui/richedit/linkdialog.go
@@ -4707,6 +4711,44 @@ msgstr "Überschrift"
 msgid "Bullet List"
 msgstr "Aufzählung"
 
+#: internal/ui/richedit/menu.go
+msgid "Insert Table"
+msgstr "Tabelle einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Row Above"
+msgstr "Zeile darüber einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Row Below"
+msgstr "Zeile darunter einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Column Before"
+msgstr "Spalte davor einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Insert Column After"
+msgstr "Spalte dahinter einfügen"
+
+#: internal/ui/richedit/menu.go
+msgid "Delete Row"
+msgstr "Zeile löschen"
+
+#: internal/ui/richedit/menu.go
+msgid "Delete Column"
+msgstr "Spalte löschen"
+
+#: internal/ui/richedit/menu.go
+msgid "Delete Table"
+msgstr "Tabelle löschen"
+
+#. TRANSLATORS: Submenu of the context menu in a table: its rows and
+#. columns.
+#: internal/ui/richedit/menu.go
+msgid "Table"
+msgstr "Tabelle"
+
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
 #. description editor; %s is "Murmel cannot show this image format." or
 #. "Murmel does not load images from the web."
@@ -4766,9 +4808,49 @@ msgstr "Kursiv"
 msgid "New line within a list item"
 msgstr "Neue Zeile im selben Listenpunkt"
 
+#. TRANSLATORS: In the shortcuts window: with the text cursor at a
+#. table in the text.
+#: internal/ui/richedit/shortcuts.go
+msgid "Go into the table at the cursor"
+msgstr "In die Tabelle am Cursor gehen"
+
 #: internal/ui/richedit/shortcuts.go internal/ui/shortcutsdialog.go
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Next cell; from the last one, a new row"
+msgstr "Nächste Zelle, nach der letzten eine neue Zeile"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Previous cell"
+msgstr "Vorige Zelle"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Cell below"
+msgstr "Zelle darunter"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "New line within the cell"
+msgstr "Neue Zeile in der Zelle"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Leave the table; then Enter sends the message"
+msgstr "Tabelle verlassen, danach sendet die Eingabetaste"
+
+#: internal/ui/richedit/tableedit.go
+msgid "Insert table (Ctrl+Shift+T)"
+msgstr "Tabelle einfügen (Strg+Umschalt+T)"
+
+#. TRANSLATORS: A cell of a table for screen readers.
+#: internal/ui/richedit/tableedit.go
+#, go-format
+msgid "Row %[1]d, column %[2]d"
+msgstr "Zeile %[1]d, Spalte %[2]d"
+
+#: internal/ui/richedit/tableedit.go
+msgid "Tab goes to the next cell, Escape leaves the table."
+msgstr "Tab führt zur nächsten Zelle, Escape verlässt die Tabelle."
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
 #: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go
@@ -5012,6 +5094,12 @@ msgstr "Neue Zeile"
 #: internal/ui/shortcutsdialog.go
 msgid "Editing Text"
 msgstr "Text bearbeiten"
+
+#. TRANSLATORS: Section of the shortcuts window: the keys in a table
+#. that is being written.
+#: internal/ui/shortcutsdialog.go
+msgid "In a Table"
+msgstr "In einer Tabelle"
 
 #. TRANSLATORS: Section of the shortcuts window: an image of the
 #. chat opened over the window.

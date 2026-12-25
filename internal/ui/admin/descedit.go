@@ -88,9 +88,10 @@ func newDescEditor(html string, limit int) *descEditor {
 	emojiBtn.SetTooltipText(i18n.Tr("Insert emoji (Ctrl+.)"))
 	emojiBtn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
 		[]glib.Value{*glib.NewValue(true)})
-	emojiBtn.ConnectClicked(e.on(func(e *descEditor) { e.ed.View().ActivateAction("misc.insert-emoji", nil) }))
+	emojiBtn.ConnectClicked(e.on(func(e *descEditor) { e.ed.InsertEmoji() }))
 	toolbar.Append(emojiBtn)
 	toolbar.Append(e.button("insert-image-symbolic", "image-x-generic-symbolic", i18n.Tr("Insert image…"), (*descEditor).pickImage))
+	toolbar.Append(e.ed.TableButton())
 
 	edScroll := gtk.NewScrolledWindow()
 	edScroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
@@ -186,7 +187,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	// TRANSLATORS: Heading of the row below the description; below it stands why.
 	e.refusal = imagerefusal.New(i18n.Tr("Image not inserted"), e.on(func(e *descEditor) {
 		e.describe()
-		e.ed.View().GrabFocus()
+		e.ed.Focus()
 	}))
 
 	e.root = gtk.NewBox(gtk.OrientationVertical, 10)
@@ -245,7 +246,7 @@ func (e *descEditor) button(icon, fallback, tooltip string, onClick func(e *desc
 	b.SetTooltipText(tooltip)
 	b.ConnectClicked(e.on(func(e *descEditor) {
 		onClick(e)
-		e.ed.View().GrabFocus()
+		e.ed.Focus()
 	}))
 	return b
 }

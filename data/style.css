@@ -290,6 +290,16 @@ button.rich-image-button {
 .rich-cell.header {
   font-weight: bold;
 }
+/* The cell being edited, and the text field in it. */
+.rich-cell.editing {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+  background-color: alpha(var(--accent-bg-color), 0.08);
+}
+textview.cell-view,
+textview.cell-view > text {
+  background: transparent;
+}
 /* A separator line in a message, in the colour of the text like those of a
    table: it has to show in every bubble. */
 .rich-rule {

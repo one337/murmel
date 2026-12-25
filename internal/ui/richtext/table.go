@@ -18,8 +18,8 @@ import (
 // Bounds for tables from other users. A larger table is shown as text, one
 // paragraph for each cell.
 const (
-	maxTableColumns = 50
-	maxTableCells   = 1000 // of one message
+	MaxTableColumns = 50
+	MaxTableCells   = 1000 // of one message
 )
 
 // Table is a table with its cells in reading order.
@@ -60,9 +60,30 @@ func HasImages(blocks []Block) bool {
 	return found
 }
 
+// ReadTable reads the table that html starts with, also one without any
+// text. nil: there is none, or it is too large.
+func ReadTable(html string) *Table {
+	d := decoder(html)
+	tok, _ := d.Token()
+	if start, ok := tok.(xml.StartElement); !ok || !strings.EqualFold(start.Name.Local, "table") {
+		return nil
+	}
+	t := (&parser{bol: true, rules: new(int)}).readTable(d)
+	if len(t.Cells) == 0 || len(t.Cells) > MaxTableCells || !t.place() {
+		return nil
+	}
+	return t
+}
+
 // table reads a table up to its end. What stands in it outside of a cell
 // comes before it, as in browsers.
 func (p *parser) table(d *xml.Decoder) {
+	t := p.readTable(d)
+	p.flush()
+	p.addTable(t)
+}
+
+func (p *parser) readTable(d *xml.Decoder) *Table {
 	t := &Table{}
 	var cell *parser // the open cell
 	closeCell := func() {
@@ -124,8 +145,7 @@ func (p *parser) table(d *xml.Decoder) {
 		}
 	}
 	closeCell()
-	p.flush()
-	p.addTable(t)
+	return t
 }
 
 func newCell(t xml.StartElement, row int) Cell {
@@ -151,7 +171,7 @@ func spanOf(t xml.StartElement, name string) int {
 	if err != nil || n < 1 {
 		return 1
 	}
-	return min(n, maxTableCells)
+	return min(n, MaxTableCells)
 }
 
 // addTable adds t with every cell in its place. A table that is too large
@@ -166,7 +186,7 @@ func (p *parser) addTable(t *Table) {
 		return
 	}
 	p.cells += len(t.Cells)
-	if len(t.Cells) == 1 || p.cells > maxTableCells || !t.place() {
+	if len(t.Cells) == 1 || p.cells > MaxTableCells || !t.place() {
 		p.blocks = append(p.blocks, content...)
 		return
 	}
@@ -177,7 +197,7 @@ func (p *parser) addTable(t *Table) {
 // its row, cells that reach down from the rows above keep theirs. false:
 // the table has too many columns.
 func (t *Table) place() bool {
-	var until [maxTableColumns]int // the row from which on a column is free
+	var until [MaxTableColumns]int // the row from which on a column is free
 	row, column := 0, 0
 	for i := range t.Cells {
 		c := &t.Cells[i]
@@ -185,21 +205,21 @@ func (t *Table) place() bool {
 			row, column = c.Row, 0
 		}
 		c.RowSpan = min(c.RowSpan, t.Rows-c.Row)
-		for column < maxTableColumns && until[column] > row {
+		for column < MaxTableColumns && until[column] > row {
 			column++
 		}
-		if column == maxTableColumns {
+		if column == MaxTableColumns {
 			return false
 		}
 		c.Column = column
 		// A cell ends where one from above is in the way.
 		span := 0
-		for span < c.ColumnSpan && column < maxTableColumns && until[column] <= row {
+		for span < c.ColumnSpan && column < MaxTableColumns && until[column] <= row {
 			until[column] = row + c.RowSpan
 			column++
 			span++
 		}
-		if span < c.ColumnSpan && column == maxTableColumns {
+		if span < c.ColumnSpan && column == MaxTableColumns {
 			return false
 		}
 		c.ColumnSpan = span
@@ -229,33 +249,29 @@ const (
 // table builds a table. One that cannot get narrow enough scrolls
 // sideways, and then its words need not break.
 func (b *builder) table(t *Table) gtk.Widgetter {
+	return b.tableView(t).Widget
+}
+
+func (b *builder) tableView(t *Table) *TableView {
 	grid := newTableGrid()
-	if b.still {
-		grid.SetCanTarget(false)
-	} else {
+	if !b.still {
 		grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
 	}
+	v := &TableView{Grid: grid, opt: b.opt, size: &tableSize{}}
 	for _, c := range t.Cells {
 		box := gtk.NewBox(gtk.OrientationVertical, 4)
 		addCellClasses(&box.Widget, c)
-		n := len(b.paragraphs)
-		b.inCell = true
-		b.add(box, c.Blocks)
-		b.inCell = false
-		for _, l := range b.paragraphs[n:] {
-			l.SetXAlign(c.Align)
-			switch c.Align {
-			case 0.5:
-				l.SetJustify(gtk.JustifyCenter)
-			case 1:
-				l.SetJustify(gtk.JustifyRight)
-			}
-			l.SetMaxWidthChars(-1)
+		content := box
+		if b.still {
+			content = gtk.NewBox(gtk.OrientationVertical, 4)
+			box.Append(content)
 		}
+		b.cell(content, c)
 		grid.Attach(box, c.Column, c.Row, c.ColumnSpan, c.RowSpan)
+		v.Cells = append(v.Cells, content)
 	}
 	wrapCells(grid, false)
-	narrowest, _, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
+	v.size.narrowest, _, _, _ = grid.Measure(gtk.OrientationHorizontal, -1)
 	scroll := gtk.NewScrolledWindow()
 	scroll.SetCanFocus(!b.still)
 	// External: the height is the one set below.
@@ -265,10 +281,10 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	view := NewViewport()
 	view.SetChild(grid)
 	scroll.SetChild(view)
+	v.Widget = scroll
 	// GTK would give a table the height it needs when it is as narrow as can
 	// be. It gets the one for the width there is.
-	ref := weakref.New(scroll)
-	whole := false
+	ref, size := weakref.New(scroll), v.size
 	fit := func() {
 		ref.Do(func(scroll *gtk.ScrolledWindow) {
 			view, _ := scroll.Child().(*gtk.Viewport)
@@ -276,9 +292,9 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 				return
 			}
 			grid := view.Child().(*gtk.Grid)
-			if scrolls := view.Width() > 0 && narrowest > view.Width(); scrolls != whole {
-				whole = scrolls
-				wrapCells(grid, whole)
+			if scrolls := view.Width() > 0 && size.narrowest > view.Width(); scrolls != size.whole {
+				size.whole = scrolls
+				wrapCells(grid, scrolls)
 			}
 			least, width, _, _ := grid.Measure(gtk.OrientationHorizontal, -1)
 			if view.Width() > 0 {
@@ -291,18 +307,100 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 	}
 	fit()
 	// Not while GTK is giving out the space.
-	later := func() { glib.IdleAdd(fit) }
-	coreglib.BaseObject(scroll.HAdjustment()).NotifyProperty("page-size", later)
-	coreglib.BaseObject(scroll.VAdjustment()).NotifyProperty("upper", later)
-	return scroll
+	v.later = func() { glib.IdleAdd(fit) }
+	coreglib.BaseObject(scroll.HAdjustment()).NotifyProperty("page-size", v.later)
+	coreglib.BaseObject(scroll.VAdjustment()).NotifyProperty("upper", v.later)
+	return v
+}
+
+// cell appends what is in c to box.
+func (b *builder) cell(box *gtk.Box, c Cell) {
+	n := len(b.paragraphs)
+	b.inCell = true
+	b.add(box, c.Blocks)
+	b.inCell = false
+	if b.still && len(c.Blocks) == 0 {
+		box.Append(gtk.NewLabel("")) // as high as one with text
+	}
+	for _, l := range b.paragraphs[n:] {
+		l.SetXAlign(c.Align)
+		switch c.Align {
+		case 0.5:
+			l.SetJustify(gtk.JustifyCenter)
+		case 1:
+			l.SetJustify(gtk.JustifyRight)
+		}
+		l.SetMaxWidthChars(-1)
+	}
+	if b.still {
+		box.SetSizeRequest(stillCellWidth, -1)
+		// A text view keeps a pixel for the cursor: without it the field in
+		// the cell would wrap a text that just fits here.
+		box.SetMarginEnd(1)
+		box.SetCanTarget(false)
+		box.SetCanFocus(false)
+	}
+}
+
+// stillCellWidth is how wide a cell is at least in the editor (px), so that
+// an empty one can be seen and clicked.
+const stillCellWidth = 48
+
+// tableSize is what a table's layout remembers.
+type tableSize struct {
+	narrowest int  // the width below which it scrolls sideways
+	whole     bool // it does: see wrapCells
+}
+
+// TableView shows a table for the editor.
+type TableView struct {
+	Widget *gtk.ScrolledWindow
+	Grid   *gtk.Grid
+	// Cells hold what the cells show, in the order of Table.Cells; each is
+	// the only child of its cell in Grid.
+	Cells []*gtk.Box
+
+	opt   Options
+	size  *tableSize
+	later func() // gives the table its height
 }
 
 // ShowTable is t as Build shows it, for the editor: it can be scrolled
 // sideways, but nothing in it can be clicked or focused, and it has no name
-// for screen readers.
-func ShowTable(t *Table, opt Options) gtk.Widgetter {
+// for screen readers. Empty cells are as high as a line.
+func ShowTable(t *Table, opt Options) *TableView {
 	b := &builder{opt: opt, still: true}
-	return b.table(t)
+	return b.tableView(t)
+}
+
+// SetCanFocus lets the focus into the table, for a field in one of its
+// cells.
+func (v *TableView) SetCanFocus(on bool) { v.Widget.SetCanFocus(on) }
+
+// Refit returns what gives the table the height it needs after something
+// put into its cells got another one. It does not hold the table.
+func (v *TableView) Refit() func() {
+	grid, later := weakref.New(v.Grid), v.later
+	return func() {
+		glib.IdleAdd(func() { grid.Do(func(g *gtk.Grid) { g.QueueResize() }) })
+		later()
+	}
+}
+
+// SetCell shows c, which has changed, in place of cell i.
+func (v *TableView) SetCell(i int, c Cell) {
+	box := v.Cells[i]
+	for w := box.FirstChild(); w != nil; w = box.FirstChild() {
+		box.Remove(w)
+	}
+	b := &builder{opt: v.opt, still: true}
+	b.cell(box, c)
+	wrapCells(v.Grid, false)
+	v.size.narrowest, _, _, _ = v.Grid.Measure(gtk.OrientationHorizontal, -1)
+	if v.size.whole {
+		wrapCells(v.Grid, true)
+	}
+	v.later()
 }
 
 // Text is what the cell shows, on one line.
@@ -340,22 +438,31 @@ func (t *Table) Text() string {
 // and inside those longer than a column has to be. whole keeps all but very
 // long words in one piece.
 func wrapCells(grid *gtk.Grid, whole bool) {
-	for cell := grid.FirstChild(); cell != nil; cell = gtk.BaseWidget(cell).NextSibling() {
-		for w := gtk.BaseWidget(cell).FirstChild(); w != nil; w = gtk.BaseWidget(w).NextSibling() {
-			l, ok := w.(*gtk.Label)
-			if !ok || !l.Wrap() {
-				continue
+	eachText(grid, func(l *gtk.Label) {
+		word := longest(strings.Fields(l.Text()))
+		mode, chars := pango.WrapWordChar, min(wordChars, word)
+		switch {
+		case whole && word <= wholeWordChars:
+			mode, chars = pango.WrapWord, -1
+		case whole:
+			chars = wholeWordChars
+		}
+		l.SetWrapMode(mode)
+		l.SetWidthChars(chars)
+	})
+}
+
+// eachText calls f for the paragraphs in the cells in w, also in one that
+// the editor has put its field over.
+func eachText(w gtk.Widgetter, f func(*gtk.Label)) {
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		switch c := c.(type) {
+		case *gtk.Label:
+			if c.Wrap() {
+				f(c)
 			}
-			word := longest(strings.Fields(l.Text()))
-			mode, chars := pango.WrapWordChar, min(wordChars, word)
-			switch {
-			case whole && word <= wholeWordChars:
-				mode, chars = pango.WrapWord, -1
-			case whole:
-				chars = wholeWordChars
-			}
-			l.SetWrapMode(mode)
-			l.SetWidthChars(chars)
+		case *gtk.Box, *gtk.Overlay:
+			eachText(c, f)
 		}
 	}
 }

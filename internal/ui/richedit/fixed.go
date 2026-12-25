@@ -2,6 +2,7 @@ package richedit
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -13,9 +14,10 @@ import (
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
-// newFixed shows a table or a separator line in the text. Like an image it
-// is one character there: it can be selected and deleted, not changed. Images
-// in a table are at most imagePx wide.
+// newFixed shows a separator line in the text, or a table that cannot be
+// edited: one in a table, or one with cells outside of its rows. Like an
+// image it is one character there: it can be selected and deleted, not
+// changed. Images in a table are at most imagePx wide.
 func newFixed(l Line, imagePx int) stand {
 	// The role can only be given when the box is created.
 	b := gtk.NewBuilderFromString(`<interface><object class="GtkBox" id="b">
@@ -34,7 +36,7 @@ func newFixed(l Line, imagePx int) stand {
 		announceAs(box, name, content)
 		return stand{box, math.MaxInt32, -1}
 	}
-	box.Append(richtext.ShowTable(t, richtext.Options{MaxImageWidth: imagePx, MaxImageHeight: imagePx}))
+	box.Append(richtext.ShowTable(t, richtext.Options{MaxImageWidth: imagePx, MaxImageHeight: imagePx}).Widget)
 	// TRANSLATORS: Below a table in the channel description editor. "kept"
 	// means: saved unchanged.
 	caption := gtk.NewLabel(i18n.Tr("Table · kept"))
@@ -52,7 +54,7 @@ func newFixed(l Line, imagePx int) stand {
 // describeFixed is the table in l, nil for a separator line, and the name
 // and content of either for screen readers.
 func describeFixed(l Line) (t *richtext.Table, name, content string) {
-	if strings.HasPrefix(strings.ToLower(l.Raw), "<table") {
+	if t = richtext.ReadTable(l.Raw); t == nil && strings.HasPrefix(strings.ToLower(l.Raw), "<table") {
 		t = tableOf(l.Raw)
 	}
 	if t == nil {
@@ -85,6 +87,9 @@ func (e *Editor) sayFixed() {
 	_, name, content := describeFixed(l)
 	if content != "" {
 		name += "\n" + content
+	}
+	if slices.ContainsFunc(e.tables, func(s *shownTable) bool { return key(s.anchor) == at }) && e.editable() {
+		name += "\n" + i18n.Tr("Tab goes into the table.")
 	}
 	imagerefusal.Announce(e.view, name)
 }
