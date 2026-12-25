@@ -14,6 +14,7 @@ import (
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/imagerefusal"
 	"github.com/one337/murmel/internal/ui/richedit"
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
 // Sender sends chat messages. The connection controller implements it over the live gumble
@@ -28,8 +29,9 @@ type Sender interface {
 // used until the server's ServerConfig announces the real limit.
 const defaultMaxMessageLength = 5000
 
-// composerMaxHeightPx caps the composer's growth before it scrolls.
-const composerMaxHeightPx = 160
+// composerShare is the part of the window's height the text grows to before
+// it scrolls: 1/composerShare.
+const composerShare = 3
 
 // thumbSize is the side of the square preview of an attached image, in
 // pixels of the layout.
@@ -102,12 +104,13 @@ func newComposer() *composer {
 	c.view.AddController(keys)
 	c.view.ConnectPasteClipboard(c.onPaste)
 
-	// The entry grows with its content up to a few lines, then scrolls.
+	// The entry grows with its content up to a part of the window, then
+	// scrolls.
 	scroll := gtk.NewScrolledWindow()
 	scroll.SetChild(c.view)
 	scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	scroll.SetPropagateNaturalHeight(true)
-	scroll.SetMaxContentHeight(composerMaxHeightPx)
+	limitHeight(scroll)
 	scroll.SetHExpand(true)
 
 	c.imageBtn = gtk.NewButtonFromIconName("insert-image-symbolic")
@@ -419,4 +422,47 @@ func (c *composer) update() {
 
 func counterText(n, max int) string {
 	return fmt.Sprintf("%d / %d", n, max)
+}
+
+// limitHeight keeps the most scroll grows to at 1/composerShare of its
+// window's height, also when that changes.
+func limitHeight(scroll *gtk.ScrolledWindow) {
+	ref := weakref.New(scroll)
+	fit := func() {
+		ref.Do(func(scroll *gtk.ScrolledWindow) {
+			root := scroll.Root()
+			if root == nil {
+				return
+			}
+			if h := gtk.BaseWidget(root).Height() / composerShare; h > 0 && h != scroll.MaxContentHeight() {
+				scroll.SetMaxContentHeight(h)
+			}
+		})
+	}
+	// The text says nothing when a table in it needs more height than it had
+	// at first: it is asked again once more is in it than shows.
+	coreglib.BaseObject(scroll.VAdjustment()).NotifyProperty("upper", func() {
+		glib.IdleAdd(func() {
+			ref.Do(func(scroll *gtk.ScrolledWindow) {
+				if adj := scroll.VAdjustment(); adj.Upper() > adj.PageSize() && scroll.Height() < scroll.MaxContentHeight() {
+					gtk.BaseWidget(scroll.Child()).QueueResize()
+				}
+			})
+		})
+	})
+	var surface gdk.Surfacer
+	var layout coreglib.SignalHandle
+	scroll.ConnectRealize(func() {
+		ref.Do(func(scroll *gtk.ScrolledWindow) {
+			surface = scroll.Native().Surface()
+			// Not while GTK is giving out the space.
+			layout = gdk.BaseSurface(surface).ConnectLayout(func(int, int) { glib.IdleAdd(fit) })
+		})
+	})
+	scroll.ConnectUnrealize(func() {
+		if surface != nil {
+			coreglib.BaseObject(surface).HandlerDisconnect(layout)
+			surface = nil
+		}
+	})
 }
