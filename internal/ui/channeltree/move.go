@@ -578,7 +578,7 @@ func (t *Tree) moveIn() {
 	}
 	hasContent := len(n.children) > 0 || len(n.users) > 0 || len(n.listeners) > 0
 	switch {
-	case hasContent && !n.expanded:
+	case hasContent && !t.model.isOpen(id):
 		t.setExpanded(id, true)
 	case len(n.children) > 0:
 		rows := t.channelRowsInOrder()

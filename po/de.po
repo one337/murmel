@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 17:53+0100\n"
+"POT-Creation-Date: 2026-12-25 20:41+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1580,6 +1580,34 @@ msgstr "Registrieren"
 #: internal/ui/channeltree/rows.go
 msgid "View stats"
 msgstr "Statistik anzeigen"
+
+#. TRANSLATORS: Placeholder of the search field above the channel list.
+#: internal/ui/channeltree/searchrow.go
+msgid "Channels and people"
+msgstr "Kanäle und Personen"
+
+#: internal/ui/channeltree/searchrow.go
+msgid "Search channels and people"
+msgstr "Kanäle und Personen suchen"
+
+#: internal/ui/channeltree/searchrow.go
+msgid "No Results"
+msgstr "Kein Treffer"
+
+#. TRANSLATORS: %s is what was searched for in the channel list.
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "No channel and no person matches “%s”."
+msgstr "Kein Kanal und keine Person passt zu „%s“."
+
+#. TRANSLATORS: Read out by screen readers: how many channels and
+#. people were found, and the name of the first.
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "%d result: %s"
+msgid_plural "%d results, first: %s"
+msgstr[0] "%d Treffer: %s"
+msgstr[1] "%d Treffer, der erste: %s"
 
 #. TRANSLATORS: Name of the channel list for screen readers.
 #: internal/ui/channeltree/tree.go internal/ui/window.go
@@ -5033,6 +5061,10 @@ msgid "Channel List"
 msgstr "Kanalliste"
 
 #: internal/ui/shortcutsdialog.go
+msgid "Search for channels and people"
+msgstr "Kanäle und Personen suchen"
+
+#: internal/ui/shortcutsdialog.go
 msgid "Join the channel or open the conversation"
 msgstr "Kanal betreten oder Unterhaltung öffnen"
 
@@ -5314,6 +5346,10 @@ msgstr "Chat anzeigen"
 #: internal/ui/window.go
 msgid "Disconnect"
 msgstr "Trennen"
+
+#: internal/ui/window.go
+msgid "Search Channels"
+msgstr "Kanäle suchen"
 
 #: internal/ui/window.go
 msgid "Keyboard Shortcuts"

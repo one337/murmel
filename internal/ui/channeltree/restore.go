@@ -331,9 +331,10 @@ func (t *Tree) restoreListState(s listState) {
 		}
 	}
 	// A row put back into the list lost its mark for assistive
-	// technologies; a row that went takes the mark with it.
+	// technologies; a row that went takes the mark with it, unless a search
+	// only hides it.
 	t.hasTarget = false
-	if s.hasTarget && t.rowFor(s.target) != nil {
+	if s.hasTarget && (t.rowFor(s.target) != nil || t.model.searching() && t.model.has(s.target)) {
 		t.markTarget(s.target)
 	}
 
@@ -456,7 +457,7 @@ func (t *Tree) keepHeldScroll() {
 	if !t.holdScroll {
 		return
 	}
-	if row := t.list.RowAtIndex(0); row == nil || (row.Width() > 0 && t.anchor == nil) {
+	if row := t.rowFor(rowID{id: t.model.root}); row == nil || (row.Width() > 0 && t.anchor == nil) {
 		t.holdScroll = false
 		return
 	}
@@ -486,7 +487,7 @@ func (t *Tree) anchorAfterLayout(anchor []anchorCandidate, ensureFocus, reveal b
 			// old size and place until the list is shown and laid out again.
 			return
 		}
-		if row := t.list.RowAtIndex(0); row != nil && row.Width() == 0 {
+		if row := t.rowFor(rowID{id: t.model.root}); row != nil && row.Width() == 0 {
 			// Not laid out yet in this pass: once more in this frame, so
 			// that the frame is not drawn first. A list without a size
 			// (hidden) waits for the next layout instead.

@@ -104,7 +104,7 @@ func (m *treeModel) overview(id uint32, mode overviewMode) channelOverview {
 	g.addMembers(n.users)
 	g.addListeners(n.listeners)
 	o.direct = g.group()
-	if mode != overviewSubtree || n.expanded || len(n.children) == 0 {
+	if mode != overviewSubtree || m.isOpen(id) || len(n.children) == 0 {
 		return o
 	}
 	o.hasSub = true

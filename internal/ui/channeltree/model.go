@@ -53,6 +53,7 @@ type treeModel struct {
 	hasRoot  bool
 	// listeners: the server lets users listen in on channels.
 	listeners bool
+	search    search
 }
 
 func newTreeModel() *treeModel {
@@ -79,6 +80,7 @@ func (m *treeModel) userRef(session uint32) bus.UserRef {
 }
 
 func (m *treeModel) reset() {
+	m.search = search{}
 	m.channels = map[uint32]*channelNode{}
 	m.users = map[uint32]bus.UserInfo{}
 	m.self = 0
@@ -93,6 +95,9 @@ func (m *treeModel) reset() {
 // requires structural row work (insert/remove/move) rather than an in-place
 // row update.
 func (m *treeModel) apply(ev bus.Event) bool {
+	if _, voice := ev.(bus.VoiceActivity); !voice {
+		m.search.found = nil
+	}
 	switch e := ev.(type) {
 	case bus.Connected:
 		m.reset()
@@ -393,7 +398,7 @@ func (m *treeModel) selfBelow() (uint32, bool) {
 		up = append(up, id)
 	}
 	for i := len(up) - 1; i >= 0; i-- {
-		if n, ok := m.channels[up[i]]; ok && !n.expanded {
+		if _, ok := m.channels[up[i]]; ok && !m.isOpen(up[i]) {
 			return up[i], true
 		}
 	}
@@ -401,19 +406,52 @@ func (m *treeModel) selfBelow() (uint32, bool) {
 }
 
 // walk flattens the visible (expanded) tree depth-first: each channel, then
-// (if expanded) its listeners, its users and its sub-channels.
+// (if expanded) its listeners, its users and its sub-channels. During a
+// search these are the channels and people found and the channels above
+// them, and everything in a channel found that one opened.
 func (m *treeModel) walk() []entry {
+	var out []entry
+	var rec func(id uint32, depth int, all bool)
+	rec = func(id uint32, depth int, all bool) {
+		n, ok := m.channels[id]
+		if !ok || !all && !m.found().channels[id] && !m.found().above[id] {
+			return
+		}
+		out = append(out, entry{kind: entryChannel, id: id, depth: depth})
+		if !m.isOpen(id) {
+			return // a collapsed channel hides its users and sub-channels
+		}
+		all = all || m.found().channels[id] && m.search.open[id]
+		if all {
+			for _, s := range n.listeners {
+				out = append(out, entry{kind: entryListener, id: s, channel: id, depth: depth + 1})
+			}
+		}
+		for _, s := range n.users {
+			if all || m.found().users[s] {
+				out = append(out, entry{kind: entryUser, id: s, depth: depth + 1})
+			}
+		}
+		for _, c := range n.children {
+			rec(c, depth+1, all)
+		}
+	}
+	if m.hasRoot {
+		rec(m.root, 0, !m.searching())
+	}
+	return out
+}
+
+// walkAll is walk with every channel open and nothing left out.
+func (m *treeModel) walkAll() []entry {
 	var out []entry
 	var rec func(id uint32, depth int)
 	rec = func(id uint32, depth int) {
 		n, ok := m.channels[id]
-		if !ok {
+		if !ok || depth > 64 { // guards against a parent cycle
 			return
 		}
 		out = append(out, entry{kind: entryChannel, id: id, depth: depth})
-		if !n.expanded {
-			return // a collapsed channel hides its users and sub-channels
-		}
 		for _, s := range n.listeners {
 			out = append(out, entry{kind: entryListener, id: s, channel: id, depth: depth + 1})
 		}

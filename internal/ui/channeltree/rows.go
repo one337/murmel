@@ -96,6 +96,7 @@ type channelRowWidgets struct {
 	// left alone.
 	shown    channelShown
 	hasShown bool
+	found    foundPart
 	// move is what the channel is while a user is being moved (see
 	// move.go); blocked shows that the user cannot be moved here.
 	move    moveMark
@@ -135,6 +136,7 @@ type userRowWidgets struct {
 	movable, movableSet bool
 	// moveBadge shows that the user is being moved (see move.go).
 	moveBadge *gtk.Image
+	found     foundPart
 }
 
 // rowText is what a row tells assistive technologies: its name and, as
@@ -183,7 +185,8 @@ func (a *rowText) apply(row *gtk.ListBoxRow, name string, parts []part) {
 // announce asks screen readers to say msg. Without an accessibility bus
 // GTK falls back to a context that cannot announce and crashes when asked
 // to (GTK 4.24), so it is only asked where a screen reader can listen.
-func announce(row *gtk.ListBoxRow, msg string) {
+func announce(w gtk.Widgetter, msg string) {
+	row := gtk.BaseWidget(w)
 	ctx := row.AtContext()
 	if ctx == nil || coreglib.BaseObject(ctx).Type().Name() == "GtkTestATContext" {
 		return
@@ -363,7 +366,7 @@ func newChannelRow(m *treeModel, id uint32, toggle func(), menu func(x, y float6
 	if pick != nil {
 		onClick(r.root, pick)
 	}
-	r.update(n)
+	r.update(n, m.isOpen(id))
 	return r
 }
 
@@ -523,9 +526,9 @@ func depthOf(m *treeModel, channelID uint32) int {
 	return d
 }
 
-func (r *channelRowWidgets) update(n *channelNode) {
+func (r *channelRowWidgets) update(n *channelNode, open bool) {
 	hasKids := len(n.children) > 0 || len(n.users) > 0 || len(n.listeners) > 0
-	shown := channelShown{name: n.info.Name, users: len(n.users), kids: hasKids, expanded: n.expanded}
+	shown := channelShown{name: n.info.Name, users: len(n.users), kids: hasKids, expanded: open}
 	if r.hasShown && shown == r.shown {
 		return
 	}
@@ -535,7 +538,7 @@ func (r *channelRowWidgets) update(n *channelNode) {
 	// clickable), so sibling channel names line up.
 	r.chevron.SetOpacity(boolOpacity(hasKids))
 	r.chevron.SetCanTarget(hasKids)
-	if n.expanded {
+	if open {
 		r.chevron.SetIconName(iconExpanderExpanded)
 	} else {
 		r.chevron.SetIconName(iconExpanderCollapsed)
@@ -543,7 +546,7 @@ func (r *channelRowWidgets) update(n *channelNode) {
 	// Every channel tells assistive technologies whether it is open, an
 	// empty one too: a state that appeared when a user enters would be
 	// announced like a change.
-	r.kids, r.expanded = hasKids, n.expanded
+	r.kids, r.expanded = hasKids, open
 	r.publishExpanded()
 	if len(n.users) > 0 {
 		r.count.SetText(fmt.Sprintf("%d", len(n.users)))
@@ -663,7 +666,7 @@ func (r *userRowWidgets) update(u bus.UserInfo, speaking bool) {
 	// transmitted: the crossed-out microphone lights up yellow instead of a
 	// second, misleading microphone icon, and the name stays regular.
 	r.icons[iconSpeaking].SetVisible(speaking && !muted)
-	setBold(r.name, speaking && !muted)
+	r.found.speak(r.name, speaking && !muted)
 	r.user = u
 	r.announce()
 }
@@ -841,14 +844,6 @@ func boolOpacity(on bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-func setBold(lbl *gtk.Label, bold bool) {
-	attr := pango.NewAttrList()
-	if bold {
-		attr.Insert(pango.NewAttrWeight(pango.WeightBold))
-	}
-	lbl.SetAttributes(attr)
 }
 
 // ChannelMenuActions bundles the action callbacks used by buildChannelMenu.

@@ -397,6 +397,7 @@ func (a *App) registerActions() {
 	a.SetAccelsForAction("app.shortcuts", []string{"<Primary>question"})
 	a.SetAccelsForAction("win.fullscreen", []string{"F11"})
 	a.SetAccelsForAction("win.switch-pane", []string{"F6", "<Shift>F6"})
+	a.SetAccelsForAction("win.find-channel", []string{"<Primary>f"})
 	a.SetAccelsForAction("win.sidebar-edge", []string{"F8"})
 }
 

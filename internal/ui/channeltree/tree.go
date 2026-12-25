@@ -32,8 +32,11 @@ type Tree struct {
 	// outer holds root and below it the bar shown while a user is being
 	// moved with the keyboard (moveBar, see move.go).
 	outer *gtk.Box
-	root  *gtk.ScrolledWindow
-	list  *gtk.ListBox
+	// search is the row above root to search the list with.
+	search *searchRow
+	parked parkedRows
+	root   *gtk.ScrolledWindow
+	list   *gtk.ListBox
 
 	model        *treeModel
 	channelRows  map[uint32]*channelRowWidgets
@@ -174,6 +177,7 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 		channelRows:  map[uint32]*channelRowWidgets{},
 		userRows:     map[uint32]*userRowWidgets{},
 		listenerRows: map[listenerKey]*listenerRowWidgets{},
+		parked:       newParkedRows(),
 		b:            b,
 		parent:       parent,
 		overview:     overviewSubtree,
@@ -206,7 +210,9 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 	t.list.ConnectRowActivated(func(row *gtk.ListBoxRow) { t.onActivate(row) })
 	keys := gtk.NewEventControllerKey()
 	keys.SetPropagationPhase(gtk.PhaseCapture)
-	keys.ConnectKeyPressed(t.onKey)
+	keys.ConnectKeyPressed(func(keyval, keycode uint, state gdk.ModifierType) bool {
+		return t.onKey(keyval, keycode, state) || t.moving == nil && t.typeToSearch(keys, keyval, state&gtk.AcceleratorGetDefaultModMask())
+	})
 	t.list.AddController(keys)
 
 	t.root = gtk.NewScrolledWindow()
@@ -227,6 +233,9 @@ func NewTree(ctx context.Context, b *bus.Bus, parent gtk.Widgetter) *Tree {
 		Done:     t.moveDone,
 	})
 	t.outer = gtk.NewBox(gtk.OrientationVertical, 0)
+	t.search = t.newSearchRow()
+	t.outer.Append(t.search.row)
+	t.outer.Append(t.search.none)
 	t.outer.Append(t.root)
 	t.outer.Append(t.moveBar.Widget())
 	// While a user is moved, Escape cancels from the bar's buttons too, and
@@ -321,8 +330,17 @@ func (t *Tree) handle(ev bus.Event) {
 	switch ev.(type) {
 	case bus.Connected, bus.Disconnected:
 		t.replaceAll = true
+		t.search.entry.SetText("")
 	}
-	if t.model.apply(ev) {
+	structural := t.model.apply(ev)
+	if t.model.searching() && !structural {
+		// Another name may be found or not.
+		switch ev.(type) {
+		case bus.ChannelUpdated, bus.UserUpdated:
+			t.scheduleRebuild()
+		}
+	}
+	if structural {
 		// One's own channel changed (one moved or was moved): the next
 		// rebuild opens it and shows one's own row.
 		if had && t.model.hasSelf() && t.model.selfChannel() != from {
@@ -419,45 +437,69 @@ func (t *Tree) rebuild() {
 	defer func() { t.lastRebuild = time.Now() }()
 	state := t.saveListState()
 
-	walk := t.model.walk()
-	want := make(map[rowID]int, len(walk))
-	for i, e := range walk {
+	entries := t.listEntries()
+	want := make(map[rowID]int, len(entries))
+	for i, e := range entries {
 		want[e.rowID()] = i
+	}
+	visible := make(map[rowID]bool, len(entries))
+	for _, e := range t.model.walk() {
+		visible[e.rowID()] = true
 	}
 	var kept []rowID
 	var keptAt []int
 	var gone []gtk.Widgetter
-	for _, id := range t.listOrder() {
+	release := t.replaceAll
+	for _, id := range t.allRows() {
 		if i, ok := want[id]; ok && !t.replaceAll {
 			kept = append(kept, id)
 			keptAt = append(keptAt, i)
 			continue
 		}
+		if t.parkedRow(id) != nil {
+			t.unpark(id)
+			release = true
+		}
 		gone = append(gone, t.removeRow(id))
 	}
-	if t.replaceAll {
-		t.replaceAll = false
+	t.replaceAll = false
+	if release {
 		t.release(gone)
 	}
 	inPlace := make(map[rowID]bool, len(kept))
 	for k, stays := range inOrder(keptAt) {
 		if stays {
 			inPlace[kept[k]] = true
-		} else {
-			t.list.Remove(t.rowFor(kept[k]))
+			continue
 		}
+		if t.parkedRow(kept[k]) != nil {
+			t.unpark(kept[k])
+		}
+		t.list.Remove(t.rowFor(kept[k]))
 	}
-	// The rows still in the list are in walk order: each entry is either
-	// the next of them or is inserted before it.
-	for i, e := range walk {
+	// The rows still in the list are in the order of the entries: each entry
+	// is either the next of them or is inserted before it.
+	at := 0
+	for _, e := range entries {
 		id := e.rowID()
-		if !inPlace[id] {
-			row := t.rowFor(id)
-			if row == nil {
-				t.list.Insert(t.newRowFor(e), i)
-			} else {
-				t.list.Insert(row, i)
+		row, parked := t.rowFor(id), t.parkedRow(id) != nil
+		switch {
+		case row == nil && !parked && !visible[id]:
+			continue // not built yet
+		case row == nil && !parked:
+			t.list.Insert(t.newRowFor(e), at)
+		case !inPlace[id]:
+			t.list.Insert(row, at)
+		}
+		at++
+		if !visible[id] {
+			if !parked {
+				t.park(id)
 			}
+			continue
+		}
+		if parked {
+			t.unpark(id)
 		}
 		t.refreshRow(e)
 	}
@@ -466,10 +508,13 @@ func (t *Tree) rebuild() {
 	t.refreshSelfBelow()
 	t.refreshNoEntry()
 	t.applyUnread()
+	t.refreshFound()
 	t.restoreListState(state)
+	t.showFound()
 	if t.moving != nil {
 		t.refreshMoveMarks()
 	}
+	t.buildAhead()
 }
 
 // rowID names the row of a walk entry.
@@ -480,9 +525,10 @@ func (e entry) rowID() rowID {
 	return rowID{user: e.kind != entryChannel, id: e.id}
 }
 
-// listOrder lists the rows in the order the list shows them.
-func (t *Tree) listOrder() []rowID {
-	ids := t.rowIdentities()
+// listOrder lists the visible rows in the order the list shows them.
+func (t *Tree) listOrder() []rowID { return t.inListOrder(t.rowIdentities()) }
+
+func (t *Tree) inListOrder(ids map[uintptr]rowID) []rowID {
 	order := make([]rowID, 0, len(ids))
 	for c := t.list.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 		if id, ok := ids[coreglib.BaseObject(c).Native()]; ok {
@@ -513,6 +559,15 @@ func (t *Tree) removeRow(id rowID) gtk.Widgetter {
 	return r.name
 }
 
+// takeOut removes a row, or hides it while the search row is shown.
+func (t *Tree) takeOut(id rowID) {
+	if t.parking() {
+		t.park(id)
+	} else {
+		t.removeRow(id)
+	}
+}
+
 // refreshRow brings a row's indent and state in line with the model (a
 // no-op where nothing changed). A kept row may have missed changes that
 // came with a move, e.g. being suppressed in the new channel.
@@ -540,7 +595,7 @@ func (t *Tree) refreshRow(e entry) {
 	r := t.channelRows[e.id]
 	r.setDepth(e.depth)
 	r.setCurrent(e.id == t.model.selfChannel() && t.model.hasSelf())
-	r.update(t.model.channels[e.id])
+	r.update(t.model.channels[e.id], t.model.isOpen(e.id))
 	t.showOverview(e.id, r)
 }
 
@@ -736,7 +791,7 @@ func (t *Tree) updateInPlace(ev bus.Event) {
 	case bus.ChannelUpdated:
 		if r, ok := t.channelRows[e.Channel.ID]; ok {
 			if n, ok2 := t.model.channels[e.Channel.ID]; ok2 {
-				r.update(n)
+				r.update(n, t.model.isOpen(e.Channel.ID))
 				t.showOverview(e.Channel.ID, r)
 			}
 		}
@@ -749,8 +804,8 @@ func (t *Tree) updateInPlace(ev bus.Event) {
 }
 
 func (t *Tree) toggleExpand(id uint32) {
-	if n, ok := t.model.channels[id]; ok {
-		t.setExpanded(id, !n.expanded)
+	if _, ok := t.model.channels[id]; ok {
+		t.setExpanded(id, !t.model.isOpen(id))
 	}
 }
 
@@ -760,26 +815,26 @@ func (t *Tree) toggleExpand(id uint32) {
 // held back by a menu, a drag or a pressed handle), the rebuild shows it.
 func (t *Tree) setExpanded(id uint32, expanded bool) {
 	n, ok := t.model.channels[id]
-	if !ok || n.expanded == expanded {
+	if !ok || t.model.isOpen(id) == expanded {
 		return
 	}
 	if t.rebuildPending || t.menu != nil || t.drag != nil || t.handlePressed {
-		n.expanded = expanded
+		t.model.setOpen(id, expanded)
 		t.scheduleRebuild()
 		return
 	}
 	if expanded {
-		n.expanded = true
+		t.model.setOpen(id, true)
 		if r, ok := t.channelRows[id]; ok {
-			r.update(n)
+			r.update(n, true)
 			t.showOverview(id, r)
 		}
 		t.insertMissingRows()
 	} else {
 		t.removeRowsBelow(id)
-		n.expanded = false
+		t.model.setOpen(id, false)
 		if r, ok := t.channelRows[id]; ok {
-			r.update(n)
+			r.update(n, false)
 			t.showOverview(id, r)
 		}
 	}
@@ -823,19 +878,15 @@ func (t *Tree) removeRowsBelow(id uint32) {
 	lost := false
 	for _, e := range t.model.below(id) {
 		if e.kind == entryChannel {
-			if r, ok := t.channelRows[e.id]; ok {
-				t.list.Remove(r.root)
-				delete(t.channelRows, e.id)
+			if _, ok := t.channelRows[e.id]; ok {
+				t.takeOut(e.rowID())
 			}
 		} else if e.kind == entryListener {
-			k := listenerKey{e.id, e.channel}
-			if r, ok := t.listenerRows[k]; ok {
-				t.list.Remove(r.root)
-				delete(t.listenerRows, k)
+			if _, ok := t.listenerRows[listenerKey{e.id, e.channel}]; ok {
+				t.takeOut(e.rowID())
 			}
-		} else if r, ok := t.userRows[e.id]; ok {
-			t.list.Remove(r.root)
-			delete(t.userRows, e.id)
+		} else if _, ok := t.userRows[e.id]; ok {
+			t.takeOut(e.rowID())
 		}
 		lost = lost || (hasFocus && focused == e.rowID())
 	}
@@ -1080,13 +1131,13 @@ func (t *Tree) sideways(right bool) bool {
 	}
 	hasContent := len(n.children) > 0 || len(n.users) > 0 || len(n.listeners) > 0
 	switch {
-	case right && hasContent && !n.expanded:
+	case right && hasContent && !t.model.isOpen(id.id):
 		t.setExpanded(id.id, true)
 	case right && hasContent:
-		if next := t.list.RowAtIndex(row.Index() + 1); next != nil {
-			next.GrabFocus()
+		if next := nextRow(row, false); next != nil {
+			gtk.BaseWidget(next).GrabFocus()
 		}
-	case !right && hasContent && n.expanded:
+	case !right && hasContent && t.model.isOpen(id.id):
 		t.setExpanded(id.id, false)
 	case !right && !isRoot(id.id):
 		if parent, ok := t.channelRows[n.info.ParentID]; ok {

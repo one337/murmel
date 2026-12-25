@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 17:53+0100\n"
+"POT-Creation-Date: 2026-12-25 20:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1528,6 +1528,34 @@ msgstr ""
 #: internal/ui/channeltree/rows.go
 msgid "View stats"
 msgstr ""
+
+#. TRANSLATORS: Placeholder of the search field above the channel list.
+#: internal/ui/channeltree/searchrow.go
+msgid "Channels and people"
+msgstr ""
+
+#: internal/ui/channeltree/searchrow.go
+msgid "Search channels and people"
+msgstr ""
+
+#: internal/ui/channeltree/searchrow.go
+msgid "No Results"
+msgstr ""
+
+#. TRANSLATORS: %s is what was searched for in the channel list.
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "No channel and no person matches “%s”."
+msgstr ""
+
+#. TRANSLATORS: Read out by screen readers: how many channels and
+#. people were found, and the name of the first.
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "%d result: %s"
+msgid_plural "%d results, first: %s"
+msgstr[0] ""
+msgstr[1] ""
 
 #. TRANSLATORS: Name of the channel list for screen readers.
 #: internal/ui/channeltree/tree.go internal/ui/window.go
@@ -4808,6 +4836,10 @@ msgid "Channel List"
 msgstr ""
 
 #: internal/ui/shortcutsdialog.go
+msgid "Search for channels and people"
+msgstr ""
+
+#: internal/ui/shortcutsdialog.go
 msgid "Join the channel or open the conversation"
 msgstr ""
 
@@ -5081,6 +5113,10 @@ msgstr ""
 
 #: internal/ui/window.go
 msgid "Disconnect"
+msgstr ""
+
+#: internal/ui/window.go
+msgid "Search Channels"
 msgstr ""
 
 #: internal/ui/window.go

@@ -263,7 +263,7 @@ func (t *Tree) scheduleExpand(d *treeDrag, id uint32) {
 	}
 	t.cancelExpand(d)
 	n, ok := t.model.channels[id]
-	if id == noExpand || !ok || n.expanded || (len(n.children) == 0 && len(n.users) == 0) {
+	if id == noExpand || !ok || t.model.isOpen(id) || (len(n.children) == 0 && len(n.users) == 0) {
 		return
 	}
 	d.expandID, d.expandWait = id, true
@@ -272,10 +272,10 @@ func (t *Tree) scheduleExpand(d *treeDrag, id uint32) {
 		if t.drag != d {
 			return false
 		}
-		if n, ok := t.model.channels[id]; ok && !n.expanded {
-			n.expanded = true
+		if n, ok := t.model.channels[id]; ok && !t.model.isOpen(id) {
+			t.model.setOpen(id, true)
 			if r, ok := t.channelRows[id]; ok {
-				r.update(n)
+				r.update(n, true)
 			}
 			t.insertMissingRows()
 		}
@@ -293,25 +293,28 @@ func (t *Tree) cancelExpand(d *treeDrag) {
 // insertMissingRows adds the rows a channel opened during a drag shows,
 // without rebuilding the rows that exist (the dragged one among them).
 func (t *Tree) insertMissingRows() {
-	for i, e := range t.model.walk() {
-		switch e.kind {
-		case entryChannel:
-			if _, ok := t.channelRows[e.id]; ok {
-				continue
-			}
-		case entryListener:
-			if _, ok := t.listenerRows[listenerKey{e.id, e.channel}]; ok {
-				continue
-			}
-		default:
-			if _, ok := t.userRows[e.id]; ok {
-				continue
-			}
+	visible := map[rowID]bool{}
+	for _, e := range t.model.walk() {
+		visible[e.rowID()] = true
+	}
+	at := 0
+	for _, e := range t.listEntries() {
+		id := e.rowID()
+		parked := t.parkedRow(id) != nil
+		switch {
+		case parked && visible[id]:
+			t.unpark(id)
+			t.refreshRow(e)
+		case !parked && t.rowFor(id) == nil && visible[id]:
+			t.list.Insert(t.newRowFor(e), at)
+		case !parked && t.rowFor(id) == nil:
+			continue
 		}
-		t.list.Insert(t.newRowFor(e), i)
+		at++
 	}
 	t.refreshDragHandles()
 	t.applyUnread()
+	t.refreshFound()
 }
 
 // autoScrollOnDrag scrolls the tree while a user is dragged near its top

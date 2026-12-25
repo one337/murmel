@@ -351,7 +351,7 @@ func litRowsAround(area *gtk.DrawingArea) []*graphene.Rect {
 	}
 	own := gtk.BaseWidget(row)
 	var out []*graphene.Rect
-	for _, r := range []gtk.Widgetter{own.PrevSibling(), row, own.NextSibling()} {
+	for _, r := range []gtk.Widgetter{nextRow(own, true), row, nextRow(own, false)} {
 		if r == nil {
 			continue
 		}
@@ -429,7 +429,7 @@ func redrawWhenLit(row *gtk.ListBoxRow) {
 // redrawLinesAround draws the lines of row and its neighbours again.
 func redrawLinesAround(row *gtk.ListBoxRow) {
 	w := gtk.BaseWidget(row)
-	for _, r := range []gtk.Widgetter{w.PrevSibling(), row, w.NextSibling()} {
+	for _, r := range []gtk.Widgetter{nextRow(w, true), row, nextRow(w, false)} {
 		if a := linesAreaOf(r); a != nil && a.Visible() {
 			a.QueueDraw()
 		}

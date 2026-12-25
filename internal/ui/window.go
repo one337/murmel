@@ -121,9 +121,13 @@ type Window struct {
 	unmuteOnUndeaf bool
 
 	sidebar *Slot
-	chat    *Slot
-	stack   *gtk.Stack
-	status  *statusBar
+	// channelSearch searches the channel list; searchShown is the menu
+	// entry that shows and hides it, find the shortcut (see UseChannelSearch).
+	channelSearch     ChannelSearch
+	searchShown, find *gio.SimpleAction
+	chat              *Slot
+	stack             *gtk.Stack
+	status            *statusBar
 	// empty is the start page shown while not connected.
 	empty *startPage
 
@@ -331,6 +335,13 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 		admin.AppendItem(item)
 	}
 
+	// The same item shows Ctrl+F, which finds the field without hiding it.
+	find := gio.NewMenuItem(i18n.Tr("Search Channels"), "win.channel-search")
+	find.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
+	find.SetAttributeValue("accel", glib.NewVariantString("<Control>f"))
+	view := gio.NewMenu()
+	view.AppendItem(find)
+
 	general := gio.NewMenu()
 	general.Append(i18n.Tr("Preferences"), "app.preferences")
 	general.Append(i18n.Tr("Keyboard Shortcuts"), "app.shortcuts")
@@ -339,6 +350,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 	menu := gio.NewMenu()
 	menu.AppendSection("", connection)
 	menu.AppendSection("", admin)
+	menu.AppendSection("", view)
 	menu.AppendSection("", general)
 
 	btn := gtk.NewMenuButton()
@@ -575,6 +587,7 @@ func (w *Window) subscribe() {
 		w.stack.SetVisibleChildName("session")
 		w.status.setConnected()
 		w.connected = true
+		w.setChannelSearch(true)
 		w.devicesToasted = false
 		for _, u := range ev.Users {
 			if u.Session == ev.SelfSession {
@@ -645,6 +658,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
+		w.setChannelSearch(false)
 		w.withdrawQuitNotice()
 		w.setServerTitle("", "")
 		w.showPrimary()
@@ -657,6 +671,7 @@ func (w *Window) subscribe() {
 		w.showHold(serverHold{})
 		w.showListening(nil)
 		w.connected = false
+		w.setChannelSearch(false)
 		w.withdrawQuitNotice()
 		w.setServerTitle("", "")
 		w.showPrimary()
@@ -786,6 +801,21 @@ func (w *Window) registerActions() {
 	pane.ConnectActivate(func(*glib.Variant) { w.switchPane() })
 	w.AddAction(pane)
 
+	w.searchShown = gio.NewSimpleActionStateful("channel-search", nil, glib.NewVariantBoolean(false))
+	w.searchShown.SetEnabled(false)
+	w.searchShown.ConnectActivate(func(*glib.Variant) {
+		if w.searchShown.State().Boolean() {
+			w.channelSearch.ShowSearch(false)
+		} else {
+			w.findChannel()
+		}
+	})
+	w.AddAction(w.searchShown)
+	w.find = gio.NewSimpleAction("find-channel", nil)
+	w.find.SetEnabled(false)
+	w.find.ConnectActivate(func(*glib.Variant) { w.findChannel() })
+	w.AddAction(w.find)
+
 	// F8: to the sidebar's edge and back. Behind an open dialog the
 	// handle takes no focus.
 	edge := gio.NewSimpleAction("sidebar-edge", nil)
@@ -813,6 +843,37 @@ func (w *Window) switchPane() {
 		w.split.SetShowContent(toChat)
 	}
 	target.focus()
+}
+
+// ChannelSearch is the search in the channel list.
+type ChannelSearch interface {
+	ShowSearch(on bool)
+	FocusSearch()
+	OnSearchShown(f func(on bool))
+}
+
+// UseChannelSearch gives the window the search in the channel list.
+func (w *Window) UseChannelSearch(s ChannelSearch) {
+	w.channelSearch = s
+	s.OnSearchShown(func(on bool) { w.searchShown.SetState(glib.NewVariantBoolean(on)) })
+}
+
+// findChannel moves the focus to the search field of the channel list; a
+// narrow window shows the list for it.
+func (w *Window) findChannel() {
+	if w.VisibleDialog() != nil {
+		return
+	}
+	if w.split.Collapsed() {
+		w.split.SetShowContent(false)
+	}
+	w.channelSearch.FocusSearch()
+}
+
+// setChannelSearch allows searching the channel list while connected.
+func (w *Window) setChannelSearch(on bool) {
+	w.searchShown.SetEnabled(on && w.channelSearch != nil)
+	w.find.SetEnabled(on && w.channelSearch != nil)
 }
 
 func (w *Window) restoreGeometry() {

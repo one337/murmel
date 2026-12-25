@@ -81,6 +81,7 @@ func main() {
 		tree.UseAvatars(avatarCache)
 		win.Sidebar().Set(tree.Root())
 		win.Sidebar().SetFocus(tree.FocusEntry)
+		win.UseChannelSearch(tree)
 
 		chatView := chat.NewView(ctx, b, ctrl)
 		chatView.AddChannelHeaderWidget(win.NarrowVoiceControls())

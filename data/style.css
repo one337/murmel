@@ -764,3 +764,16 @@ row.move-blocked > box > overlay > box {
   border-radius: 8px;
   padding: 12px;
 }
+
+/* The search above the channel list, in line with the buttons below it. */
+.channel-search {
+  margin: 0 9px 6px;
+}
+/* While the search field has the focus, the row Enter chooses is marked in
+   place of the chat target. */
+row.target-hidden:selected {
+  background-color: transparent;
+}
+row.found-first {
+  background-color: alpha(currentColor, 0.1);
+}

@@ -42,8 +42,51 @@ func Click(x, y int) error { return send(x, y, y) }
 // toY and releases the button there.
 func Drag(x, y, toY int) error { return send(x, y, toY) }
 
+// Keys of the X server of a test, which has the default US keyboard.
+const (
+	KeyEscape = 9
+	KeyReturn = 36
+	KeyR      = 27
+	KeyA      = 38
+	KeyDown   = 116
+)
+
+// Press presses and releases keys, one after the other; the window with
+// the input focus gets them.
+func Press(keys ...byte) error {
+	const press, release = 2, 3
+	var events []event
+	for _, k := range keys {
+		events = append(events, event{press, k, 0, 0}, event{release, k, 0, 0})
+	}
+	return fake(events, 0)
+}
+
 // send presses the first button at x, y and releases it at x, toY.
 func send(x, y, toY int) error {
+	const press, release, motion = 4, 5, 6
+	events := []event{{motion, 0, x, y}, {press, 1, x, y}}
+	for at, step := y, 5; at != toY; {
+		if at += step; at > toY {
+			at = toY
+		}
+		events = append(events, event{motion, 0, x, at})
+	}
+	wait := time.Duration(0)
+	if toY != y {
+		wait = 20 * time.Millisecond // a drag takes its time
+	}
+	return fake(append(events, event{release, 1, x, toY}), wait)
+}
+
+// event is a key or button pressed or released, or the pointer moved.
+type event struct {
+	kind, detail byte
+	x, y         int
+}
+
+// fake sends events with a pause after each.
+func fake(events []event, wait time.Duration) error {
 	c, err := dial(os.Getenv("DISPLAY"))
 	if err != nil {
 		return err
@@ -53,25 +96,11 @@ func send(x, y, toY int) error {
 	if err != nil {
 		return err
 	}
-	const press, release, motion = 4, 5, 6
-	type event struct {
-		kind, button byte
-		y            int
-	}
-	events := []event{{motion, 0, y}, {press, 1, y}}
-	for at, step := y, 5; at != toY; {
-		if at += step; at > toY {
-			at = toY
-		}
-		events = append(events, event{motion, 0, at})
-	}
-	for _, ev := range append(events, event{release, 1, toY}) {
-		if _, err := c.Write(fakeInput(opcode, ev.kind, ev.button, x, ev.y)); err != nil {
+	for _, ev := range events {
+		if _, err := c.Write(fakeInput(opcode, ev.kind, ev.detail, ev.x, ev.y)); err != nil {
 			return err
 		}
-		if toY != y {
-			time.Sleep(20 * time.Millisecond) // a drag takes its time
-		}
+		time.Sleep(wait)
 	}
 	// The answer to a request comes after everything before it is done.
 	if _, err := c.Write([]byte{43, 0, 1, 0}); err != nil { // GetInputFocus
@@ -171,11 +200,17 @@ func u16(n int) uint16 {
 	return uint16(n) //nolint:gosec // lengths of a key and places on a screen fit
 }
 
-// reply reads one answer without further data.
+// reply reads one answer without further data, past the events the server
+// tells every client (a changed keyboard).
 func reply(c net.Conn) ([]byte, error) {
 	r := make([]byte, 32)
-	if _, err := io.ReadFull(c, r); err != nil {
-		return nil, err
+	for {
+		if _, err := io.ReadFull(c, r); err != nil {
+			return nil, err
+		}
+		if r[0] <= 1 {
+			break
+		}
 	}
 	if r[0] != 1 {
 		return nil, fmt.Errorf("the X server answered with error %d", r[1])
