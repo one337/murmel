@@ -221,6 +221,9 @@ func TestGTKIdleMicTellsWhatIsMissing(t *testing.T) {
 			}
 			sound.set(nil)
 			i.waitTold(t, "everything there", ok, ok)
+			// If the microphone came between asking for the devices and
+			// opening one, it opens once more for the list it now has.
+			waitMain(t, "the microphones to be known", func() bool { return i.seen != "" && !i.busy })
 			opens, atOnce, _ := sound.counts()
 			time.Sleep(3 * testRetry)
 			if n, _, open := sound.counts(); n != opens || open != 1 || atOnce != 1 {
