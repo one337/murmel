@@ -65,8 +65,6 @@ type fileData struct {
 	// not know it goes on using the server passwords (and drops these when
 	// it writes the file).
 	Channels []fileChannels `json:"channel-passwords,omitempty"`
-	// Deleted came later as well.
-	Deleted []fileDeleted `json:"deleted,omitempty"`
 }
 
 // fileChannels are the channel passwords of an account.
@@ -231,7 +229,8 @@ func (f *File) Create() error {
 }
 
 // Remove deletes the file, the damaged copies set aside and any leftover
-// temporary file. Deleting does not overwrite the data on the disk first.
+// temporary file. The notes of what was deleted stay (see notesData).
+// Deleting does not overwrite the data on the disk first.
 func (f *File) Remove() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -266,7 +265,6 @@ func (f *File) Unlock() error { return nil }
 // Save implements Store.
 func (f *File) Save(k Key, password string) error {
 	return f.change(func(d *fileData) {
-		d.deletedFor(k).Server = false
 		for i, e := range d.Passwords {
 			if e.key() == k {
 				d.Passwords[i].Password = password
