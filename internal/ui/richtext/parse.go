@@ -36,7 +36,8 @@ type Block struct {
 	hangs bool
 }
 
-// inline maps HTML inline elements to Pango markup tags.
+// inline maps HTML elements to Pango markup tags. Sizes, colours and what is
+// written as a style are in look.
 var inline = map[string]string{
 	"b": "b", "strong": "b",
 	"i": "i", "em": "i", "cite": "i", "var": "i",
@@ -44,7 +45,6 @@ var inline = map[string]string{
 	"s": "s", "strike": "s", "del": "s",
 	"code": "tt", "tt": "tt", "kbd": "tt", "samp": "tt",
 	"sub": "sub", "sup": "sup",
-	"big": "big", "small": "small",
 	"h1": "b", "h2": "b", "h3": "b", "h4": "b", "h5": "b", "h6": "b",
 }
 
@@ -203,7 +203,8 @@ func (p *parser) indent() {
 func (p *parser) write(s string) {
 	l := p.look()
 	if p.link != "" {
-		l.color = "" // links have their own, also where a client wrote it out
+		// Links have their own, also where a client wrote it out.
+		l.color, l.underline = "", false
 	}
 	span := l.span()
 	if span != p.span {

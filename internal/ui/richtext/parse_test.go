@@ -48,7 +48,7 @@ func TestParse(t *testing.T) {
 		{"br and white space before a list", "a<br/>\n <ul><li>x</li></ul>", []string{"a\n\n• x"}},
 		{"text after a br before a list", "a<br/>b<ul><li>x</li></ul>", []string{"a\nb\n• x"}},
 		{"no br before a list", "a<ul><li>x</li></ul>b", []string{"a\n• x\nb"}},
-		{"br before a heading", "a<br/><h2>b</h2>c", []string{"a\n\n<b>b</b>\nc"}},
+		{"br before a heading", "a<br/><h2>b</h2>c", []string{"a\n\n<b><span size=\"150%\">b</span></b>\nc"}},
 		{"br before a paragraph", "a<br/><p>b</p>", []string{"a\n\nb"}},
 		{"br at the end of a paragraph", "<p>a<br/></p><p>b</p>", []string{"a\n\nb"}},
 		{"br after a list", "<ul><li>x</li></ul><br/>b", []string{"• x\n\nb"}},

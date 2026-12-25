@@ -34,8 +34,8 @@ type Editor struct {
 	buffer *gtk.TextBuffer
 
 	bold, italic, heading, item, bulletTag *gtk.TextTag
-	// levels mark a heading's level when it is not 2 (Line.Level): they
-	// change nothing on screen, every heading looks alike.
+	// levels mark a heading's level when it is not 2 (Line.Level) and give
+	// it the size of that level.
 	levels   [7]*gtk.TextTag
 	links    map[uintptr]string // link tag → href
 	linkTags []*gtk.TextTag
@@ -139,12 +139,11 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	e.bold = e.newTag("bold", "weight", 700)
 	e.italic = e.newTag("italic", "style", pango.StyleItalic)
 	e.heading = e.newTag("heading", "weight", 700)
-	glib.BaseObject(e.heading).SetObjectProperty("scale", 1.3)
+	glib.BaseObject(e.heading).SetObjectProperty("scale", richtext.HeadingSize(2))
 	glib.BaseObject(e.heading).SetObjectProperty("pixels-above-lines", 6)
 	for l := 1; l <= 6; l++ {
 		if l != 2 {
-			e.levels[l] = gtk.NewTextTag("level" + strconv.Itoa(l))
-			e.buffer.TagTable().Add(e.levels[l])
+			e.levels[l] = e.newTag("level"+strconv.Itoa(l), "scale", richtext.HeadingSize(l))
 		}
 	}
 	e.item = e.newTag("item", "left-margin", 28)

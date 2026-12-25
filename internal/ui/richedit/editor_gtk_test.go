@@ -23,6 +23,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/testguard"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // The GTK tests need a display. tools/verify.sh runs them under xvfb-run
@@ -726,4 +727,25 @@ func TestGTKEditElsewhereKeepsForeignSpacing(t *testing.T) {
 	if want := first + `<p>Zweite Zeile!</p>`; got != want {
 		t.Errorf("after an edit in the second line:\n got %s\nwant %s", got, want)
 	}
+}
+
+// A heading is as large in the editor as where the text is shown.
+func TestGTKHeadingsHaveTheSizeOfTheirLevel(t *testing.T) {
+	needGTK(t)
+	onMain(func() {
+		e := New(100)
+		e.LoadHTML("<h1>a</h1><h2>a</h2><h3>a</h3><h4>a</h4><h5>a</h5><h6>a</h6>")
+		for l := 1; l <= 6; l++ {
+			it, _ := e.buffer.IterAtLine(l - 1)
+			scale := 0.0
+			for _, tag := range it.Tags() { // the last one wins
+				if tag.ObjectProperty("scale-set").(bool) {
+					scale = tag.ObjectProperty("scale").(float64)
+				}
+			}
+			if want := richtext.HeadingSize(l); scale != want {
+				t.Errorf("h%d is shown at %v, want %v", l, scale, want)
+			}
+		}
+	})
 }

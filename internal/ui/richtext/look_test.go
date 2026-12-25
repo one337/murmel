@@ -40,6 +40,47 @@ func TestColorsInMarkup(t *testing.T) {
 	}
 }
 
+// What the official client writes as a style is shown like the elements.
+func TestStylesInMarkup(t *testing.T) {
+	span := func(attrs, text string) string { return "<span " + attrs + ">" + text + "</span>" }
+	for _, tt := range []struct{ in, want string }{
+		{`<span style=" text-decoration: line-through;">a</span> b`, span(`strikethrough="true"`, "a") + " b"},
+		{`<span style="text-decoration: underline line-through">a</span>`, span(`underline="single" strikethrough="true"`, "a")},
+		{`<span style="font-family:'monospace'">a</span><font face="Courier New">b</font><span style="font-family:Arial">c</span>`, span(`font_family="monospace"`, "ab") + "c"},
+		{`<span style="font-weight:600; font-style:italic">a<span style="font-weight:400">b</span></span>`, span(`weight="bold" style="italic"`, "a") + span(`style="italic"`, "b")},
+		{`a<span style="vertical-align:super">2</span>`, "a" + span(`font_scale="superscript" baseline_shift="superscript"`, "2")},
+		{`<a href="https://a.b/"><span style="text-decoration: underline; color:#0b8eb2; font-size:large">x</span></a>`, `<a href="https://a.b/">` + span(`size="120%"`, "x") + "</a>"},
+		{`<span style="font-size:18pt; color:#ff0000">a</span>`, span(`foreground="#ff0000" alpha="100%" size="150%"`, "a")},
+		{`<h2 style="margin-top:16px"><b><span style="font-size:x-large">a</span></b></h2>`, "<b><b>" + span(`size="150%"`, "a") + "</b></b>"},
+	} {
+		if got := markup(Parse(tt.in)); len(got) != 1 || got[0] != tt.want {
+			t.Errorf("%s:\n got %q\nwant %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestSizes(t *testing.T) {
+	for in, want := range map[string]string{
+		`<span style="font-size:12pt">`: "120", `<span style="font-size:10pt">`: "", `<span style="font-size:48pt">`: "150", `<span style="font-size:1pt">`: "80",
+		`<span style="font-size:16px">`: "120", `<span style="font-size:90%">`: "90", `<span style="font-size:1.1em">`: "110", `<span style="font-size:1.1rem">`: "110",
+		`<span style="font-size:medium">`: "", `<span style="font-size:x-small">`: "80", `<span style="font-size:larger">`: "120",
+		`<font size="5">`: "150", `<font size="+1">`: "120", `<font size="-1">`: "80", `<font size="99">`: "150", `<font size="-99">`: "80", `<font size="x">`: "",
+		`<big>`: "120", `<small>`: "83", `<h1>`: "150", `<h3>`: "120", `<h4>`: "", `<h6>`: "80",
+		`<span style="font-size:0pt">`: "", `<span style="font-size:-5pt">`: "", `<span style="font-size:NaNpt">`: "", `<span style="font-size:Infpt">`: "150",
+		// In relation to the text around, which may be larger than shown.
+		`<span style="font-size:20pt"><span style="font-size:50%">`: "",
+		strings.Repeat("<big>", 2):                                  "144", strings.Repeat("<small>", 200): "80", strings.Repeat("<big>", 200) + `<span style="font-size:10pt">`: "",
+	} {
+		if want != "" {
+			want = `size="` + want + `%"`
+		}
+		got := markup(Parse(in + "a"))
+		if len(got) != 1 || !strings.Contains(got[0], want) || want == "" && strings.Contains(got[0], "size=") {
+			t.Errorf("%.80s: %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestParseColor(t *testing.T) {
 	for in, want := range map[string]string{
 		"#FF8c00": "#ff8c00", "#f80": "#ff8800", "#80ff8c00": "#ff8c00", "Green": "#008000", " navy ": "#000080",
