@@ -22,11 +22,10 @@ func TestColorsInMarkup(t *testing.T) {
 		{"after a link in a colour", `<font color="red">a <a href="https://a.b/">x</a> b</font>`, paint("#ff0000", "a") + ` <a href="https://a.b/">x</a> ` + paint("#ff0000", "b")},
 		{"an address in a colour", `<font color="red">https://a.b/</font>`, `<a href="https://a.b/">https://a.b/</a>`},
 		{"no colour", `<span style="color:nonsense">a</span><span style="background-color:red">b</span><span style="color">c</span>`, "abc"},
-		{"ends with its element", `<ul style="color:red"><li>a</li></ul>b`, "• " + paint("#ff0000", "a") + "\nb"},
+		{"ends with its element", `<ul style="color:red"><li>a</li></ul>b`, ">• " + paint("#ff0000", "a") + "|b"},
 		{"quotes cannot leave the tag", `<span style="color:&quot;&gt;">a</span>`, "a"},
 	} {
-		got := markup(Parse(tt.in))
-		if len(got) != 1 || got[0] != tt.want {
+		if got := outline(Parse(tt.in)); got != tt.want {
 			t.Errorf("%s:\n got %q\nwant %q", tt.name, got, tt.want)
 		}
 	}

@@ -70,7 +70,7 @@ func ReadTable(html string) *Table {
 	if start, ok := tok.(xml.StartElement); !ok || !strings.EqualFold(start.Name.Local, "table") {
 		return nil
 	}
-	p := &parser{bol: true, rules: new(int)}
+	p := &parser{bol: true, rules: new(int), items: new(int)}
 	p.openLook(tok.(xml.StartElement))
 	t := p.readTable(d)
 	if len(t.Cells) == 0 || len(t.Cells) > MaxTableCells || !t.place() {
@@ -124,7 +124,7 @@ func (p *parser) readTable(d *xml.Decoder) *Table {
 				closeCell()
 				t.Rows = max(t.Rows, 1)
 				t.Cells = append(t.Cells, newCell(tok, t.Rows-1))
-				cell = &parser{bol: true, rules: p.rules, base: row.in(tok)}
+				cell = &parser{bol: true, rules: p.rules, items: p.items, base: row.in(tok)}
 			case name != "thead" && name != "tbody" && name != "tfoot" && name != "colgroup" && name != "col":
 				to.start(tok)
 			}
@@ -187,10 +187,10 @@ func (p *parser) addTable(t *Table) {
 	}
 	p.cells += len(t.Cells)
 	if len(t.Cells) == 1 || p.cells > MaxTableCells || !t.place() {
-		p.blocks = append(p.blocks, content...)
+		p.add(content...)
 		return
 	}
-	p.blocks = append(p.blocks, Block{Table: t})
+	p.add(Block{Table: t})
 }
 
 // place gives the cells their columns: each takes the first free place in
@@ -410,6 +410,9 @@ func (v *TableView) SetCell(i int, c Cell) {
 func (c Cell) Text() string {
 	var words []string
 	for _, b := range c.Blocks {
+		if b.Marker != "" {
+			words = append(words, b.Marker)
+		}
 		if b.Image != nil {
 			words = append(words, i18n.Tr("Image"))
 			continue

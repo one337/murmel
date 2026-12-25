@@ -7,16 +7,25 @@ import (
 	"testing"
 )
 
+// markup is the text of blocks; the parts of list items have > for each
+// level and the marker before them.
 func markup(blocks []Block) []string {
 	var out []string
 	for _, b := range blocks {
+		s := b.Markup
 		if b.Image != nil {
-			out = append(out, "[img]")
-		} else {
-			out = append(out, b.Markup)
+			s = "[img]"
 		}
+		out = append(out, inList(b)+s)
 	}
 	return out
+}
+
+func inList(b Block) string {
+	if b.List == nil {
+		return ""
+	}
+	return strings.Repeat(">", b.List.Level) + b.Marker + " "
 }
 
 func TestParse(t *testing.T) {
@@ -33,26 +42,24 @@ func TestParse(t *testing.T) {
 		{"misnested", "<b>a<i>b</b>c</i>", []string{"<b>a<i>b</i></b>c"}}, // the decoder closes <i> with </b>
 		{"br", "a<br>b", []string{"a\nb"}},
 		{"paragraphs", "<p>one</p><p>two</p>", []string{"one\ntwo"}},
-		{"list", "<ul><li>x</li><li>y</li></ul>", []string{"• x\n• y"}},
-		// The further lines of an item start with a tab (see hang), its
-		// empty lines and preformatted text do not; after the list there
-		// is none.
-		{"lines of an item", "<ul><li>x<br/>y<br/><br/><b>z</b><br/></li><li>a</li></ul>b<br/>c", []string{"• x\n\ty\n\n\t<b>z</b>\n\n• a\nb\nc"}},
-		{"an image link in an item", "<ul><li>x<br/><img src=\"https://a.b/c.png\"/></li></ul>", []string{"• x\n\t<a href=\"https://a.b/c.png\">[image]</a>"}},
-		{"an image in an item", "<ul><li>x<img src=\"data:image/png;base64," + png + "\">y<br/>z</li></ul>c", []string{"• x", "[img]", "\ty\n\tz\nc"}},
-		{"preformatted text in an item", "<ul><li>x<pre>a<br/>b</pre></li></ul>", []string{"• x\na\nb"}},
+		{"list", "<ul><li>x</li><li>y</li></ul>", []string{">• x", ">• y"}},
+		{"lines of an item", "<ul><li>x<br/>y<br/><br/><b>z</b><br/></li><li>a</li></ul>b<br/>c", []string{">• x\ny\n\n<b>z</b>\n", ">• a", "b\nc"}},
+		{"an image link in an item", "<ul><li>x<br/><img src=\"https://a.b/c.png\"/></li></ul>", []string{">• x\n<a href=\"https://a.b/c.png\">[image]</a>"}},
+		{"an image in an item", "<ul><li>x<img src=\"data:image/png;base64," + png + "\">y<br/>z</li></ul>c", []string{">• x", "> [img]", "> y\nz", "c"}},
+		{"preformatted text in an item", "<ul><li>x<pre>a<br/>b</pre></li></ul>", []string{">• x\na\nb"}},
 		// A line break after text counts right before a block or its end,
-		// as in the official client; without text before, once.
-		{"br before a list", "a<br/><ul><li>x</li></ul>b", []string{"a\n\n• x\nb"}},
-		{"two br before a list", "a<br/><br/><ul><li>x</li></ul>", []string{"a\n\n\n• x"}},
-		{"br and white space before a list", "a<br/>\n <ul><li>x</li></ul>", []string{"a\n\n• x"}},
-		{"text after a br before a list", "a<br/>b<ul><li>x</li></ul>", []string{"a\nb\n• x"}},
-		{"no br before a list", "a<ul><li>x</li></ul>b", []string{"a\n• x\nb"}},
+		// as in the official client; without text before, once. Beside a list
+		// the empty lines belong to the paragraph before.
+		{"br before a list", "a<br/><ul><li>x</li></ul>b", []string{"a\n", ">• x", "b"}},
+		{"two br before a list", "a<br/><br/><ul><li>x</li></ul>", []string{"a\n\n", ">• x"}},
+		{"br and white space before a list", "a<br/>\n <ul><li>x</li></ul>", []string{"a\n", ">• x"}},
+		{"text after a br before a list", "a<br/>b<ul><li>x</li></ul>", []string{"a\nb", ">• x"}},
+		{"no br before a list", "a<ul><li>x</li></ul>b", []string{"a", ">• x", "b"}},
 		{"br before a heading", "a<br/><h2>b</h2>c", []string{"a\n\n<b><span size=\"150%\">b</span></b>\nc"}},
 		{"br before a paragraph", "a<br/><p>b</p>", []string{"a\n\nb"}},
 		{"br at the end of a paragraph", "<p>a<br/></p><p>b</p>", []string{"a\n\nb"}},
-		{"br after a list", "<ul><li>x</li></ul><br/>b", []string{"• x\n\nb"}},
-		{"br between lists", "<ul><li>x</li></ul><br/><ul><li>y</li></ul>", []string{"• x\n\n• y"}},
+		{"br after a list", "<ul><li>x</li></ul><br/>b", []string{">• x\n", "b"}},
+		{"br between lists", "<ul><li>x</li></ul><br/><ul><li>y</li></ul>", []string{">• x\n", ">• y"}},
 		{"empty paragraph", "<p>a</p><p><br/></p><p>b</p>", []string{"a\n\nb"}},
 		{"br at the end", "a<br/>", []string{"a"}},
 		{"whitespace", "<p>  lots   of\n space </p>", []string{"lots of space"}},
@@ -199,7 +206,7 @@ func TestSeparatorLines(t *testing.T) {
 		`<hr/><hr/>`:                "-|-",
 		`a<br/><hr/>b`:              "a|-|b",
 		`<b>a<hr/>b</b>`:            "<b>a</b>|-|<b>b</b>",
-		`<ul><li>a<hr/>b</li></ul>`: "• a|-|\tb",
+		`<ul><li>a<hr/>b</li></ul>`: ">• a|> -|> b",
 		`<img src="data:image/png;base64,QUJD"/><hr/>`:       "image|-",
 		`<table><tr><td>a<hr/>b</td><td>c</td></tr></table>`: "[a|-|b][c]",
 		`<script><hr/></script>a`:                            "a",
@@ -227,19 +234,19 @@ func TestSeparatorLines(t *testing.T) {
 func outline(blocks []Block) string {
 	var out []string
 	for _, b := range blocks {
-		switch {
+		switch in := inList(b); {
 		case b.Rule:
-			out = append(out, "-")
+			out = append(out, in+"-")
 		case b.Image != nil:
-			out = append(out, "image")
+			out = append(out, in+"image")
 		case b.Table != nil:
 			cells := ""
 			for _, c := range b.Table.Cells {
 				cells += "[" + outline(c.Blocks) + "]"
 			}
-			out = append(out, cells)
+			out = append(out, in+cells)
 		default:
-			out = append(out, b.Markup)
+			out = append(out, in+b.Markup)
 		}
 	}
 	return strings.Join(out, "|")

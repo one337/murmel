@@ -82,12 +82,15 @@ func TestMessageHTML(t *testing.T) {
 			t.Errorf("%s: text %q, want %q", tt.name, got, tt.plain)
 		}
 		// The message reads as it was written.
-		blocks := richtext.Parse(tt.want)
-		if len(blocks) != 1 {
-			t.Errorf("%s: shown as %d blocks, want 1", tt.name, len(blocks))
-			continue
+		var shown []string
+		for _, b := range richtext.Parse(tt.want) {
+			text := richtext.PlainText(b.Markup)
+			if b.Marker != "" {
+				text = b.Marker + " " + text
+			}
+			shown = append(shown, text)
 		}
-		if got := richtext.PlainText(blocks[0].Markup); got != tt.plain {
+		if got := strings.Join(shown, "\n"); got != tt.plain {
 			t.Errorf("%s: shown as %q, want %q", tt.name, got, tt.plain)
 		}
 	}
