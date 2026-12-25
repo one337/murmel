@@ -150,9 +150,9 @@ func TestGTKEditorLoadsAndWritesBack(t *testing.T) {
 	doc := []Line{
 		{Kind: ImageLine, Image: pngFile(t)},
 		{Kind: HeadingLine, Runs: []Run{{Text: "Titel"}}},
-		{Runs: []Run{{Text: "fett ", Bold: true}, {Text: "und "}, {Text: "beides", Bold: true, Italic: true, Link: "https://a.b/?x=1&y=2"}}},
+		{Runs: []Run{{Text: "fett ", Format: Format{Bold: true}}, {Text: "und "}, {Text: "beides", Link: "https://a.b/?x=1&y=2", Format: Format{Bold: true, Italic: true}}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "eins"}}},
-		{Kind: ItemLine, Runs: []Run{{Text: "zwei ", Italic: true}, {Text: "drei"}}},
+		{Kind: ItemLine, Runs: []Run{{Text: "zwei ", Format: Format{Italic: true}}, {Text: "drei"}}},
 		{Runs: []Run{{Text: "Ende"}}},
 	}
 	// Read from HTML, the image carries its attributes.
@@ -341,7 +341,7 @@ func TestGTKEditorBoldAndItalic(t *testing.T) {
 		typeText(e, " drei")
 	})
 	wantLines(t, "italic selection, then bold typing", lines(t, e), []Line{
-		{Runs: []Run{{Text: "eins "}, {Text: "zwei", Italic: true}, {Text: " drei", Bold: true}}},
+		{Runs: []Run{{Text: "eins "}, {Text: "zwei", Format: Format{Italic: true}}, {Text: " drei", Format: Format{Bold: true}}}},
 	})
 	onMain(func() {
 		e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(2))

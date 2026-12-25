@@ -19,13 +19,13 @@ func TestSpansToHTML(t *testing.T) {
 	}{
 		{"plain escaped", []span{{text: "a < b & c"}}, "a &lt; b &amp; c"},
 		{"newline", []span{{text: "one\ntwo"}}, "one<br/>two"},
-		{"bold run", []span{{text: "hi "}, {text: "there", bold: true}, {text: "!"}}, "hi <b>there</b>!"},
-		{"merge", []span{{text: "a", bold: true}, {text: "b", bold: true}}, "<b>ab</b>"},
-		{"nested", []span{{text: "x", bold: true, italic: true}, {text: "y", italic: true}}, "<b><i>x</i></b><i>y</i>"},
+		{"bold run", []span{{text: "hi "}, {text: "there", format: richedit.Format{Bold: true}}, {text: "!"}}, "hi <b>there</b>!"},
+		{"merge", []span{{text: "a", format: richedit.Format{Bold: true}}, {text: "b", format: richedit.Format{Bold: true}}}, "<b>ab</b>"},
+		{"nested", []span{{text: "x", format: richedit.Format{Bold: true, Italic: true}}, {text: "y", format: richedit.Format{Italic: true}}}, "<b><i>x</i></b><i>y</i>"},
 		{"markup stays text", []span{{text: "<b>no</b>"}}, "&lt;b&gt;no&lt;/b&gt;"},
 		{"links", []span{{text: "see https://example.org/?a=1&b=2, or mumble://example.net/Lobby."}},
 			`see <a href="https://example.org/?a=1&amp;b=2">https://example.org/?a=1&amp;b=2</a>, or <a href="mumble://example.net/Lobby">mumble://example.net/Lobby</a>.`},
-		{"bold link", []span{{text: "go ", bold: true}, {text: "steam://run/1", bold: true}}, `<b>go <a href="steam://run/1">steam://run/1</a></b>`},
+		{"bold link", []span{{text: "go ", format: richedit.Format{Bold: true}}, {text: "steam://run/1", format: richedit.Format{Bold: true}}}, `<b>go <a href="steam://run/1">steam://run/1</a></b>`},
 		{"other schemes stay text", []span{{text: "file:///etc/passwd javascript:x"}}, "file:///etc/passwd javascript:x"},
 	} {
 		if got := spansToHTML(tt.spans); got != tt.want {
@@ -51,7 +51,7 @@ func TestMessageHTML(t *testing.T) {
 	}{
 		{"lines", []richedit.Line{para(text("a < b")), para(text("c"))}, "a &lt; b<br/>c", "a < b\nc"},
 		{"empty line", []richedit.Line{para(text("a")), para(), para(text("b"))}, "a<br/><br/>b", "a\n\nb"},
-		{"bold over lines", []richedit.Line{para(richedit.Run{Text: "a", Bold: true}), para(richedit.Run{Text: "b", Bold: true})},
+		{"bold over lines", []richedit.Line{para(richedit.Run{Text: "a", Format: richedit.Format{Bold: true}}), para(richedit.Run{Text: "b", Format: richedit.Format{Bold: true}})},
 			"<b>a<br/>b</b>", "a\nb"},
 		{"list", []richedit.Line{para(text("bring:")), item("cake"), item("tea & milk"), para(text("bye"))},
 			"bring:<ul><li>cake</li><li>tea &amp; milk</li></ul>bye", "bring:\n• cake\n• tea & milk\nbye"},
@@ -68,7 +68,7 @@ func TestMessageHTML(t *testing.T) {
 		{"empty line between lists", []richedit.Line{item("a"), para(), item("b")},
 			"<ul><li>a</li></ul><br/><ul><li>b</li></ul>", "• a\n\n• b"},
 		{"heading", []richedit.Line{head("News"), para(text("text"))}, "<h2>News</h2>text", "News\ntext"},
-		{"links", []richedit.Line{para(text("see "), richedit.Run{Text: "the <wiki>", Link: "https://example.org/?a=1&b=2", Bold: true}),
+		{"links", []richedit.Line{para(text("see "), richedit.Run{Text: "the <wiki>", Link: "https://example.org/?a=1&b=2", Format: richedit.Format{Bold: true}}),
 			item("https://example.org/x")},
 			`see <b><a href="https://example.org/?a=1&amp;b=2">the &lt;wiki&gt;</a></b><ul><li><a href="https://example.org/x">https://example.org/x</a></li></ul>`,
 			"see the <wiki>\n• https://example.org/x"},
@@ -98,8 +98,8 @@ func TestMessageHTML(t *testing.T) {
 
 func TestTrimMessage(t *testing.T) {
 	blank := richedit.Line{Runs: []richedit.Run{{Text: " \t"}}}
-	got := trimMessage([]richedit.Line{{}, blank, {Runs: []richedit.Run{{Text: " "}, {Text: " hi ", Bold: true}, {Text: " "}}}, blank, {}})
-	if len(got) != 1 || len(got[0].Runs) != 1 || got[0].Runs[0] != (richedit.Run{Text: "hi", Bold: true}) {
+	got := trimMessage([]richedit.Line{{}, blank, {Runs: []richedit.Run{{Text: " "}, {Text: " hi ", Format: richedit.Format{Bold: true}}, {Text: " "}}}, blank, {}})
+	if len(got) != 1 || len(got[0].Runs) != 1 || got[0].Runs[0] != (richedit.Run{Text: "hi", Format: richedit.Format{Bold: true}}) {
 		t.Fatalf("got %+v", got)
 	}
 	if got := trimMessage([]richedit.Line{blank, {}, blank}); len(got) != 0 {
@@ -127,7 +127,7 @@ func TestConversationKeys(t *testing.T) {
 
 // TestSpansToHTMLIsXML: servers parse long (image) messages as XML.
 func TestSpansToHTMLIsXML(t *testing.T) {
-	out := spansToHTML([]span{{text: "a & b\n<c> 'd' \"e\" https://example.org/?x=\"1\"&y='2'", bold: true}, {text: "\nf", italic: true}})
+	out := spansToHTML([]span{{text: "a & b\n<c> 'd' \"e\" https://example.org/?x=\"1\"&y='2'", format: richedit.Format{Bold: true}}, {text: "\nf", format: richedit.Format{Italic: true}}})
 	d := xml.NewDecoder(strings.NewReader("<document>" + out + "</document>"))
 	for {
 		_, err := d.Token()

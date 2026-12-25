@@ -373,12 +373,12 @@ func TestGTKTableMenuActions(t *testing.T) {
 // does not know stays where the text is not changed.
 func TestGTKCellKeepsTheRest(t *testing.T) {
 	needGTK(t)
-	const in = `<table width="90%"><tr><td bgcolor="#eee"><p style="color:red">x</p><p><u>y</u></p></td><td>` + "\n  a\n  b </td></tr></table>"
+	const in = `<table width="90%"><tr><td bgcolor="#eee"><p style="font-family:Serif">x</p><p><font face="Serif">y</font></p></td><td>` + "\n  a\n  b </td></tr></table>"
 	e := shown(t, in)
 	onMain(func() {
 		e.openCellAt(cellPlace{})
 		cellType(t, e, "z")
-		want := strings.Replace(in, "<p><u>y</u></p>", "<p>yz</p>", 1)
+		want := strings.Replace(in, `<p><font face="Serif">y</font></p>`, "<p>yz</p>", 1)
 		if got := e.HTML(); got != want {
 			t.Errorf("%s, want %s", got, want)
 		}

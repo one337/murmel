@@ -3,7 +3,6 @@ package richedit
 import (
 	"encoding/xml"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/one337/murmel/internal/ui/richtext"
@@ -15,15 +14,10 @@ type Loss uint8
 
 // The kinds, in the order Losses lists them.
 const (
-	LostUnderline Loss = iota
-	LostStrikethrough
-	LostEmphasis // bold and italic written as a style: Parse only knows the elements
-	LostColors
-	LostSizes
-	LostFonts
+	LostBackgrounds Loss = iota // the colour behind text
+	LostFonts                   // but not whether all letters have the same width
 	LostAlignment
 	LostIndents
-	LostScripts // superscript and subscript
 	LostNumbering
 	LostNestedLists
 	LostTables
@@ -36,8 +30,7 @@ const (
 // loses when it is edited. What holds the paragraphs stays: lists with
 // their numbers, a centred part, an indented one.
 //
-// Clients built on Qt add formatting that nobody chose: colour and
-// underline of links, bold and larger text in headings, margins, and a
+// Clients built on Qt add formatting that nobody chose: margins, and a
 // default font on the whole document. That does not count. Formatting
 // without text in it does not count either.
 func Losses(s string) []Loss {
@@ -145,17 +138,10 @@ func readElement(t xml.StartElement) openElement {
 // countLosses marks in found what the editor drops around a text inside
 // the elements open.
 func countLosses(open []openElement, found *[lossKinds]bool) {
-	var heading, link bool
 	lists := 0
 	for _, e := range open {
 		if e.name == "ul" || e.name == "ol" {
 			lists++
-		}
-		switch e.name {
-		case "h1", "h2", "h3", "h4", "h5", "h6":
-			heading = true
-		case "a":
-			link = link || e.href != ""
 		}
 	}
 	for _, e := range open {
@@ -165,20 +151,10 @@ func countLosses(open []openElement, found *[lossKinds]bool) {
 		switch e.name {
 		case "html", "body":
 			continue // the default font of a whole document
-		case "u", "ins":
-			mark(found, LostUnderline, !link)
-		case "s", "strike", "del":
-			found[LostStrikethrough] = true
-		case "big", "small":
-			found[LostSizes] = true
 		case "font":
-			mark(found, LostColors, e.attrs["color"] != "" && !link)
-			mark(found, LostSizes, e.attrs["size"] != "")
-			mark(found, LostFonts, e.attrs["face"] != "")
-		case "code", "tt", "kbd", "samp", "pre":
+			mark(found, LostFonts, e.attrs["face"] != "" && !richtext.IsMono(e.attrs["face"]))
+		case "pre":
 			found[LostFonts] = true
-		case "sub", "sup":
-			found[LostScripts] = true
 		case "center":
 			found[LostAlignment] = true
 		case "blockquote":
@@ -193,30 +169,18 @@ func countLosses(open []openElement, found *[lossKinds]bool) {
 		case "a":
 			mark(found, LostLinks, e.href != "" && !richtext.SafeLink(e.href))
 		}
-		countStyle(e, heading, link, found)
+		countStyle(e, found)
 	}
 }
 
 // countStyle marks what the editor drops of an element's style and
 // alignment.
-func countStyle(e openElement, heading, link bool, found *[lossKinds]bool) {
+func countStyle(e openElement, found *[lossKinds]bool) {
 	st := e.style
-	line := st["text-decoration"] + " " + st["text-decoration-line"]
-	mark(found, LostUnderline, strings.Contains(line, "underline") && !link)
-	mark(found, LostStrikethrough, strings.Contains(line, "line-through"))
-	weight, _ := strconv.Atoi(st["font-weight"])
-	mark(found, LostEmphasis, (weight >= 600 || strings.HasPrefix(st["font-weight"], "bold")) && !heading)
-	mark(found, LostEmphasis, st["font-style"] == "italic" || st["font-style"] == "oblique")
-	mark(found, LostColors, st["color"] != "" && !link)
 	for _, k := range []string{"background-color", "background"} {
-		mark(found, LostColors, st[k] != "" && st[k] != "transparent" && st[k] != "none")
+		mark(found, LostBackgrounds, st[k] != "" && st[k] != "transparent" && st[k] != "none")
 	}
-	// Qt writes a heading's size as a word ("x-large"); a size with a unit
-	// was chosen.
-	size := st["font-size"]
-	mark(found, LostSizes, size != "" && (!heading || strings.ContainsAny(size, "0123456789")))
-	mark(found, LostFonts, st["font-family"] != "")
-	mark(found, LostScripts, st["vertical-align"] == "sub" || st["vertical-align"] == "super")
+	mark(found, LostFonts, st["font-family"] != "" && !richtext.IsMono(st["font-family"]))
 	for _, align := range []string{e.attrs["align"], st["text-align"]} {
 		mark(found, LostAlignment, align == "center" || align == "right" || align == "justify")
 	}

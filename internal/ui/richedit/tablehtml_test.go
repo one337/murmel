@@ -212,7 +212,7 @@ func TestCellHTML(t *testing.T) {
 	}{
 		{nil, ""},
 		{[]Line{{Runs: []Run{{Text: "a<"}}}}, "a&lt;"},
-		{[]Line{{Runs: []Run{{Text: "a", Bold: true}}}, {}, {Runs: []Run{{Text: "b"}}}}, "<b>a</b><br/><br/>b"},
+		{[]Line{{Runs: []Run{{Text: "a", Format: Format{Bold: true}}}}, {}, {Runs: []Run{{Text: "b"}}}}, "<b>a</b><br/><br/>b"},
 		{[]Line{{Runs: []Run{{Text: "a"}}}, {Kind: ItemLine, Runs: []Run{{Text: "b"}}}}, "<p>a</p><ul><li>b</li></ul>"},
 	} {
 		if got := cellHTML(c.lines); got != c.want {

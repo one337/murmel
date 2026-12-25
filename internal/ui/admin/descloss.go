@@ -25,7 +25,7 @@ func newLossRow(html string) *imagerefusal.Row {
 			names[i] = lossName(l)
 		}
 		// TRANSLATORS: %s is one or more kinds of formatting, for example
-		// "underlining, colors or tables".
+		// "background colors, fonts or tables".
 		r.Show(fmt.Sprintf(i18n.Tr("If you change a paragraph with %s, it loses them. The text stays."), joinNames(names)))
 	}
 	return r
@@ -45,27 +45,16 @@ func joinNames(names []string) string {
 // lossName names a kind of formatting inside the sentence of the warning.
 func lossName(l richedit.Loss) string {
 	switch l {
-	case richedit.LostUnderline:
+	case richedit.LostBackgrounds:
 		// TRANSLATORS: This and the following messages are kinds of
 		// formatting for "If you change a paragraph with %s, it loses them."
-		return i18n.Tr("underlines")
-	case richedit.LostStrikethrough:
-		return i18n.Tr("struck-through words")
-	case richedit.LostEmphasis:
-		// TRANSLATORS: Bold and italic text, as a kind of formatting.
-		return i18n.Tr("bold or italic words")
-	case richedit.LostColors:
-		return i18n.Tr("colors")
-	case richedit.LostSizes:
-		return i18n.Tr("text sizes")
+		return i18n.Tr("background colors")
 	case richedit.LostFonts:
 		return i18n.Tr("fonts")
 	case richedit.LostAlignment:
 		return i18n.Tr("alignments")
 	case richedit.LostIndents:
 		return i18n.Tr("indents")
-	case richedit.LostScripts:
-		return i18n.Tr("super- and subscripts")
 	case richedit.LostNumbering:
 		return i18n.Tr("numbers")
 	case richedit.LostNestedLists:

@@ -43,23 +43,12 @@ func TestLosses(t *testing.T) {
 		s    string
 		want []Loss
 	}{
-		{`normal <u>unter</u>`, []Loss{LostUnderline}},
-		{`<span style="text-decoration: underline">a</span>`, []Loss{LostUnderline}},
-		{`<s>a</s>`, []Loss{LostStrikethrough}},
-		{`<a href="https://example.org/"><s>a</s></a>`, []Loss{LostStrikethrough}},
-		{`<span style="TEXT-DECORATION:line-through">a</span>`, []Loss{LostStrikethrough}},
-		{`<span style=" font-weight:600;">a</span>`, []Loss{LostEmphasis}},
-		{`<span style="font-style:italic">a</span>`, []Loss{LostEmphasis}},
-		{`<span style="color:#ff0000">a</span>`, []Loss{LostColors}},
-		{`<FONT COLOR="red">a</FONT>`, []Loss{LostColors}},
-		{`<a href="https://example.org/"><span style="background-color:yellow">a</span></a>`, []Loss{LostColors}},
-		{`<span style="font-size:20pt">a</span>`, []Loss{LostSizes}},
-		{`<h2><span style="font-size:30pt">a</span></h2>`, []Loss{LostSizes}},
-		// Typed on after a deleted heading, the text stays large.
-		{`<b><span style="font-size:x-large">Text</span></b>`, []Loss{LostSizes}},
-		{`<big>a</big>`, []Loss{LostSizes}},
-		{`<font size="5">a</font>`, []Loss{LostSizes}},
-		{`<code>a</code>`, []Loss{LostFonts}},
+		// What the editor keeps.
+		{`<u>a</u><s>b</s><b>c</b><span style="text-decoration: underline line-through; font-weight:600; font-style:italic">d</span>`, nil},
+		{`<span style="color:#ff0000; font-size:20pt">a</span><FONT COLOR="red" size="5">a</FONT><big>b</big>H<sub>2</sub>O`, nil},
+		{`<code>a</code><span style="font-family:'monospace'">b</span><font face="Courier New">c</font>`, nil},
+		{`<a href="https://example.org/"><span style="background-color:yellow">a</span></a>`, []Loss{LostBackgrounds}},
+		{`<pre>a</pre>`, []Loss{LostFonts}},
 		{`<font face="Serif">a</font>`, []Loss{LostFonts}},
 		{`<span style="font-family:'Serif'">a</span>`, []Loss{LostFonts}},
 		{`<p align="center">a</p>`, []Loss{LostAlignment}},
@@ -68,29 +57,27 @@ func TestLosses(t *testing.T) {
 		{`<p><blockquote>a</blockquote></p>`, []Loss{LostIndents}},
 		{`<p style="margin-left:40px">a</p>`, []Loss{LostIndents}},
 		{`<p style="-qt-block-indent:1">a</p>`, []Loss{LostIndents}},
-		{`H<sub>2</sub>O`, []Loss{LostScripts}},
-		{`<span style="vertical-align:super">2</span>`, []Loss{LostScripts}},
 		{`<ul><li>a<ul><li>b</li></ul></li></ul>`, []Loss{LostNestedLists}},
 		{`<ul><li>a<ol><li>b</li></ol></li></ul>`, []Loss{LostNumbering, LostNestedLists}},
 		// What holds the paragraphs stays when one is edited. Qt puts an
 		// inner list beside the item, not into it.
 		{`<center><p>a</p><ol><li>b</li></ol></center><blockquote>c</blockquote><ul><li>a</li><ul><li>b</li></ul></ul>`, nil},
 		{`<div style="color:red">a</div>`, nil},
-		{`<font color="red"><p>a</p></font>`, []Loss{LostColors}},
+		{`<font face="Serif"><p>a</p></font>`, []Loss{LostFonts}},
 		// Also behind a fault that ends what the XML reader reads.
-		{`a < b</i> <u>c</u>`, []Loss{LostUnderline}},
+		{`a < b</i> <font face="Serif">c</font>`, []Loss{LostFonts}},
 		{`<table><tr><td>a</td></tr></table>`, []Loss{LostTables}},
 		// A table and a separator line stay whole; those in an item or a
 		// heading are not shown, and a frame around text is that text.
 		{`a<hr/>b<hr>c`, nil},
 		{`<table><tr><td>a</td><td bgcolor="#ff0000"><hr/>b</td></tr></table>`, nil},
 		// The text in its cells can be edited.
-		{`<table><tr><td><u>a</u></td><td>b</td></tr></table>`, []Loss{LostUnderline}},
+		{`<table><tr><td><font face="Serif">a</font></td><td>b</td></tr></table>`, []Loss{LostFonts}},
 		{`<ul><li>a<hr/>b<table><tr><td>c</td><td>d</td></tr></table></li></ul>`, []Loss{LostTables, LostSeparators}},
 		{`<a href="https://example.org/"><img src="data:image/png;base64,AA=="/></a>`, []Loss{LostLinks}},
 		{`<a href="javascript:alert(1)">a</a>`, []Loss{LostLinks}},
 		// Each kind once, in a fixed order.
-		{`<hr/><span style="color:red">a</span><u>b</u><u>c</u>`, []Loss{LostUnderline, LostColors}},
+		{`<hr/><pre>a</pre><span style="background:red">b</span><pre>c</pre>`, []Loss{LostBackgrounds, LostFonts}},
 	} {
 		if got := Losses(tt.s); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: %v, want %v", tt.s, got, tt.want)
@@ -102,7 +89,7 @@ func TestLosses(t *testing.T) {
 func TestLossesOfOwnHTML(t *testing.T) {
 	lines := []Line{
 		{Kind: HeadingLine, Level: 1, Runs: []Run{{Text: "Titel"}}},
-		{Runs: []Run{{Text: "fett", Bold: true, Italic: true, Link: "https://example.org/"}}},
+		{Runs: []Run{{Text: "fett", Link: "https://example.org/", Format: Format{Bold: true, Italic: true, Strike: true, Mono: true, Script: "sub", Size: "18pt"}}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "eins" + ItemBreak + "zwei"}}},
 		{Kind: ImageLine, Image: png1x1},
 	}

@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	lossHTML    = `<p>Rules: <u>be nice</u>, <span style="color:#ff0000">no spam</span></p>`
-	lossWarning = "Not everything is kept when you edit\nIf you change a paragraph with underlines or colors, it loses them. The text stays."
+	lossHTML    = `<p>Rules: <span style="background-color:#ffff00">be nice</span>, <font face="Serif">no spam</font></p>`
+	lossWarning = "Not everything is kept when you edit\nIf you change a paragraph with background colors or fonts, it loses them. The text stays."
 )
 
 // The warning stands above the editor, names what is lost and has no close
@@ -25,11 +25,12 @@ func TestGTKDescriptionLossWarning(t *testing.T) {
 	for _, tt := range []struct{ html, want string }{
 		{"", ""},
 		{`<h2 style=" margin-left:0px;"><b><span style="font-size:x-large">Rules</span></b></h2><a href="https://example.org/"><span style="color:#0b8eb2">Link</span></a>`, ""},
-		{`<u>a</u>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, it loses them. The text stays."},
+		{`<u>a</u><span style="color:red;font-size:20pt">b</span>`, ""},
+		{`<font face="Serif">a</font>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, it loses them. The text stays."},
 		{lossHTML, lossWarning},
 		{lossHTML + `<hr/><table><tr><td>a</td><td>b</td></tr></table>`, lossWarning},
-		{`<table><tr><td>a</td><td><s>b</s></td></tr></table>`, "Not everything is kept when you edit\nIf you change a paragraph with struck-through words, it loses them. The text stays."},
-		{`<ol><li><u>a</u><ol><li><s>b</s></li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with underlines, struck-through words, numbers or nested lists, it loses them. The text stays."},
+		{`<table><tr><td>a</td><td><pre>b</pre></td></tr></table>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, it loses them. The text stays."},
+		{`<ol><li><pre>a</pre><ol><li>b</li></ol></li></ol>`, "Not everything is kept when you edit\nIf you change a paragraph with fonts, numbers or nested lists, it loses them. The text stays."},
 	} {
 		x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: tt.html}, 900)
 		onMain(func() {
@@ -81,7 +82,7 @@ func TestGTKDescriptionWithATable(t *testing.T) {
 // Every kind of loss has a name of its own.
 func TestLossNames(t *testing.T) {
 	seen := map[string]bool{}
-	for l := richedit.LostUnderline; l <= richedit.LostLinks; l++ {
+	for l := richedit.LostBackgrounds; l <= richedit.LostLinks; l++ {
 		n := lossName(l)
 		if n == "" || seen[n] {
 			t.Errorf("kind %d is called %q", l, n)

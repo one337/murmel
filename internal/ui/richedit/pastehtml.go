@@ -181,7 +181,7 @@ func textOf(l Line) string {
 }
 
 // rewritten is the table as Murmel makes one: its cells with their text,
-// bold, italic, links and lists, but without the fonts, colors and sizes of
+// bold, italic, lines, links and lists, but without the fonts, colors and sizes of
 // where it comes from.
 func (t *table) rewritten() string {
 	var b strings.Builder
@@ -236,6 +236,10 @@ func cellLines(html string) []Line {
 		case FixedLine:
 			lines = append(lines, asText(l.Raw)...)
 		default:
+			for i := range l.Runs {
+				f := &l.Runs[i].Format
+				f.Color, f.Size, f.Mono, f.Script = "", "", false, ""
+			}
 			lines = append(lines, l)
 		}
 	}

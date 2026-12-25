@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 11:20+0100\n"
+"POT-Creation-Date: 2026-12-25 12:24+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -808,7 +808,7 @@ msgid "Not everything is kept when you edit"
 msgstr "Nicht alles bleibt beim Bearbeiten erhalten"
 
 #. TRANSLATORS: %s is one or more kinds of formatting, for example
-#. "underlining, colors or tables".
+#. "background colors, fonts or tables".
 #: internal/ui/admin/descloss.go
 #, go-format
 msgid "If you change a paragraph with %s, it loses them. The text stays."
@@ -825,25 +825,8 @@ msgstr "%[1]s oder %[2]s"
 #. TRANSLATORS: This and the following messages are kinds of
 #. formatting for "If you change a paragraph with %s, it loses them."
 #: internal/ui/admin/descloss.go
-msgid "underlines"
-msgstr "Unterstreichungen"
-
-#: internal/ui/admin/descloss.go
-msgid "struck-through words"
-msgstr "Durchstreichungen"
-
-#. TRANSLATORS: Bold and italic text, as a kind of formatting.
-#: internal/ui/admin/descloss.go
-msgid "bold or italic words"
-msgstr "Hervorhebungen"
-
-#: internal/ui/admin/descloss.go
-msgid "colors"
-msgstr "Farben"
-
-#: internal/ui/admin/descloss.go
-msgid "text sizes"
-msgstr "Schriftgrößen"
+msgid "background colors"
+msgstr "Hintergrundfarben"
 
 #: internal/ui/admin/descloss.go
 msgid "fonts"
@@ -856,10 +839,6 @@ msgstr "Ausrichtungen"
 #: internal/ui/admin/descloss.go
 msgid "indents"
 msgstr "Einzügen"
-
-#: internal/ui/admin/descloss.go
-msgid "super- and subscripts"
-msgstr "Hoch- und Tiefstellungen"
 
 #: internal/ui/admin/descloss.go
 msgid "numbers"
@@ -5430,6 +5409,24 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "underlines"
+#~ msgstr "Unterstreichungen"
+
+#~ msgid "struck-through words"
+#~ msgstr "Durchstreichungen"
+
+#~ msgid "bold or italic words"
+#~ msgstr "Hervorhebungen"
+
+#~ msgid "colors"
+#~ msgstr "Farben"
+
+#~ msgid "text sizes"
+#~ msgstr "Schriftgrößen"
+
+#~ msgid "super- and subscripts"
+#~ msgstr "Hoch- und Tiefstellungen"
 
 #~ msgid "Couldn't read password"
 #~ msgstr "Passwort nicht lesbar"

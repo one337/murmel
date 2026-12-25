@@ -64,11 +64,13 @@ func TestSizes(t *testing.T) {
 		`<span style="font-size:16px">`: "120", `<span style="font-size:90%">`: "90", `<span style="font-size:1.1em">`: "110", `<span style="font-size:1.1rem">`: "110",
 		`<span style="font-size:medium">`: "", `<span style="font-size:x-small">`: "80", `<span style="font-size:larger">`: "120",
 		`<font size="5">`: "150", `<font size="+1">`: "120", `<font size="-1">`: "80", `<font size="99">`: "150", `<font size="-99">`: "80", `<font size="x">`: "",
-		`<big>`: "120", `<small>`: "83", `<h1>`: "150", `<h3>`: "120", `<h4>`: "", `<h6>`: "80",
-		`<span style="font-size:0pt">`: "", `<span style="font-size:-5pt">`: "", `<span style="font-size:NaNpt">`: "", `<span style="font-size:Infpt">`: "150",
+		`<big>`: "120", `<small>`: "80", `<h1>`: "150", `<h3>`: "120", `<h4>`: "", `<h6>`: "80",
+		`<span style="font-size:0pt">`: "", `<span style="font-size:-5pt">`: "", `<span style="font-size:NaNpt">`: "", `<span style="font-size:Infpt">`: "",
+		// The font of the program that wrote a whole document is not meant.
+		`<html><head></head><body style="font-family:'Courier'; font-size:8pt; font-weight:600; color:red">`: "",
 		// In relation to the text around, which may be larger than shown.
 		`<span style="font-size:20pt"><span style="font-size:50%">`: "",
-		strings.Repeat("<big>", 2):                                  "144", strings.Repeat("<small>", 200): "80", strings.Repeat("<big>", 200) + `<span style="font-size:10pt">`: "",
+		strings.Repeat("<big>", 2):                                  "150", strings.Repeat("<small>", 200): "80", strings.Repeat("<big>", 200) + `<span style="font-size:10pt">`: "",
 	} {
 		if want != "" {
 			want = `size="` + want + `%"`

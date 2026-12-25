@@ -118,13 +118,13 @@ func (p *parser) readTable(d *xml.Decoder) *Table {
 				to.start(tok)
 			case name == "tr":
 				closeCell()
-				row = p.look().in(tok)
+				row = p.look().In(tok)
 				t.Rows++
 			case name == "td" || name == "th":
 				closeCell()
 				t.Rows = max(t.Rows, 1)
 				t.Cells = append(t.Cells, newCell(tok, t.Rows-1))
-				cell = &parser{bol: true, rules: p.rules, items: p.items, base: row.in(tok)}
+				cell = &parser{bol: true, rules: p.rules, items: p.items, base: row.In(tok)}
 			case name != "thead" && name != "tbody" && name != "tfoot" && name != "colgroup" && name != "col":
 				to.start(tok)
 			}

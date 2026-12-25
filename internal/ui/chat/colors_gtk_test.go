@@ -26,11 +26,12 @@ func TestGTKColorsAreReadable(t *testing.T) {
 	sm, display := adw.StyleManagerGetDefault(), gdk.DisplayGetDefault()
 	var win *adw.Window
 	var texts []*gtk.Label
-	names := []string{"other", "own", "classic", "welcome", "description", "page"}
+	names := []string{"other", "own", "classic", "welcome", "description", "page", "message field"}
+	var field *composer
 	onMain(func() {
 		sheet, big := gtk.NewCSSProvider(), gtk.NewCSSProvider()
 		sheet.LoadFromPath("../../../data/style.css")
-		big.LoadFromString(`.big box label { font-size: 32px; font-weight: 900; }`)
+		big.LoadFromString(`.big box label, .big textview { font-size: 32px; font-weight: 900; }`)
 		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 		gtk.StyleContextAddProviderForDisplay(display, big, gtk.STYLE_PROVIDER_PRIORITY_USER)
 		sm.SetColorScheme(adw.ColorSchemeForceLight)
@@ -75,6 +76,12 @@ func TestGTKColorsAreReadable(t *testing.T) {
 		row.Append(page.page)
 		texts = append(texts, page.pageText.FirstChild().(*gtk.Box).FirstChild().(*gtk.Label))
 
+		field = newComposer()
+		field.ed.LoadHTML(html)
+		bar := gtk.NewBox(gtk.OrientationVertical, 0)
+		bar.AddCSSClass("composer-bar")
+		bar.Append(field.root)
+		row.Append(bar)
 		row.AddCSSClass("big")
 		win = adw.NewWindow()
 		win.SetDefaultSize(1600, 700)
@@ -87,7 +94,7 @@ func TestGTKColorsAreReadable(t *testing.T) {
 				return false
 			}
 		}
-		return true
+		return field.view.IsDrawable()
 	})
 	// The desktop's setting, which is this test's own (testguard).
 	var desktop *gio.Settings
@@ -124,23 +131,31 @@ func TestGTKColorsAreReadable(t *testing.T) {
 				return
 			}
 			seen := map[string]bool{}
-			for i, l := range texts {
-				r, _ := l.ComputeBounds(win.Content())
-				x, y, line := int(r.X()-p.X0), int(r.Y()-p.Y0), l.Height()/len(colors)
+			for i, name := range names {
+				area := func(k int) (x, y, w, h int) { return rendertest.TextLine(field.view, k, win.Content()) }
+				if i < len(texts) {
+					l := texts[i]
+					area = func(k int) (x, y, w, h int) {
+						r, _ := l.ComputeBounds(win.Content())
+						line := l.Height() / len(colors)
+						return int(r.X()), int(r.Y()) + k*line, l.Width(), line
+					}
+					if !strings.Contains(l.Text(), "HHHHH") {
+						t.Errorf("%s: text %q", name, l.Text())
+					}
+				}
 				for k, c := range colors {
-					ratio, text, on := p.Contrast(x, y+k*line, l.Width(), line)
+					x, y, w, h := area(k)
+					ratio, text, on := p.Contrast(x-int(p.X0), y-int(p.Y0), w, h)
 					if ratio < 4.5 {
-						t.Errorf("%s, %s: %s is drawn as %v on %v, %.2f:1", style.name, names[i], c, text, on, ratio)
+						t.Errorf("%s, %s: %s is drawn as %v on %v, %.2f:1", style.name, name, c, text, on, ratio)
 					}
 					if on[3] != 255 {
-						t.Errorf("%s, %s: no background drawn", style.name, names[i])
+						t.Errorf("%s, %s: no background drawn", style.name, name)
 					}
 					if k == 0 {
 						seen[string(on[:])] = true
 					}
-				}
-				if !strings.Contains(l.Text(), "HHHHH") {
-					t.Errorf("%s: text %q", names[i], l.Text())
 				}
 			}
 			if len(seen) < 4 {

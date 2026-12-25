@@ -44,9 +44,9 @@ func TestGTKEditorSavesClientHTMLUnchanged(t *testing.T) {
 func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 	needGTK(t)
 	const (
-		red  = `<p style="color:red">Regel</p>`
-		blue = `<p style="color:blue">Regel</p>`
-		list = `<ol><li><u>eins</u></li><li><s>zwei</s></li></ol>`
+		red  = `<p style="font-family:Serif">Regel</p>`
+		blue = `<p style="font-family:Sans">Regel</p>`
+		list = `<ol><li><font face="Serif">eins</font></li><li><font face="Sans">zwei</font></li></ol>`
 		all  = red + list + blue
 	)
 	// The text is "Regel", "• eins", "• zwei", "Regel".
@@ -89,7 +89,7 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(12))
 			typeText(e, "\n")
 			typeText(e, "neu")
-		}, red + `<ol><li><u>eins</u></li><li>neu</li><li><s>zwei</s></li></ol>` + blue},
+		}, red + `<ol><li><font face="Serif">eins</font></li><li>neu</li><li><font face="Sans">zwei</font></li></ol>` + blue},
 		{"Enter within a paragraph", func(e *Editor) {
 			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(2))
 			typeText(e, "\n")
@@ -97,7 +97,7 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 		{"two paragraphs joined", func(e *Editor) {
 			e.Buffer().PlaceCursor(e.Buffer().IterAtOffset(20))
 			keyBackspace(e)
-		}, red + `<ol><li><u>eins</u></li><li>zweiRegel</li></ol>`},
+		}, red + `<ol><li><font face="Serif">eins</font></li><li>zweiRegel</li></ol>`},
 		{"a line put together of two equal ones", func(e *Editor) {
 			selectRange(e, 2, 22)
 			e.Buffer().DeleteSelection(true, true)
@@ -141,12 +141,12 @@ func TestGTKEditorKeepsUntouchedParagraphs(t *testing.T) {
 func TestGTKEditorMovesParagraphs(t *testing.T) {
 	needGTK(t)
 	const (
-		red  = `<p style="color:red">Regel</p>`
-		blue = `<p style="color:blue">Regel</p>`
-		mid  = `<p><u>Mitte</u></p>`
+		red  = `<p style="font-family:Serif">Regel</p>`
+		blue = `<p style="font-family:Sans">Regel</p>`
+		mid  = `<p><font face="Serif">Mitte</font></p>`
 	)
 	e := shown(t, red+mid+blue)
-	other := shown(t, `<p><u>x</u></p>`)
+	other := shown(t, `<p><font face="Serif">x</font></p>`)
 	onMain(func() {
 		selectRange(e, 0, 6) // with the end of its line
 		keyCut(e)
@@ -167,7 +167,7 @@ func TestGTKEditorMovesParagraphs(t *testing.T) {
 	})
 	waitOnMain(t, "paste elsewhere", func() bool { return bufferText(other) == "Regel\nx" })
 	onMain(func() {
-		if got, want := other.HTML(), `<p>Regel</p><p><u>x</u></p>`; got != want {
+		if got, want := other.HTML(), `<p>Regel</p><p><font face="Serif">x</font></p>`; got != want {
 			t.Errorf("in another editor: saved as\n%s\nwant\n%s", got, want)
 		}
 		e.Buffer().PlaceCursor(e.Buffer().StartIter())
@@ -185,7 +185,7 @@ func TestGTKEditorMovesParagraphs(t *testing.T) {
 // a third.
 func TestGTKEditorTextBetweenJoinedLinesIsNew(t *testing.T) {
 	needGTK(t)
-	e := shown(t, `<p style="color:red">Regel</p><p><u>Mitte</u></p><p><u>Ende</u></p>`)
+	e := shown(t, `<p style="font-family:Serif">Regel</p><p><font face="Serif">Mitte</font></p><p><font face="Serif">Ende</font></p>`)
 	onMain(func() {
 		del := func(from, to int) {
 			selectRange(e, from, to)

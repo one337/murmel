@@ -2,8 +2,8 @@
 // editors share.
 //
 // It works on a small document model: what the editor can produce.
-// Paragraphs, headings and list items hold runs of text that may be bold,
-// italic and/or a link; images stand on their own line. Existing HTML is
+// Paragraphs, headings and list items hold runs of text with one formatting
+// (format.go) and/or a link; images stand on their own line. Existing HTML is
 // imported into it (anything else is shown as plain text). Saved is
 // well-formed XML, which murmur requires for long or image-bearing text:
 // the paragraphs that were changed anew, the others as they were loaded,
@@ -44,9 +44,9 @@ const ItemBreak = "\u2028"
 // Run is text with one formatting. In a list item, ItemBreak stands for a
 // line break within the item.
 type Run struct {
-	Text         string
-	Bold, Italic bool
-	Link         string
+	Text string
+	Format
+	Link string
 }
 
 // Line is a paragraph, heading, list item, image, table or separator line.
@@ -97,8 +97,7 @@ type parser struct {
 	curAt   span
 	root    *node // the elements read
 	deepest int   // how deep they are nested
-	bold    int
-	italic  int
+	formats []styled
 	links   []string
 	skip    int
 	space   bool // a collapsed whitespace is pending
@@ -159,10 +158,10 @@ func (p *parser) addText(s string) {
 		p.curAt.from = p.at.from
 	}
 	p.curAt.to = p.at.to
-	run := Run{Text: s, Bold: p.bold > 0, Italic: p.italic > 0, Link: p.link()}
+	run := Run{Text: s, Format: besides(p.format(), p.link()), Link: p.link()}
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
-		if last.Bold == run.Bold && last.Italic == run.Italic && last.Link == run.Link {
+		if last.Format == run.Format && last.Link == run.Link {
 			last.Text += run.Text
 			return
 		}
@@ -232,13 +231,10 @@ func (l *Line) trimBreaks() {
 }
 
 func (p *parser) start(t xml.StartElement) {
+	defer p.openFormat(t) // a heading begins first
 	switch name := strings.ToLower(t.Name.Local); name {
 	case "script", "style", "head", "title":
 		p.skip++
-	case "b", "strong":
-		p.bold++
-	case "i", "em":
-		p.italic++
 	case "a":
 		href := strings.TrimSpace(attrOf(t, "href"))
 		if !richtext.SafeLink(href) {
@@ -279,18 +275,11 @@ func (p *parser) start(t xml.StartElement) {
 }
 
 func (p *parser) end(name string) {
+	p.closeFormat(name)
 	switch name {
 	case "script", "style", "head", "title":
 		if p.skip > 0 {
 			p.skip--
-		}
-	case "b", "strong":
-		if p.bold > 0 {
-			p.bold--
-		}
-	case "i", "em":
-		if p.italic > 0 {
-			p.italic--
 		}
 	case "a":
 		if len(p.links) > 0 {
@@ -401,12 +390,8 @@ func runsHTML(runs []Run) string {
 			continue
 		}
 		t := strings.ReplaceAll(html.EscapeString(r.Text), ItemBreak, "<br/>")
-		if r.Italic {
-			t = "<i>" + t + "</i>"
-		}
-		if r.Bold {
-			t = "<b>" + t + "</b>"
-		}
+		start, end := Tags(r.Format)
+		t = start + t + end
 		if r.Link != "" {
 			t = `<a href="` + html.EscapeString(r.Link) + `">` + t + "</a>"
 		}

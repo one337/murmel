@@ -403,7 +403,7 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 	})
 	waitText(t, e, "fett linkfett link")
 	wantLines(t, "after Paste", lines(t, e), []Line{{Runs: []Run{
-		{Text: "fett ", Bold: true}, {Text: "link", Link: link}, {Text: "fett ", Bold: true}, {Text: "link", Link: link},
+		{Text: "fett ", Format: Format{Bold: true}}, {Text: "link", Link: link}, {Text: "fett ", Format: Format{Bold: true}}, {Text: "link", Link: link},
 	}}})
 	onMain(func() { e.Undo() })
 	waitText(t, e, "fett link")
@@ -414,7 +414,7 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 	})
 	waitText(t, e, "fettfett link link")
 	wantLines(t, "after pasting without formatting in the bold word", lines(t, e), []Line{{Runs: []Run{
-		{Text: "fett", Bold: true}, {Text: "fett link"}, {Text: " ", Bold: true}, {Text: "link", Link: link},
+		{Text: "fett", Format: Format{Bold: true}}, {Text: "fett link"}, {Text: " ", Format: Format{Bold: true}}, {Text: "link", Link: link},
 	}}})
 	onMain(func() {
 		// From the menu, inside the link.
@@ -427,7 +427,7 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 	})
 	waitText(t, e, "fettfett link lifett linknk")
 	wantLines(t, "after pasting without formatting inside the link", lines(t, e), []Line{{Runs: []Run{
-		{Text: "fett", Bold: true}, {Text: "fett link"}, {Text: " ", Bold: true}, {Text: "li", Link: link},
+		{Text: "fett", Format: Format{Bold: true}}, {Text: "fett link"}, {Text: " ", Format: Format{Bold: true}}, {Text: "li", Link: link},
 		{Text: "fett link"}, {Text: "nk", Link: link},
 	}}})
 	before := lines(t, e)

@@ -22,8 +22,7 @@ import (
 	"github.com/one337/murmel/internal/ui/weakref"
 )
 
-// Editor is a text view with the formatting of the document model: bold,
-// italic, heading, bullet list, link and image. The editor that shows it
+// Editor is a text view with the formatting of the document model. The editor that shows it
 // places the view, the bold and italic buttons and the swatch.
 // The closures of its widgets and its buffer reach it through a weak
 // pointer (see internal/ui/weakref): it lives as long as its owner holds
@@ -33,7 +32,8 @@ type Editor struct {
 	view   *gtk.TextView
 	buffer *gtk.TextBuffer
 
-	bold, italic, heading, item, bulletTag *gtk.TextTag
+	formatTags
+	heading, item, bulletTag *gtk.TextTag
 	// levels mark a heading's level when it is not 2 (Line.Level) and give
 	// it the size of that level.
 	levels   [7]*gtk.TextTag
@@ -41,9 +41,12 @@ type Editor struct {
 	linkTags []*gtk.TextTag
 	// swatch is an invisible box whose style colour is the link colour
 	// (style.css): a text tag cannot use CSS.
-	swatch  *gtk.Box
-	images  map[uintptr]Line // texture or anchor → its image, table or separator line
-	imagePx int
+	swatch *gtk.Box
+	// backdrop tells what the text stands on; swatches holds both.
+	backdrop *richtext.Backdrop
+	swatches *gtk.Box
+	images   map[uintptr]Line // texture or anchor → its image, table or separator line
+	imagePx  int
 	// placeholders stand in for images Murmel cannot show, and show tables
 	// and separator lines; placeholderW is the space they were fitted to.
 	placeholders []placeholder
@@ -83,7 +86,7 @@ type Editor struct {
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	tableBtn           *gtk.Button
-	typing             struct{ bold, italic bool }
+	typing             Format // of what is typed next
 	pending            struct {
 		active    bool
 		offset, n int
@@ -136,8 +139,6 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	e.buffer = gtk.NewTextBuffer(nil)
 	// The editor keeps its own history (history.go).
 	e.buffer.SetEnableUndo(false)
-	e.bold = e.newTag("bold", "weight", 700)
-	e.italic = e.newTag("italic", "style", pango.StyleItalic)
 	e.heading = e.newTag("heading", "weight", 700)
 	glib.BaseObject(e.heading).SetObjectProperty("scale", richtext.HeadingSize(2))
 	glib.BaseObject(e.heading).SetObjectProperty("pixels-above-lines", 6)
@@ -152,7 +153,12 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	e.buffer.TagTable().Add(e.bulletTag)
 	e.swatch = gtk.NewBox(gtk.OrientationHorizontal, 0)
 	e.swatch.AddCSSClass("link-color-swatch")
-	e.swatch.SetVisible(false)
+	e.backdrop = richtext.NewBackdrop()
+	e.swatches = gtk.NewBox(gtk.OrientationHorizontal, 0)
+	e.swatches.SetVisible(false)
+	e.swatches.Append(e.swatch)
+	e.swatches.Append(e.backdrop.Box)
+	e.newFormatTags() // after the heading's: the size of a text in it counts
 
 	e.buffer.ConnectInsertText(func(at *gtk.TextIter, text string, _ int) {
 		e := ws.Value()
@@ -293,8 +299,8 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 		}
 	})
 
-	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.bold, func(e *Editor, on bool) { e.typing.bold = on })
-	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.italic, func(e *Editor, on bool) { e.typing.italic = on })
+	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.formatTags.bold, func(e *Editor, on bool) { e.typing.Bold = on })
+	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.formatTags.italic, func(e *Editor, on bool) { e.typing.Italic = on })
 
 	e.tableBtn = e.newTableButton()
 
@@ -310,6 +316,7 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 			}
 		})
 	}
+	e.backdrop.WhileShown(e.view, e.on((*Editor).showColors))
 	e.view.ConnectMap(func() {
 		recolour()
 		for _, prop := range []string{"dark", "accent-color-rgba", "high-contrast"} {
@@ -426,9 +433,9 @@ func (e *Editor) View() *gtk.TextView { return e.view }
 // Buffer is the view's text buffer.
 func (e *Editor) Buffer() *gtk.TextBuffer { return e.buffer }
 
-// Swatch must be placed in the same window as the view: links take its
-// colour.
-func (e *Editor) Swatch() *gtk.Box { return e.swatch }
+// Swatch must be placed on the same background as the view: the colours in
+// the text depend on it.
+func (e *Editor) Swatch() *gtk.Box { return e.swatches }
 
 // BoldButton formats the selection, or what is typed next, bold.
 func (e *Editor) BoldButton() *gtk.ToggleButton { return e.boldBtn }
@@ -506,7 +513,7 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 		}
 		on := b.Active()
 		if c := e.cell; c != nil {
-			if tag == e.bold {
+			if tag == e.formatTags.bold {
 				c.ed.boldBtn.SetActive(on)
 			} else {
 				c.ed.italicBtn.SetActive(on)
@@ -538,8 +545,8 @@ func (e *Editor) syncOuter() {
 	}
 	busy := o.busy
 	o.busy = true
-	o.boldBtn.SetActive(e.typing.bold)
-	o.italicBtn.SetActive(e.typing.italic)
+	o.boldBtn.SetActive(e.typing.Bold)
+	o.italicBtn.SetActive(e.typing.Italic)
 	o.busy = busy
 }
 
@@ -554,15 +561,15 @@ func (e *Editor) syncButtons() {
 	}
 	busy := e.busy
 	e.busy = true
-	e.typing.bold, e.typing.italic = it.HasTag(e.bold), it.HasTag(e.italic)
-	e.boldBtn.SetActive(e.typing.bold)
-	e.italicBtn.SetActive(e.typing.italic)
+	e.typing, _ = e.formatAt(it)
+	e.boldBtn.SetActive(e.typing.Bold)
+	e.italicBtn.SetActive(e.typing.Italic)
 	e.busy = busy
 	e.syncOuter()
 }
 
 // afterInsert formats typed text like its surroundings: the pending
-// bold/italic, the line's heading/list tag, and a new list item after
+// formatting, the line's heading/list tag, and a new list item after
 // Enter in a list (Enter on an empty item ends the list: the item itself
 // becomes a paragraph). It returns where the inserted text ends now.
 func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
@@ -573,16 +580,8 @@ func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
 	// Right gravity: behind the bullet of an item made there.
 	mark := e.buffer.CreateMark("", end, false)
 	defer e.buffer.DeleteMark(mark)
-	for _, f := range []struct {
-		tag *gtk.TextTag
-		on  bool
-	}{{e.bold, e.typing.bold}, {e.italic, e.typing.italic}} {
-		if f.on {
-			e.buffer.ApplyTag(f.tag, start, end)
-		} else {
-			e.buffer.RemoveTag(f.tag, start, end)
-		}
-	}
+	e.clearFormat(start, end)
+	e.applyFormat(e.typing, start, end)
 	// Text dropped into a bullet is no part of it.
 	e.buffer.RemoveTag(e.bulletTag, start, end)
 	text := e.buffer.Text(start, end, true)
@@ -1132,12 +1131,7 @@ func (e *Editor) load(lines []Line) {
 			off := e.buffer.EndIter().Offset()
 			e.buffer.Insert(e.buffer.EndIter(), r.Text)
 			start, end := e.buffer.IterAtOffset(off), e.buffer.EndIter()
-			if r.Bold {
-				e.buffer.ApplyTag(e.bold, start, end)
-			}
-			if r.Italic {
-				e.buffer.ApplyTag(e.italic, start, end)
-			}
+			e.applyFormat(r.Format, start, end)
 			if r.Link != "" {
 				e.buffer.ApplyTag(e.linkTag(r.Link), start, end)
 			}
@@ -1238,11 +1232,12 @@ func (e *Editor) Lines() []Line {
 				line = Line{Kind: line.Kind, Level: line.Level}
 				continue
 			}
-			href, _ := e.linkAt(it)
-			r := Run{Bold: it.HasTag(e.bold), Italic: it.HasTag(e.italic), Link: href}
-			if r != (Run{Bold: cur.Bold, Italic: cur.Italic, Link: cur.Link}) {
-				flush()
-				cur = r
+			if len(text) == 0 || it.TogglesTag(nil) {
+				f, href := e.formatAt(it)
+				if f != cur.Format || href != cur.Link {
+					flush()
+					cur = Run{Format: f, Link: href}
+				}
 			}
 			text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
 		}

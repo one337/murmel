@@ -125,7 +125,7 @@ type parser struct {
 	// styles are the looks of the open elements, base the one around them;
 	// span is the tag that gives the text written last its look.
 	styles []styled
-	base   look
+	base   Look
 	span   string
 	skip   int  // depth inside skipped elements
 	pre    int  // depth inside <pre>
@@ -198,7 +198,7 @@ func (p *parser) write(s string) {
 	l := p.look()
 	if p.link != "" {
 		// Links have their own, also where a client wrote it out.
-		l.color, l.underline = "", false
+		l.Color, l.Underline = "", false
 	}
 	span := l.span()
 	if span != p.span {

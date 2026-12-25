@@ -13,8 +13,8 @@ import (
 
 // span is a run of composer text with uniform formatting.
 type span struct {
-	text         string
-	bold, italic bool
+	text   string
+	format richedit.Format
 	// link is the address the text links to, "" for none.
 	link string
 }
@@ -65,14 +65,14 @@ func messageHTML(lines []richedit.Line) string {
 func lineBreak(before []span) span {
 	s := span{text: "\n"}
 	if n := len(before); n > 0 {
-		s.bold, s.italic = before[n-1].bold, before[n-1].italic
+		s.format = before[n-1].format
 	}
 	return s
 }
 
 func runSpans(spans []span, runs []richedit.Run) []span {
 	for _, r := range runs {
-		spans = append(spans, span{text: strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"), bold: r.Bold, italic: r.Italic, link: r.Link})
+		spans = append(spans, span{text: strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"), format: r.Format, link: r.Link})
 	}
 	return spans
 }
@@ -99,35 +99,24 @@ func messageText(lines []richedit.Line) string {
 }
 
 // spansToHTML serializes composer spans into the HTML subset Mumble
-// clients render: escaped text, <b>/<i> for formatting, <br/> for line
+// clients render: escaped text, the tags of its formatting, <br/> for line
 // breaks, <a> around links and addresses. Adjacent spans with the same
 // formatting merge. The output is well-formed XML: servers parse long
 // messages (images) as XML and drop them when that fails.
 func spansToHTML(spans []span) string {
 	var b strings.Builder
-	open := span{}
-	closeTags := func() {
-		if open.italic {
-			b.WriteString("</i>")
-		}
-		if open.bold {
-			b.WriteString("</b>")
-		}
-		open = span{}
-	}
+	var open richedit.Format
+	end := "" // the tags that close it
 	for _, s := range spans {
 		if s.text == "" {
 			continue
 		}
-		if s.bold != open.bold || s.italic != open.italic {
-			closeTags()
-			if s.bold {
-				b.WriteString("<b>")
-			}
-			if s.italic {
-				b.WriteString("<i>")
-			}
-			open = span{bold: s.bold, italic: s.italic}
+		if s.format != open {
+			b.WriteString(end)
+			var start string
+			start, end = richedit.Tags(s.format)
+			b.WriteString(start)
+			open = s.format
 		}
 		if s.link != "" {
 			b.WriteString(`<a href="` + html.EscapeString(s.link) + `">` + html.EscapeString(s.text) + `</a>`)
@@ -141,8 +130,7 @@ func spansToHTML(spans []span) string {
 			writeLine(&b, line)
 		}
 	}
-	closeTags()
-	return b.String()
+	return b.String() + end
 }
 
 // writeLine writes one line of text escaped; addresses a click may open

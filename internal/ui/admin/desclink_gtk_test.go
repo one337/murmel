@@ -80,13 +80,13 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 	})
 	var light *gdk.RGBA
 	waitFor(t, "the link in the link colour (light)", func() bool {
-		light = e.ed.Swatch().Color()
+		light = linkColor(e)
 		return e.ed.View().Mapped() && linkPixels(e, light) > 20
 	})
 	onMain(func() { sm.SetColorScheme(adw.ColorSchemeForceDark) })
 	time.Sleep(200 * time.Millisecond)
 	waitFor(t, "the link in the dark style's link colour", func() bool {
-		dark := e.ed.Swatch().Color()
+		dark := linkColor(e)
 		return dark != nil && dark.String() != light.String() && linkPixels(e, dark) > 20
 	})
 
@@ -117,7 +117,7 @@ func TestGTKDescriptionLinksInTheLinkColour(t *testing.T) {
 	waitFor(t, "the link dialog closed", func() bool { return win.VisibleDialog() == nil })
 	onMain(func() { e.ed.Buffer().PlaceCursor(e.ed.Buffer().EndIter()) })
 	waitFor(t, "the new link in the link colour", func() bool {
-		return strings.Contains(e.HTML(), `href="https://example.org/second"`) && linkPixels(e, e.ed.Swatch().Color()) > 20
+		return strings.Contains(e.HTML(), `href="https://example.org/second"`) && linkPixels(e, linkColor(e)) > 20
 	})
 
 }
@@ -241,4 +241,9 @@ func TestGTKDescriptionLinksFollowAStyleSwitchOnThePreviewTab(t *testing.T) {
 			return e.ed.View().Mapped() && linkPixels(e, styleLink()) > 20
 		})
 	}
+}
+
+// linkColor is the colour of links, which the first swatch has.
+func linkColor(e *descEditor) *gdk.RGBA {
+	return gtk.BaseWidget(e.ed.Swatch().FirstChild()).Color()
 }

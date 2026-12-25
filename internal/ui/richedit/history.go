@@ -91,11 +91,12 @@ func (e *Editor) state() state {
 			if it.HasTag(e.bulletTag) || it.Paintable() != nil || it.ChildAnchor() != nil || it.Char() == 0xFFFC {
 				continue
 			}
-			href, _ := e.linkAt(it)
-			r := Run{Bold: it.HasTag(e.bold), Italic: it.HasTag(e.italic), Link: href}
-			if r != (Run{Bold: cur.Bold, Italic: cur.Italic, Link: cur.Link}) {
-				flush()
-				cur = r
+			if len(text) == 0 || it.TogglesTag(nil) {
+				f, href := e.formatAt(it)
+				if f != cur.Format || href != cur.Link {
+					flush()
+					cur = Run{Format: f, Link: href}
+				}
 			}
 			text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
 		}

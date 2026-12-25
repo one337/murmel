@@ -116,6 +116,7 @@ menubutton.voice-meter-button > button:checked .voice-meter:not(.transmitting):n
    top, a toolbar (formatting left, send right) inside the same frame. */
 /* The area around the composer in the chat's colour, like the messages. */
 .composer-bar {
+  --rich-tint: alpha(currentColor, 0.05); /* as .composer-frame */
   background-color: var(--view-bg-color);
 }
 .composer-frame {
@@ -310,6 +311,8 @@ button.rich-image-button {
 }
 /* The cell being edited, and the text field in it. */
 .rich-cell.editing {
+  /* As it is in the message field; elsewhere the difference is small. */
+  --rich-tint: color-mix(in srgb, var(--accent-bg-color) 8%, color-mix(in srgb, currentColor 5%, var(--view-bg-color)));
   outline: 2px solid var(--accent-color);
   outline-offset: -2px;
   background-color: alpha(var(--accent-bg-color), 0.08);

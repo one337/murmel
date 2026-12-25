@@ -3,23 +3,23 @@ package richtext
 import (
 	"encoding/xml"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
 	"golang.org/x/image/colornames"
 )
 
-// look is the formatting of text that is no element of its own in Pango:
-// what the style of an element says.
-type look struct {
-	color string // #rrggbb as sent, "" for the usual one
-	// size is that of the text in relation to the usual one as sent, 0 for
-	// the usual one.
-	size float64
+// Look is the formatting of text that a style can give it.
+type Look struct {
+	Color string // #rrggbb as sent, "" for the usual one
+	// Size is a font size of CSS that depends on nothing around it, as sent
+	// where it was one ("18pt", "x-large"); "" for the usual one.
+	Size string
 
-	bold, italic, underline, strike, mono bool
-	// script is "subscript", "superscript" or "".
-	script string
+	Bold, Italic, Underline, Strike, Mono bool
+	// Script is "sub", "super" or "".
+	Script string
 }
 
 // Text is shown between these sizes, whatever was sent: small text can be
@@ -29,34 +29,82 @@ const (
 	maxSize = 1.5
 )
 
-// headingSizes are the sizes of h1 to h6, and sizeWords those CSS has words
-// for, as Qt shows them.
-var (
-	headingSizes = [...]float64{2, 1.5, 1.2, 1, 0.8, 0.7}
-	sizeWords    = map[string]float64{
-		"xx-small": 0.7, "x-small": 0.7, "small": 0.8, "medium": 1, "large": 1.2, "x-large": 1.5, "xx-large": 2, "xxx-large": 2.4,
-	}
-	// fontSizes are the sizes 1 to 7 of the font element.
-	fontSizes = [...]float64{0.7, 0.8, 1, 1.2, 1.5, 2, 2.4}
-)
+// sizes are the words of CSS for font sizes, as large as Qt shows them: h6 to
+// h1 are x-small to xx-large, the sizes 1 to 7 of the font element x-small to
+// xxx-large, "big" and "small" are the next one.
+var sizes = [...]struct {
+	word string
+	of   float64 // the usual size
+}{{"xx-small", 0.7}, {"x-small", 0.7}, {"small", 0.8}, {"medium", 1}, {"large", 1.2}, {"x-large", 1.5}, {"xx-large", 2}, {"xxx-large", 2.4}}
+
+const mediumSize = 3 // the usual one
 
 // usualPoints is the text size that lengths are measured against: what
 // clients built on Qt have by default on most desktops.
 const usualPoints = 10
 
 // HeadingSize is how large a heading of the level 1 to 6 is shown.
-func HeadingSize(level int) float64 { return shownSize(headingSizes[level-1]) }
+func HeadingSize(level int) float64 { return shownSize(headingWord(level)) }
 
-func shownSize(size float64) float64 { return min(max(size, minSize), maxSize) }
+func headingWord(level int) string { return sizes[7-level].word }
+
+// ShownSize is how large text of a size in CSS is shown, in relation to the
+// usual one.
+func (l Look) ShownSize() float64 { return shownSize(l.Size) }
+
+func shownSize(size string) float64 { return min(max(sizeOf(size), minSize), maxSize) }
+
+// sizeOf is a size in CSS in relation to the usual one, 1 for one it does not
+// know.
+func sizeOf(size string) float64 {
+	for _, s := range sizes {
+		if s.word == size {
+			return s.of
+		}
+	}
+	if v, unit, ok := length(size); ok && unit != "em" && unit != "%" {
+		return v
+	}
+	return 1
+}
+
+// length reads a length in CSS: its unit, and how much it is of the usual
+// text size, or of that around it for em and %.
+func length(s string) (v float64, unit string, ok bool) {
+	for _, u := range []struct {
+		name string
+		of   float64
+	}{{"pt", 1.0 / usualPoints}, {"px", 0.75 / usualPoints}, {"rem", 1}, {"em", 1}, {"%", 0.01}} {
+		if number, found := strings.CutSuffix(s, u.name); found {
+			if number = strings.TrimSpace(number); strings.Trim(number, "0123456789.") != "" {
+				return 0, "", false
+			}
+			v, err := strconv.ParseFloat(number, 64)
+			return v * u.of, u.name, err == nil && v > 0
+		}
+	}
+	return 0, "", false
+}
+
+// step is the next larger or smaller of sizes.
+func (l Look) step(by int) string {
+	at, now := mediumSize, sizeOf(l.Size)
+	for i, s := range sizes {
+		if math.Abs(s.of-now) < math.Abs(sizes[at].of-now) {
+			at = i
+		}
+	}
+	return sizes[min(max(at+by, 1), len(sizes)-1)].word
+}
 
 // styled is an open element with the look of the text in it.
 type styled struct {
 	element string
-	look    look
+	look    Look
 }
 
 // look is that of the text read next.
-func (p *parser) look() look {
+func (p *parser) look() Look {
 	if n := len(p.styles); n > 0 {
 		return p.styles[n-1].look
 	}
@@ -65,7 +113,7 @@ func (p *parser) look() look {
 
 // openLook notes the look inside the element t.
 func (p *parser) openLook(t xml.StartElement) {
-	p.styles = append(p.styles, styled{strings.ToLower(t.Name.Local), p.look().in(t)})
+	p.styles = append(p.styles, styled{strings.ToLower(t.Name.Local), p.look().In(t)})
 }
 
 func (p *parser) closeLook(element string) {
@@ -74,92 +122,81 @@ func (p *parser) closeLook(element string) {
 	}
 }
 
-// in is the look inside t, an element in text with the look l.
-func (l look) in(t xml.StartElement) look {
+// In is the look inside t, an element in text with the look l.
+func (l Look) In(t xml.StartElement) Look {
 	switch name := strings.ToLower(t.Name.Local); name {
+	case "html", "body":
+		return l // the font of the program that wrote the text
 	case "h1", "h2", "h3", "h4", "h5", "h6":
-		l.size = headingSizes[name[1]-'1']
+		l.Size = headingWord(int(name[1] - '0'))
 	case "big":
-		l.size = l.scaled(1.2)
+		l.Size = l.step(1)
 	case "small":
-		l.size = l.scaled(1 / 1.2)
+		l.Size = l.step(-1)
 	case "font":
 		if c, ok := parseColor(attr(t, "color")); ok {
-			l.color = c
+			l.Color = c
 		}
 		size := strings.TrimSpace(attr(t, "size"))
 		if n, err := strconv.Atoi(size); err == nil {
 			if size[0] == '+' || size[0] == '-' {
 				n = 3 + min(max(n, -10), 10)
 			}
-			l.size = fontSizes[min(max(n, 1), len(fontSizes))-1]
+			l.Size = sizes[min(max(n, 1), 7)].word
 		}
-		l.mono = l.mono || IsMono(attr(t, "face"))
+		l.Mono = l.Mono || IsMono(attr(t, "face"))
 	}
 	for name, value := range Declarations(attr(t, "style")) {
 		value = strings.ToLower(value)
 		switch name {
 		case "color":
 			if c, ok := parseColor(value); ok {
-				l.color = c
+				l.Color = c
 			}
 		case "font-size":
-			l.size = l.parseSize(value)
+			l.Size = l.parseSize(value)
 		case "font-weight":
 			weight, _ := strconv.Atoi(value)
-			l.bold = weight >= 600 || strings.HasPrefix(value, "bold")
+			l.Bold = weight >= 600 || strings.HasPrefix(value, "bold")
 		case "font-style":
-			l.italic = value == "italic" || strings.HasPrefix(value, "oblique")
+			l.Italic = value == "italic" || strings.HasPrefix(value, "oblique")
 		case "text-decoration", "text-decoration-line":
-			l.underline = l.underline || strings.Contains(value, "underline")
-			l.strike = l.strike || strings.Contains(value, "line-through")
+			l.Underline = l.Underline || strings.Contains(value, "underline")
+			l.Strike = l.Strike || strings.Contains(value, "line-through")
 		case "font-family":
-			l.mono = IsMono(value)
+			l.Mono = IsMono(value)
 		case "vertical-align":
-			l.script = map[string]string{"sub": "subscript", "super": "superscript"}[value]
+			l.Script = map[string]string{"sub": "sub", "super": "super"}[value]
 		}
 	}
 	return l
 }
 
-// scaled is the size of text that is by times larger than that around it.
-func (l look) scaled(by float64) float64 {
-	if l.size == 0 {
-		return by
-	}
-	return l.size * by
-}
-
 // parseSize reads a font size of CSS; one it does not know changes nothing.
-func (l look) parseSize(s string) float64 {
-	if size, ok := sizeWords[s]; ok {
-		return size
-	}
+func (l Look) parseSize(s string) string {
 	switch s {
 	case "larger":
-		return l.scaled(1.2)
+		return l.step(1)
 	case "smaller":
-		return l.scaled(1 / 1.2)
+		return l.step(-1)
 	}
-	for _, unit := range []struct {
-		name     string
-		of       float64 // one of it in relation to the usual size
-		relative bool    // to the text around it
-	}{{"pt", 1.0 / usualPoints, false}, {"px", 0.75 / usualPoints, false}, {"rem", 1, false}, {"em", 1, true}, {"%", 0.01, true}} {
-		number, ok := strings.CutSuffix(s, unit.name)
-		if !ok {
-			continue
+	for _, size := range sizes {
+		if size.word == s {
+			return s
 		}
-		v, err := strconv.ParseFloat(strings.TrimSpace(number), 64)
-		if err != nil || !(v > 0) {
-			break
-		}
-		if unit.relative {
-			return l.scaled(v * unit.of)
-		}
-		return v * unit.of
 	}
-	return l.size
+	v, unit, ok := length(s)
+	if !ok {
+		return l.Size
+	}
+	if unit == "em" || unit == "%" {
+		v *= sizeOf(l.Size)
+	}
+	if unit == "pt" || unit == "px" {
+		return s
+	}
+	// Bounded, as elements can be nested as often as someone likes.
+	return strconv.FormatFloat(min(max(v*usualPoints, 1), 1000), 'f', -1, 32) + "pt"
 }
 
 // IsMono reports whether the font family named in CSS is one with letters of
@@ -170,25 +207,23 @@ func IsMono(family string) bool {
 }
 
 // span is the tag that gives text the look, "" if it needs none.
-func (l look) span() string {
+func (l Look) span() string {
 	var b strings.Builder
-	if l.color != "" {
+	if l.Color != "" {
 		// The alpha is said, too: else Pango takes that of the usual text
 		// colour, which is less than full in the light style.
-		b.WriteString(` foreground="` + l.color + `" alpha="100%"`)
+		b.WriteString(` foreground="` + l.Color + `" alpha="100%"`)
 	}
-	if l.size != 0 {
-		if percent := int(shownSize(l.size)*100 + 0.5); percent != 100 {
-			b.WriteString(` size="` + strconv.Itoa(percent) + `%"`)
-		}
+	if percent := int(l.ShownSize()*100 + 0.5); percent != 100 {
+		b.WriteString(` size="` + strconv.Itoa(percent) + `%"`)
 	}
 	for _, a := range []struct {
 		on   bool
 		text string
 	}{
-		{l.bold, ` weight="bold"`}, {l.italic, ` style="italic"`}, {l.underline, ` underline="single"`},
-		{l.strike, ` strikethrough="true"`}, {l.mono, ` font_family="monospace"`},
-		{l.script != "", ` font_scale="` + l.script + `" baseline_shift="` + l.script + `"`},
+		{l.Bold, ` weight="bold"`}, {l.Italic, ` style="italic"`}, {l.Underline, ` underline="single"`},
+		{l.Strike, ` strikethrough="true"`}, {l.Mono, ` font_family="monospace"`},
+		{l.Script != "", ` font_scale="` + l.Script + `script" baseline_shift="` + l.Script + `script"`},
 	} {
 		if a.on {
 			b.WriteString(a.text)

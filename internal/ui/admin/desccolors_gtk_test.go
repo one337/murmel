@@ -11,7 +11,7 @@ import (
 	"github.com/one337/murmel/internal/ui/rendertest"
 )
 
-// The preview of a description draws text in any colour with a contrast of
+// The editor of a description and its preview draw text in any colour with a contrast of
 // at least 4.5:1, in the light and in the dark style.
 func TestGTKPreviewColorsAreReadable(t *testing.T) {
 	needGTK(t)
@@ -27,7 +27,7 @@ func TestGTKPreviewColorsAreReadable(t *testing.T) {
 	onMain(func() {
 		sheet, big := gtk.NewCSSProvider(), gtk.NewCSSProvider()
 		sheet.LoadFromPath("../../../data/style.css")
-		big.LoadFromString(`viewport label { font-size: 32px; font-weight: 900; }`)
+		big.LoadFromString(`viewport label, textview { font-size: 32px; font-weight: 900; }`)
 		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 		gtk.StyleContextAddProviderForDisplay(display, big, gtk.STYLE_PROVIDER_PRIORITY_USER)
 		e = newDescEditor(html, 0)
@@ -83,6 +83,12 @@ func TestGTKPreviewColorsAreReadable(t *testing.T) {
 				line := l.Height() / len(colors)
 				ratio, text, on := p.Contrast(int(r.X()-p.X0), int(r.Y()-p.Y0)+i*line, l.Width(), line)
 				last = fmt.Sprintf("%s is drawn as %v on %v, %.2f:1", colors[i], text, on, ratio)
+				if ratio < 4.5 || on[3] != 255 {
+					return false
+				}
+				x, y, w, h := rendertest.TextLine(e.ed.View(), i, all)
+				ratio, text, on = p.Contrast(x-int(p.X0), y-int(p.Y0), w, h)
+				last = fmt.Sprintf("in the editor %s is drawn as %v on %v, %.2f:1", colors[i], text, on, ratio)
 				if ratio < 4.5 || on[3] != 255 {
 					return false
 				}

@@ -1,6 +1,10 @@
 package rendertest
 
-import "math"
+import (
+	"math"
+
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+)
 
 // Contrast is the ratio, 1 to 21, of the web's accessibility guidelines
 // between the background and the text in the area at x, y of p, w wide and h
@@ -43,4 +47,13 @@ func light(c [4]byte) float64 {
 		sum += part * v
 	}
 	return sum
+}
+
+// TextLine is where line k of the text in v is in w.
+func TextLine(v *gtk.TextView, k int, w gtk.Widgetter) (x, y, width, height int) {
+	it, _ := v.Buffer().IterAtLine(k)
+	r := v.IterLocation(it)
+	x, y = v.BufferToWindowCoords(gtk.TextWindowWidget, r.X(), r.Y())
+	b, _ := v.ComputeBounds(w)
+	return x + int(b.X()), y + int(b.Y()), v.Width() - x, r.Height()
 }

@@ -17,9 +17,9 @@ var clientHTML = map[string]string{
 <p>Zwei  Leerzeichen und ein Satz.</p>
 <p style="-qt-paragraph-type:empty"><br/></p>
 <p>Nach einer Leerzeile</p>`,
-	"formatted": `normal fett <b><i>kursiv </i><u>unter </u>normal</b>`,
+	"formatted": `normal fett <b><i>kursiv </i><font face="Serif">unter </font>normal</b>`,
 	"heading and list": `<h2 style=" margin-top:16px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><b><span style="font-size:x-large">Regeln</span></b></h2>
-Hier <b>fett</b>, <i>kursiv</i> und <a href="https://example.org/"><span style="color:#0b8eb2">Link</span></a>.
+Hier <b>fett</b>, <i>kursiv</i> und <a href="https://example.org/"><span style="font-family:F0b8eb2">Link</span></a>.
 <p><br/></p>
 <ul style="margin-top: 0px; margin-bottom: 0px; margin-left: 0px; margin-right: 0px; -qt-list-indent: 1;"><li style=" margin-top:12px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">eins</li>
 <li style=" margin-top:0px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><b>zwei</b></li></ul>
@@ -28,16 +28,16 @@ Hier <b>fett</b>, <i>kursiv</i> und <a href="https://example.org/"><span style="
 Seid nett.
 <h3 style=" margin-top:14px;"><b><span style="font-size:large">Ausnahmen</span></b></h3>
 <p style="margin-bottom:12px; margin-top:12px">Keine.</p>`,
-	"links": `Mehr unter <a href="https://example.org/"><b><span style="color:#0b8eb2">dieser Seite</span></b></a> und <a href="https://example.com/"><i><span style="color:#0b8eb2">hier</span></i></a>.
-<ul style="margin-top: 0px; -qt-list-indent: 1;"><li style=" margin-top:12px;">Punkt mit <a href="https://example.org/a"><span style="color:#0b8eb2">Link</span></a></li></ul>`,
+	"links": `Mehr unter <a href="https://example.org/"><b><span style="font-family:F0b8eb2">dieser Seite</span></b></a> und <a href="https://example.com/"><i><span style="font-family:F0b8eb2">hier</span></i></a>.
+<ul style="margin-top: 0px; -qt-list-indent: 1;"><li style=" margin-top:12px;">Punkt mit <a href="https://example.org/a"><span style="font-family:F0b8eb2">Link</span></a></li></ul>`,
 	"whole document": `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN" "http://www.w3.org/TR/REC-html40/strict.dtd">
 <html><head><meta name="qrichtext" content="1" /><style type="text/css">
 p, li { white-space: pre-wrap; }
 </style></head><body style=" font-family:'MS Shell Dlg 2'; font-size:8pt; font-weight:400; font-style:normal;">
-<p style=" margin-top:0px;"><span style=" color:#ff0000;">Rot</span></p>
+<p style=" margin-top:0px;"><span style=" font-family:Fff0000;">Rot</span></p>
 <p style="-qt-paragraph-type:empty; margin-top:0px;"></p>
 <p style=" margin-top:0px;"><span style=" text-decoration: underline;">Unterstrichen</span></p>
-<ol style="margin-top: 0px;"><li>eins</li><li><span style=" color:#00ff00;">zwei</span></li></ol></body></html>`,
+<ol style="margin-top: 0px;"><li>eins</li><li><span style=" font-family:F00ff00;">zwei</span></li></ol></body></html>`,
 }
 
 func mustSource(t *testing.T, html string) *source {
@@ -93,11 +93,11 @@ func TestSourceKeepsClientHTML(t *testing.T) {
 // What is written for edits of all kinds.
 func TestSourceWrite(t *testing.T) {
 	const (
-		red  = `<p style="color:red">Regel</p>`
-		blue = `<p style="color:blue">Regel</p>`
-		a    = `<p><u>A</u></p>`
-		b    = `<p><u>B</u></p>`
-		grid = `<table border="1"><tr><td colspan="2" bgcolor="#ff0000"><u>x</u><hr/></td></tr><tr><td>y<table><tr><td>z</td></tr></table></td><td><img src="https://example.org/a.png"/></td></tr></table>`
+		red  = `<p style="font-family:Serif">Regel</p>`
+		blue = `<p style="font-family:Sans">Regel</p>`
+		a    = `<p><font face="Serif">A</font></p>`
+		b    = `<p><font face="Serif">B</font></p>`
+		grid = `<table border="1"><tr><td colspan="2" bgcolor="#ff0000"><font face="Serif">x</font><hr/></td></tr><tr><td>y<table><tr><td>z</td></tr></table></td><td><img src="https://example.org/a.png"/></td></tr></table>`
 	)
 	bold := func(l Line) Line {
 		l.Runs = slices.Clone(l.Runs)
@@ -118,7 +118,7 @@ func TestSourceWrite(t *testing.T) {
 		// Formatting counts, not only the text.
 		{"made bold", a + b, func(l []Line) []Line { return []Line{bold(l[0]), l[1]} }, `<p><b>A</b></p>` + b},
 		{"made a heading", a + b, func(l []Line) []Line { return []Line{{Kind: HeadingLine, Runs: l[0].Runs}, l[1]} }, `<h2>A</h2>` + b},
-		{"another link", `<p><u><a href="https://a.b/">A</a></u></p>` + b, func(l []Line) []Line {
+		{"another link", `<p><font face="Serif"><a href="https://a.b/">A</a></font></p>` + b, func(l []Line) []Line {
 			return []Line{{Runs: []Run{{Text: "A", Link: "https://c.d/"}}}, l[1]}
 		}, `<p><a href="https://c.d/">A</a></p>` + b},
 
@@ -132,40 +132,40 @@ func TestSourceWrite(t *testing.T) {
 		{"equal text and formatting, one deleted", red + red + a, func(l []Line) []Line { return l[1:] }, red + a},
 
 		{"moved", a + b + red, func(l []Line) []Line { return []Line{l[2], l[0], l[1]} }, red + a + b},
-		{"split", `<p><u>eins zwei</u></p>` + b, func(l []Line) []Line { return []Line{text("eins"), text("zwei"), l[1]} }, `<p>eins</p><p>zwei</p>` + b},
+		{"split", `<p><font face="Serif">eins zwei</font></p>` + b, func(l []Line) []Line { return []Line{text("eins"), text("zwei"), l[1]} }, `<p>eins</p><p>zwei</p>` + b},
 		{"joined", a + b + red, func(l []Line) []Line { return []Line{text("AB"), l[2]} }, `<p>AB</p>` + red},
 
 		// Lists stay with their numbers; an item with a list in it is one.
-		{"item changed", `<ol type="a"><li><u>1</u></li><li>2</li></ol>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ol type="a"><li><u>1</u></li><li>neu</li></ol>`},
-		{"item added", `<ol><li><u>1</u></li></ol>` + a, func(l []Line) []Line {
+		{"item changed", `<ol type="a"><li><font face="Serif">1</font></li><li>2</li></ol>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ol type="a"><li><font face="Serif">1</font></li><li>neu</li></ol>`},
+		{"item added", `<ol><li><font face="Serif">1</font></li></ol>` + a, func(l []Line) []Line {
 			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "2"}}}, l[1]}
-		}, `<ol><li><u>1</u></li><li>2</li></ol>` + a},
-		{"item added first", a + `<ol><li><u>1</u></li></ol>`, func(l []Line) []Line {
+		}, `<ol><li><font face="Serif">1</font></li><li>2</li></ol>` + a},
+		{"item added first", a + `<ol><li><font face="Serif">1</font></li></ol>`, func(l []Line) []Line {
 			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "0"}}}, l[1]}
-		}, a + `<ol><li>0</li><li><u>1</u></li></ol>`},
-		{"item made a paragraph", `<ul><li><u>1</u></li><li>2</li><li><u>3</u></li></ul>`, func(l []Line) []Line {
+		}, a + `<ol><li>0</li><li><font face="Serif">1</font></li></ol>`},
+		{"item made a paragraph", `<ul><li><font face="Serif">1</font></li><li>2</li><li><font face="Serif">3</font></li></ul>`, func(l []Line) []Line {
 			return []Line{l[0], text("2"), l[2]}
-		}, `<ul><li><u>1</u></li></ul><p>2</p><ul><li><u>3</u></li></ul>`},
+		}, `<ul><li><font face="Serif">1</font></li></ul><p>2</p><ul><li><font face="Serif">3</font></li></ul>`},
 		{"new list", a + b, func(l []Line) []Line {
 			return []Line{l[0], {Kind: ItemLine, Runs: []Run{{Text: "1"}}}, {Kind: ItemLine, Runs: []Run{{Text: "2"}}}, l[1]}
 		}, a + `<ul><li>1</li><li>2</li></ul>` + b},
-		{"list in an item", `<ul><li>1<ul><li><u>1a</u></li></ul></li><li><u>2</u></li></ul>`, func(l []Line) []Line { return changedLine(l, 1, "neu") },
-			`<ul><li>1</li><li>neu</li><li><u>2</u></li></ul>`},
+		{"list in an item", `<ul><li>1<ul><li><font face="Serif">1a</font></li></ul></li><li><font face="Serif">2</font></li></ul>`, func(l []Line) []Line { return changedLine(l, 1, "neu") },
+			`<ul><li>1</li><li>neu</li><li><font face="Serif">2</font></li></ul>`},
 		{"list beside an item", `<ul><li>1</li><ul><li>1a</li></ul></ul>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ul><li>1</li><ul><li>neu</li></ul></ul>`},
 
 		// What holds paragraphs stays around an edited one.
-		{"centred", `<center><p><u>A</u></p><p>B</p></center>` + b, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<center><p><u>A</u></p><p>neu</p></center>` + b},
+		{"centred", `<center><p><font face="Serif">A</font></p><p>B</p></center>` + b, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<center><p><font face="Serif">A</font></p><p>neu</p></center>` + b},
 		{"style sheet", `<style>p { color: red }</style>` + a + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<style>p { color: red }</style><p>neu</p>` + b},
-		{"nothing of the document left", `<html><body style="color:red">` + a + `</body></html>`, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>`},
+		{"nothing of the document left", `<html><body style="font-family:Serif">` + a + `</body></html>`, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>`},
 
 		// Lines of text outside of paragraphs stay such lines.
-		{"text lines", `<u>A</u><br/>B<br/><u>C</u>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<u>A</u><br/>neu<br/><u>C</u>`},
-		{"first text line", `A<br/><u>B</u>`, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `neu<br/><u>B</u>`},
-		{"text line made a heading", `<u>A</u><br/>B<br/><u>C</u>`, func(l []Line) []Line { return []Line{l[0], {Kind: HeadingLine, Runs: l[1].Runs}, l[2]} }, `<u>A</u><h2>B</h2><u>C</u>`},
-		{"empty text line added", `<u>A</u><br/><u>B</u>`, func(l []Line) []Line { return []Line{l[0], {}, l[1]} }, `<u>A</u><br/><br/><u>B</u>`},
-		{"empty text line deleted", `<u>A</u><br/><br/><u>B</u>`, func(l []Line) []Line { return []Line{l[0], l[2]} }, `<u>A</u><br/><u>B</u>`},
+		{"text lines", `<font face="Serif">A</font><br/>B<br/><font face="Serif">C</font>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<font face="Serif">A</font><br/>neu<br/><font face="Serif">C</font>`},
+		{"first text line", `A<br/><font face="Serif">B</font>`, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `neu<br/><font face="Serif">B</font>`},
+		{"text line made a heading", `<font face="Serif">A</font><br/>B<br/><font face="Serif">C</font>`, func(l []Line) []Line { return []Line{l[0], {Kind: HeadingLine, Runs: l[1].Runs}, l[2]} }, `<font face="Serif">A</font><h2>B</h2><font face="Serif">C</font>`},
+		{"empty text line added", `<font face="Serif">A</font><br/><font face="Serif">B</font>`, func(l []Line) []Line { return []Line{l[0], {}, l[1]} }, `<font face="Serif">A</font><br/><br/><font face="Serif">B</font>`},
+		{"empty text line deleted", `<font face="Serif">A</font><br/><br/><font face="Serif">B</font>`, func(l []Line) []Line { return []Line{l[0], l[2]} }, `<font face="Serif">A</font><br/><font face="Serif">B</font>`},
 		{"color over lines", `<font color="red">A<br/>B<br/>C</font>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<font color="red">A</font><br/>neu<font color="red"><br/>C</font>`},
-		{"paragraph of lines", `<p><u>A</u><br/>B</p>` + b, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<p>A</p><p>neu</p>` + b},
+		{"paragraph of lines", `<p><font face="Serif">A</font><br/>B</p>` + b, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<p>A</p><p>neu</p>` + b},
 
 		// Tables and separator lines are lines of their own.
 		{"beside a table", a + grid + "<hr/>" + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>` + grid + "<hr/>" + b},
@@ -174,10 +174,10 @@ func TestSourceWrite(t *testing.T) {
 		{"table copied", a + grid, func(l []Line) []Line { return []Line{l[0], l[1], l[1]} }, a + grid + grid},
 		{"table in a centred part", `<center>` + grid + `<p>B</p></center>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<center>` + grid + `<p>neu</p></center>`},
 		{"separator deleted", a + "<hr/>" + b, func(l []Line) []Line { return []Line{l[0], l[2]} }, a + b},
-		{"line of text by a separator", "<u>A</u><hr width='50%'/>B", func(l []Line) []Line { return changedLine(l, 2, "neu") }, "<u>A</u><hr width='50%'/>neu"},
+		{"line of text by a separator", `<font face="Serif">A</font><hr width='50%'/>B`, func(l []Line) []Line { return changedLine(l, 2, "neu") }, `<font face="Serif">A</font><hr width='50%'/>neu`},
 		{"frame around text", `<table bgcolor="red"><tr><td>A</td></tr></table>` + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p>` + b},
 
-		{"image kept", `<p><u>A</u></p><img src="https://example.org/a.png" alt='x'/>` + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p><img src="https://example.org/a.png" alt='x'/>` + b},
+		{"image kept", `<p><font face="Serif">A</font></p><img src="https://example.org/a.png" alt='x'/>` + b, func(l []Line) []Line { return changedLine(l, 0, "neu") }, `<p>neu</p><img src="https://example.org/a.png" alt='x'/>` + b},
 	} {
 		s := mustSource(t, tt.html)
 		if got := s.write(s.lines); got != tt.html {
@@ -193,9 +193,9 @@ func TestSourceWrite(t *testing.T) {
 // An unchanged paragraph with faulty HTML keeps its formatting when
 // another one is edited.
 func TestSourceKeepsFaultyParagraphs(t *testing.T) {
-	s := mustSource(t, `<p>eins</p><p><font color=red>a & b<br>c</font><p><u>a < b</i></u></p>`)
+	s := mustSource(t, `<p>eins</p><p><font color=red>a & b<br>c</font><p><font face="Serif">a < b</i></font></p>`)
 	got := s.write(changedLine(s.lines, 0, "neu"))
-	want := `<p>neu</p><p><font color="red">a &amp; b<br/>c</font></p><p><u>a &lt; b</u></p>`
+	want := `<p>neu</p><p><font color="red">a &amp; b<br/>c</font></p><p><font face="Serif">a &lt; b</font></p>`
 	if got != want {
 		t.Errorf("saved as\n%s\nwant\n%s", got, want)
 	}
@@ -227,7 +227,7 @@ func randomHTML(r *rand.Rand) (html string, marks []string) {
 	mark := func() string {
 		m := fmt.Sprintf("#%06d", len(marks))
 		marks = append(marks, m)
-		return `<span style="color:` + m + `">` + words[r.IntN(len(words))] + `</span>`
+		return `<span style="font-family:` + m + `">` + words[r.IntN(len(words))] + `</span>`
 	}
 	nl := []string{"", "\n"}[r.IntN(2)]
 	for range 1 + r.IntN(6) {
@@ -236,7 +236,7 @@ func randomHTML(r *rand.Rand) (html string, marks []string) {
 			b.WriteString("<hr/>")
 			marks = append(marks, "")
 		case 10:
-			b.WriteString(`<table border="1"><tr><td><u>a</u></td><td>b<br/>c</td></tr></table>`)
+			b.WriteString(`<table border="1"><tr><td><font face="Serif">a</font></td><td>b<br/>c</td></tr></table>`)
 			marks = append(marks, "")
 		case 0:
 			b.WriteString("<h3>" + mark() + "</h3>")
@@ -285,7 +285,7 @@ func TestSourceRandomEdits(t *testing.T) {
 				if i < p.first || i >= p.first+p.lines || p.blank || l.empty() {
 					continue
 				}
-				if m := strings.Split(html[p.from:p.to], "color:"); len(m) > 1+i-p.first {
+				if m := strings.Split(html[p.from:p.to], "font-family:"); len(m) > 1+i-p.first {
 					mark = m[1+i-p.first][:7]
 				}
 			}
@@ -348,7 +348,7 @@ func TestSourceRandomEdits(t *testing.T) {
 			continue // a line that HTML does not have, such as an empty item
 		}
 		for _, p := range back.pieces {
-			parts := strings.Split(got[p.from:p.to], "color:")
+			parts := strings.Split(got[p.from:p.to], "font-family:")
 			for i := range parts[1:] {
 				if len(parts)-1 != p.lines {
 					break
@@ -373,11 +373,11 @@ func TestSourceRandomEdits(t *testing.T) {
 // HTML so tangled that what is kept would show more than the editor does
 // is written in another way, at last all anew.
 func TestSourceTangledHTML(t *testing.T) {
-	s := mustSource(t, `<b>a<body>d<br/><p><u>c</u></p></body><div>e</div></b>`)
+	s := mustSource(t, `<b>a<body>d<br/><p><font face="Serif">c</font></p></body><div>e</div></b>`)
 	lines := slices.Clone(s.lines)
 	lines[len(lines)-1] = text("neu")
 	got := s.write(lines)
-	if HTML(Parse(got)) != HTML(lines) || !strings.Contains(got, "<u>c</u>") {
+	if HTML(Parse(got)) != HTML(lines) || !strings.Contains(got, `<font face="Serif">c</font>`) {
 		t.Errorf("saved as\n%s\nshows\n%s\nwant\n%s", got, HTML(Parse(got)), HTML(lines))
 	}
 
