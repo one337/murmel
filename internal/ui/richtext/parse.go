@@ -68,8 +68,10 @@ func Parse(s string) []Block {
 	}
 
 	p := &parser{rules: new(int)}
-	d := decoder(s)
+	s = Tidy(s)
+	d := tidyDecoder(s)
 	for {
+		from := d.InputOffset()
 		tok, err := d.Token()
 		if tok == nil || err != nil {
 			break
@@ -82,7 +84,10 @@ func Parse(s string) []Block {
 		case xml.StartElement:
 			if p.skip == 0 && strings.EqualFold(t.Name.Local, "table") {
 				p.newline()
-				p.table(d)
+				t := p.readTable(d)
+				t.html = s[from:d.InputOffset()]
+				p.flush()
+				p.addTable(t)
 				continue
 			}
 			p.start(t)

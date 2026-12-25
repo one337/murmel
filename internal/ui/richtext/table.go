@@ -26,6 +26,8 @@ const (
 type Table struct {
 	Rows, Columns int
 	Cells         []Cell
+
+	html string // what Parse read it from
 }
 
 // Cell is a cell of a table: its place, how many rows and columns it takes
@@ -75,14 +77,8 @@ func ReadTable(html string) *Table {
 	return t
 }
 
-// table reads a table up to its end. What stands in it outside of a cell
-// comes before it, as in browsers.
-func (p *parser) table(d *xml.Decoder) {
-	t := p.readTable(d)
-	p.flush()
-	p.addTable(t)
-}
-
+// readTable reads a table up to its end. What stands in it outside of a cell
+// goes to p, before the table, as in browsers.
 func (p *parser) readTable(d *xml.Decoder) *Table {
 	t := &Table{}
 	var cell *parser // the open cell
@@ -253,7 +249,7 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 }
 
 func (b *builder) tableView(t *Table) *TableView {
-	grid := newTableGrid()
+	grid, first := newTableGrid(), len(b.paragraphs)
 	if !b.still {
 		grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
 	}
@@ -282,6 +278,9 @@ func (b *builder) tableView(t *Table) *TableView {
 	view.SetChild(grid)
 	scroll.SetChild(view)
 	v.Widget = scroll
+	if b.opt.CopyTable != nil {
+		b.copyable(scroll, b.paragraphs[first:], t)
+	}
 	// GTK would give a table the height it needs when it is as narrow as can
 	// be. It gets the one for the width there is.
 	ref, size := weakref.New(scroll), v.size

@@ -217,6 +217,16 @@ func (t *table) rewritten() string {
 	return b.String() + "</table>"
 }
 
+// CleanTable is the table in html as Murmel makes one (see rewritten), "" if
+// there is none.
+func CleanTable(html string) string {
+	t := readTable(html)
+	if t == nil {
+		return ""
+	}
+	return t.rewritten()
+}
+
 // cellLines is what is in a pasted cell, a table there as text.
 func cellLines(html string) []Line {
 	var lines []Line

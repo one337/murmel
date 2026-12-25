@@ -11,6 +11,7 @@ import (
 
 	"github.com/one337/murmel/internal/i18n"
 	"github.com/one337/murmel/internal/ui/clock"
+	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -165,7 +166,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 		var content *gtk.Box
 		content, texts = richtext.BuildText(st.blocks, richtext.Options{
 			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight,
-			From: st.sender, At: st.at})
+			CopyTable: richedit.CleanTable, From: st.sender, At: st.at})
 		body.Append(content)
 	} else {
 		content := gtk.NewLabel(st.content)

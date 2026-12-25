@@ -25,6 +25,9 @@ type Options struct {
 	// MaxWidthChars bounds how wide text lines grow (in characters; 0 =
 	// as wide as the space).
 	MaxWidthChars int
+	// CopyTable makes the HTML that copying a table puts on the clipboard
+	// from that of the message; nil: there is no entry for it in the menus.
+	CopyTable func(html string) string
 	// From and At name the message's sender and time for its images'
 	// full-size view; empty where unknown.
 	From string

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 23:50+0100\n"
+"POT-Creation-Date: 2026-12-25 11:20+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4851,6 +4851,10 @@ msgstr "Zeile %[1]d, Spalte %[2]d"
 #: internal/ui/richedit/tableedit.go
 msgid "Tab goes to the next cell, Escape leaves the table."
 msgstr "Tab führt zur nächsten Zelle, Escape verlässt die Tabelle."
+
+#: internal/ui/richtext/copytable.go
+msgid "Copy Table"
+msgstr "Tabelle kopieren"
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.
 #: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go

@@ -6,6 +6,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/one337/murmel/internal/ui/clock"
+	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -106,7 +107,7 @@ func newBubbleRow(st rowStyle, o bubbleOpts) *chatRow {
 	if len(st.blocks) > 0 {
 		content, texts = richtext.BuildText(st.blocks, richtext.Options{
 			MaxImageWidth: bubbleImageMaxWidth, MaxImageHeight: bubbleImageMaxHeight,
-			MaxWidthChars: bubbleMaxChars, From: st.sender, At: st.at})
+			MaxWidthChars: bubbleMaxChars, CopyTable: richedit.CleanTable, From: st.sender, At: st.at})
 	} else {
 		l := gtk.NewLabel(st.content)
 		l.SetWrap(true)

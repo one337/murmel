@@ -273,7 +273,7 @@ func TestGTKTableIsFreed(t *testing.T) {
 	t.Cleanup(func() { onMain(func() { win.Destroy() }) })
 	for range tables {
 		onMain(func() {
-			box := Build(Parse(tableHTML(3, 7, "Thursday at eight")), Options{})
+			box := Build(Parse(tableHTML(3, 7, "Thursday at eight")), Options{CopyTable: strings.Clone})
 			coreglib.WeakRefObject(find[*gtk.Grid](box)[0], func() { freed.Add(1) })
 			coreglib.WeakRefObject(find[*gtk.ScrolledWindow](box)[0], func() { freed.Add(1) })
 			win.SetChild(box)

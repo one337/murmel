@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 23:50+0100\n"
+"POT-Creation-Date: 2026-12-25 11:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4629,6 +4629,10 @@ msgstr ""
 
 #: internal/ui/richedit/tableedit.go
 msgid "Tab goes to the next cell, Escape leaves the table."
+msgstr ""
+
+#: internal/ui/richtext/copytable.go
+msgid "Copy Table"
 msgstr ""
 
 #. TRANSLATORS: Suggested file name for an image whose sender is unknown.

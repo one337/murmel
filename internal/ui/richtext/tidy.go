@@ -55,8 +55,11 @@ func WellFormed(s string) bool {
 func SameCharset(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 
 // decoder reads the HTML s to its end, repaired where it is faulty.
-func decoder(s string) *xml.Decoder {
-	d := xml.NewDecoder(strings.NewReader(Tidy(s)))
+func decoder(s string) *xml.Decoder { return tidyDecoder(Tidy(s)) }
+
+// tidyDecoder reads s, which Tidy has repaired.
+func tidyDecoder(s string) *xml.Decoder {
+	d := xml.NewDecoder(strings.NewReader(s))
 	d.CharsetReader = SameCharset
 	return d
 }

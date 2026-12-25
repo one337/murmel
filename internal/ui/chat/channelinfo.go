@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/i18n"
+	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -452,7 +453,8 @@ func (i *channelInfo) apply() {
 	for c := i.pageText.FirstChild(); c != nil; c = i.pageText.FirstChild() {
 		i.pageText.Remove(c)
 	}
-	opts := richtext.Options{MaxImageWidth: infoImageMaxWidth, MaxImageHeight: infoImageMaxHeight, Selectable: true}
+	opts := richtext.Options{MaxImageWidth: infoImageMaxWidth, MaxImageHeight: infoImageMaxHeight, Selectable: true,
+		CopyTable: richedit.CleanTable}
 	if i.hasText {
 		i.pageText.Append(richtext.Build(blocks, opts))
 	}
