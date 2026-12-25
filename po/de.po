@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 20:41+0100\n"
+"POT-Creation-Date: 2026-12-25 21:17+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1326,6 +1326,165 @@ msgstr "Zutritt erlaubt"
 msgid "you are no longer in this channel"
 msgstr "du bist nicht mehr in diesem Kanal"
 
+#: internal/ui/channeltree/filterfield.go
+msgid "Channels with"
+msgstr "Kanäle mit"
+
+#. TRANSLATORS: Button: delete the damaged channel passwords of
+#. a connection.
+#: internal/ui/channeltree/filterfield.go
+#: internal/ui/connection/keyringnotice.go
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Add Condition"
+msgstr "Bedingung hinzufügen"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Also"
+msgstr "Außerdem"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Only channels that meet all of this stay."
+msgstr "Es bleiben nur Kanäle, auf die alles zutrifft."
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Show subchannels of the results"
+msgstr "Unterkanäle der Treffer anzeigen"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Filter Channels (Ctrl+Shift+F)"
+msgstr "Kanäle filtern (Strg+Umschalt+F)"
+
+#. TRANSLATORS: Filter of the channel list: channels one may enter.
+#: internal/ui/channeltree/filterfield.go
+msgid "Can be entered"
+msgstr "Betretbar"
+
+#. TRANSLATORS: Filter of the channel list: channels one may speak in.
+#: internal/ui/channeltree/filterfield.go
+msgid "Speaking allowed"
+msgstr "Sprechen erlaubt"
+
+#. TRANSLATORS: Filter of the channel list: channels whose password
+#. one has not given.
+#: internal/ui/channeltree/filterfield.go
+msgid "Password needed"
+msgstr "Passwort nötig"
+
+#. TRANSLATORS: Filter of the channel list: channels one listens in
+#. on without being in them.
+#: internal/ui/channeltree/filterfield.go
+msgid "I am listening in"
+msgstr "Ich höre hinein"
+
+#. TRANSLATORS: Joins two conditions of the channel list's filter.
+#: internal/ui/channeltree/filterfield.go
+msgid "and"
+msgstr "und"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "more than"
+msgstr "mehr als"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "fewer than"
+msgstr "weniger als"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "exactly"
+msgstr "genau"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Comparison"
+msgstr "Vergleich"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Number"
+msgstr "Anzahl"
+
+#. TRANSLATORS: After a comparison and a number, in the filter of the
+#. channel list: "more than 5 people", "fewer than 3 free places".
+#: internal/ui/channeltree/filterfield.go
+msgid "people"
+msgstr "Personen"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "free places"
+msgstr "freien Plätzen"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "What is counted"
+msgstr "Was gezählt wird"
+
+#: internal/ui/channeltree/filterfield.go
+msgid "Remove Condition"
+msgstr "Bedingung entfernen"
+
+#. TRANSLATORS: %s is a part of the channel list's filter, like "more
+#. than 5 people".
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "Remove filter: %s"
+msgstr "Filter entfernen: %s"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "%d person"
+msgid_plural "%d people"
+msgstr[0] "%d Person"
+msgstr[1] "%d Personen"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "%d free place"
+msgid_plural "%d free places"
+msgstr[0] "%d freier Platz"
+msgstr[1] "%d freie Plätze"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "more than %d person"
+msgid_plural "more than %d people"
+msgstr[0] "mehr als %d Person"
+msgstr[1] "mehr als %d Personen"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "fewer than %d person"
+msgid_plural "fewer than %d people"
+msgstr[0] "weniger als %d Person"
+msgstr[1] "weniger als %d Personen"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "exactly %d person"
+msgid_plural "exactly %d people"
+msgstr[0] "genau %d Person"
+msgstr[1] "genau %d Personen"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "more than %d free place"
+msgid_plural "more than %d free places"
+msgstr[0] "mehr als %d freier Platz"
+msgstr[1] "mehr als %d freie Plätze"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "fewer than %d free place"
+msgid_plural "fewer than %d free places"
+msgstr[0] "weniger als %d freier Platz"
+msgstr[1] "weniger als %d freie Plätze"
+
+#: internal/ui/channeltree/filterfield.go
+#, go-format
+msgid "exactly %d free place"
+msgid_plural "exactly %d free places"
+msgstr[0] "genau %d freier Platz"
+msgstr[1] "genau %d freie Plätze"
+
 #. TRANSLATORS: Tooltip and screen reader description of one's own
 #. row in a channel one listens to without being in it, with the
 #. volume set for that channel; %d is the volume in percent.
@@ -1594,11 +1753,31 @@ msgstr "Kanäle und Personen suchen"
 msgid "No Results"
 msgstr "Kein Treffer"
 
+#: internal/ui/channeltree/searchrow.go
+msgid "Reset Filter"
+msgstr "Filter zurücksetzen"
+
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "Without the filter there is %d result."
+msgid_plural "Without the filter there are %d results."
+msgstr[0] "Ohne den Filter gibt es %d Treffer."
+msgstr[1] "Ohne den Filter gibt es %d Treffer."
+
 #. TRANSLATORS: %s is what was searched for in the channel list.
 #: internal/ui/channeltree/searchrow.go
 #, go-format
 msgid "No channel and no person matches “%s”."
 msgstr "Kein Kanal und keine Person passt zu „%s“."
+
+#. TRANSLATORS: Read out by screen readers: how many channels pass
+#. the filter.
+#: internal/ui/channeltree/searchrow.go
+#, go-format
+msgid "%d channel"
+msgid_plural "%d channels"
+msgstr[0] "%d Kanal"
+msgstr[1] "%d Kanäle"
 
 #. TRANSLATORS: Read out by screen readers: how many channels and
 #. people were found, and the name of the first.
@@ -2652,12 +2831,6 @@ msgstr "Kanalpasswörter nicht lesbar"
 #: internal/ui/connection/keyringnotice.go
 msgid "The keyring holds damaged data for this connection."
 msgstr "Der Schlüsselbund enthält für diese Verbindung beschädigte Daten."
-
-#. TRANSLATORS: Button: delete the damaged channel passwords of
-#. a connection.
-#: internal/ui/connection/keyringnotice.go
-msgid "Reset"
-msgstr "Zurücksetzen"
 
 #: internal/ui/connection/keyringnotice.go
 msgid "Murmel did not get access to the keyring."
@@ -5065,6 +5238,10 @@ msgid "Search for channels and people"
 msgstr "Kanäle und Personen suchen"
 
 #: internal/ui/shortcutsdialog.go
+msgid "Filter channels"
+msgstr "Kanäle filtern"
+
+#: internal/ui/shortcutsdialog.go
 msgid "Join the channel or open the conversation"
 msgstr "Kanal betreten oder Unterhaltung öffnen"
 
@@ -5348,8 +5525,8 @@ msgid "Disconnect"
 msgstr "Trennen"
 
 #: internal/ui/window.go
-msgid "Search Channels"
-msgstr "Kanäle suchen"
+msgid "Search and Filter Channels"
+msgstr "Kanäle suchen und filtern"
 
 #: internal/ui/window.go
 msgid "Keyboard Shortcuts"
@@ -5480,6 +5657,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Search Channels"
+#~ msgstr "Kanäle suchen"
 
 #~ msgid "numbers"
 #~ msgstr "Nummerierungen"

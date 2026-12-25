@@ -10,6 +10,7 @@
     <file alias="murmel-wrench-symbolic.svg">icons/symbolic/murmel-wrench-symbolic.svg</file>
     <file alias="murmel-table-symbolic.svg">icons/symbolic/murmel-table-symbolic.svg</file>
     <file alias="murmel-cross-symbolic.svg">icons/symbolic/murmel-cross-symbolic.svg</file>
+    <file alias="murmel-filter-symbolic.svg">icons/symbolic/murmel-filter-symbolic.svg</file>
     <file alias="listen-symbolic.svg">icons/symbolic/listen-symbolic.svg</file>
     <file alias="murmel-listen-adjusted-symbolic.svg">icons/symbolic/murmel-listen-adjusted-symbolic.svg</file>
   </gresource>

@@ -17,10 +17,13 @@ import (
 // searchRow is the row above the list to search it with. Hidden, it has
 // no effect.
 type searchRow struct {
-	row   *gtk.Box
-	entry *gtk.SearchEntry
-	// none stands in for the list when nothing is found.
-	none *adw.StatusPage
+	row    *gtk.Box
+	entry  *gtk.SearchEntry
+	filter *filterField
+	// none stands in for the list when nothing is found; reset on it ends
+	// the filter if there are results without.
+	none  *adw.StatusPage
+	reset *gtk.Button
 	// first is the row found first, which Enter in the entry chooses.
 	first    rowID
 	hasFirst bool
@@ -33,7 +36,7 @@ type searchRow struct {
 }
 
 func (t *Tree) newSearchRow() *searchRow {
-	s := &searchRow{row: gtk.NewBox(gtk.OrientationHorizontal, 6), entry: gtk.NewSearchEntry(), none: adw.NewStatusPage()}
+	s := &searchRow{row: gtk.NewBox(gtk.OrientationVertical, 6), entry: gtk.NewSearchEntry(), none: adw.NewStatusPage()}
 	s.row.AddCSSClass("channel-search")
 	s.row.SetVisible(false)
 	s.entry.SetHExpand(true)
@@ -76,28 +79,47 @@ func (t *Tree) newSearchRow() *searchRow {
 	focus.ConnectEnter(func() { s.focused = true; t.markFirst() })
 	focus.ConnectLeave(func() { s.focused = false; t.markFirst() })
 	s.entry.AddController(focus)
-	s.row.Append(s.entry)
+	s.filter = newFilterField(t.filterBy)
+	line := gtk.NewBox(gtk.OrientationHorizontal, 6)
+	line.Append(s.entry)
+	line.Append(s.filter.button)
+	s.row.Append(line)
+	s.row.Append(s.filter.tags)
 
 	s.none.SetVisible(false)
 	s.none.SetVExpand(true)
 	s.none.SetIconName("system-search-symbolic")
 	s.none.SetTitle(i18n.Tr("No Results"))
 	s.none.AddCSSClass("compact")
+	s.reset = gtk.NewButtonWithLabel(i18n.Tr("Reset Filter"))
+	s.reset.AddCSSClass("pill")
+	s.reset.SetHAlign(gtk.AlignCenter)
+	s.reset.ConnectClicked(func() {
+		s.entry.GrabFocus()
+		s.filter.set(filter{})
+	})
+	s.none.SetChild(s.reset)
 	return s
 }
 
 // OnSearchShown calls f whenever the search row is shown or hidden.
 func (t *Tree) OnSearchShown(f func(bool)) { t.search.shown = f }
 
-// ShowSearch shows or hides the search row; hiding it ends the search.
+// ShowSearch shows or hides the search row. Hiding it ends the search and
+// the filter; the filter comes back with the row.
 func (t *Tree) ShowSearch(on bool) {
 	if t.search.row.Visible() == on {
 		return
 	}
 	t.search.row.SetVisible(on)
+	t.search.filter.button.Popdown()
 	if !on {
 		t.search.entry.SetText("")
 		t.searchFor("")
+		t.model.setFilter(filter{})
+	} else {
+		t.model.setFilter(t.search.filter.filter())
+		t.askForFilter()
 	}
 	// The rows that are not visible come or go.
 	t.rebuildPending = true
@@ -143,8 +165,33 @@ func (t *Tree) focusedID() (rowID, bool) {
 func (t *Tree) FocusSearch() {
 	t.cancelMove(false)
 	t.ShowSearch(true)
+	t.search.filter.button.Popdown()
 	t.search.entry.GrabFocus()
 	t.search.entry.SelectRegion(0, -1)
+}
+
+// ToggleFilter shows the search row and opens the filter, or closes it.
+func (t *Tree) ToggleFilter() {
+	if t.search.filter.button.Popover().Visible() {
+		t.search.filter.button.Popdown()
+		return
+	}
+	t.cancelMove(false)
+	t.ShowSearch(true)
+	t.search.filter.button.Popup()
+}
+
+// filterBy shows only the channels that pass f.
+func (t *Tree) filterBy(f filter) {
+	if !t.model.setFilter(f) {
+		return
+	}
+	t.rebuildPending = true
+	t.flushRebuild()
+	t.askForFilter()
+	if t.model.narrowed() {
+		t.announceFound()
+	}
 }
 
 // typeToSearch starts a search with a letter typed in the list.
@@ -197,8 +244,17 @@ func (t *Tree) showFound() {
 	}
 	none := t.model.searching() && t.model.found().hits() == 0
 	if none {
-		// TRANSLATORS: %s is what was searched for in the channel list.
-		s.none.SetDescription(fmt.Sprintf(i18n.Tr("No channel and no person matches “%s”."), glib.MarkupEscapeText(s.entry.Text())))
+		without := 0
+		if t.model.filter.active() {
+			without = t.model.foundWithout()
+		}
+		if without > 0 {
+			s.none.SetDescription(fmt.Sprintf(i18n.TrN("Without the filter there is %d result.", "Without the filter there are %d results.", without), without))
+		} else {
+			// TRANSLATORS: %s is what was searched for in the channel list.
+			s.none.SetDescription(fmt.Sprintf(i18n.Tr("No channel and no person matches “%s”."), glib.MarkupEscapeText(s.entry.Text())))
+		}
+		s.reset.SetVisible(without > 0)
 		if t.focusInTree() != nil {
 			s.entry.GrabFocus()
 		}
@@ -267,7 +323,11 @@ func (t *Tree) announceFound() {
 	s := t.search
 	n := t.model.found().hits()
 	msg := i18n.Tr("No Results")
-	if s.hasFirst {
+	if !t.model.searching() {
+		// TRANSLATORS: Read out by screen readers: how many channels pass
+		// the filter.
+		msg = fmt.Sprintf(i18n.TrN("%d channel", "%d channels", n), n)
+	} else if s.hasFirst {
 		name := t.model.users[s.first.id].Name
 		if !s.first.user {
 			name = t.model.channels[s.first.id].info.Name
@@ -279,16 +339,18 @@ func (t *Tree) announceFound() {
 	announce(s.entry, msg)
 }
 
-// foundPart is what is bold in a name: the part a search found, from and to
-// 0 for none, and all of it while the person speaks.
+// foundPart is what is bold in a name: during a search only the part found,
+// from and to 0 for none, otherwise all of it while the person speaks.
 type foundPart struct {
-	from, to int
-	speaking bool
+	from, to  int
+	speaking  bool
+	searching bool
+	own       bool // one's own name, always bold
 }
 
 // show makes the part of label's text that text is found in bold.
 func (p *foundPart) show(label *gtk.Label, text string) {
-	now := foundPart{speaking: p.speaking}
+	now := foundPart{speaking: p.speaking, searching: text != "", own: p.own}
 	if text != "" {
 		if from, to := match(label.Text(), text); from >= 0 {
 			now.from, now.to = from, to
@@ -297,9 +359,11 @@ func (p *foundPart) show(label *gtk.Label, text string) {
 	p.become(label, now)
 }
 
-// speak makes all of label's text bold, or only the part found.
+// speak makes all of label's text bold, except during a search.
 func (p *foundPart) speak(label *gtk.Label, on bool) {
-	p.become(label, foundPart{p.from, p.to, on})
+	now := *p
+	now.speaking = on
+	p.become(label, now)
 }
 
 func (p *foundPart) become(label *gtk.Label, now foundPart) {
@@ -308,7 +372,11 @@ func (p *foundPart) become(label *gtk.Label, now foundPart) {
 	}
 	*p = now
 	l := pango.NewAttrList()
-	if now.speaking {
+	switch {
+	case now.own:
+	case now.searching:
+		l.Insert(pango.NewAttrWeight(pango.WeightNormal))
+	case now.speaking:
 		l.Insert(pango.NewAttrWeight(pango.WeightBold))
 	}
 	if now.to > 0 {

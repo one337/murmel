@@ -35,8 +35,10 @@ type Tree struct {
 	// search is the row above root to search the list with.
 	search *searchRow
 	parked parkedRows
-	root   *gtk.ScrolledWindow
-	list   *gtk.ListBox
+	// round asks for the permissions the filter needs.
+	round permissionRound
+	root  *gtk.ScrolledWindow
+	list  *gtk.ListBox
 
 	model        *treeModel
 	channelRows  map[uint32]*channelRowWidgets
@@ -333,8 +335,9 @@ func (t *Tree) handle(ev bus.Event) {
 		t.search.entry.SetText("")
 	}
 	structural := t.model.apply(ev)
-	if t.model.searching() && !structural {
-		// Another name may be found or not.
+	if t.model.narrowed() && !structural {
+		// What changed may bring a channel or a person into the list or
+		// take it out.
 		switch ev.(type) {
 		case bus.ChannelUpdated, bus.UserUpdated:
 			t.scheduleRebuild()
@@ -354,6 +357,7 @@ func (t *Tree) handle(ev bus.Event) {
 	if t.menuRefresh != nil {
 		t.menuRefresh()
 	}
+	t.askForFilter()
 	t.closeOrphanedMenu()
 	if t.moving != nil || t.moveWait != nil {
 		t.moveSeen(ev)

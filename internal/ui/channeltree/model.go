@@ -54,6 +54,7 @@ type treeModel struct {
 	// listeners: the server lets users listen in on channels.
 	listeners bool
 	search    search
+	filter    filter
 }
 
 func newTreeModel() *treeModel {
@@ -425,38 +426,42 @@ func (m *treeModel) selfBelow() (uint32, bool) {
 }
 
 // walk flattens the visible (expanded) tree depth-first: each channel, then
-// (if expanded) its listeners, its users and its sub-channels. During a
-// search these are the channels and people found and the channels above
-// them, and everything in a channel found that one opened.
+// (if expanded) its listeners, its users and its sub-channels. A filter
+// leaves the channels that pass and those above them. A search leaves the
+// channels and people found in them and the channels above, and everything
+// in a channel found that one opened.
 func (m *treeModel) walk() []entry {
 	var out []entry
-	var rec func(id uint32, depth int, all bool)
-	rec = func(id uint32, depth int, all bool) {
+	f := m.found()
+	// inside: in a channel whose content is shown.
+	var rec func(id uint32, depth int, inside bool)
+	rec = func(id uint32, depth int, inside bool) {
+		inside = inside && (m.filter.inside || m.passes(id))
 		n, ok := m.channels[id]
-		if !ok || !all && !m.found().channels[id] && !m.found().above[id] {
+		if !ok || !inside && !f.channels[id] && !f.above[id] {
 			return
 		}
 		out = append(out, entry{kind: entryChannel, id: id, depth: depth})
 		if !m.isOpen(id) {
 			return // a collapsed channel hides its users and sub-channels
 		}
-		all = all || m.found().channels[id] && m.search.open[id]
-		if all {
+		inside = inside || f.channels[id] && (!m.searching() || m.search.open[id])
+		if inside {
 			for _, s := range n.listeners {
 				out = append(out, entry{kind: entryListener, id: s, channel: id, depth: depth + 1})
 			}
 		}
 		for _, s := range n.users {
-			if all || m.found().users[s] {
+			if inside || f.users[s] {
 				out = append(out, entry{kind: entryUser, id: s, depth: depth + 1})
 			}
 		}
 		for _, c := range n.children {
-			rec(c, depth+1, all)
+			rec(c, depth+1, inside)
 		}
 	}
 	if m.hasRoot {
-		rec(m.root, 0, !m.searching())
+		rec(m.root, 0, !m.narrowed())
 	}
 	return out
 }

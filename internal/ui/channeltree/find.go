@@ -20,7 +20,8 @@ type search struct {
 	found *found
 }
 
-// found is the outcome of a search.
+// found is the outcome of a search in the channels that pass the filter;
+// without a search, these channels.
 type found struct {
 	channels, users map[uint32]bool
 	// above is the channels with something found inside, at any depth.
@@ -47,23 +48,23 @@ func (m *treeModel) found() *found {
 	if m.search.found != nil {
 		return m.search.found
 	}
-	if !m.searching() {
+	if !m.narrowed() {
 		return &found{}
 	}
 	f := &found{channels: map[uint32]bool{}, users: map[uint32]bool{}, above: map[uint32]bool{}}
 	m.search.found = f
 	for _, id := range m.channelOrder() {
+		if !m.passes(id) {
+			continue
+		}
 		n := m.channels[id]
-		hit := false
+		hit := !m.searching()
 		for _, s := range n.users {
 			if at, _ := match(m.users[s].Name, m.search.text); at >= 0 {
-				f.users[s], hit = true, true
+				f.users[s], f.above[id], hit = true, true, true
 			}
 		}
-		if hit {
-			f.above[id] = true
-		}
-		if at, _ := match(n.info.Name, m.search.text); at >= 0 {
+		if at, _ := match(n.info.Name, m.search.text); at >= 0 || !m.searching() {
 			f.channels[id], hit = true, true
 		}
 		for up := id; hit && !isRoot(up); {
@@ -132,9 +133,10 @@ func (m *treeModel) setOpen(id uint32, open bool) {
 	m.search.open[id] = open
 }
 
-// dimmed reports whether channel id is only shown for what is inside.
+// dimmed reports whether channel id is only shown for what is inside or
+// for the channel it is in.
 func (m *treeModel) dimmed(id uint32) bool {
-	return m.searching() && !m.found().channels[id]
+	return m.narrowed() && !m.found().channels[id]
 }
 
 // fold is s without case and accents, to compare what was typed with.

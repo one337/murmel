@@ -18,6 +18,7 @@ type searchStandIn struct {
 	in      bool // the field has the focus
 	focused int
 	closed  int
+	opened  int
 	told    func(bool)
 }
 
@@ -25,6 +26,7 @@ func (s *searchStandIn) ShowSearch(on bool)            { s.on = on; s.told(on) }
 func (s *searchStandIn) FocusSearch()                  { s.focused++; s.ShowSearch(true) }
 func (s *searchStandIn) SearchFocused() bool           { return s.in }
 func (s *searchStandIn) CloseSearch()                  { s.closed++; s.in = false; s.ShowSearch(false) }
+func (s *searchStandIn) ToggleFilter()                 { s.opened++; s.ShowSearch(true) }
 func (s *searchStandIn) OnSearchShown(f func(on bool)) { s.told = f }
 
 // Ctrl+F finds the search field, and hides it when the focus is there; the
@@ -49,7 +51,7 @@ func TestGTKSearchingTheChannelListFromTheWindow(t *testing.T) {
 		if got := p.app.AccelsForAction("win.find-channel"); !slices.Equal(got, []string{"<Control>f"}) {
 			t.Errorf("keys %v", got)
 		}
-		if got := menuEntries(newPrimaryMenuButton().MenuModel()); !slices.Contains(got, "Search Channels → win.channel-search") {
+		if got := menuEntries(newPrimaryMenuButton().MenuModel()); !slices.Contains(got, "Search and Filter Channels → win.channel-search") {
 			t.Errorf("menu %v", got)
 		}
 	})
@@ -80,6 +82,15 @@ func TestGTKSearchingTheChannelListFromTheWindow(t *testing.T) {
 	check("the menu entry", false, 4)
 	do("win.channel-search")
 	check("the menu entry again", true, 5)
+	do("win.filter-channels")
+	onMain(func() {
+		if s.opened != 1 {
+			t.Errorf("the filter opened %d times", s.opened)
+		}
+		if got := p.app.AccelsForAction("win.filter-channels"); !slices.Equal(got, []string{"<Shift><Control>f"}) {
+			t.Errorf("keys of the filter %v", got)
+		}
+	})
 	onMain(func() { openDialog(p.app) })
 	do("win.find-channel")
 	check("behind a dialog", true, 5)
@@ -147,4 +158,23 @@ func TestGTKSearchKeysInTheWindow(t *testing.T) {
 	waitMain(t, "the focus in the list", func() bool { return !tree.SearchFocused() })
 	press(clicktest.Press(clicktest.KeyEscape))
 	waitMain(t, "the end of the search from the list", func() bool { return !shown() })
+
+	// Ctrl+Shift+F opens the filter and closes it again; the row stays.
+	var popover *gtk.Popover
+	press(clicktest.PressCtrlShift(clicktest.KeyF))
+	waitMain(t, "the filter", func() bool {
+		if !shown() || w.Focus() == nil {
+			return false
+		}
+		popover, _ = gtk.BaseWidget(w.Focus()).Ancestor(gtk.GTypePopover).(*gtk.Popover)
+		return popover != nil && popover.Mapped()
+	})
+	press(clicktest.PressCtrlShift(clicktest.KeyF))
+	waitMain(t, "the filter to close", func() bool { return !popover.Mapped() && shown() })
+
+	// Ctrl+F in the filter goes to the search field.
+	press(clicktest.PressCtrlShift(clicktest.KeyF))
+	waitMain(t, "the filter again", popover.Mapped)
+	press(clicktest.PressCtrl(clicktest.KeyF))
+	waitMain(t, "the focus back in the field", func() bool { return !popover.Mapped() && tree.SearchFocused() })
 }

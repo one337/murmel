@@ -435,6 +435,7 @@ func newUserRow(m *treeModel, session uint32, menu func(x, y float64), open func
 	r.root.AddCSSClass("user-row")
 	if u.Session == m.self {
 		r.root.AddCSSClass("self-user")
+		r.found.own = true
 	}
 	if menu != nil {
 		rowmenu.Attach(r.root, menu)

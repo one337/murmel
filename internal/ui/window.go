@@ -122,9 +122,10 @@ type Window struct {
 
 	sidebar *Slot
 	// channelSearch searches the channel list; searchShown is the menu
-	// entry that shows and hides it, find the shortcut (see UseChannelSearch).
+	// entry that shows and hides it, find and filter the shortcuts (see UseChannelSearch).
 	channelSearch     ChannelSearch
 	searchShown, find *gio.SimpleAction
+	filter            *gio.SimpleAction
 	chat              *Slot
 	stack             *gtk.Stack
 	status            *statusBar
@@ -336,7 +337,7 @@ func newPrimaryMenuButton() *gtk.MenuButton {
 	}
 
 	// The same item shows Ctrl+F, which finds the field without hiding it.
-	find := gio.NewMenuItem(i18n.Tr("Search Channels"), "win.channel-search")
+	find := gio.NewMenuItem(i18n.Tr("Search and Filter Channels"), "win.channel-search")
 	find.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
 	find.SetAttributeValue("accel", glib.NewVariantString("<Control>f"))
 	view := gio.NewMenu()
@@ -807,7 +808,7 @@ func (w *Window) registerActions() {
 		if w.searchShown.State().Boolean() {
 			w.channelSearch.ShowSearch(false)
 		} else {
-			w.findChannel()
+			w.findChannel(w.channelSearch.FocusSearch)
 		}
 	})
 	w.AddAction(w.searchShown)
@@ -817,10 +818,14 @@ func (w *Window) registerActions() {
 		if w.VisibleDialog() == nil && (!w.split.Collapsed() || !w.split.ShowContent()) && w.channelSearch.SearchFocused() {
 			w.channelSearch.CloseSearch()
 		} else {
-			w.findChannel()
+			w.findChannel(w.channelSearch.FocusSearch)
 		}
 	})
 	w.AddAction(w.find)
+	w.filter = gio.NewSimpleAction("filter-channels", nil)
+	w.filter.SetEnabled(false)
+	w.filter.ConnectActivate(func(*glib.Variant) { w.findChannel(w.channelSearch.ToggleFilter) })
+	w.AddAction(w.filter)
 
 	// F8: to the sidebar's edge and back. Behind an open dialog the
 	// handle takes no focus.
@@ -857,6 +862,7 @@ type ChannelSearch interface {
 	FocusSearch()
 	SearchFocused() bool
 	CloseSearch()
+	ToggleFilter()
 	OnSearchShown(f func(on bool))
 }
 
@@ -866,23 +872,24 @@ func (w *Window) UseChannelSearch(s ChannelSearch) {
 	s.OnSearchShown(func(on bool) { w.searchShown.SetState(glib.NewVariantBoolean(on)) })
 }
 
-// findChannel moves the focus to the search field of the channel list; a
-// narrow window shows the list for it. From the field, the shortcut hides
-// it again.
-func (w *Window) findChannel() {
+// findChannel shows the search field of the channel list or its filter with
+// open; a narrow window shows the list for it. From the field, the shortcut
+// hides it again.
+func (w *Window) findChannel(open func()) {
 	if w.VisibleDialog() != nil {
 		return
 	}
 	if w.split.Collapsed() {
 		w.split.SetShowContent(false)
 	}
-	w.channelSearch.FocusSearch()
+	open()
 }
 
 // setChannelSearch allows searching the channel list while connected.
 func (w *Window) setChannelSearch(on bool) {
 	w.searchShown.SetEnabled(on && w.channelSearch != nil)
 	w.find.SetEnabled(on && w.channelSearch != nil)
+	w.filter.SetEnabled(on && w.channelSearch != nil)
 }
 
 func (w *Window) restoreGeometry() {

@@ -97,10 +97,10 @@ func TestGTKSearchInTheChannelList(t *testing.T) {
 				t.Errorf("channel %d dimmed %v", id, got)
 			}
 		}
-		if a := tree.userRows[3].name.Attributes(); a == nil || a.String() != "0 2 weight heavy" {
+		if a := tree.userRows[3].name.Attributes(); a == nil || a.String() != "0 2 weight heavy\n2 4294967295 weight normal" {
 			t.Errorf("Rasputin is written with %v", a)
 		}
-		if a := tree.channelRows[2].name.Attributes(); a != nil && a.String() != "" {
+		if a := tree.channelRows[2].name.Attributes(); a == nil || a.String() != "0 4294967295 weight normal" {
 			t.Error("Games has something found in it")
 		}
 	})
@@ -232,7 +232,7 @@ func TestGTKSearchKeepsTheFoundPartBold(t *testing.T) {
 	b.Emit(bus.VoiceActivity{Session: 3, Active: true})
 	waitFor(t, "the voice", func() bool { return tree.userRows[3].icons[iconSpeaking].Visible() })
 	onMain(func() {
-		for name, want := range map[*gtk.Label]string{tree.channelRows[3].name: "4 6 weight heavy", tree.userRows[3].name: "0 2 weight heavy\n2 4294967295 weight bold"} {
+		for name, want := range map[*gtk.Label]string{tree.channelRows[3].name: "0 4 weight normal\n4 6 weight heavy\n6 4294967295 weight normal", tree.userRows[3].name: "0 2 weight heavy\n2 4294967295 weight normal"} {
 			if a := name.Attributes(); a == nil || a.String() != want {
 				t.Errorf("%s: %v, want %s", name.Text(), a, want)
 			}
@@ -240,7 +240,7 @@ func TestGTKSearchKeepsTheFoundPartBold(t *testing.T) {
 	})
 	typed(t, tree, "rab")
 	onMain(func() {
-		if a := tree.userRows[3].name.Attributes(); a.String() != "0 3 weight heavy\n3 4294967295 weight bold" {
+		if a := tree.userRows[3].name.Attributes(); a.String() != "0 3 weight heavy\n3 4294967295 weight normal" {
 			t.Errorf("found while speaking: %v", a)
 		}
 	})

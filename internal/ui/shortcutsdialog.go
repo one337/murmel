@@ -32,6 +32,7 @@ func shortcutSections() []shortcutSection {
 		}},
 		{i18n.Tr("Channel List"), []richedit.Shortcut{
 			{Title: i18n.Tr("Search for channels and people"), Accel: "<Control>f"},
+			{Title: i18n.Tr("Filter channels"), Accel: "<Control><Shift>f"},
 			{Title: i18n.Tr("Join the channel or open the conversation"), Accel: "Return"},
 			{Title: i18n.Tr("Open the conversation"), Accel: "space"},
 			{Title: i18n.Tr("Expand the channel, then go inside"), Accel: "Right"},

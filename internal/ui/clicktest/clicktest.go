@@ -48,10 +48,12 @@ const (
 	KeyReturn = 36
 	KeyR      = 27
 	KeyA      = 38
+	KeyUp     = 111
 	KeyDown   = 116
 	KeyMenu   = 135
 	KeyF      = 41
 	keyCtrl   = 37
+	keyShift  = 50
 )
 
 // Press presses and releases keys, one after the other; the window with
@@ -59,10 +61,22 @@ const (
 func Press(keys ...byte) error { return fake(presses(keys), 0) }
 
 // PressCtrl is Press with Ctrl held.
-func PressCtrl(keys ...byte) error {
+func PressCtrl(keys ...byte) error { return pressHolding(keys, keyCtrl) }
+
+// PressCtrlShift is Press with Ctrl and Shift held.
+func PressCtrlShift(keys ...byte) error { return pressHolding(keys, keyCtrl, keyShift) }
+
+func pressHolding(keys []byte, held ...byte) error {
 	const press, release = 2, 3
-	events := append([]event{{press, keyCtrl, 0, 0}}, presses(keys)...)
-	return fake(append(events, event{release, keyCtrl, 0, 0}), 0)
+	var events []event
+	for _, k := range held {
+		events = append(events, event{press, k, 0, 0})
+	}
+	events = append(events, presses(keys)...)
+	for _, k := range held {
+		events = append(events, event{release, k, 0, 0})
+	}
+	return fake(events, 0)
 }
 
 func presses(keys []byte) (events []event) {
