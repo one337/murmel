@@ -66,7 +66,7 @@ func TestGTKColorsAreReadable(t *testing.T) {
 		list(newRow(welcome, senderOpts{}), true)
 		info := gtk.NewBox(gtk.OrientationVertical, 0)
 		info.AddCSSClass("channel-info")
-		box, labels := richtext.BuildText(richtext.Parse(html), richtext.Options{Selectable: true})
+		box, labels, _ := richtext.BuildText(richtext.Parse(html), richtext.Options{Selectable: true})
 		info.Append(box)
 		row.Append(info)
 		texts = append(texts, labels[0])

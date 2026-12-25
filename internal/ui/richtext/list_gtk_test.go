@@ -34,7 +34,7 @@ func TestGTKListItemsHang(t *testing.T) {
 		var box *gtk.Box
 		var texts []*gtk.Label
 		onMain(func() {
-			box, texts = BuildText(Parse(html), Options{})
+			box, texts, _ = BuildText(Parse(html), Options{})
 			for _, l := range texts {
 				l.AddCSSClass(class)
 			}
@@ -137,14 +137,19 @@ func TestGTKListIsFreed(t *testing.T) {
 	var win *gtk.Window
 	onMain(func() {
 		win = gtk.NewWindow()
-		_, texts := BuildText(Parse(`<ul><li>one</li></ul>`), Options{})
-		win.SetChild(gtk.BaseWidget(gtk.BaseWidget(texts[0].Parent()).Parent()))
-		coreglib.WeakRefObject(texts[0], func() { freed = true })
+		box, _, lists := BuildText(Parse(`<ul><li>one <a href="https://example.org/">two</a></li></ul>`), Options{Selectable: true})
+		win.SetChild(box)
+		coreglib.WeakRefObject(lists[0].(*listText).view, func() { freed = true })
 		win.Present()
 	})
 	t.Cleanup(func() { onMain(func() { win.Destroy() }) })
 	waitFor(t, "the text", func() bool { return gtk.BaseWidget(win.Child()).IsDrawable() })
-	onMain(func() { win.SetChild(nil) })
+	onMain(func() {
+		if !gtk.BaseWidget(win.Child()).ChildFocus(gtk.DirTabForward) {
+			t.Error("the list takes no focus")
+		}
+		win.SetChild(nil)
+	})
 	waitFor(t, "the text to be freed", func() bool {
 		runtime.GC()
 		return freed

@@ -301,6 +301,14 @@ button.rich-image-button {
   min-width: 0;
 }
 
+/* The text of a list for selecting: the labels in front of it draw the text. */
+textview.rich-select,
+textview.rich-select > text {
+  background: none;
+  color: transparent;
+  caret-color: var(--view-fg-color);
+}
+
 /* Tables in messages and channel descriptions: thin lines in the colour of
    the text, each drawn once. */
 .rich-cell {

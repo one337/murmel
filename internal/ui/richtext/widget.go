@@ -36,18 +36,23 @@ type Options struct {
 
 // Build renders blocks into a vertical box.
 func Build(blocks []Block, opt Options) *gtk.Box {
-	box, _ := BuildText(blocks, opt)
+	box, _, _ := BuildText(blocks, opt)
 	return box
 }
 
-// BuildText is Build that also returns the text paragraphs, in order.
-func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label) {
+// Selectable is text that can be selected in one go: a paragraph, or those of
+// a list.
+type Selectable interface{ SetSelectable(on bool) }
+
+// BuildText is Build that also returns the text paragraphs, and what of them
+// can be selected in one go, both in order.
+func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label, []Selectable) {
 	b := &builder{opt: opt}
 	// A link that runs over paragraphs is looked up in all of them.
 	eachBlock(blocks, func(block Block) { b.links = append(b.links, block.Links...) })
 	box := gtk.NewBox(gtk.OrientationVertical, 4)
 	b.add(box, blocks)
-	return box, b.paragraphs
+	return box, b.paragraphs, b.selectable
 }
 
 // builder builds the widgets of one message.
@@ -56,6 +61,7 @@ type builder struct {
 	links      []Link
 	images     int
 	paragraphs []*gtk.Label
+	selectable []Selectable
 	inCell     bool // of a table
 	still      bool // see ShowTable
 }
@@ -67,7 +73,11 @@ const ruleWidth = 120
 // add appends the widgets of blocks to box.
 func (b *builder) add(box *gtk.Box, blocks []Block) {
 	var backdrop *Backdrop
+	var list *listText // that of the items before, if nothing else came since
 	for _, block := range blocks {
+		if block.List == nil || !block.text() || b.still {
+			list = nil
+		}
 		add := box.Append
 		if block.List != nil {
 			add = func(content gtk.Widgetter) { box.Append(item(block, content)) }
@@ -106,7 +116,20 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 			recolor(p, block.Markup, backdrop)
 		}
 		b.paragraphs = append(b.paragraphs, p)
-		add(p)
+		if block.List == nil || b.still {
+			b.selectable = append(b.selectable, p)
+			add(p)
+			continue
+		}
+		if list == nil {
+			var root *gtk.Overlay
+			list, root = newListText(b.links)
+			list.SetSelectable(b.opt.Selectable)
+			b.selectable = append(b.selectable, list)
+			box.Append(root)
+		}
+		p.SetSelectable(false) // the list does it
+		list.add(item(block, p), p, block)
 	}
 }
 

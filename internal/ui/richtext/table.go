@@ -253,7 +253,7 @@ func (b *builder) table(t *Table) gtk.Widgetter {
 }
 
 func (b *builder) tableView(t *Table) *TableView {
-	grid, first := newTableGrid(), len(b.paragraphs)
+	grid, first := newTableGrid(), len(b.selectable)
 	if !b.still {
 		grid.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyLabel}, []coreglib.Value{*coreglib.NewValue(t.Size())})
 	}
@@ -283,7 +283,7 @@ func (b *builder) tableView(t *Table) *TableView {
 	scroll.SetChild(view)
 	v.Widget = scroll
 	if b.opt.CopyTable != nil {
-		b.copyable(scroll, b.paragraphs[first:], t)
+		b.copyable(scroll, b.selectable[first:], t)
 	}
 	// GTK would give a table the height it needs when it is as narrow as can
 	// be. It gets the one for the width there is.

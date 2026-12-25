@@ -20,7 +20,7 @@ const menuInset = 12
 
 // copyable adds Copy Table to the context menus of the texts in a table,
 // and a menu with it to the rest of the table.
-func (b *builder) copyable(table *gtk.ScrolledWindow, texts []*gtk.Label, t *Table) {
+func (b *builder) copyable(table *gtk.ScrolledWindow, texts []Selectable, t *Table) {
 	ref := weakref.New(table)
 	copyIt := gio.NewSimpleAction("copy", nil)
 	clean := b.opt.CopyTable
@@ -36,7 +36,13 @@ func (b *builder) copyable(table *gtk.ScrolledWindow, texts []*gtk.Label, t *Tab
 	menu := gio.NewMenu()
 	menu.AppendSection("", section)
 	for _, l := range texts {
-		l.SetExtraMenu(menu)
+		switch l := l.(type) {
+		case *gtk.Label:
+			l.SetExtraMenu(menu)
+		case *listText:
+			l.table = section
+			l.setMenu()
+		}
 	}
 	popup := func(x, y float64) {
 		ref.Do(func(w *gtk.ScrolledWindow) {

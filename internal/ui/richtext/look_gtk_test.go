@@ -13,7 +13,7 @@ func TestGTKTextSizes(t *testing.T) {
 	needGTK(t)
 	onMain(func() {
 		width := func(html string) int {
-			_, labels := BuildText(Parse(html), Options{})
+			_, labels, _ := BuildText(Parse(html), Options{})
 			if len(labels) != 1 {
 				t.Errorf("%s: %d paragraphs", html, len(labels))
 				return 0
@@ -39,7 +39,7 @@ func TestGTKTextSizes(t *testing.T) {
 			`<sup><font size="7" color="blue" face="Courier">`, `<h1><code>`,
 		} {
 			width(html + text)
-			_, labels := BuildText(Parse(html+text), Options{})
+			_, labels, _ := BuildText(Parse(html+text), Options{})
 			if labels[0].Label() == text {
 				t.Errorf("%s: GTK refused the formatting", html)
 			}

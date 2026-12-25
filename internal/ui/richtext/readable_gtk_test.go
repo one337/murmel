@@ -75,7 +75,7 @@ func TestGTKColoredTextKeepsItsLinks(t *testing.T) {
 		sheet.LoadFromString(".rich-base { color: white; } .rich-tint { color: transparent; }")
 		gtk.StyleContextAddProviderForDisplay(display, sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 		var box *gtk.Box
-		box, labels = BuildText(Parse(`<font color="yellow">a <a href="https://example.org/">b</a></font><hr/>c`), Options{})
+		box, labels, _ = BuildText(Parse(`<font color="yellow">a <a href="https://example.org/">b</a></font><hr/>c`), Options{})
 		win = gtk.NewWindow()
 		win.SetChild(box)
 		win.Present()

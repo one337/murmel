@@ -66,8 +66,10 @@ type chatRow struct {
 	narrow func(narrow bool)
 	// avatar is the sender's avatar beside a bubble (nil: none).
 	avatar *adw.Avatar
-	// texts are the message's text labels (see setTextMode).
-	texts []*gtk.Label
+	// texts are the message's text labels, selectable what of them can be
+	// selected in one go (see setTextMode).
+	texts      []*gtk.Label
+	selectable []richtext.Selectable
 }
 
 // setTextMode makes the message's text selectable, and so a focus stop
@@ -75,8 +77,8 @@ type chatRow struct {
 // own, only its links are: GTK reaches a selectable label's links only
 // while nothing in it is selected, and it selects all of it on focus.
 func (r *chatRow) setTextMode(on bool) {
-	for _, l := range r.texts {
-		l.SetSelectable(on)
+	for _, t := range r.selectable {
+		t.SetSelectable(on)
 	}
 }
 
@@ -162,9 +164,10 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 	body := gtk.NewBox(gtk.OrientationVertical, 2)
 	body.Append(header)
 	var texts []*gtk.Label
+	var selectable []richtext.Selectable
 	if len(st.blocks) > 0 {
 		var content *gtk.Box
-		content, texts = richtext.BuildText(st.blocks, richtext.Options{
+		content, texts, selectable = richtext.BuildText(st.blocks, richtext.Options{
 			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight,
 			CopyTable: richedit.CleanTable, From: st.sender, At: st.at})
 		body.Append(content)
@@ -173,7 +176,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 		content.SetWrap(true)
 		content.SetWrapMode(pango.WrapWordChar)
 		content.SetXAlign(0.0)
-		texts = []*gtk.Label{content}
+		texts, selectable = []*gtk.Label{content}, []richtext.Selectable{content}
 		body.Append(content)
 	}
 
@@ -199,7 +202,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 	row.SetChild(box)
 	row.SetActivatable(false)
 	row.SetSelectable(false)
-	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar, texts: texts}
+	r := &chatRow{row: row, st: st, setTime: stamp.SetText, avatar: avatar, texts: texts, selectable: selectable}
 	r.name()
 	return r
 }

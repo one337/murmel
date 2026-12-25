@@ -66,7 +66,7 @@ func TestGTKTableShowsEveryCell(t *testing.T) {
 		var box *gtk.Box
 		var texts []*gtk.Label
 		onMain(func() {
-			box, texts = BuildText(Parse(tt.html), Options{})
+			box, texts, _ = BuildText(Parse(tt.html), Options{})
 			outer := gtk.NewScrolledWindow()
 			outer.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 			view := NewViewport()
@@ -134,7 +134,7 @@ func TestGTKTableWords(t *testing.T) {
 	var scroll *gtk.ScrolledWindow
 	onMain(func() {
 		var box *gtk.Box
-		box, texts = BuildText(Parse(html), Options{})
+		box, texts, _ = BuildText(Parse(html), Options{})
 		scroll = find[*gtk.ScrolledWindow](box)[0]
 		win = gtk.NewWindow()
 		win.SetDefaultSize(260, 400)
@@ -213,7 +213,7 @@ func TestGTKTableInARow(t *testing.T) {
 func TestGTKTableCells(t *testing.T) {
 	needGTK(t)
 	onMain(func() {
-		box, texts := BuildText(Parse(`a<table><tr><th colspan="2">H</th></tr><tr><td rowspan="2">b</td><td align="right"><a href="https://example.org/">c</a></td></tr><tr><td>d</td></tr></table>`), Options{Selectable: true})
+		box, texts, _ := BuildText(Parse(`a<table><tr><th colspan="2">H</th></tr><tr><td rowspan="2">b</td><td align="right"><a href="https://example.org/">c</a></td></tr><tr><td>d</td></tr></table>`), Options{Selectable: true})
 		var got []string
 		for _, l := range texts {
 			got = append(got, l.Text())

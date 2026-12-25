@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 17:07+0100\n"
+"POT-Creation-Date: 2026-12-25 17:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4696,8 +4696,12 @@ msgid ""
 "%s"
 msgstr ""
 
-#: internal/ui/richtext/links.go
+#: internal/ui/richtext/links.go internal/ui/richtext/listtext.go
 msgid "_Open Link"
+msgstr ""
+
+#: internal/ui/richtext/listtext.go
+msgid "Copy _Link Address"
 msgstr ""
 
 #. TRANSLATORS: Toast when a chat image could not be handed to another app.

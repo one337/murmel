@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 17:07+0100\n"
+"POT-Creation-Date: 2026-12-25 17:53+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4921,9 +4921,13 @@ msgstr ""
 "Der Linktext lautet „%s“, der Link führt aber zu\n"
 "%s"
 
-#: internal/ui/richtext/links.go
+#: internal/ui/richtext/links.go internal/ui/richtext/listtext.go
 msgid "_Open Link"
 msgstr "_Link öffnen"
+
+#: internal/ui/richtext/listtext.go
+msgid "Copy _Link Address"
+msgstr "Link-_Adresse kopieren"
 
 #. TRANSLATORS: Toast when a chat image could not be handed to another app.
 #: internal/ui/richtext/openwith.go
