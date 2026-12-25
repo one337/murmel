@@ -23,7 +23,7 @@ import (
 )
 
 // Editor is a text view with the formatting of the document model. The editor that shows it
-// places the view, the bold and italic buttons and the swatch.
+// places the view, the buttons and the swatch.
 // The closures of its widgets and its buffer reach it through a weak
 // pointer (see internal/ui/weakref): it lives as long as its owner holds
 // it.
@@ -85,6 +85,7 @@ type Editor struct {
 	menuInCell     bool
 
 	boldBtn, italicBtn *gtk.ToggleButton
+	styles             []styleButton // the buttons that switch a formatting
 	tableBtn           *gtk.Button
 	typing             Format // of what is typed next
 	pending            struct {
@@ -299,8 +300,9 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 		}
 	})
 
-	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.formatTags.bold, func(e *Editor, on bool) { e.typing.Bold = on })
-	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.formatTags.italic, func(e *Editor, on bool) { e.typing.Italic = on })
+	e.boldBtn = e.styleToggle("format-text-bold-symbolic", i18n.Tr("Bold (Ctrl+B)"), e.formatTags.bold, func(f *Format) *bool { return &f.Bold })
+	e.italicBtn = e.styleToggle("format-text-italic-symbolic", i18n.Tr("Italic (Ctrl+I)"), e.formatTags.italic, func(f *Format) *bool { return &f.Italic })
+	e.styleToggle("format-text-underline-symbolic", i18n.Tr("Underline (Ctrl+U)"), e.formatTags.underline, func(f *Format) *bool { return &f.Underline })
 
 	e.tableBtn = e.newTableButton()
 
@@ -390,13 +392,14 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 		}
 		e.pastePlain()
 	case gdk.KEY_b, gdk.KEY_B:
-		if e.formats() {
-			e.boldBtn.SetActive(!e.boldBtn.Active())
-		}
+		e.switchStyle(0)
 	case gdk.KEY_i, gdk.KEY_I:
-		if e.formats() {
-			e.italicBtn.SetActive(!e.italicBtn.Active())
+		e.switchStyle(1)
+	case gdk.KEY_u, gdk.KEY_U:
+		if shift {
+			return false // an input method's, for a character by its number
 		}
+		e.switchStyle(2)
 	case gdk.KEY_k, gdk.KEY_K:
 		if shift {
 			return false
@@ -442,6 +445,15 @@ func (e *Editor) BoldButton() *gtk.ToggleButton { return e.boldBtn }
 
 // ItalicButton formats the selection, or what is typed next, italic.
 func (e *Editor) ItalicButton() *gtk.ToggleButton { return e.italicBtn }
+
+// FormatButtons are the buttons that format text, in the order of a toolbar.
+func (e *Editor) FormatButtons() []gtk.Widgetter {
+	var all []gtk.Widgetter
+	for _, s := range e.styles {
+		all = append(all, s.btn)
+	}
+	return all
+}
 
 // TableButton inserts a table.
 func (e *Editor) TableButton() *gtk.Button { return e.tableBtn }
@@ -499,12 +511,37 @@ func (e *Editor) newTag(name, prop string, value any) *gtk.TextTag {
 
 func key(o any) uintptr { return glib.BaseObject(o.(glib.Objector)).Native() }
 
+// styleButton switches a formatting: in is its place in a Format.
+type styleButton struct {
+	btn *gtk.ToggleButton
+	in  func(f *Format) *bool
+}
+
+// switchStyle presses the button for the nth style.
+func (e *Editor) switchStyle(n int) {
+	if b := e.styles[n].btn; e.formats() {
+		b.SetActive(!b.Active())
+	}
+}
+
+// showStyles shows f on the buttons.
+func (e *Editor) showStyles(f Format) {
+	busy := e.busy
+	e.busy = true
+	for _, s := range e.styles {
+		s.btn.SetActive(*s.in(&f))
+	}
+	e.busy = busy
+}
+
 // styleToggle formats the selection, or what is typed next without one.
-func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping func(e *Editor, on bool)) *gtk.ToggleButton {
+func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, in func(f *Format) *bool) *gtk.ToggleButton {
 	b := gtk.NewToggleButton()
 	b.AddCSSClass("flat")
 	b.SetIconName(icon)
 	b.SetTooltipText(tooltip)
+	n := len(e.styles)
+	e.styles = append(e.styles, styleButton{b, in})
 	self := weakref.New(b)
 	b.ConnectToggled(e.on(func(e *Editor) {
 		b, ok := self.Get()
@@ -513,14 +550,10 @@ func (e *Editor) styleToggle(icon, tooltip string, tag *gtk.TextTag, setTyping f
 		}
 		on := b.Active()
 		if c := e.cell; c != nil {
-			if tag == e.formatTags.bold {
-				c.ed.boldBtn.SetActive(on)
-			} else {
-				c.ed.italicBtn.SetActive(on)
-			}
+			c.ed.styles[n].btn.SetActive(on)
 			return
 		}
-		setTyping(e, on)
+		*in(&e.typing) = on
 		if start, end, ok := e.buffer.SelectionBounds(); ok {
 			e.checkpoint()
 			if on {
@@ -543,28 +576,20 @@ func (e *Editor) syncOuter() {
 	if o == nil || o.cell == nil || o.cell.ed != e {
 		return
 	}
-	busy := o.busy
-	o.busy = true
-	o.boldBtn.SetActive(e.typing.Bold)
-	o.italicBtn.SetActive(e.typing.Italic)
-	o.busy = busy
+	o.showStyles(e.typing)
 }
 
 // syncButtons shows the formatting at the cursor.
 func (e *Editor) syncButtons() {
-	if e.boldBtn == nil || e.cell != nil {
+	if len(e.styles) == 0 || e.cell != nil {
 		return
 	}
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
 	if !it.StartsLine() {
 		it.BackwardChar()
 	}
-	busy := e.busy
-	e.busy = true
 	e.typing, _ = e.formatAt(it)
-	e.boldBtn.SetActive(e.typing.Bold)
-	e.italicBtn.SetActive(e.typing.Italic)
-	e.busy = busy
+	e.showStyles(e.typing)
 	e.syncOuter()
 }
 

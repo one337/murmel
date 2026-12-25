@@ -79,8 +79,9 @@ func newDescEditor(html string, limit int) *descEditor {
 	// --- toolbar
 	toolbar := gtk.NewBox(gtk.OrientationHorizontal, 2)
 	toolbar.AddCSSClass("toolbar")
-	toolbar.Append(e.ed.BoldButton())
-	toolbar.Append(e.ed.ItalicButton())
+	for _, b := range e.ed.FormatButtons() {
+		toolbar.Append(b)
+	}
 	// Emoji: the text view's own chooser, as in the chat: it opens at the
 	// cursor and gives the focus back to the text when it closes.
 	emojiBtn := gtk.NewButtonFromIconName("face-smile-symbolic")

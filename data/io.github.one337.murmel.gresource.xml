@@ -29,6 +29,7 @@
     <file alias="format-justify-left-symbolic.svg">icons/adwaita/format-justify-left-symbolic.svg</file>
     <file alias="format-text-bold-symbolic.svg">icons/adwaita/format-text-bold-symbolic.svg</file>
     <file alias="format-text-italic-symbolic.svg">icons/adwaita/format-text-italic-symbolic.svg</file>
+    <file alias="format-text-underline-symbolic.svg">icons/adwaita/format-text-underline-symbolic.svg</file>
     <file alias="image-missing-symbolic.svg">icons/adwaita/image-missing-symbolic.svg</file>
     <file alias="image-x-generic-symbolic.svg">icons/adwaita/image-x-generic-symbolic.svg</file>
     <file alias="list-drag-handle-symbolic.svg">icons/adwaita/list-drag-handle-symbolic.svg</file>

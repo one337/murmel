@@ -15,13 +15,14 @@ type Shortcut struct {
 }
 
 // Shortcuts are the editor's shortcuts in the order of its context menu,
-// bold and italic first, the line break in a list item, going into a table
+// bold, italic and underlined first, the line break in a list item, going into a table
 // and opening the menu last: each menu entry with a shortcut once
 // (inserting and editing a link share theirs), without the menu's "…".
 func Shortcuts() []Shortcut {
 	out := []Shortcut{
 		{i18n.Tr("Bold"), "<Control>b"},
 		{i18n.Tr("Italic"), "<Control>i"},
+		{i18n.Tr("Underline"), "<Control>u"},
 	}
 	seen := map[string]bool{}
 	model := menuModel(false)

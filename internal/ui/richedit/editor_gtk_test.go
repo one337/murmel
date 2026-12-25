@@ -357,6 +357,56 @@ func TestGTKEditorBoldAndItalic(t *testing.T) {
 	})
 }
 
+// Underlining works like bold and italic, on others' underlined text too.
+func TestGTKUnderline(t *testing.T) {
+	needGTK(t)
+	e := shown(t, "<p>eins <u>zwei</u></p>")
+	onMain(func() {
+		btn := buttonNamed(e, "Underline (Ctrl+U)")
+		if btn == nil {
+			t.Error("no button")
+			return
+		}
+		b := e.Buffer()
+		cursorToEnd(e)
+		if !btn.Active() {
+			t.Error("the button is off in underlined text")
+		}
+		pressKey(t, e, gdk.KEY_u, gdk.ControlMask)
+		if btn.Active() {
+			t.Error("Ctrl+U did not switch it off")
+		}
+		typeText(e, " drei")
+		b.SelectRange(b.IterAtOffset(0), b.IterAtOffset(4))
+		btn.Emit("clicked")
+		if e.onKey(gdk.KEY_U, gdk.ControlMask|gdk.ShiftMask) || !btn.Active() {
+			t.Error("Ctrl+Shift+U is for input methods")
+		}
+		if got, want := e.HTML(), "<p><u>eins</u> <u>zwei</u> drei</p>"; got != want {
+			t.Errorf("%s, want %s", got, want)
+		}
+		e.Undo()
+		if got, want := e.HTML(), "<p>eins <u>zwei</u> drei</p>"; got != want {
+			t.Errorf("undone: %s, want %s", got, want)
+		}
+		e.SetFormatting(false)
+		on := btn.Active()
+		if pressKey(t, e, gdk.KEY_u, gdk.ControlMask); btn.Active() != on {
+			t.Error("Ctrl+U formats where no formatting is allowed")
+		}
+	})
+}
+
+// buttonNamed is the editor's format button with the tooltip.
+func buttonNamed(e *Editor, tooltip string) *gtk.ToggleButton {
+	for _, w := range e.FormatButtons() {
+		if b, ok := w.(*gtk.ToggleButton); ok && b.TooltipText() == tooltip {
+			return b
+		}
+	}
+	return nil
+}
+
 // A link is set on the selection and removed again; without a selection
 // nothing changes.
 func TestGTKEditorLinks(t *testing.T) {

@@ -58,6 +58,11 @@ func TestGTKDescriptionWithATable(t *testing.T) {
 	needGTK(t)
 	x := openDiscardEditor(t, bus.ChannelInfo{Name: "Lobby", Description: "Rules"}, 360)
 	onMain(func() {
+		for _, b := range x.e.desc.ed.FormatButtons() {
+			if w := gtk.BaseWidget(b); !w.IsAncestor(x.e.desc.root) {
+				t.Errorf("%s is not shown", w.TooltipText())
+			}
+		}
 		b := buttonWithTooltip(x.e.desc.root, "Insert table (Ctrl+Shift+T)")
 		if b == nil {
 			t.Error("no button for a table")

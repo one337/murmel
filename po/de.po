@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 12:24+0100\n"
+"POT-Creation-Date: 2026-12-25 16:56+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4576,6 +4576,10 @@ msgstr "Fett (Strg+B)"
 msgid "Italic (Ctrl+I)"
 msgstr "Kursiv (Strg+I)"
 
+#: internal/ui/richedit/editor.go
+msgid "Underline (Ctrl+U)"
+msgstr "Unterstrichen (Strg+U)"
+
 #: internal/ui/richedit/fixed.go
 msgid "Stays unchanged when you save. Delete or Backspace removes it."
 msgstr "Bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt sie."
@@ -4780,6 +4784,10 @@ msgstr "Fett"
 #: internal/ui/richedit/shortcuts.go
 msgid "Italic"
 msgstr "Kursiv"
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Underline"
+msgstr "Unterstrichen"
 
 #. TRANSLATORS: In the shortcuts window: starts a new line inside a
 #. bullet point, without a new bullet.

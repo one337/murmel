@@ -113,6 +113,11 @@ func TestGTKTableCellKeepsTheFocus(t *testing.T) {
 			t.Error("the focus does not go back into the cell")
 		}
 		c.SetHTMLAllowed(false)
+		for _, b := range c.ed.FormatButtons() {
+			if gtk.BaseWidget(b).IsVisible() {
+				t.Errorf("%s is shown without formatting", gtk.BaseWidget(b).TooltipText())
+			}
+		}
 		if c.ed.TableButton().IsVisible() || press(c, gdk.KEY_T, ctrlShift) && len(c.ed.Lines()) > 1 {
 			t.Error("a table without formatting")
 		}
@@ -123,6 +128,12 @@ func TestGTKTableCellKeepsTheFocus(t *testing.T) {
 // window.
 func TestGTKMessageToolbarFitsANarrowWindow(t *testing.T) {
 	needGTK(t)
+	onMain(func() {
+		sheet := gtk.NewCSSProvider()
+		sheet.LoadFromPath("../../../data/style.css")
+		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), sheet, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+		t.Cleanup(func() { onMain(func() { gtk.StyleContextRemoveProviderForDisplay(gdk.DisplayGetDefault(), sheet) }) })
+	})
 	v, _, _, win := lockWindow(t, 360, perms(textAllowed), perms(textAllowed))
 	c := v.channel.composer
 	waitUntil(t, "the field to be editable", func() bool { return c.view.Editable() })
@@ -133,13 +144,24 @@ func TestGTKMessageToolbarFitsANarrowWindow(t *testing.T) {
 		if !c.ed.TableButton().IsVisible() || !c.imageBtn.IsVisible() {
 			t.Error("not all buttons are shown")
 		}
-		if _, w, _, _ := c.toolbar.Measure(gtk.OrientationHorizontal, -1); w > 320 {
+		for _, b := range c.ed.FormatButtons() {
+			if w := gtk.BaseWidget(b); !w.IsVisible() || !w.IsAncestor(c.toolbar) {
+				t.Errorf("%s is not shown", w.TooltipText())
+			}
+		}
+		if _, w, _, _ := c.toolbar.Measure(gtk.OrientationHorizontal, -1); w > 360-2*8 { // the margins of the frame
 			t.Errorf("the toolbar wants %d px", w)
 		}
 		if w, _, _, _ := win.Measure(gtk.OrientationHorizontal, -1); w > 360 {
 			t.Errorf("the window needs %d px", w)
 		}
 	})
+	// All of it lies in the window, with its margins.
+	inside := func(w gtk.Widgetter) bool {
+		b, ok := gtk.BaseWidget(w).ComputeBounds(win)
+		return ok && b.Width() > 0 && b.X() >= 8 && b.X()+b.Width() <= 360-8
+	}
+	waitUntil(t, "the toolbar to fit", func() bool { return inside(c.toolbar) && inside(c.counter) && inside(c.sendBtn) })
 }
 
 func TestMessageTables(t *testing.T) {

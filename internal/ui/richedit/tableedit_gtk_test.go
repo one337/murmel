@@ -254,11 +254,13 @@ func TestGTKFormattingInACell(t *testing.T) {
 			t.Error("the buttons do not show the formatting typed next")
 		}
 		cellType(t, e, "y")
+		buttonNamed(e, "Underline (Ctrl+U)").Emit("clicked")
+		cellType(t, e, "z")
 		cellKey(t, e, gdk.KEY_Tab, 0)
 		if e.BoldButton().Active() || !e.ItalicButton().Active() {
 			t.Error("the buttons do not follow into the next cell")
 		}
-		want := "<p><b>a</b></p><table><tr><td>one<b>x</b><b><i>y</i></b></td><td><i>two</i></td></tr></table>"
+		want := "<p><b>a</b></p><table><tr><td>one<b>x</b><b><i>y</i></b><b><i><u>z</u></i></b></td><td><i>two</i></td></tr></table>"
 		if got := e.HTML(); got != want {
 			t.Errorf("%s, want %s", got, want)
 		}

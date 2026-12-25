@@ -175,6 +175,9 @@ func newComposer() *composer {
 	c.counter.AddCSSClass("caption")
 	c.counter.AddCSSClass("dimmed")
 	c.counter.AddCSSClass("numeric")
+	c.counter.SetMarginStart(12)
+	c.counter.SetMarginEnd(12)
+	c.counter.SetMarginBottom(4)
 	c.counter.SetVisible(false)
 
 	c.sendBtn = gtk.NewButtonFromIconName("mail-send-symbolic")
@@ -186,15 +189,15 @@ func newComposer() *composer {
 
 	spacer := gtk.NewBox(gtk.OrientationHorizontal, 0)
 	spacer.SetHExpand(true)
-	c.toolbar = gtk.NewBox(gtk.OrientationHorizontal, 6)
+	c.toolbar = gtk.NewBox(gtk.OrientationHorizontal, 2)
 	c.toolbar.AddCSSClass("composer-toolbar")
-	c.toolbar.Append(c.ed.BoldButton())
-	c.toolbar.Append(c.ed.ItalicButton())
+	for _, b := range c.ed.FormatButtons() {
+		c.toolbar.Append(b)
+	}
 	c.toolbar.Append(emojiBtn)
 	c.toolbar.Append(c.imageBtn)
 	c.toolbar.Append(c.ed.TableButton())
 	c.toolbar.Append(spacer)
-	c.toolbar.Append(c.counter)
 	c.toolbar.Append(c.sendBtn)
 
 	c.frame = gtk.NewBox(gtk.OrientationVertical, 0)
@@ -202,6 +205,7 @@ func newComposer() *composer {
 	c.frame.Append(c.attachment)
 	c.frame.Append(refusalBox)
 	c.frame.Append(scroll)
+	c.frame.Append(c.counter) // beside the buttons there is no room in a narrow window
 	c.frame.Append(c.toolbar)
 	c.addDropTargets(&c.frame.Widget)
 
@@ -306,8 +310,9 @@ func (c *composer) SetImageLimit(n int) {
 func (c *composer) SetHTMLAllowed(on bool) {
 	c.htmlAllowed = on
 	c.ed.SetFormatting(on)
-	c.ed.BoldButton().SetVisible(on)
-	c.ed.ItalicButton().SetVisible(on)
+	for _, b := range c.ed.FormatButtons() {
+		gtk.BaseWidget(b).SetVisible(on)
+	}
 	c.ed.TableButton().SetVisible(on)
 	c.imageBtn.SetVisible(on && c.imageLimit > 0)
 }

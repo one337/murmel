@@ -78,7 +78,7 @@ func TestShortcutsFollowTheMenu(t *testing.T) {
 		got = append(got, s.Title+"="+s.Accel)
 	}
 	want := []string{
-		"Bold=<Control>b", "Italic=<Control>i", "Cut=<Control>x", "Copy=<Control>c", "Paste=<Control>v",
+		"Bold=<Control>b", "Italic=<Control>i", "Underline=<Control>u", "Cut=<Control>x", "Copy=<Control>c", "Paste=<Control>v",
 		"Paste Without Formatting=<Shift><Control>v", "Delete=Delete", "Select All=<Control>a",
 		"Insert Emoji=<Control>period", "Undo=<Control>z", "Redo=<Shift><Control>z <Control>y",
 		"Insert Link=<Control>k", "Heading=<Shift><Control>h", "Bullet List=<Shift><Control>l",

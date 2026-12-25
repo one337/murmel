@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 12:24+0100\n"
+"POT-Creation-Date: 2026-12-25 16:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4358,6 +4358,10 @@ msgstr ""
 msgid "Italic (Ctrl+I)"
 msgstr ""
 
+#: internal/ui/richedit/editor.go
+msgid "Underline (Ctrl+U)"
+msgstr ""
+
 #: internal/ui/richedit/fixed.go
 msgid "Stays unchanged when you save. Delete or Backspace removes it."
 msgstr ""
@@ -4558,6 +4562,10 @@ msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
 msgid "Italic"
+msgstr ""
+
+#: internal/ui/richedit/shortcuts.go
+msgid "Underline"
 msgstr ""
 
 #. TRANSLATORS: In the shortcuts window: starts a new line inside a

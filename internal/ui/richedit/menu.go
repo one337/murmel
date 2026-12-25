@@ -76,7 +76,7 @@ func canPaste(e *Editor) bool {
 }
 
 // pastePlain puts the clipboard's text at the cursor, in place of the
-// selection, without bold, italic or links: as one step in the history.
+// selection, without formatting or links: as one step in the history.
 func (e *Editor) pastePlain() {
 	if !e.editable() {
 		return
@@ -93,8 +93,8 @@ func (e *Editor) pastePlain() {
 
 func (e *Editor) insertPlain(text string) {
 	e.buffer.BeginUserAction()
-	e.typing.Bold, e.typing.Italic = false, false
 	e.buffer.DeleteSelection(true, true)
+	e.typing = Format{}
 	from := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
 	e.buffer.InsertInteractiveAtCursor(text, true)
 	to := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
