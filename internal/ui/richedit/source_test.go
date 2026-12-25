@@ -138,6 +138,16 @@ func TestSourceWrite(t *testing.T) {
 
 		// Lists stay with their numbers; an item with a list in it is one.
 		{"item changed", `<ol type="a"><li><font face="Serif">1</font></li><li>2</li></ol>`, func(l []Line) []Line { return changedLine(l, 1, "neu") }, `<ol type="a"><li><font face="Serif">1</font></li><li>neu</li></ol>`},
+		// The space around stays, and nothing else of the style.
+		{"margins", `<p style=" margin-top:0px; margin-left:3px; color:#ff0000; margin-bottom: 4px;">1</p><h1 style="margin-top:18px">2</h1><p style="margin-top:x">3</p>` + a, func(l []Line) []Line {
+			return changedLine(changedLine(changedLine(l, 0, "neu"), 1, "neu"), 2, "neu")
+		}, `<p style="margin-top:0px; margin-bottom:4px">neu</p><h1 style="margin-top:18px">neu</h1><p>neu</p>` + a},
+		{"margins of an item", `<ul style="margin-top:0px"><li style="margin-top:12px">1</li><li>2</li></ul>`, func(l []Line) []Line { return changedLine(l, 0, "neu") },
+			`<ul style="margin-top:0px"><li style="margin-top:12px">neu</li><li>2</li></ul>`},
+		{"margins of a split item", `<ul><li style="margin-top:12px">12</li><li>3</li></ul>`, func(l []Line) []Line {
+			one, two := changedLine(l, 0, "1")[0], changedLine(l, 0, "2")[0]
+			return []Line{one, two, l[1]}
+		}, `<ul><li>1</li><li>2</li><li>3</li></ul>`},
 		{"item added", `<ol><li><font face="Serif">1</font></li></ol>` + a, func(l []Line) []Line {
 			return []Line{l[0], {Kind: ItemLine, Item: l[0].Item, Runs: []Run{{Text: "2"}}}, l[1]}
 		}, `<ol><li><font face="Serif">1</font></li><li>2</li></ol>` + a},

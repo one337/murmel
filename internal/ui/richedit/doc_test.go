@@ -25,7 +25,7 @@ func TestParse(t *testing.T) {
 			{Text: " und "}, {Text: "Infos", Link: "https://example.org"}, {Text: "."}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "Kein Spam"}}},
 		{Kind: ItemLine, Runs: []Run{{Text: "Fragen", Format: Format{Bold: true}}, {Text: " an Admins"}}},
-		{Runs: []Run{{Text: "Rot ", Format: Format{Color: "#ff0000"}}, {Text: "ist ", Format: Format{Underline: true}}, {Text: "da"}}},
+		{Runs: []Run{{Text: "Rot", Format: Format{Color: "#ff0000"}}, {Text: " "}, {Text: "ist", Format: Format{Underline: true}}, {Text: " da"}}},
 		{Runs: []Run{{Text: "zweite Zeile"}}},
 		{Runs: []Run{{Text: "böse"}}}, // unsafe link dropped, text kept
 	}
@@ -149,6 +149,7 @@ func TestSpacesStayInTheirElement(t *testing.T) {
 		`<p>Regeln im<a href="https://example.org/w"> Wiki</a> lesen.</p>`,
 		`<p><b>fett</b> normal <i>kursiv</i> ende</p>`,
 		`<p><b>fett </b>normal<i> kursiv</i></p>`,
+		`<p><u>unter</u> <s>durch</s> <span style="color:#ff0000">rot</span> <a href="https://example.org/w">Wiki</a> <b>fett</b></p>`,
 	} {
 		if got := HTML(Parse(in)); got != in {
 			t.Errorf("%s\n saved as %s", in, got)

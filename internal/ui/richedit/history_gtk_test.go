@@ -392,7 +392,7 @@ func TestGTKUndoPasteIsOneStep(t *testing.T) {
 		waitText(t, e, want)
 	}
 	pasted := []Line{{Runs: []Run{
-		{Text: "fett ", Format: Format{Bold: true}}, {Text: "link", Link: link}, {Text: "fett ", Format: Format{Bold: true}}, {Text: "link", Link: link},
+		{Text: "fett", Format: Format{Bold: true}}, {Text: " "}, {Text: "link", Link: link}, {Text: "fett", Format: Format{Bold: true}}, {Text: " "}, {Text: "link", Link: link},
 	}}}
 	paste(9, 9, "fett linkfett link")
 	wantLines(t, "after pasting", lines(t, e), pasted)

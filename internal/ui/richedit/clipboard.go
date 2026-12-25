@@ -60,6 +60,9 @@ func (e *Editor) watchClipboard() {
 	glib.BaseObject(e.view).ConnectAfter("copy-clipboard", after)
 	e.view.ConnectPasteClipboard(func() {
 		e := ws.Value()
+		if e != nil {
+			e.pasteNext = true
+		}
 		if e == nil || e.pasteAgain {
 			return
 		}

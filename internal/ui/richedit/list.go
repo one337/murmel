@@ -144,19 +144,19 @@ type openList struct {
 	item       bool // an item of it is open
 }
 
-// write writes the item l with its content.
-func (w *listWriter) write(l Line, content string) {
+// write writes the item l with its attributes and content.
+func (w *listWriter) write(l Line, attrs, content string) {
 	w.close(l.Depth + 1)
 	if n := len(w.open); n == l.Depth+1 && n > w.outer && (l.Restart || w.open[n-1].mark != l.Mark) {
 		w.close(n - 1)
 	}
 	for len(w.open) < l.Depth+1 {
-		name, attrs := l.tag(len(w.open) == l.Depth)
-		w.b.WriteString("<" + name + attrs + ">")
+		name, kind := l.tag(len(w.open) == l.Depth)
+		w.b.WriteString("<" + name + kind + ">")
 		w.open = append(w.open, openList{name: name, mark: l.Mark})
 	}
 	w.endItem()
-	w.b.WriteString("<li>" + content)
+	w.b.WriteString("<li" + attrs + ">" + content)
 	w.open[l.Depth].item = true
 }
 
@@ -227,7 +227,7 @@ func ListsHTML(lines []Line, content func([]Run) string) (string, int) {
 	var b strings.Builder
 	w := listWriter{b: &b}
 	for _, l := range lines[:n] {
-		w.write(l, content(l.Runs))
+		w.write(l, "", content(l.Runs))
 	}
 	w.finish()
 	return b.String(), n

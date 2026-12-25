@@ -97,7 +97,7 @@ func (e *Editor) pastePlain() {
 func (e *Editor) insertPlain(text string) {
 	e.buffer.BeginUserAction()
 	e.buffer.DeleteSelection(true, true)
-	e.typing = Format{}
+	e.typing, e.replaced = Format{}, nil
 	from := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
 	e.buffer.InsertInteractiveAtCursor(text, true)
 	to := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()

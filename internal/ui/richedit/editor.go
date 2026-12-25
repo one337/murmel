@@ -91,7 +91,13 @@ type Editor struct {
 	listBtn            *gtk.MenuButton
 	tableBtn           *gtk.Button
 	typing             Format // of what is typed next
-	pending            struct {
+	// replaced is the format of the selected text just deleted: what is typed
+	// in its place gets that. When a key is typed, GTK deletes the selection
+	// first, in a user action of its own. Not what is pasted (pasteNext),
+	// which has its own.
+	replaced  *Format
+	pasteNext bool
+	pending   struct {
 		active    bool
 		offset, n int
 	}
@@ -184,6 +190,10 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 		if e := ws.Value(); e != nil && !e.busy {
 			e.beforeDelete(start, end)
 			e.planDelete(start, end)
+			if from, to, ok := e.buffer.SelectionBounds(); ok && e.hist.actions > 0 && !e.pasteNext && from.Equal(start) && to.Equal(end) {
+				f, _ := e.formatAt(start)
+				e.replaced = &f
+			}
 		}
 	})
 	e.buffer.ConnectBeginUserAction(e.on(func(e *Editor) { e.hist.beginAction() }))
@@ -194,6 +204,7 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 		e.hist.endAction()
 		if e.hist.actions == 0 {
 			e.tidyPasted()
+			e.pasteNext = false
 		}
 	}))
 	e.buffer.ConnectMarkSet(func(_ *gtk.TextIter, mark *gtk.TextMark) {
@@ -206,6 +217,7 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 				e.busy = false
 				e.cursorMoved(e.buffer.IterAtMark(mark).Offset())
 				e.sayFixed()
+				e.replaced = nil
 			}
 			e.syncButtons()
 		}
@@ -361,7 +373,8 @@ func (e *Editor) breakItem() {
 
 // onKey handles the editor's shortcuts.
 func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
-	e.copied.pasting = false // what comes now is not the paste
+	e.copied.pasting, e.pasteNext = false, false // what comes now is not the paste
+	e.replaced = nil                             // nor in place of what the last key deleted
 	if e.cellFocused() {
 		return false // the key goes to the field in the cell
 	}
@@ -628,6 +641,9 @@ func (e *Editor) afterInsert(offset, n int) *gtk.TextIter {
 	// Right gravity: behind the bullet of an item made there.
 	mark := e.buffer.CreateMark("", end, false)
 	defer e.buffer.DeleteMark(mark)
+	if e.replaced != nil {
+		e.typing, e.replaced = *e.replaced, nil
+	}
 	e.clearFormat(start, end)
 	e.applyFormat(e.typing, start, end)
 	// Text dropped into a bullet is no part of it.

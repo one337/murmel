@@ -103,6 +103,7 @@ type parser struct {
 	lists   []listInfo
 	skip    int
 	space   bool // a collapsed whitespace is pending
+	spaceIn Run  // what it was written in
 	// image: the line on the screen holds an image, which is a line of
 	// its own here; a line break after it only ends that line.
 	image bool
@@ -124,13 +125,14 @@ func (p *parser) link() string {
 func (p *parser) text(s string) {
 	// HTML whitespace collapsing. A collapsed space stays in the element
 	// it was written in: one from this text goes with it, one left over
-	// from the text before (the end of a link, say) stays there. So
-	// "<a>Wiki</a> lesen" keeps its space outside the link.
+	// from the text before stays there. So "<a>Wiki</a> lesen" keeps its
+	// space outside the link, and "<u>a</u> <s>b</s>" has one that is neither.
 	var b strings.Builder
 	here := false // the pending space was written in this text
 	for _, r := range s {
 		if r == ' ' || r == '\n' || r == '\t' || r == '\r' {
 			p.space, here = true, true
+			p.spaceIn = Run{Text: " ", Format: besides(p.format(), p.link()), Link: p.link()}
 			continue
 		}
 		if p.space {
@@ -141,7 +143,7 @@ func (p *parser) text(s string) {
 			case b.Len() > 0, here && n > 0:
 				b.WriteByte(' ')
 			case n > 0:
-				p.cur.Runs[n-1].Text += " "
+				p.addRun(p.spaceIn)
 			}
 		}
 		p.space, here = false, false
@@ -160,7 +162,11 @@ func (p *parser) addText(s string) {
 		p.curAt.from = p.at.from
 	}
 	p.curAt.to = p.at.to
-	run := Run{Text: s, Format: besides(p.format(), p.link()), Link: p.link()}
+	p.addRun(Run{Text: s, Format: besides(p.format(), p.link()), Link: p.link()})
+}
+
+// addRun adds run to the line, to the run before if that is formatted alike.
+func (p *parser) addRun(run Run) {
 	if n := len(p.cur.Runs); n > 0 {
 		last := &p.cur.Runs[n-1]
 		if last.Format == run.Format && last.Link == run.Link {

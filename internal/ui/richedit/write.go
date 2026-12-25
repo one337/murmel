@@ -1,6 +1,8 @@
 package richedit
 
 import (
+	"encoding/xml"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -14,8 +16,8 @@ func lineKey(l Line) string { return HTML([]Line{l}) }
 func (s *source) write(lines []Line) string {
 	plain := HTML(lines)
 	kept := s.kept(lines)
-	if len(kept) == 0 {
-		return plain
+	if len(kept) == 0 && (len(lines) != 1 || len(s.lines) != 1 || s.envelope.to > s.envelope.from) {
+		return plain // else it is the one line there was, a table cell's, say
 	}
 	want := HTML(Parse(plain))
 	// An item that gets a list in it is written anew with that, if it loses
@@ -124,6 +126,7 @@ type writer struct {
 	inline bool
 	out    strings.Builder
 	in     *node // the innermost open element of the source
+	kept   []keeping
 	// lists are the lists around the item written last, if it was written
 	// anew; fresh is the list of the source that has just begun.
 	lists listWriter
@@ -134,6 +137,7 @@ type writer struct {
 }
 
 func (w *writer) write(kept []keeping) string {
+	w.kept = kept
 	root := w.pieces[0].in
 	for root.parent != nil {
 		root = root.parent
@@ -257,7 +261,7 @@ func (w *writer) line(j int, in *node, inline bool) {
 			}
 			l.Restart, l.Number = l.Numbered(), w.numbers[j]
 		}
-		w.lists.write(l, runsHTML(l.Runs))
+		w.lists.write(l, w.margins(j), runsHTML(l.Runs))
 		w.fresh, w.text = nil, false
 		return
 	}
@@ -282,9 +286,56 @@ func (w *writer) line(j int, in *node, inline bool) {
 	default:
 		w.begin()
 		w.enter(in, false)
-		w.out.WriteString(HTML([]Line{l}))
+		tag, rest, _ := strings.Cut(HTML([]Line{l}), ">")
+		w.out.WriteString(tag + w.margins(j) + ">" + rest)
 		w.text = false
 	}
+}
+
+// margin is a distance as clients built on Qt write it.
+var margin = regexp.MustCompile(`^-?[0-9.]+(px|pt|em)?$`)
+
+// margins is the style of line j, written anew, that keeps the space above
+// and below it as it was: without, clients built on Qt show another. If
+// lines were added or taken away there, it gets none.
+func (w *writer) margins(j int) string {
+	from, to := 0, len(w.lines)           // the changed lines around it
+	first, last := 0, len(w.source.lines) // and those of the source
+	for _, k := range w.kept {
+		p := w.pieces[k.piece]
+		if k.at > j {
+			to, last = k.at, p.first
+			break
+		}
+		from, first = k.at+p.lines, p.first+p.lines
+	}
+	i := slices.IndexFunc(w.pieces, func(p piece) bool { return p.first == first+j-from && !p.inline && !p.blank })
+	if to-from != last-first || i < 0 || w.lines[j].Kind == FixedLine {
+		return ""
+	}
+	d := xml.NewDecoder(strings.NewReader(w.html[w.pieces[i].from:w.pieces[i].to]))
+	tok, _ := d.Token()
+	t, ok := tok.(xml.StartElement)
+	if !ok || !blockElements[strings.ToLower(t.Name.Local)] {
+		return ""
+	}
+	var keep []string
+	for _, a := range t.Attr {
+		if !strings.EqualFold(a.Name.Local, "style") {
+			continue
+		}
+		for decl := range strings.SplitSeq(a.Value, ";") {
+			name, value, _ := strings.Cut(decl, ":")
+			name, value = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(value)
+			if (name == "margin-top" || name == "margin-bottom") && margin.MatchString(value) {
+				keep = append(keep, name+":"+value)
+			}
+		}
+	}
+	if len(keep) == 0 {
+		return ""
+	}
+	return ` style="` + strings.Join(keep, "; ") + `"`
 }
 
 // blank writes the empty line j: a line break of its own among text, else

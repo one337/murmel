@@ -2,6 +2,7 @@ package richedit
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -62,6 +63,109 @@ func TestGTKEditingKeepsTheFormat(t *testing.T) {
 			t.Errorf("link: %s", got)
 		}
 	})
+}
+
+// A word that is written over keeps its format, also between others, and
+// only it changes; text pasted over it has its own.
+func TestGTKReplacedTextKeepsItsFormat(t *testing.T) {
+	needGTK(t)
+	const words = `<p><u>one</u> <span style="color:#ff0000">red</span> <span style="font-size:18pt">big</span> plain <b>bold</b></p>`
+	for _, c := range []struct {
+		word, by, want string
+	}{
+		{"red", "x", `<span style="color:#ff0000">x</span>`},
+		{"big", "xy", `<span style="font-size:18pt">xy</span>`},
+		{"one", "x", "<u>x</u>"},
+		{"plain", "x", "x"},
+	} {
+		e := shown(t, words)
+		replace := func(text string) {
+			from := strings.Index(bufferText(e), c.word)
+			// With Shift+Ctrl+Left: the cursor is at the start.
+			e.buffer.SelectRange(e.buffer.IterAtOffset(from), e.buffer.IterAtOffset(from+len(c.word)))
+			// GTK does it like that when a key is typed.
+			e.onKey(uint(text[0]), 0)
+			e.buffer.DeleteSelection(true, true)
+			e.buffer.InsertInteractiveAtCursor(text[:1], true)
+			if len(text) > 1 {
+				typeText(e, text[1:])
+			}
+		}
+		old := map[string]string{"red": `<span style="color:#ff0000">red</span>`, "big": `<span style="font-size:18pt">big</span>`, "one": "<u>one</u>", "plain": "plain"}[c.word]
+		onMain(func() {
+			replace(c.by)
+			if got, want := e.HTML(), strings.Replace(words, old, c.want, 1); got != want {
+				t.Errorf("%s replaced:\n got %s\nwant %s", c.word, got, want)
+			}
+			e.Undo()
+			if got := e.HTML(); got != words {
+				t.Errorf("%s: after undo %s", c.word, got)
+			}
+			// Only deleted, what comes next is as the text before it.
+			from := strings.Index(bufferText(e), "red")
+			selectRange(e, from, from+3)
+			e.buffer.BeginUserAction()
+			e.buffer.DeleteSelection(true, true)
+			e.buffer.EndUserAction()
+			e.onKey('z', 0)
+			typeText(e, "z")
+			if got, want := e.HTML(), strings.Replace(words, ` <span style="color:#ff0000">red</span>`, " z", 1); got != want {
+				t.Errorf("typed after deleting:\n got %s\nwant %s", got, want)
+			}
+		})
+	}
+
+	e := shown(t, words)
+	onMain(func() {
+		// Deleted, and the cursor put elsewhere.
+		from := strings.Index(bufferText(e), "red")
+		selectRange(e, from, from+3)
+		e.buffer.DeleteSelection(true, true)
+		cursorToEnd(e)
+		e.buffer.InsertInteractiveAtCursor("z", true)
+		if got := e.HTML(); !strings.HasSuffix(got, "<b>boldz</b></p>") {
+			t.Errorf("typed elsewhere: %s", got)
+		}
+	})
+
+	e = shown(t, words)
+	onMain(func() {
+		selectRange(e, 0, 3)
+		e.view.Emit("copy-clipboard")
+	})
+	waitClipboard(t, e, "one")
+	onMain(func() {
+		from := strings.Index(bufferText(e), "red")
+		selectRange(e, from, from+3)
+		e.view.Emit("paste-clipboard")
+	})
+	waitText(t, e, "one one big plain bold")
+	onMain(func() {
+		if got, want := e.HTML(), strings.Replace(words, `<span style="color:#ff0000">red</span>`, "<u>one</u>", 1); got != want {
+			t.Errorf("pasted:\n got %s\nwant %s", got, want)
+		}
+	})
+}
+
+// The only word of a line is written over: the line keeps the space around
+// it that the client it is from wrote.
+func TestGTKChangedLineKeepsItsMargins(t *testing.T) {
+	needGTK(t)
+	const html = `<p style="margin-top:0px">one</p><ul style="margin-top:0px"><li style="margin-top:12px">two</li><li>three</li></ul><p>end</p>`
+	for _, word := range []string{"one", "two"} {
+		e := shown(t, html)
+		onMain(func() {
+			from := len([]rune(bufferText(e)[:strings.Index(bufferText(e), word)]))
+			selectRange(e, from, from+3)
+			e.buffer.BeginUserAction()
+			e.buffer.DeleteSelection(true, true)
+			e.buffer.InsertInteractiveAtCursor("x", true)
+			e.buffer.EndUserAction()
+			if got, want := e.HTML(), strings.Replace(html, word, "x", 1); got != want {
+				t.Errorf("%s:\n got %s\nwant %s", word, got, want)
+			}
+		})
+	}
 }
 
 // A change of the style changes the colours on the screen, not the text.

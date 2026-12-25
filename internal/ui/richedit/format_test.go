@@ -43,7 +43,7 @@ func TestFormatIsKept(t *testing.T) {
 func TestPastedCellsHaveNoColors(t *testing.T) {
 	lines := pastedLines(`<table style="color:red"><tr><td><b>a</b> <span style="font-size:20pt; font-family:Courier">b</span></td><td><sup>c</sup></td></tr></table>`)
 	i := slices.IndexFunc(lines, func(l Line) bool { return l.Kind == FixedLine })
-	if i < 0 || lines[i].Raw != newTableStart+`<tr><td><b>a </b>b</td><td>c</td></tr></table>` {
+	if i < 0 || lines[i].Raw != newTableStart+`<tr><td><b>a</b> b</td><td>c</td></tr></table>` {
 		t.Errorf("%+v", lines)
 	}
 }

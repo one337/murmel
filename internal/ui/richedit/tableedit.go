@@ -362,7 +362,7 @@ func (c *cellEdit) content() string {
 	switch {
 	case !c.ed.Changed():
 		return c.original
-	case c.keeps:
+	case c.keeps || len(c.ed.Lines()) == 1 && strings.Contains(c.original, "<p"):
 		return c.ed.HTML()
 	}
 	return cellHTML(c.ed.Lines())

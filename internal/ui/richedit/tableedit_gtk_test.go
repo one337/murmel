@@ -747,3 +747,26 @@ func TestGTKCellOverATSPI(t *testing.T) {
 		t.Errorf("the table has the role %q", root.Find("", "Table with 2 rows and 2 columns")[0].Role())
 	}
 }
+
+// A cell whose one paragraph says how much space is around it keeps that
+// when it is written over: in clients built on Qt it would stand higher than
+// its neighbours.
+func TestGTKChangedCellKeepsItsMargins(t *testing.T) {
+	needGTK(t)
+	const html = `<table border="1"><tr><td><p style="margin-bottom:12px; margin-top:12px">a1</p></td><td>b1</td></tr></table>`
+	e := shown(t, html)
+	onMain(func() {
+		for i, want := range []string{strings.Replace(html, "a1", "x", 1), strings.Replace(strings.Replace(html, "a1", "x", 1), "b1", "x", 1)} {
+			e.openCellAt(cellPlace{column: i})
+			ed := inCell(t, e)
+			ed.buffer.BeginUserAction()
+			ed.buffer.SelectRange(ed.buffer.StartIter(), ed.buffer.EndIter())
+			ed.buffer.DeleteSelection(true, true)
+			ed.buffer.InsertInteractiveAtCursor("x", true)
+			ed.buffer.EndUserAction()
+			if got := e.HTML(); got != want {
+				t.Errorf("cell %d:\n got %s\nwant %s", i, got, want)
+			}
+		}
+	})
+}
