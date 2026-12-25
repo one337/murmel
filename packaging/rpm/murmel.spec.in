@@ -48,6 +48,9 @@ BuildRequires:  appstream
 # miniaudio opens the sound server's client library at runtime (dlopen),
 # so it is not picked up as an automatic dependency.
 Requires:       pulseaudio-libs
+# GTK draws with OpenGL ES through libepoxy, which opens the library at
+# runtime as well and ends the program without it. gtk4 does not require it.
+Requires:       libglvnd-gles%{?_isa}
 Requires:       hicolor-icon-theme
 
 Provides:       bundled(golang(github.com/diamondburned/gotk4))
