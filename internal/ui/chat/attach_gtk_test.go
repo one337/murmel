@@ -184,6 +184,44 @@ func TestGTKPastedTextStaysText(t *testing.T) {
 	})
 }
 
+// Cells copied in a spreadsheet are offered as a picture too: they are
+// pasted as a table, without formatting as text. A picture copied in a
+// browser comes with HTML and is attached.
+func TestGTKPastedCellsAreATable(t *testing.T) {
+	needGTK(t)
+	offered := func(html string) *gdk.ContentProvider {
+		return gdk.NewContentProviderUnion([]*gdk.ContentProvider{
+			gdk.NewContentProviderForBytes("image/png", glib.NewBytes(pngData(t, 50, 20))),
+			gdk.NewContentProviderForBytes("text/html", glib.NewBytes([]byte(html))),
+			gdk.NewContentProviderForBytes("text/plain;charset=utf-8", glib.NewBytes([]byte("a\tb"))),
+		})
+	}
+	const cells = `<table><tr><td bgcolor="#ffff00">a</td><td>b</td></tr></table>`
+	_, c := attachChat(t)
+	paste(c, offered(cells))
+	waitUntil(t, "the table", func() bool { return strings.HasSuffix(c.ed.HTML(), "<tr><td>a</td><td>b</td></tr></table>") })
+	onMain(func() {
+		if c.image != "" || c.counter.Visible() {
+			t.Errorf("attached %v, note %q", c.image != "", c.counter.Text())
+		}
+	})
+
+	_, plain := attachChat(t)
+	onMain(func() { plain.ed.SetFormatting(false) })
+	paste(plain, offered(cells))
+	waitUntil(t, "the text of the table", func() bool { return plain.buffer.CharCount() > 0 })
+	if s := fieldText(plain); s != "a\tb" {
+		t.Errorf("without formatting %q", s)
+	}
+
+	_, picture := attachChat(t)
+	paste(picture, offered(`<img src="https://example.org/a.png">`))
+	waitUntil(t, "the picture", func() bool { return picture.image != "" })
+	if s := fieldText(picture); s != "" {
+		t.Errorf("text in the field with the picture: %q", s)
+	}
+}
+
 // A file that is no image gives a note and no path in the text: by its
 // name (a PDF), or once it cannot be read as an image (no extension; the
 // file dialog takes this path too).

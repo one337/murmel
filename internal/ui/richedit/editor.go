@@ -97,6 +97,8 @@ type Editor struct {
 
 	// copied is what the clipboard has from here (clipboard.go).
 	copied copied
+	// pasteAgain: the paste under way has no table (pastehtml.go).
+	pasteAgain bool
 
 	busy    bool // the editor itself is changing the buffer
 	changed func()

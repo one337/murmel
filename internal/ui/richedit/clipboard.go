@@ -60,7 +60,14 @@ func (e *Editor) watchClipboard() {
 	glib.BaseObject(e.view).ConnectAfter("copy-clipboard", after)
 	e.view.ConnectPasteClipboard(func() {
 		e := ws.Value()
-		if e == nil || !e.formats() || e.copied.clip == nil || !glib.ObjectEq(e.view.Clipboard().Content(), e.copied.clip) {
+		if e == nil || e.pasteAgain {
+			return
+		}
+		if !e.formats() || e.copied.clip == nil || !glib.ObjectEq(e.view.Clipboard().Content(), e.copied.clip) {
+			if e.takesHTML() {
+				glib.BaseObject(e.view).StopEmission("paste-clipboard")
+				e.pasteHTML()
+			}
 			return
 		}
 		if len(e.copied.text) > 0 {
@@ -74,7 +81,7 @@ func (e *Editor) watchClipboard() {
 			e.checkpoint()
 		}
 		at := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
-		e.insertWidgets(func(int) int { return at })
+		e.insertWidgets(e.copied.widgets, []int{at})
 		e.buffer.EndUserAction()
 		e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
 	})
@@ -132,30 +139,39 @@ func (e *Editor) putBack() {
 	if !e.copied.pasting || e.busy {
 		return
 	}
-	// Where each character of the text is now.
-	at := make([]int, len(e.copied.text)+1)
+	at := e.placesOf(e.copied.text)
+	if at == nil {
+		return // something else was inserted
+	}
+	e.copied.pasting = false
+	e.insertWidgets(e.copied.widgets, at)
+}
+
+// placesOf tells where each character of text, inserted just before the
+// cursor, and its end are in the buffer; nil if it is not there.
+func (e *Editor) placesOf(text []rune) []int {
+	at := make([]int, len(text)+1)
 	it := e.buffer.IterAtMark(e.buffer.GetInsert())
-	at[len(e.copied.text)] = it.Offset()
-	for i := len(e.copied.text) - 1; i >= 0; i-- {
+	at[len(text)] = it.Offset()
+	for i := len(text) - 1; i >= 0; i-- {
 		moved := it.BackwardChar()
 		for moved && it.HasTag(e.bulletTag) {
 			moved = it.BackwardChar()
 		}
-		if !moved || rune(it.Char()) != e.copied.text[i] { //nolint:gosec // a Unicode code point from GTK
-			return // something else was inserted
+		if !moved || rune(it.Char()) != text[i] { //nolint:gosec // a Unicode code point from GTK
+			return nil
 		}
 		at[i] = it.Offset()
 	}
-	e.copied.pasting = false
-	e.insertWidgets(func(i int) int { return at[i] })
+	return at
 }
 
-// insertWidgets inserts the copied widgets into their text; at tells where
-// its characters are. Each widget gets a line of its own.
-func (e *Editor) insertWidgets(at func(i int) int) {
+// insertWidgets inserts widgets into their text; at tells where its
+// characters are. Each widget gets a line of its own.
+func (e *Editor) insertWidgets(widgets []copiedWidget, at []int) {
 	e.busy = true
-	for _, w := range slices.Backward(e.copied.widgets) {
-		it := e.buffer.IterAtOffset(at(w.at))
+	for _, w := range slices.Backward(widgets) {
+		it := e.buffer.IterAtOffset(at[w.at])
 		if line := it.Line(); it.LineOffset() == bulletLen && e.hasBullet(line) {
 			if it.EndsLine() {
 				e.clearLine(line) // empty: the widget's own
@@ -170,6 +186,10 @@ func (e *Editor) insertWidgets(at func(i int) int) {
 		if e.insertImage(it, w.line) && !it.EndsLine() {
 			e.buffer.Insert(it, "\n")
 		}
+	}
+	// What is typed next goes below a table, not beside it.
+	if it := e.buffer.IterAtMark(e.buffer.GetInsert()); !it.StartsLine() && it.BackwardChar() && it.ChildAnchor() != nil {
+		e.buffer.PlaceCursor(e.lineBelow(it.Line()))
 	}
 	e.busy = false
 	e.notify()

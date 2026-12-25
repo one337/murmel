@@ -465,19 +465,26 @@ func (e *Editor) leaveTable(before bool) {
 	}
 	it := e.buffer.IterAtChildAnchor(c.shown.anchor)
 	if !before {
-		below := it.Line() + 1
-		if below == e.buffer.LineCount() {
-			e.busy = true
-			e.buffer.Insert(e.buffer.EndIter(), "\n")
-			e.busy = false
-		}
-		it, _ = e.buffer.IterAtLine(below)
+		it = e.lineBelow(it.Line())
 	}
 	e.saidFixed = key(c.shown.anchor) // the user comes from there
 	e.buffer.PlaceCursor(it)
 	e.view.GrabFocus()
 	e.closeCell()
 	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+}
+
+// lineBelow is the start of the line after line, which is made if there is
+// none.
+func (e *Editor) lineBelow(line int) *gtk.TextIter {
+	if line+1 == e.buffer.LineCount() {
+		busy := e.busy
+		e.busy = true
+		e.buffer.Insert(e.buffer.EndIter(), "\n")
+		e.busy = busy
+	}
+	it, _ := e.buffer.IterAtLine(line + 1)
+	return it
 }
 
 // changeTable puts html in place of the table with the open cell, as one
