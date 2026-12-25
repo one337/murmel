@@ -70,7 +70,9 @@ func ReadTable(html string) *Table {
 	if start, ok := tok.(xml.StartElement); !ok || !strings.EqualFold(start.Name.Local, "table") {
 		return nil
 	}
-	t := (&parser{bol: true, rules: new(int)}).readTable(d)
+	p := &parser{bol: true, rules: new(int)}
+	p.openLook(tok.(xml.StartElement))
+	t := p.readTable(d)
 	if len(t.Cells) == 0 || len(t.Cells) > MaxTableCells || !t.place() {
 		return nil
 	}
@@ -81,6 +83,7 @@ func ReadTable(html string) *Table {
 // goes to p, before the table, as in browsers.
 func (p *parser) readTable(d *xml.Decoder) *Table {
 	t := &Table{}
+	row := p.look()  // that of the open row
 	var cell *parser // the open cell
 	closeCell := func() {
 		if cell != nil {
@@ -115,12 +118,13 @@ func (p *parser) readTable(d *xml.Decoder) *Table {
 				to.start(tok)
 			case name == "tr":
 				closeCell()
+				row = p.look().in(tok)
 				t.Rows++
 			case name == "td" || name == "th":
 				closeCell()
 				t.Rows = max(t.Rows, 1)
 				t.Cells = append(t.Cells, newCell(tok, t.Rows-1))
-				cell = &parser{bol: true, rules: p.rules}
+				cell = &parser{bol: true, rules: p.rules, base: row.in(tok)}
 			case name != "thead" && name != "tbody" && name != "tfoot" && name != "colgroup" && name != "col":
 				to.start(tok)
 			}

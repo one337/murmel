@@ -60,7 +60,7 @@ func TestParse(t *testing.T) {
 		{"safe link", `<a href="https://x.org/?a=1&b=2">site</a>`, []string{`<a href="https://x.org/?a=1&amp;b=2">site</a>`}},
 		{"unsafe link", `<a href="javascript:alert(1)">click</a>`, []string{"click"}},
 		{"script dropped", "<script>evil()</script>ok", []string{"ok"}},
-		{"unknown tags", `<font color="red"><span style="x">t</span></font>`, []string{"t"}},
+		{"unknown tags", `<blink><span style="x">t</span></blink>`, []string{"t"}},
 		{"remote image", `see <img src="https://tracker/x.png">`, []string{`see <a href="https://tracker/x.png">[image]</a>`}},
 		{"data image", "pic:<img src=\"data:image/png;base64," + png + "\">after", []string{"pic:", "[img]", "after"}},
 		{"image only", "<img src=\"data:image/png;base64," + png + "\"/>", []string{"[img]"}},

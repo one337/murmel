@@ -41,7 +41,7 @@ func TestParseTables(t *testing.T) {
 		{"plain", `a<table border="1"><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>b`,
 			[]string{"a", "2×2 0,0+1+1<1 0,1+1+1<2 1,0+1+1<3 1,1+1+1<4", "b"}},
 		{"sections and headers", "<table>\n<thead>\n<tr><th>A</th><th align=\"right\">B</th></tr></thead>\n<tbody><tr><td align=\"center\">1</td><td style=\"color:red; text-align: right\">2</td></tr></tbody></table>",
-			[]string{"2×2 0,0+1+1=!A 0,1+1+1>!B 1,0+1+1=1 1,1+1+1>2"}},
+			[]string{"2×2 0,0+1+1=!A 0,1+1+1>!B 1,0+1+1=1 1,1+1+1><span foreground=\"#ff0000\" alpha=\"100%\">2</span>"}},
 		{"formatting and links", `<b><table><tr><td><i>a</i> <a href="https://example.org/">b</a></td><td>c<br/>d</td></tr></table></b>`,
 			[]string{`1×2 0,0+1+1<<i>a</i> <a href="https://example.org/">b</a> 0,1+1+1<c` + "\nd"}},
 		{"cells over columns", `<table><tr><td colspan="2">a</td><td>b</td></tr><tr><td>c</td><td>d</td><td>e</td></tr></table>`,

@@ -66,6 +66,7 @@ const ruleWidth = 120
 
 // add appends the widgets of blocks to box.
 func (b *builder) add(box *gtk.Box, blocks []Block) {
+	var backdrop *Backdrop
 	for _, block := range blocks {
 		if block.Table != nil {
 			box.Append(b.table(block.Table))
@@ -93,6 +94,13 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 			continue
 		}
 		p := paragraph(block.Markup, b.opt, block.Links, b.links)
+		if colored(block.Markup) {
+			if backdrop == nil {
+				backdrop = NewBackdrop()
+				defer box.Append(backdrop.Box)
+			}
+			recolor(p, block.Markup, backdrop)
+		}
 		if block.hangs {
 			hang(p)
 		}

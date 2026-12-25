@@ -84,7 +84,9 @@ func Parse(s string) []Block {
 		case xml.StartElement:
 			if p.skip == 0 && strings.EqualFold(t.Name.Local, "table") {
 				p.newline()
+				p.openLook(t)
 				t := p.readTable(d)
+				p.closeLook("table")
 				t.html = s[from:d.InputOffset()]
 				p.flush()
 				p.addTable(t)
@@ -119,6 +121,11 @@ type parser struct {
 	blocks []Block
 	b      strings.Builder
 	stack  []open
+	// styles are the looks of the open elements, base the one around them;
+	// span is the tag that gives the text written last its look.
+	styles []styled
+	base   look
+	span   string
 	skip   int  // depth inside skipped elements
 	pre    int  // depth inside <pre>
 	space  bool // a collapsed space is pending
@@ -180,10 +187,6 @@ func (p *parser) plainText(s string) {
 			p.space = true
 			continue
 		}
-		if p.space && !p.bol && p.b.Len() > 0 {
-			p.b.WriteByte(' ')
-		}
-		p.space = false
 		p.write(string(r))
 	}
 }
@@ -198,12 +201,38 @@ func (p *parser) indent() {
 }
 
 func (p *parser) write(s string) {
+	l := p.look()
+	if p.link != "" {
+		l.color = "" // links have their own, also where a client wrote it out
+	}
+	span := l.span()
+	if span != p.span {
+		p.endSpan()
+	}
+	if p.space && !p.bol && p.b.Len() > 0 {
+		p.b.WriteByte(' ')
+	}
+	p.space = false
 	p.indent()
+	if span != p.span {
+		p.b.WriteString(span)
+		p.span = span
+	}
 	p.b.WriteString(html.EscapeString(s))
 	p.bol = strings.HasSuffix(s, "\n")
 }
 
+// endSpan ends the look of the text written last. It is the innermost tag:
+// nothing else opens or closes inside it.
+func (p *parser) endSpan() {
+	if p.span != "" {
+		p.b.WriteString("</span>")
+		p.span = ""
+	}
+}
+
 func (p *parser) newline() {
+	p.endSpan()
 	if p.link != "" {
 		p.linkText.WriteString("\n")
 	}
@@ -216,6 +245,7 @@ func (p *parser) newline() {
 
 func (p *parser) start(t xml.StartElement) {
 	name := strings.ToLower(t.Name.Local)
+	p.openLook(t)
 	if skipped[name] {
 		p.skip++
 		return
@@ -228,6 +258,7 @@ func (p *parser) start(t xml.StartElement) {
 	}
 	switch name {
 	case "br":
+		p.endSpan()
 		p.broken = p.broken || !p.bol && p.b.Len() > 0
 		p.b.WriteString("\n")
 		p.bol = true
@@ -262,6 +293,7 @@ func (p *parser) start(t xml.StartElement) {
 
 func (p *parser) end(element string) {
 	name := strings.ToLower(element)
+	p.closeLook(name)
 	if skipped[name] {
 		if p.skip > 0 {
 			p.skip--
@@ -284,6 +316,7 @@ func (p *parser) end(element string) {
 }
 
 func (p *parser) push(element, tag, start string) {
+	p.endSpan()
 	// A space pending from the text before belongs in front of the tag.
 	if p.space && !p.bol && p.b.Len() > 0 {
 		p.b.WriteByte(' ')
@@ -304,6 +337,7 @@ func (p *parser) pop(element string) {
 	if i < 0 {
 		return
 	}
+	p.endSpan()
 	for j := len(p.stack) - 1; j >= i; j-- {
 		p.b.WriteString("</" + p.stack[j].tag + ">")
 		if p.stack[j].tag == "a" && p.link != "" {
@@ -321,6 +355,7 @@ func (p *parser) pop(element string) {
 
 // flush ends the current paragraph (closing its open tags).
 func (p *parser) flush() {
+	p.endSpan()
 	for _, v := range slices.Backward(p.stack) {
 		p.b.WriteString("</" + v.tag + ">")
 	}

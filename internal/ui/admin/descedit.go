@@ -128,6 +128,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.pvHead = []gtk.Widgetter{pvTitle, pvSep}
 	preview := gtk.NewBox(gtk.OrientationVertical, 0)
 	preview.AddCSSClass("card")
+	preview.AddCSSClass("rich-card")
 	preview.SetHExpand(true)
 	preview.Append(pvTitle)
 	preview.Append(pvSep)

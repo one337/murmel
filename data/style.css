@@ -15,6 +15,22 @@
   /* Links on a tint: darker (lighter in dark style) than the plain link
      colour, for a contrast of at least 4.5:1 with every accent colour. */
   --self-link: color-mix(in srgb, var(--accent-color) 80%, var(--view-fg-color));
+  /* What formatted text stands on: an opaque colour and a tint over it.
+     Whatever gives such text another background says so here; the colours in
+     the text are fitted to it (richtext reads them from invisible boxes). */
+  --rich-base: var(--view-bg-color);
+  --rich-tint: transparent;
+}
+.rich-base {
+  color: var(--rich-base);
+}
+.rich-tint {
+  color: var(--rich-tint);
+}
+/* A card in a dialog. */
+.rich-card {
+  --rich-base: var(--dialog-bg-color);
+  --rich-tint: var(--card-bg-color);
 }
 
 /* Channel the local user is currently in. */
@@ -126,7 +142,8 @@ textview.composer-view > text {
 .server-message {
   margin: 4px 6px;
   border-radius: 8px;
-  background-color: alpha(var(--accent-bg-color), 0.08);
+  --rich-tint: alpha(var(--accent-bg-color), 0.08);
+  background-color: var(--rich-tint);
 }
 
 /* Narrow dropdown arrow of the mic/headphone split buttons. */
@@ -186,10 +203,11 @@ menubutton.dropdown-arrow > button {
 .bubble {
   padding: 5px 10px;
   border-radius: 16px;
-  background-color: color-mix(in srgb, currentColor 7%, var(--view-bg-color));
+  --rich-tint: color-mix(in srgb, currentColor 7%, var(--view-bg-color));
+  background-color: var(--rich-tint);
 }
 .bubble.own {
-  background-color: var(--self-tint);
+  --rich-tint: var(--self-tint);
 }
 .bubble.own label > link {
   color: var(--self-link);
@@ -347,7 +365,8 @@ image.composer-thumb {
    into the chat below. */
 .channel-info {
   padding: 2px 12px 0 12px;
-  background-color: var(--window-bg-color);
+  --rich-base: var(--window-bg-color);
+  background-color: var(--rich-base);
 }
 .channel-info-fade {
   min-height: 28px;
