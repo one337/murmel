@@ -2,6 +2,7 @@ package channeltree
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -335,6 +336,191 @@ func TestGTKTypingInTheListSearches(t *testing.T) {
 	waitFor(t, "the end of the search", func() bool { return !tree.model.searching() && tree.search.row.Visible() })
 	press(clicktest.KeyEscape)
 	waitFor(t, "the list", func() bool { return !tree.search.row.Visible() && tree.focusInTree() != nil })
+}
+
+// activeTree is searchTree in a window that gets the keys.
+func activeTree(t *testing.T) (*Tree, *bus.Bus) {
+	t.Helper()
+	tree, b := searchTree(t)
+	onMain(func() { tree.list.Root().Cast().(*gtk.Window).Present() })
+	waitFor(t, "the input focus", func() bool { return tree.list.Root().Cast().(*gtk.Window).IsActive() })
+	return tree, b
+}
+
+func pressReal(t *testing.T, keys ...byte) {
+	t.Helper()
+	if err := clicktest.Press(keys...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// inView reports whether the whole row is on screen; main loop only.
+func inView(tree *Tree, id rowID) bool {
+	row := tree.rowFor(id)
+	if row == nil || tree.anchor != nil || tree.rebuildPending {
+		return false
+	}
+	r, ok := row.ComputeBounds(tree.root)
+	return ok && r.Height() > 0 && r.Y() >= 0 && r.Y()+r.Height() <= float32(tree.root.Height())
+}
+
+// A channel entered from the search is open then, and so are those above
+// it, during the search and after it.
+func TestGTKChannelEnteredFromTheSearchIsOpen(t *testing.T) {
+	needGTK(t)
+	tree, b := activeTree(t)
+	joins := record[bus.ChannelJoinRequested](t, b)
+	onMain(func() { tree.setExpanded(3, false); tree.setExpanded(2, false) })
+	typed(t, tree, "raid")
+	pressReal(t, clicktest.KeyReturn)
+	if got := joins(1)[0].ChannelID; got != 3 {
+		t.Fatalf("joined %d", got)
+	}
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 1, Name: "Me", Channel: 3}})
+	me := rowID{user: true, id: 1}
+	open := func(when string) {
+		t.Helper()
+		waitFor(t, "the channel to be open "+when, func() bool { return tree.model.isOpen(2) && tree.model.isOpen(3) && inView(tree, me) })
+		onMain(func() {
+			if !tree.hasTarget || tree.target != (rowID{id: 3}) {
+				t.Errorf("%s: %v is selected", when, tree.target)
+			}
+		})
+	}
+	open("during the search")
+	pressReal(t, clicktest.KeyEscape, clicktest.KeyEscape)
+	waitFor(t, "the end of the search", func() bool { return !tree.search.row.Visible() })
+	open("after it")
+}
+
+// Escape in the list ends the search in one step; the row keeps the focus
+// and shows in the tree, also when the channels above it were closed.
+func TestGTKEscapeInTheListEndsTheSearch(t *testing.T) {
+	needGTK(t)
+	for _, c := range []struct {
+		name, text string
+		downs      int
+		want       rowID
+	}{
+		{"person", "ra", 0, rowID{user: true, id: 3}},
+		{"channel", "ra", 1, rowID{id: 3}},
+		{"no text", "", 0, rowID{id: 2}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tree, _ := activeTree(t)
+			onMain(func() { tree.setExpanded(3, false); tree.setExpanded(2, c.text == "") })
+			if c.text == "" {
+				onMain(tree.FocusSearch)
+			} else {
+				typed(t, tree, c.text)
+			}
+			focusRow(t, tree, c.want)
+			pressReal(t, clicktest.KeyEscape)
+			waitFor(t, "the end of the search", func() bool { return !tree.search.row.Visible() && !tree.model.searching() })
+			waitFor(t, "the row in view", func() bool { return inView(tree, c.want) })
+			if got, ok := focused(tree); !ok || got != c.want {
+				t.Errorf("the focus is on %v, want %v", got, c.want)
+			}
+			onMain(func() {
+				if tree.search.entry.Text() != "" {
+					t.Error("the field is not empty")
+				}
+			})
+		})
+	}
+}
+
+// Escape first ends what is going on in the list.
+func TestGTKEscapeLeavesTheSearchToAMenuOrAMove(t *testing.T) {
+	needGTK(t)
+	tree, _ := activeTree(t)
+	typed(t, tree, "me")
+	focusRow(t, tree, rowID{user: true, id: 1})
+	still := func(when string) {
+		t.Helper()
+		onMain(func() {
+			if !tree.search.row.Visible() || tree.model.search.text != "me" {
+				t.Errorf("%s: the search has ended", when)
+			}
+		})
+	}
+	pressReal(t, clicktest.KeyMenu)
+	waitFor(t, "the menu", func() bool { return tree.menu != nil && tree.menu.popover.Mapped() })
+	pressReal(t, clicktest.KeyEscape)
+	waitFor(t, "the menu to close", func() bool { return tree.menu == nil && tree.rowFor(rowID{user: true, id: 1}).HasFocus() })
+	still("after the menu")
+
+	onMain(func() { tree.startMove(tree.model.userRef(1)) })
+	waitFor(t, "the move", func() bool { return tree.moving != nil && tree.focusInTree() != nil })
+	pressReal(t, clicktest.KeyEscape)
+	waitFor(t, "the end of the move", func() bool { return tree.moving == nil })
+	still("after the move")
+
+	onMain(func() {
+		tree.handlePressed = true
+		if tree.onKey(gdk.KEY_Escape, 0, 0) {
+			t.Error("taken while a handle is pressed")
+		}
+		tree.handlePressed, tree.drag = false, &treeDrag{}
+		if tree.onKey(gdk.KEY_Escape, 0, 0) {
+			t.Error("taken during a drag")
+		}
+		tree.drag = nil
+	})
+	still("after a drag")
+	waitFor(t, "the focus in the list", func() bool { return tree.focusInTree() != nil && tree.list.Root().Cast().(*gtk.Window).IsActive() })
+	pressReal(t, clicktest.KeyEscape)
+	waitFor(t, "the end of the search", func() bool { return !tree.search.row.Visible() })
+	onMain(func() {
+		if tree.onKey(gdk.KEY_Escape, 0, 0) {
+			t.Error("taken without a search")
+		}
+	})
+}
+
+// The row that has the focus comes back into view, too, if it was scrolled
+// away.
+func TestGTKEscapeInTheListScrollsToTheRow(t *testing.T) {
+	needGTK(t)
+	ev := bus.Connected{SelfSession: 1, Channels: []bus.ChannelInfo{{ID: 0, Name: "Root"}}, Users: []bus.UserInfo{{Session: 1, Name: "Me"}}}
+	for id := uint32(1); id <= 60; id++ {
+		ev.Channels = append(ev.Channels, bus.ChannelInfo{ID: id, Name: fmt.Sprintf("Room %d", id), Position: int32(id)})
+	}
+	tree, _ := bigTree(t, ev)
+	last := rowID{id: 60}
+	onMain(func() { tree.list.Root().Cast().(*gtk.Window).Present() })
+	waitFor(t, "the input focus", func() bool { return tree.list.Root().Cast().(*gtk.Window).IsActive() })
+	typed(t, tree, "room")
+	waitFor(t, "the rows", func() bool {
+		return tree.rowFor(last) != nil && tree.rowFor(last).Width() > 0 && tree.anchor == nil && !tree.rebuildPending
+	})
+	focusRow(t, tree, last)
+	waitFor(t, "the top", func() bool {
+		adj := tree.root.VAdjustment()
+		if adj.Value() != 0 {
+			adj.SetValue(0)
+			return false
+		}
+		return tree.rowFor(last).HasFocus() && !inView(tree, last)
+	})
+	pressReal(t, clicktest.KeyEscape)
+	waitFor(t, "the last row again", func() bool { return !tree.search.row.Visible() && inView(tree, last) })
+}
+
+// One's own channel opens, too, when the one above it was closed during the
+// search.
+func TestSearchOpensToOnesOwnChannel(t *testing.T) {
+	m := searchModel()
+	m.setSearch("raid")
+	m.setOpen(2, false)
+	m.openTo(3)
+	if !m.isOpen(2) || !m.isOpen(3) {
+		t.Errorf("open: %v and %v", m.isOpen(2), m.isOpen(3))
+	}
+	m.setSearch("")
+	if !m.isOpen(2) || !m.isOpen(3) {
+		t.Errorf("after the search: %v and %v", m.isOpen(2), m.isOpen(3))
+	}
 }
 
 // inList counts the rows in the list and those of them one can see.

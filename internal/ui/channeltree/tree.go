@@ -1048,6 +1048,7 @@ func (t *Tree) listenerMenu(key listenerKey, at gdk.Rectangle, keyboard bool) {
 //     row, pointing at the whole row.
 //   - Right and Left open and close channels and move along the tree
 //     (see sideways); in right-to-left layouts they swap.
+//   - Escape ends the search, unless something is being dragged.
 func (t *Tree) onKey(keyval, _ uint, state gdk.ModifierType) bool {
 	mods := state & (gdk.ShiftMask | gdk.ControlMask | gdk.AltMask | gdk.SuperMask)
 	if t.moving != nil {
@@ -1056,6 +1057,12 @@ func (t *Tree) onKey(keyval, _ uint, state gdk.ModifierType) bool {
 		}
 	}
 	switch {
+	case keyval == gdk.KEY_Escape && mods == 0:
+		if !t.search.row.Visible() || t.drag != nil || t.handlePressed {
+			return false
+		}
+		t.CloseSearch()
+		return true
 	case rowmenu.IsMenuKey(keyval, state):
 		return t.menuForFocused()
 	case (keyval == gdk.KEY_Right || keyval == gdk.KEY_KP_Right) && mods == 0:

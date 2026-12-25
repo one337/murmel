@@ -813,7 +813,13 @@ func (w *Window) registerActions() {
 	w.AddAction(w.searchShown)
 	w.find = gio.NewSimpleAction("find-channel", nil)
 	w.find.SetEnabled(false)
-	w.find.ConnectActivate(func(*glib.Variant) { w.findChannel() })
+	w.find.ConnectActivate(func(*glib.Variant) {
+		if w.VisibleDialog() == nil && (!w.split.Collapsed() || !w.split.ShowContent()) && w.channelSearch.SearchFocused() {
+			w.channelSearch.CloseSearch()
+		} else {
+			w.findChannel()
+		}
+	})
 	w.AddAction(w.find)
 
 	// F8: to the sidebar's edge and back. Behind an open dialog the
@@ -849,6 +855,8 @@ func (w *Window) switchPane() {
 type ChannelSearch interface {
 	ShowSearch(on bool)
 	FocusSearch()
+	SearchFocused() bool
+	CloseSearch()
 	OnSearchShown(f func(on bool))
 }
 
@@ -859,7 +867,8 @@ func (w *Window) UseChannelSearch(s ChannelSearch) {
 }
 
 // findChannel moves the focus to the search field of the channel list; a
-// narrow window shows the list for it.
+// narrow window shows the list for it. From the field, the shortcut hides
+// it again.
 func (w *Window) findChannel() {
 	if w.VisibleDialog() != nil {
 		return

@@ -60,8 +60,7 @@ func (t *Tree) newSearchRow() *searchRow {
 			t.searchFor("")
 			return
 		}
-		t.ShowSearch(false)
-		t.FocusEntry()
+		t.CloseSearch()
 	})
 	keys := gtk.NewEventControllerKey()
 	keys.SetPropagationPhase(gtk.PhaseCapture)
@@ -106,6 +105,37 @@ func (t *Tree) ShowSearch(on bool) {
 	if t.search.shown != nil {
 		t.search.shown(on)
 	}
+}
+
+// CloseSearch hides the search row and moves the focus to the list. A row
+// that has it already keeps it: the channels above it are open then, and
+// it is in view.
+func (t *Tree) CloseSearch() {
+	id, inList := t.focusedID()
+	if inList {
+		t.model.openAbove(id)
+	}
+	t.ShowSearch(false)
+	if inList && t.anchor != nil {
+		t.anchor.ensureFocus = true
+	}
+	t.FocusEntry()
+}
+
+// SearchFocused reports whether the search field has the focus.
+func (t *Tree) SearchFocused() bool { return t.search.focused }
+
+// focusedID is the row with the focus.
+func (t *Tree) focusedID() (rowID, bool) {
+	root := t.list.Root()
+	if root == nil {
+		return rowID{}, false
+	}
+	row := focusedRow(root.Focus(), t.list)
+	if row == nil {
+		return rowID{}, false
+	}
+	return t.rowIDOf(row)
 }
 
 // FocusSearch shows the search row and moves the focus to it; typing

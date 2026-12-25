@@ -355,18 +355,37 @@ func (m *treeModel) hasSelf() bool {
 	return ok
 }
 
-// openTo opens channel id and every channel above it.
+// openTo opens channel id and every channel above it, also in what a search
+// shows.
 func (m *treeModel) openTo(id uint32) {
+	target := id
 	for range 64 { // guards against a parent cycle
 		n, ok := m.channels[id]
 		if !ok {
 			return
 		}
 		n.expanded = true
+		if m.searching() && id == target {
+			m.setOpen(id, true)
+		} else {
+			delete(m.search.open, id) // open with something found inside
+		}
 		if isRoot(id) {
 			return
 		}
 		id = n.info.ParentID
+	}
+}
+
+// openAbove opens the channels that row id is in, at any depth.
+func (m *treeModel) openAbove(id rowID) {
+	switch {
+	case id.listener:
+		m.openTo(id.channel)
+	case id.user:
+		m.openTo(m.users[id.id].Channel)
+	case !isRoot(id.id):
+		m.openTo(m.parentOf(id.id))
 	}
 }
 

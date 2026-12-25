@@ -49,17 +49,28 @@ const (
 	KeyR      = 27
 	KeyA      = 38
 	KeyDown   = 116
+	KeyMenu   = 135
+	KeyF      = 41
+	keyCtrl   = 37
 )
 
 // Press presses and releases keys, one after the other; the window with
 // the input focus gets them.
-func Press(keys ...byte) error {
+func Press(keys ...byte) error { return fake(presses(keys), 0) }
+
+// PressCtrl is Press with Ctrl held.
+func PressCtrl(keys ...byte) error {
 	const press, release = 2, 3
-	var events []event
+	events := append([]event{{press, keyCtrl, 0, 0}}, presses(keys)...)
+	return fake(append(events, event{release, keyCtrl, 0, 0}), 0)
+}
+
+func presses(keys []byte) (events []event) {
+	const press, release = 2, 3
 	for _, k := range keys {
 		events = append(events, event{press, k, 0, 0}, event{release, k, 0, 0})
 	}
-	return fake(events, 0)
+	return events
 }
 
 // send presses the first button at x, y and releases it at x, toY.
