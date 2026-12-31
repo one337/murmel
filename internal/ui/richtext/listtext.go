@@ -37,6 +37,9 @@ type listText struct {
 	href       string
 	over       string // the link under the pointer
 	open, copy *gio.SimpleAction
+	// held: a button was pressed on selected text, at heldX, heldY.
+	held         bool
+	heldX, heldY float64
 }
 
 // listItem is a paragraph of an item: where it is drawn, and the marks that
@@ -129,6 +132,7 @@ func (t *listText) connect(ws weak.Pointer[listText]) {
 	motion.ConnectEnter(point)
 	motion.ConnectMotion(point)
 	v.AddController(motion)
+	t.connectDrag(ws)
 	// GTK gives the view the pointer for text whenever its state changes.
 	v.ConnectStateFlagsChanged(func(gtk.StateFlags) { with(func(t *listText) { t.pointAt(t.over) })() })
 	// GTK forgets this when it first shows a widget.
@@ -150,6 +154,45 @@ func (t *listText) connect(ws weak.Pointer[listText]) {
 		return true
 	})
 	t.connectLinks(ws)
+}
+
+// connectDrag gives the view the colour of the text for the moment in which
+// GTK starts to drag what is selected: GTK makes the picture for the pointer
+// from the view, whose own colour is none.
+func (t *listText) connectDrag(ws weak.Pointer[listText]) {
+	motion := gtk.NewEventControllerMotion()
+	motion.SetPropagationPhase(gtk.PhaseCapture) // before GTK's own
+	self := weakref.New(motion)
+	motion.ConnectMotion(func(x, y float64) {
+		t := ws.Value()
+		if t == nil || !t.held {
+			return
+		}
+		self.Do(func(m *gtk.EventControllerMotion) {
+			t.held = m.CurrentEventState()&gdk.Button1Mask != 0
+		})
+		away := func(from, to float64) int { return int(math.Ceil(math.Abs(to - from))) }
+		if !t.held || !t.view.DragCheckThreshold(0, 0, away(t.heldX, x), away(t.heldY, y)) {
+			return
+		}
+		t.view.AddCSSClass("dragged")
+		glib.IdleAddPriority(glib.PriorityHigh, func() {
+			if t := ws.Value(); t != nil {
+				t.view.RemoveCSSClass("dragged")
+			}
+		})
+	})
+	t.view.AddController(motion)
+}
+
+// selectedAt reports whether the text at x, y of the view is selected.
+func (t *listText) selectedAt(x, y int) bool {
+	start, end, ok := t.view.Buffer().SelectionBounds()
+	if !ok {
+		return false
+	}
+	it, _ := t.view.IterAtLocation(t.view.WindowToBufferCoords(gtk.TextWindowWidget, x, y))
+	return it.InRange(start, end)
 }
 
 // connectLinks opens the link that is clicked, and has the menu for it.
@@ -177,6 +220,7 @@ func (t *listText) connectLinks(ws weak.Pointer[listText]) {
 	click.ConnectPressed(func(_ int, x, y float64) {
 		if t := ws.Value(); t != nil {
 			t.place()
+			t.held, t.heldX, t.heldY = t.selectedAt(int(x), int(y)), x, y
 			t.menuFor(t.linkAt(int(x), int(y)))
 		}
 	})

@@ -46,6 +46,11 @@ static guchar *draw(uintptr_t widget, int *w, int *h, float *x0, float *y0) {
 	g_object_unref(tex);
 	return pix;
 }
+
+// icon is what is shown at the pointer while drag goes on.
+static uintptr_t icon(uintptr_t drag) {
+	return (uintptr_t)gtk_drag_icon_get_child(GTK_DRAG_ICON(gtk_drag_icon_get_for_drag(GDK_DRAG((gpointer)drag))));
+}
 */
 import "C"
 
@@ -54,6 +59,7 @@ import (
 	"unsafe"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 )
 
@@ -85,10 +91,25 @@ func (p Pixels) AtWidget(x, y int) (c [4]byte, ok bool) {
 // draws nothing.
 func Draw(w gtk.Widgetter) (Pixels, bool) {
 	o := coreglib.BaseObject(w)
+	defer runtime.KeepAlive(o)
+	return draw(C.uintptr_t(o.Native()))
+}
+
+// DrawDragged is Draw for what is shown at the pointer while d goes on.
+func DrawDragged(d gdk.Dragger) (Pixels, bool) {
+	o := coreglib.BaseObject(d)
+	defer runtime.KeepAlive(o)
+	w := C.icon(C.uintptr_t(o.Native()))
+	if w == 0 {
+		return Pixels{}, false
+	}
+	return draw(w)
+}
+
+func draw(widget C.uintptr_t) (Pixels, bool) {
 	var cw, ch C.int
 	var x0, y0 C.float
-	pix := C.draw(C.uintptr_t(o.Native()), &cw, &ch, &x0, &y0)
-	runtime.KeepAlive(o)
+	pix := C.draw(widget, &cw, &ch, &x0, &y0)
 	if pix == nil {
 		return Pixels{}, false
 	}

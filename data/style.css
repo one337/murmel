@@ -322,6 +322,11 @@ textview.rich-select > text {
   caret-color: var(--view-fg-color);
 }
 
+/* While GTK makes the picture of text that is dragged. */
+textview.rich-select.dragged {
+  color: inherit;
+}
+
 /* Tables in messages and channel descriptions: thin lines in the colour of
    the text, each drawn once. */
 .rich-cell {
