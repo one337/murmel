@@ -133,16 +133,24 @@ func TestGTKPreferencesWithASilentSoundSystem(t *testing.T) {
 	in, out := deviceSides(t, pw)
 	in.wantOffers(t, audiotest.MicName, "System default", audiotest.MicName)
 	out.wantOffers(t, "Unplugged", "System default", "Unplugged")
-	var usual string
+	var usual, first string
 	onMain(func() {
-		usual = in.group.Description()
-		if time.Since(start) < time.Second && (usual == "" || strings.Contains(usual, silentNote) || out.group.Description() != "") {
-			t.Errorf("at first the groups say %q and %q", usual, out.group.Description())
+		if time.Since(start) > time.Second {
+			return // a busy computer: the note may be there already
+		}
+		first = in.group.Description()
+		if first == "" || strings.Contains(first, silentNote) || out.group.Description() != "" {
+			t.Errorf("at first the groups say %q and %q", first, out.group.Description())
 		}
 	})
 	until(t, "the note", func() bool {
-		return in.group.Description() == silentNote+"\n\n"+usual && out.group.Description() == silentNote
+		var noted bool
+		usual, noted = strings.CutPrefix(in.group.Description(), silentNote+"\n\n")
+		return noted && usual != "" && out.group.Description() == silentNote
 	})
+	if first != "" && usual != first {
+		t.Errorf("below the note the group says %q, want %q as before", usual, first)
+	}
 	if d := time.Since(start); d < 1900*time.Millisecond {
 		t.Errorf("the note came after %v, want 2 s", d)
 	}
@@ -216,10 +224,10 @@ func TestGTKDeviceListComesWhenTheSoundSystemIsBack(t *testing.T) {
 	needGTK(t)
 	var works atomic.Bool
 	var asked atomic.Int32
-	start := time.Now()
 	_, out := deviceSides(t, openPreferences(t, settings.NewMemory(), refusing{works: &works, asked: &asked}))
+	start := time.Now() // opening them takes its time on a busy computer
 	until(t, "the note", func() bool { return out.group.Description() == silentNote })
-	if d := time.Since(start); d > 1900*time.Millisecond {
+	if d := time.Since(start); d > time.Second {
 		t.Errorf("the note came after %v, want it at once", d)
 	}
 	works.Store(true)
