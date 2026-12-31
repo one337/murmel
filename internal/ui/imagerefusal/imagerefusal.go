@@ -32,10 +32,12 @@ func New(heading string, closed func()) *Row {
 	texts.Append(r.title)
 	texts.Append(r.text)
 
-	icon := gtk.NewImageFromIconName("dialog-warning-symbolic")
+	// Not for screen readers: the heading says it. The role can only be given
+	// when the picture is created, hence the builder.
+	icon := gtk.NewBuilderFromString(`<interface><object class="GtkImage" id="icon">
+<property name="accessible-role">presentation</property></object></interface>`).GetObject("icon").Cast().(*gtk.Image)
+	icon.SetFromIconName("dialog-warning-symbolic")
 	icon.SetVAlign(gtk.AlignCenter)
-	// The heading says it; the picture needs no name of its own.
-	icon.UpdateState([]gtk.AccessibleState{gtk.AccessibleStateHidden}, []coreglib.Value{*coreglib.NewValue(true)})
 
 	r.root.AddCSSClass("image-refusal")
 	r.root.Append(icon)

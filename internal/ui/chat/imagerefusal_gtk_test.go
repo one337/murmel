@@ -150,7 +150,8 @@ func TestGTKRefusalGoesWithTheNextImageOrMessage(t *testing.T) {
 }
 
 // Screen readers hear a refusal once and get it as part of the field's
-// description while it is shown; the close button has a name.
+// description while it is shown; the close button has a name, and the picture
+// beside the heading is not there for them.
 func TestGTKRefusalDescribesTheFieldOverATSPI(t *testing.T) {
 	needGTK(t)
 	if !atspitest.Own(t, "TestGTKRefusalDescribesTheFieldOverATSPI") {
@@ -187,6 +188,29 @@ func TestGTKRefusalDescribesTheFieldOverATSPI(t *testing.T) {
 	waitDesc(keysText + "\n" + refusalHeading + "\n" + hugeWhy)
 	if n := closeButtons(); n != before+1 {
 		t.Errorf("%d buttons named “Close” with the row, %d without; want one more", n, before)
+	}
+	// The row is the parent of the texts' box: picture, texts, button.
+	var row func(n atspitest.Node) []string
+	row = func(n atspitest.Node) []string {
+		for _, c := range n.Children() {
+			for _, text := range c.Children() {
+				if text.Name() != refusalHeading {
+					continue
+				}
+				var roles []string
+				for _, part := range n.Children() {
+					roles = append(roles, part.Role())
+				}
+				return roles
+			}
+			if roles := row(c); roles != nil {
+				return roles
+			}
+		}
+		return nil
+	}
+	if got := row(root); len(got) != 2 || got[1] != "button" {
+		t.Errorf("the row has %q for screen readers, want its texts and the button", got)
 	}
 	onMain(func() { closeRefusal(c).Activate() })
 	waitDesc(keysText)
