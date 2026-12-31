@@ -68,6 +68,7 @@ func newDescEditor(html string, limit int) *descEditor {
 	e.self = weak.Make(e)
 	e.ed = richedit.New(descImagePx)
 	e.ed.OnChange(e.on((*descEditor).schedulePreview))
+	e.ed.SetImageEntry(i18n.Tr("Insert Image…"), func() bool { return true }, e.on((*descEditor).pickImage))
 	view := e.ed.View()
 	view.SetTopMargin(12)
 	view.SetBottomMargin(12)

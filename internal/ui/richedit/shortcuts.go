@@ -14,39 +14,46 @@ type Shortcut struct {
 	Title, Accel string
 }
 
-// Shortcuts are the editor's shortcuts in the order of its context menu,
-// bold, italic and underlined first, going into a table and opening the
-// menu last: each menu entry with a shortcut once (inserting and editing a
-// link share theirs), without the menu's "…". Those for list items are
-// ListShortcuts.
+// Shortcuts are the editor's shortcuts in the order of its context menu and
+// the submenus, going into a table and opening the menu last: each menu
+// entry with a shortcut once (inserting and editing a link share theirs).
+// Those for list items are ListShortcuts.
 func Shortcuts() []Shortcut {
-	out := []Shortcut{
-		{i18n.Tr("Bold"), "<Control>b"},
-		{i18n.Tr("Italic"), "<Control>i"},
-		{i18n.Tr("Underline"), "<Control>u"},
+	// In the submenu "Insert" the entries only say what.
+	inserts := map[string]string{
+		"insert-emoji": i18n.Tr("Insert Emoji"),
+		"insert-link":  i18n.Tr("Insert Link"),
+		"insert-table": i18n.Tr("Insert Table"),
 	}
-	seen := map[string]bool{}
-	model := menuModel(false)
-	for i := 0; i < model.NItems(); i++ {
-		link := model.ItemLink(i, gio.MENU_LINK_SECTION)
-		if link == nil {
-			continue
-		}
-		sec := gio.BaseMenuModel(link)
-		for j := 0; j < sec.NItems(); j++ {
-			label := sec.ItemAttributeValue(j, gio.MENU_ATTRIBUTE_LABEL, nil)
-			accel := sec.ItemAttributeValue(j, "accel", nil)
-			if label == nil || accel == nil || seen[accel.String()] || strings.HasSuffix(accel.String(), "Tab") {
+	var out []Shortcut
+	var add func(m *gio.MenuModel)
+	add = func(m *gio.MenuModel) {
+		for i := 0; i < m.NItems(); i++ {
+			for _, link := range []string{gio.MENU_LINK_SECTION, gio.MENU_LINK_SUBMENU} {
+				if l := m.ItemLink(i, link); l != nil {
+					add(gio.BaseMenuModel(l))
+				}
+			}
+			label := m.ItemAttributeValue(i, gio.MENU_ATTRIBUTE_LABEL, nil)
+			action := m.ItemAttributeValue(i, gio.MENU_ATTRIBUTE_ACTION, nil)
+			accel := m.ItemAttributeValue(i, "accel", nil)
+			if label == nil || action == nil || accel == nil || strings.HasSuffix(accel.String(), "Tab") {
 				continue
 			}
-			seen[accel.String()] = true
-			keys := accel.String()
+			name, title, keys := strings.TrimPrefix(action.String(), menuGroup+"."), label.String(), accel.String()
+			if name == "edit-link" {
+				continue
+			}
+			if t := inserts[name]; t != "" {
+				title = t
+			}
 			if extra := moreKeys[keys]; extra != "" {
 				keys += " " + extra
 			}
-			out = append(out, Shortcut{strings.TrimSuffix(label.String(), "…"), keys})
+			out = append(out, Shortcut{title, keys})
 		}
 	}
+	add(&menuModel(false, "").MenuModel)
 	return append(out,
 		// TRANSLATORS: In the shortcuts window: with the text cursor at a
 		// table in the text.

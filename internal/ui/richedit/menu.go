@@ -57,19 +57,46 @@ func menuActions() []menuAction {
 		{"outdent", func(e *Editor) bool { return e.canMove(-1) }, func(e *Editor) { e.MoveItems(-1) }},
 		{"remove-format", (*Editor).canRemoveFormat, (*Editor).RemoveFormat},
 		{"insert-table", func(e *Editor) bool { return e.formats() }, func(e *Editor) { e.InsertTable() }},
+		{"insert-image", func(e *Editor) bool {
+			im := e.root().image
+			return e.editable() && im.insert != nil && im.available()
+		}, func(e *Editor) { e.root().image.insert() }},
 	}
 }
 
-// lineActions are the menu's entries with a check mark: whether the lines
-// at the cursor are headings or list items.
-var lineActions = []struct {
+// checkActions are the menu's entries with a check mark: how the text at
+// the cursor looks and whether its lines are headings or list items.
+var checkActions = []struct {
 	name   string
 	on     func(e *Editor) bool
 	toggle func(e *Editor)
 }{
+	{"bold", styleOn(0), switchStyle(0)},
+	{"italic", styleOn(1), switchStyle(1)},
+	{"underline", styleOn(2), switchStyle(2)},
 	{"heading", (*Editor).allHeadings, (*Editor).ToggleHeading},
 	{"list", func(e *Editor) bool { return e.allItems(false) }, (*Editor).ToggleList},
 	{"numbers", func(e *Editor) bool { return e.allItems(true) }, (*Editor).ToggleNumbers},
+}
+
+func styleOn(n int) func(e *Editor) bool {
+	return func(e *Editor) bool { return e.styles[n].btn.Active() }
+}
+
+func switchStyle(n int) func(e *Editor) { return func(e *Editor) { e.switchStyle(n) } }
+
+// imageEntry is the menu's entry for an image, which the owner inserts.
+type imageEntry struct {
+	label     string
+	available func() bool
+	insert    func()
+}
+
+// SetImageEntry adds label to what the context menu can insert, shown while
+// available reports true: insert asks for an image and puts it where the
+// owner has its images. It must be called before the view is shown.
+func (e *Editor) SetImageEntry(label string, available func() bool, insert func()) {
+	e.image = imageEntry{label, available, insert}
 }
 
 func (e *Editor) editable() bool { return e.view.Editable() }
@@ -125,7 +152,7 @@ func (e *Editor) installMenu() {
 		group.AddAction(act)
 		e.menuActions[a.name] = act
 	}
-	for _, a := range lineActions {
+	for _, a := range checkActions {
 		act := gio.NewSimpleActionStateful(a.name, nil, glib.NewVariantBoolean(false))
 		toggle := a.toggle
 		act.ConnectActivate(func(*glib.Variant) {
@@ -164,12 +191,15 @@ func (e *Editor) installMenu() {
 	})
 }
 
-// menuModel is the context menu: the text commands of GTK's own menu and
-// pasting without formatting, then undo and redo; each entry with its
-// shortcut. In a table cell the menu has the table's own entries.
-func menuModel(inCell bool) *gio.Menu {
+// menuModel is the context menu, each entry with its shortcut: on a link
+// first what changes it, then the text commands of GTK's own menu and
+// pasting without formatting, undo and redo, and submenus with the formats
+// and with what can be inserted. image is the entry that asks for an image
+// (SetImageEntry). In a table cell the menu has the table's own entries.
+func menuModel(inCell bool, image string) *gio.Menu {
+	plain := func(label, action string) *gio.MenuItem { return gio.NewMenuItem(label, menuGroup+"."+action) }
 	item := func(label, action, accel string) *gio.MenuItem {
-		it := gio.NewMenuItem(label, menuGroup+"."+action)
+		it := plain(label, action)
 		it.SetAttributeValue("accel", glib.NewVariantString(accel))
 		return it
 	}
@@ -180,7 +210,45 @@ func menuModel(inCell bool) *gio.Menu {
 		}
 		return m
 	}
+	// One model for every place: entries that do not apply hide.
+	hidden := func(it *gio.MenuItem) *gio.MenuItem {
+		it.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
+		return it
+	}
+
+	format := gio.NewMenu()
+	format.AppendSection("", section(
+		item(i18n.Tr("Bold"), "bold", "<Control>b"),
+		item(i18n.Tr("Italic"), "italic", "<Control>i"),
+		item(i18n.Tr("Underline"), "underline", "<Control>u"),
+	))
+	format.AppendSection("", section(
+		item(i18n.Tr("Heading"), "heading", "<Shift><Control>h"),
+		item(i18n.Tr("Bullet List"), "list", "<Shift><Control>l"),
+		item(i18n.Tr("Numbered List"), "numbers", "<Shift><Control>n"),
+		hidden(item(i18n.Tr("Indent"), "indent", "Tab")),
+		hidden(item(i18n.Tr("Outdent"), "outdent", "<Shift>Tab")),
+	))
+	format.AppendSection("", section(
+		item(i18n.Tr("Remove Formatting"), "remove-format", "<Control>m"),
+	))
+
+	insert := section(
+		// TRANSLATORS: Entry of the submenu "Insert".
+		item(i18n.Tr("Emoji"), "insert-emoji", "<Control>period"),
+		// TRANSLATORS: Entry of the submenu "Insert"; a dialog asks for the address.
+		hidden(item(i18n.Tr("Link…"), "insert-link", "<Control>k")),
+	)
+	if !inCell {
+		insert.AppendItem(item(i18n.Tr("Table"), "insert-table", "<Shift><Control>t"))
+	}
+	insert.AppendItem(hidden(plain(image, "insert-image")))
+
 	model := gio.NewMenu()
+	model.AppendSection("", section(
+		hidden(item(i18n.Tr("Edit Link…"), "edit-link", "<Control>k")),
+		hidden(plain(i18n.Tr("Remove Link"), "remove-link")),
+	))
 	model.AppendSection("", section(
 		item(i18n.Tr("Cut"), "cut", "<Control>x"),
 		item(i18n.Tr("Copy"), "copy", "<Control>c"),
@@ -190,36 +258,21 @@ func menuModel(inCell bool) *gio.Menu {
 	))
 	model.AppendSection("", section(
 		item(i18n.Tr("Select All"), "select-all", "<Control>a"),
-		item(i18n.Tr("Insert Emoji"), "insert-emoji", "<Control>period"),
 	))
 	model.AppendSection("", section(
 		item(i18n.Tr("Undo"), "undo", "<Control>z"),
 		item(i18n.Tr("Redo"), "redo", "<Shift><Control>z"),
 	))
-	// One model for every place: entries that do not apply hide. A menu
-	// whose model changes between openings would keep the size it first
-	// had in an Adwaita window.
-	hidden := func(it *gio.MenuItem) *gio.MenuItem {
-		it.SetAttributeValue("hidden-when", glib.NewVariantString("action-disabled"))
-		return it
-	}
-	formats := section(
-		hidden(item(i18n.Tr("Insert Link…"), "insert-link", "<Control>k")),
-		hidden(item(i18n.Tr("Edit Link…"), "edit-link", "<Control>k")),
-		hidden(gio.NewMenuItem(i18n.Tr("Remove Link"), menuGroup+".remove-link")),
-		item(i18n.Tr("Heading"), "heading", "<Shift><Control>h"),
-		item(i18n.Tr("Bullet List"), "list", "<Shift><Control>l"),
-		item(i18n.Tr("Numbered List"), "numbers", "<Shift><Control>n"),
-		hidden(item(i18n.Tr("Indent"), "indent", "Tab")),
-		hidden(item(i18n.Tr("Outdent"), "outdent", "<Shift>Tab")),
-		item(i18n.Tr("Remove Formatting"), "remove-format", "<Control>m"),
+	more := section(
+		// TRANSLATORS: Submenu of a text's context menu: bold, heading, lists and so on.
+		gio.NewMenuItemSubmenu(i18n.Tr("Format"), format),
+		// TRANSLATORS: Submenu of a text's context menu: what can be put into the text (emoji, link, table, image).
+		gio.NewMenuItemSubmenu(i18n.Tr("Insert"), insert),
 	)
-	model.AppendSection("", formats)
+	model.AppendSection("", more)
 	if !inCell {
-		formats.AppendItem(item(i18n.Tr("Insert Table"), "insert-table", "<Shift><Control>t"))
 		return model
 	}
-	plain := func(label, action string) *gio.MenuItem { return gio.NewMenuItem(label, menuGroup+"."+action) }
 	table := gio.NewMenu()
 	table.AppendSection("", section(
 		plain(i18n.Tr("Insert Row Above"), "row-above"),
@@ -232,9 +285,9 @@ func menuModel(inCell bool) *gio.Menu {
 		plain(i18n.Tr("Delete Column"), "delete-column"),
 		plain(i18n.Tr("Delete Table"), "delete-table"),
 	))
-	// TRANSLATORS: Submenu of the context menu in a table: its rows and
-	// columns.
-	model.AppendSection("", section(gio.NewMenuItemSubmenu(i18n.Tr("Table"), table)))
+	// TRANSLATORS: Submenu of the context menu in a table (its rows and
+	// columns), and the entry of the submenu "Insert" for a new one.
+	more.AppendItem(gio.NewMenuItemSubmenu(i18n.Tr("Table"), table))
 	return model
 }
 
@@ -244,7 +297,7 @@ func (e *Editor) syncMenu() {
 	for _, a := range menuActions() {
 		e.menuActions[a.name].SetEnabled(a.enabled(in))
 	}
-	for _, a := range lineActions {
+	for _, a := range checkActions {
 		act := e.menuActions[a.name]
 		act.SetEnabled(e.formats())
 		act.SetState(glib.NewVariantBoolean(a.on(in)))
@@ -283,8 +336,32 @@ func (e *Editor) openMenu(at gdk.Rectangle, pointer bool) {
 	}
 	e.menuInCell = in != e
 	e.syncMenu()
+	if p, ok := e.view.ComputePoint(menu.Parent(), graphene.NewPointAlloc().Init(float32(at.X()), float32(at.Y()))); ok {
+		at = gdk.NewRectangle(int(p.X()), int(p.Y()), at.Width(), at.Height())
+	}
 	menu.SetPointingTo(&at)
 	menu.Popup()
+}
+
+// renewMenu builds a menu that has closed anew, once the chosen entry has
+// done its work: a submenu then opens at its title, not at the entry chosen
+// last, which may not be offered the next time. It comes before the next
+// key or click, so that GTK has added the separators when the menu opens.
+func (e *Editor) renewMenu(inCell bool) {
+	ws := e.self
+	glib.IdleAddPriority(glib.PriorityHigh, func() {
+		e := ws.Value()
+		if e == nil {
+			return
+		}
+		m := e.menu
+		if inCell {
+			m = e.cellMenu
+		}
+		if m != nil && !m.Visible() {
+			m.SetMenuModel(menuModel(inCell, e.image.label))
+		}
+	})
 }
 
 // cursorForMenu moves the cursor to the point x, y of the view if that is
@@ -299,25 +376,44 @@ func (e *Editor) cursorForMenu(x, y int) {
 	}
 }
 
+// menuParent is what the view's menus are attached to: the nearest widget
+// around the view with a layout manager, which gives a popover its new size
+// when a submenu opens. A text view would leave it as large as it was
+// (gtk_popover_present).
+func menuParent(view *gtk.TextView) gtk.Widgetter {
+	for w := view.Parent(); w != nil; w = gtk.BaseWidget(w).Parent() {
+		if gtk.BaseWidget(w).LayoutManager() != nil {
+			return w
+		}
+	}
+	return view
+}
+
 // attachMenu builds the context menu, and the one for table cells, and
-// attaches them to the view, where they stay until the view is unrealized.
-// They leave the view then whether or not the editor still exists: GTK
-// never finishes freeing a text view with a child it did not add itself.
+// attaches them around the view, where they stay until the view is
+// unrealized. They leave then whether or not the editor still exists: GTK
+// never finishes freeing a widget with a child it did not add itself.
 func (e *Editor) attachMenu() {
 	if e.menu != nil {
 		return
 	}
+	parent := menuParent(e.view)
 	attach := func(inCell bool) *gtk.PopoverMenu {
-		pm := gtk.NewPopoverMenuFromModel(menuModel(inCell))
+		pm := gtk.NewPopoverMenuFromModel(menuModel(inCell, e.image.label))
 		pm.SetHasArrow(false)
 		pm.SetHAlign(gtk.AlignStart)
 		pm.SetPosition(gtk.PosBottom)
-		pm.SetParent(e.view)
+		pm.InsertActionGroup(menuGroup, e.actions)
+		pm.SetParent(parent)
+		// GTK would give the focus to the parent, which takes none.
+		pm.ConnectClosed(e.on(func(e *Editor) {
+			e.view.GrabFocus()
+			e.renewMenu(inCell)
+		}))
 		return pm
 	}
 	e.menu, e.cellMenu = attach(false), attach(true)
-	// GTK gives the focus to the view when a menu closes: from there it
-	// goes back into the cell.
+	// From the view the focus goes back into the cell.
 	e.cellMenu.ConnectClosed(e.on(func(e *Editor) {
 		ws := e.self
 		glib.IdleAdd(func() {

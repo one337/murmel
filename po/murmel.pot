@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 10:48+0100\n"
+"POT-Creation-Date: 2027-01-01 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -706,6 +706,10 @@ msgstr ""
 
 #: internal/ui/admin/channeledit.go
 msgid "Changes to this channel that are not saved will be lost."
+msgstr ""
+
+#: internal/ui/admin/descedit.go
+msgid "Insert Image…"
 msgstr ""
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
@@ -1805,6 +1809,10 @@ msgid "%d new message"
 msgid_plural "%d new messages"
 msgstr[0] ""
 msgstr[1] ""
+
+#: internal/ui/chat/composer.go
+msgid "Attach Image…"
+msgstr ""
 
 #: internal/ui/chat/composer.go
 msgid "Message"
@@ -4606,7 +4614,7 @@ msgstr ""
 msgid "From the clipboard"
 msgstr ""
 
-#: internal/ui/richedit/linkdialog.go
+#: internal/ui/richedit/linkdialog.go internal/ui/richedit/shortcuts.go
 msgid "Insert Link"
 msgstr ""
 
@@ -4645,6 +4653,50 @@ msgid "Lists"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
+msgid "Bold"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Italic"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Underline"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Heading"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Formatting"
+msgstr ""
+
+#. TRANSLATORS: Entry of the submenu "Insert".
+#: internal/ui/richedit/menu.go
+msgid "Emoji"
+msgstr ""
+
+#. TRANSLATORS: Entry of the submenu "Insert"; a dialog asks for the address.
+#: internal/ui/richedit/menu.go
+msgid "Link…"
+msgstr ""
+
+#. TRANSLATORS: Submenu of the context menu in a table (its rows and
+#. columns), and the entry of the submenu "Insert" for a new one.
+#: internal/ui/richedit/menu.go
+msgid "Table"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Edit Link…"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Link"
+msgstr ""
+
+#: internal/ui/richedit/menu.go
 msgid "Cut"
 msgstr ""
 
@@ -4669,35 +4721,17 @@ msgid "Select All"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
-msgid "Insert Emoji"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
 msgid "Redo"
 msgstr ""
 
+#. TRANSLATORS: Submenu of a text's context menu: bold, heading, lists and so on.
 #: internal/ui/richedit/menu.go
-msgid "Insert Link…"
+msgid "Format"
 msgstr ""
 
+#. TRANSLATORS: Submenu of a text's context menu: what can be put into the text (emoji, link, table, image).
 #: internal/ui/richedit/menu.go
-msgid "Edit Link…"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Remove Link"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Heading"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Remove Formatting"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Insert Table"
+msgid "Insert"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
@@ -4728,12 +4762,6 @@ msgstr ""
 msgid "Delete Table"
 msgstr ""
 
-#. TRANSLATORS: Submenu of the context menu in a table: its rows and
-#. columns.
-#: internal/ui/richedit/menu.go
-msgid "Table"
-msgstr ""
-
 #. TRANSLATORS: Detail line of the stand-in for an image in the channel
 #. description editor; %s says what it is, e.g. "WebP · 1.2 MB". "kept"
 #. means: saved unchanged.
@@ -4751,15 +4779,11 @@ msgid "%s It stays unchanged when you save. Delete or Backspace removes it."
 msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
-msgid "Bold"
+msgid "Insert Emoji"
 msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
-msgid "Italic"
-msgstr ""
-
-#: internal/ui/richedit/shortcuts.go
-msgid "Underline"
+msgid "Insert Table"
 msgstr ""
 
 #. TRANSLATORS: In the shortcuts window: with the text cursor at a

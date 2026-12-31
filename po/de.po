@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 10:48+0100\n"
+"POT-Creation-Date: 2026-12-31 14:40+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -749,6 +749,10 @@ msgstr "_Trotzdem speichern"
 #: internal/ui/admin/channeledit.go
 msgid "Changes to this channel that are not saved will be lost."
 msgstr "Nicht gespeicherte Änderungen an diesem Kanal gehen verloren."
+
+#: internal/ui/admin/descedit.go
+msgid "Insert Image…"
+msgstr "Bild einfügen…"
 
 #: internal/ui/admin/descedit.go internal/ui/chat/composer.go
 msgid "Insert emoji (Ctrl+.)"
@@ -1857,6 +1861,10 @@ msgid "%d new message"
 msgid_plural "%d new messages"
 msgstr[0] "%d neue Nachricht"
 msgstr[1] "%d neue Nachrichten"
+
+#: internal/ui/chat/composer.go
+msgid "Attach Image…"
+msgstr "Bild anhängen…"
 
 #: internal/ui/chat/composer.go
 msgid "Message"
@@ -4826,7 +4834,7 @@ msgstr "Öffnet eine andere App - Murmel fragt beim Öffnen nach."
 msgid "From the clipboard"
 msgstr "Aus der Zwischenablage"
 
-#: internal/ui/richedit/linkdialog.go
+#: internal/ui/richedit/linkdialog.go internal/ui/richedit/shortcuts.go
 msgid "Insert Link"
 msgstr "Link einfügen"
 
@@ -4865,6 +4873,50 @@ msgid "Lists"
 msgstr "Listen"
 
 #: internal/ui/richedit/menu.go
+msgid "Bold"
+msgstr "Fett"
+
+#: internal/ui/richedit/menu.go
+msgid "Italic"
+msgstr "Kursiv"
+
+#: internal/ui/richedit/menu.go
+msgid "Underline"
+msgstr "Unterstrichen"
+
+#: internal/ui/richedit/menu.go
+msgid "Heading"
+msgstr "Überschrift"
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Formatting"
+msgstr "Formatierung entfernen"
+
+#. TRANSLATORS: Entry of the submenu "Insert".
+#: internal/ui/richedit/menu.go
+msgid "Emoji"
+msgstr "Emoji"
+
+#. TRANSLATORS: Entry of the submenu "Insert"; a dialog asks for the address.
+#: internal/ui/richedit/menu.go
+msgid "Link…"
+msgstr "Link…"
+
+#. TRANSLATORS: Submenu of the context menu in a table (its rows and
+#. columns), and the entry of the submenu "Insert" for a new one.
+#: internal/ui/richedit/menu.go
+msgid "Table"
+msgstr "Tabelle"
+
+#: internal/ui/richedit/menu.go
+msgid "Edit Link…"
+msgstr "Link bearbeiten…"
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Link"
+msgstr "Link entfernen"
+
+#: internal/ui/richedit/menu.go
 msgid "Cut"
 msgstr "Ausschneiden"
 
@@ -4889,36 +4941,18 @@ msgid "Select All"
 msgstr "Alles auswählen"
 
 #: internal/ui/richedit/menu.go
-msgid "Insert Emoji"
-msgstr "Emoji einfügen"
-
-#: internal/ui/richedit/menu.go
 msgid "Redo"
 msgstr "Wiederholen"
 
+#. TRANSLATORS: Submenu of a text's context menu: bold, heading, lists and so on.
 #: internal/ui/richedit/menu.go
-msgid "Insert Link…"
-msgstr "Link einfügen…"
+msgid "Format"
+msgstr "Format"
 
+#. TRANSLATORS: Submenu of a text's context menu: what can be put into the text (emoji, link, table, image).
 #: internal/ui/richedit/menu.go
-msgid "Edit Link…"
-msgstr "Link bearbeiten…"
-
-#: internal/ui/richedit/menu.go
-msgid "Remove Link"
-msgstr "Link entfernen"
-
-#: internal/ui/richedit/menu.go
-msgid "Heading"
-msgstr "Überschrift"
-
-#: internal/ui/richedit/menu.go
-msgid "Remove Formatting"
-msgstr "Formatierung entfernen"
-
-#: internal/ui/richedit/menu.go
-msgid "Insert Table"
-msgstr "Tabelle einfügen"
+msgid "Insert"
+msgstr "Einfügen"
 
 #: internal/ui/richedit/menu.go
 msgid "Insert Row Above"
@@ -4948,12 +4982,6 @@ msgstr "Spalte löschen"
 msgid "Delete Table"
 msgstr "Tabelle löschen"
 
-#. TRANSLATORS: Submenu of the context menu in a table: its rows and
-#. columns.
-#: internal/ui/richedit/menu.go
-msgid "Table"
-msgstr "Tabelle"
-
 #. TRANSLATORS: Detail line of the stand-in for an image in the channel
 #. description editor; %s says what it is, e.g. "WebP · 1.2 MB". "kept"
 #. means: saved unchanged.
@@ -4972,16 +5000,12 @@ msgstr ""
 "%s Es bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt es."
 
 #: internal/ui/richedit/shortcuts.go
-msgid "Bold"
-msgstr "Fett"
+msgid "Insert Emoji"
+msgstr "Emoji einfügen"
 
 #: internal/ui/richedit/shortcuts.go
-msgid "Italic"
-msgstr "Kursiv"
-
-#: internal/ui/richedit/shortcuts.go
-msgid "Underline"
-msgstr "Unterstrichen"
+msgid "Insert Table"
+msgstr "Tabelle einfügen"
 
 #. TRANSLATORS: In the shortcuts window: with the text cursor at a
 #. table in the text.
@@ -5671,6 +5695,9 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#~ msgid "Insert Link…"
+#~ msgstr "Link einfügen…"
 
 #, go-format
 #~ msgid "Image on the web · %s · kept"

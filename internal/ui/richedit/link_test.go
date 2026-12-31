@@ -70,19 +70,20 @@ func TestLinkHint(t *testing.T) {
 }
 
 // The shortcuts window lists the editor's shortcuts in the order of the
-// context menu, bold and italic first, the line break in a list item, the
-// table and the menu last, each once, without "…".
+// context menu and its submenus, the table and the menu last, each once,
+// without "…".
 func TestShortcutsFollowTheMenu(t *testing.T) {
 	var got []string
 	for _, s := range Shortcuts() {
 		got = append(got, s.Title+"="+s.Accel)
 	}
 	want := []string{
-		"Bold=<Control>b", "Italic=<Control>i", "Underline=<Control>u", "Cut=<Control>x", "Copy=<Control>c", "Paste=<Control>v",
+		"Cut=<Control>x", "Copy=<Control>c", "Paste=<Control>v",
 		"Paste Without Formatting=<Shift><Control>v", "Delete=Delete", "Select All=<Control>a",
-		"Insert Emoji=<Control>period", "Undo=<Control>z", "Redo=<Shift><Control>z <Control>y",
-		"Insert Link=<Control>k", "Heading=<Shift><Control>h", "Bullet List=<Shift><Control>l",
-		"Numbered List=<Shift><Control>n", "Remove Formatting=<Control>m", "Insert Table=<Shift><Control>t", "Go into the table at the cursor=Tab",
+		"Undo=<Control>z", "Redo=<Shift><Control>z <Control>y",
+		"Bold=<Control>b", "Italic=<Control>i", "Underline=<Control>u", "Heading=<Shift><Control>h", "Bullet List=<Shift><Control>l",
+		"Numbered List=<Shift><Control>n", "Remove Formatting=<Control>m",
+		"Insert Emoji=<Control>period", "Insert Link=<Control>k", "Insert Table=<Shift><Control>t", "Go into the table at the cursor=Tab",
 		"Open the context menu=Menu <Shift>F10",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

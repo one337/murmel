@@ -7,14 +7,17 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/ui/atspitest"
+	"github.com/one337/murmel/internal/ui/gsignaltest"
 )
 
 const descScaledNote = "Image scaled down: 2400\u202f×\u202f1600 → 1500\u202f×\u202f1000"
@@ -173,4 +176,43 @@ func TestGTKDescriptionImageNoteDescribesTheFieldOverATSPI(t *testing.T) {
 	path = small
 	insertImage(t, e)
 	waitDesc("")
+}
+
+// The context menu inserts an image as the button does.
+func TestGTKDescriptionImageFromTheMenu(t *testing.T) {
+	needGTK(t)
+	path := imageFile(t, 40, 30)
+	answerImageDialog(t, &path)
+	e := descEditorWindow(t)
+	var entry *gtk.Widget
+	onMain(func() {
+		ctrls := e.ed.View().ObserveControllers()
+		for i := uint(0); i < ctrls.NItems(); i++ {
+			if k, ok := ctrls.Item(i).Cast().(*gtk.EventControllerKey); ok && k.PropagationPhase() == gtk.PhaseCapture &&
+				gsignaltest.EmitKeyPressed(k, gdk.KEY_Menu, 0, 0) {
+				break
+			}
+		}
+		if entry = menuEntry(e.root, "Insert Image…"); entry != nil {
+			entry.Emit("clicked")
+		}
+	})
+	if entry == nil {
+		t.Fatal("no entry for an image in the menu")
+	}
+	waitFor(t, "the image in the description", func() bool { return strings.Contains(e.HTML(), "<img ") })
+}
+
+// menuEntry is the entry with this text that a menu under w offers.
+func menuEntry(w gtk.Widgetter, text string) *gtk.Widget {
+	o := coreglib.BaseObject(w)
+	if b := gtk.BaseWidget(w); o.TypeFromInstance().Name() == "GtkModelButton" && o.ObjectProperty("text") == text && b.Visible() && b.IsSensitive() {
+		return b
+	}
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if e := menuEntry(c, text); e != nil {
+			return e
+		}
+	}
+	return nil
 }

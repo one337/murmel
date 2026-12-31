@@ -47,19 +47,19 @@ func editingField(t *testing.T) (*composer, *bus.Bus, *sentRecorder) {
 }
 
 // menuEntry reports whether the entry with this label shows in the
-// field's context menu and can be chosen. It opens the menu with the Menu
-// key and closes it again.
+// field's context menu, or in a submenu, and can be chosen. It opens the
+// menu with the Menu key and closes it again.
 func menuEntry(c *composer, label string) bool {
 	press(c, gdk.KEY_Menu, 0)
 	on := false
-	for w := c.view.FirstChild(); w != nil; w = gtk.BaseWidget(w).NextSibling() {
+	for _, w := range descendants(c.frame) {
 		m, ok := w.(*gtk.PopoverMenu)
 		if !ok || !m.IsVisible() {
 			continue
 		}
 		for _, d := range descendants(m) {
 			if typeName(d) == "GtkModelButton" && coreglib.BaseObject(d).ObjectProperty("text") == label {
-				on = gtk.BaseWidget(d).IsVisible() && gtk.BaseWidget(d).IsSensitive()
+				on = gtk.BaseWidget(d).Visible() && gtk.BaseWidget(d).IsSensitive()
 			}
 		}
 		m.Popdown()
@@ -152,7 +152,7 @@ func TestGTKMessageLengthCountsFormatting(t *testing.T) {
 func TestGTKMessageWithoutFormatting(t *testing.T) {
 	needGTK(t)
 	c, b, rec := editingField(t)
-	formatting := []string{"Insert Link…", "Heading", "Bullet List"}
+	formatting := []string{"Link…", "Table", "Attach Image…", "Bold", "Heading", "Bullet List"}
 	onMain(func() {
 		for _, name := range formatting {
 			if !menuEntry(c, name) {
@@ -216,6 +216,20 @@ func TestGTKMessageMenuPastesAnImage(t *testing.T) {
 		c.view.ActivateAction("richedit.paste", nil)
 	})
 	waitAttached(t, c)
+}
+
+// The context menu attaches an image where the server takes images.
+func TestGTKMessageMenuAttachesAnImage(t *testing.T) {
+	needGTK(t)
+	c, _, _ := editingField(t)
+	onMain(func() {
+		for _, limit := range []int{0, defaultImageMessageLength} {
+			c.SetImageLimit(limit)
+			if got := menuEntry(c, "Attach Image…"); got != (limit > 0) {
+				t.Errorf("limit for images %d: offered %v", limit, got)
+			}
+		}
+	})
 }
 
 // The field has no tooltip: its keys are in the shortcuts window and in

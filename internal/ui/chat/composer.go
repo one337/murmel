@@ -85,6 +85,7 @@ func newComposer() *composer {
 
 	// Images do not stand in the text: they are attached above it.
 	c.ed = richedit.New(0)
+	c.ed.SetImageEntry(i18n.Tr("Attach Image…"), func() bool { return c.acceptsImages() && c.imageBtn.Sensitive() }, c.pickImage)
 	c.view, c.buffer = c.ed.View(), c.ed.Buffer()
 	c.ed.OnChange(c.update)
 	c.ed.SetPastes(func(f *gdk.ContentFormats) bool { return offersFiles(f) || offersImage(f) })

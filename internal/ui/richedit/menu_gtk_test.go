@@ -2,6 +2,7 @@ package richedit
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,21 +12,29 @@ import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/ui/clicktest"
 	"github.com/one337/murmel/internal/ui/gsignaltest"
 	"github.com/one337/murmel/internal/ui/rowmenu"
 )
 
-// openPopovers are the popovers shown on the view: the editor's menu and,
-// if it ever opened, GTK's own.
+// openPopovers are the popovers shown for the view: the editor's menu and,
+// if it ever opened, GTK's own, which is on the view itself.
 func openPopovers(e *Editor) []*gtk.Popover {
 	var out []*gtk.Popover
-	for c := e.View().FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
-		if p, ok := c.(*gtk.Popover); ok && p.IsVisible() {
-			out = append(out, p)
-		} else if p, ok := c.(*gtk.PopoverMenu); ok && p.IsVisible() {
-			out = append(out, &p.Popover)
+	hosts := []gtk.Widgetter{e.View()}
+	if p := menuParent(e.View()); key(p) != key(e.View()) {
+		hosts = append(hosts, p)
+	}
+	for _, w := range hosts {
+		for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+			if p, ok := c.(*gtk.Popover); ok && p.IsVisible() {
+				out = append(out, p)
+			} else if p, ok := c.(*gtk.PopoverMenu); ok && p.IsVisible() {
+				out = append(out, &p.Popover)
+			}
 		}
 	}
 	return out
@@ -50,7 +59,7 @@ func captureController[T coreglib.Objector](e *Editor, ok func(T) bool) (T, bool
 }
 
 // menuShown waits until exactly one popover shows on the view, the
-// editor's menu, and returns where it points.
+// editor's menu, and returns where it points on the view.
 func menuShown(t *testing.T, e *Editor) gdk.Rectangle {
 	t.Helper()
 	var at gdk.Rectangle
@@ -64,7 +73,8 @@ func menuShown(t *testing.T, e *Editor) gdk.Rectangle {
 			if n == 1 {
 				_, menu = open[0].Cast().(*gtk.PopoverMenu)
 				if r, ok := open[0].PointingTo(); ok {
-					at = *r
+					p, _ := gtk.BaseWidget(open[0].Parent()).ComputePoint(e.View(), graphene.NewPointAlloc().Init(float32(r.X()), float32(r.Y())))
+					at = gdk.NewRectangle(int(p.X()), int(p.Y()), r.Width(), r.Height())
 				}
 			}
 		})
@@ -325,64 +335,361 @@ func TestGTKContextMenuEntries(t *testing.T) {
 	})
 }
 
-// Every entry shows its shortcut in the menu's shortcut column, and each
-// shortcut is one the editor or the view answers to.
+// menuLine is an entry as it stands in the menu: the submenus it is in, its
+// action and its shortcut; "-" ends a section.
+type menuLine struct{ in, action, accel string }
+
+func menuLines(m *gio.MenuModel, in string) []menuLine {
+	str := func(i int, name string) string {
+		if v := m.ItemAttributeValue(i, name, nil); v != nil {
+			return v.String()
+		}
+		return ""
+	}
+	var out []menuLine
+	for i := 0; i < m.NItems(); i++ {
+		if l := m.ItemLink(i, gio.MENU_LINK_SECTION); l != nil {
+			out = append(out, menuLines(gio.BaseMenuModel(l), in)...)
+			out = append(out, menuLine{in, "-", ""})
+			continue
+		}
+		if l := m.ItemLink(i, gio.MENU_LINK_SUBMENU); l != nil {
+			out = append(out, menuLines(gio.BaseMenuModel(l), in+str(i, gio.MENU_ATTRIBUTE_LABEL)+"/")...)
+			continue
+		}
+		out = append(out, menuLine{in, strings.TrimPrefix(str(i, gio.MENU_ATTRIBUTE_ACTION), menuGroup+"."), str(i, "accel")})
+	}
+	return out
+}
+
+// Every entry stands in its place with its shortcut in the menu's shortcut
+// column, and each shortcut is one the editor or the view answers to. In a
+// table cell there is no new table, but the menu for the one there.
 func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 	needGTK(t)
-	want := [][]struct{ action, accel string }{
-		{{"cut", "<Control>x"}, {"copy", "<Control>c"}, {"paste", "<Control>v"},
-			{"paste-plain", "<Shift><Control>v"}, {"delete", "Delete"}},
-		{{"select-all", "<Control>a"}, {"insert-emoji", "<Control>period"}},
-		{{"undo", "<Control>z"}, {"redo", "<Shift><Control>z"}},
-		{{"insert-link", "<Control>k"}, {"edit-link", "<Control>k"}, {"remove-link", ""},
-			{"heading", "<Shift><Control>h"}, {"list", "<Shift><Control>l"},
-			{"numbers", "<Shift><Control>n"}, {"indent", "Tab"}, {"outdent", "<Shift>Tab"}, {"remove-format", "<Control>m"},
-			{"insert-table", "<Shift><Control>t"}},
+	end := func(in string) menuLine { return menuLine{in, "-", ""} }
+	head := []menuLine{
+		{"", "edit-link", "<Control>k"}, {"", "remove-link", ""}, end(""),
+		{"", "cut", "<Control>x"}, {"", "copy", "<Control>c"}, {"", "paste", "<Control>v"},
+		{"", "paste-plain", "<Shift><Control>v"}, {"", "delete", "Delete"}, end(""),
+		{"", "select-all", "<Control>a"}, end(""),
+		{"", "undo", "<Control>z"}, {"", "redo", "<Shift><Control>z"}, end(""),
+		{"Format/", "bold", "<Control>b"}, {"Format/", "italic", "<Control>i"}, {"Format/", "underline", "<Control>u"}, end("Format/"),
+		{"Format/", "heading", "<Shift><Control>h"}, {"Format/", "list", "<Shift><Control>l"}, {"Format/", "numbers", "<Shift><Control>n"},
+		{"Format/", "indent", "Tab"}, {"Format/", "outdent", "<Shift>Tab"}, end("Format/"),
+		{"Format/", "remove-format", "<Control>m"}, end("Format/"),
+		{"Insert/", "insert-emoji", "<Control>period"}, {"Insert/", "insert-link", "<Control>k"},
 	}
+	table, image := menuLine{"Insert/", "insert-table", "<Shift><Control>t"}, menuLine{"Insert/", "insert-image", ""}
+	inTable := []menuLine{
+		{"Table/", "row-above", ""}, {"Table/", "row-below", ""}, {"Table/", "column-before", ""}, {"Table/", "column-after", ""}, end("Table/"),
+		{"Table/", "delete-row", ""}, {"Table/", "delete-column", ""}, {"Table/", "delete-table", ""}, end("Table/"),
+	}
+	// The view's own shortcuts; the others are the editor's, before the view.
+	views := []string{"cut", "copy", "paste", "delete", "select-all", "insert-emoji", "indent", "outdent"}
 	onMain(func() {
-		model := menuModel(false)
-		if n := model.NItems(); n != len(want) {
-			t.Errorf("%d sections, want %d", n, len(want)) // on the main loop: no Fatal
-			return
+		text, cell := menuLines(&menuModel(false, "x").MenuModel, ""), menuLines(&menuModel(true, "x").MenuModel, "")
+		if want := slices.Concat(head, []menuLine{table, image, end("")}); !slices.Equal(text, want) {
+			t.Errorf("menu\n%v\nwant\n%v", text, want)
 		}
-		for i, items := range want {
-			link := model.ItemLink(i, gio.MENU_LINK_SECTION)
-			if link == nil || gio.BaseMenuModel(link).NItems() != len(items) {
-				t.Errorf("section %d: not %d entries", i, len(items))
+		if want := slices.Concat(head, []menuLine{image}, inTable, []menuLine{end("")}); !slices.Equal(cell, want) {
+			t.Errorf("menu in a cell\n%v\nwant\n%v", cell, want)
+		}
+		for _, l := range text {
+			if l.accel == "" {
 				continue
 			}
-			sec := gio.BaseMenuModel(link)
-			for j, w := range items {
-				action := sec.ItemAttributeValue(j, gio.MENU_ATTRIBUTE_ACTION, nil)
-				accel := sec.ItemAttributeValue(j, "accel", nil)
-				if action == nil || action.String() != menuGroup+"."+w.action {
-					t.Errorf("section %d entry %d: action %v, want %s", i, j, action, w.action)
-				}
-				if w.accel == "" {
-					if accel != nil {
-						t.Errorf("%s: shortcut %v, want none", w.action, accel)
-					}
-					continue
-				}
-				if accel == nil || accel.String() != w.accel {
-					t.Errorf("%s: shortcut %v, want %s", w.action, accel, w.accel)
-					continue
-				}
-				key, mods, ok := gtk.AcceleratorParse(w.accel)
-				if !ok || key == 0 {
-					t.Errorf("%s: shortcut %s does not parse", w.action, w.accel)
-					continue
-				}
-				// Paste without formatting, undo and redo are the editor's
-				// own shortcuts, before the view; the others the view's.
-				own := w.action == "paste-plain" || w.action == "undo" || w.action == "redo" ||
-					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list" || w.action == "numbers" || w.action == "remove-format" || w.action == "insert-table"
-				if got := New(100).onKey(key, mods); got != own {
-					t.Errorf("%s: the editor takes %s: %v, want %v", w.action, w.accel, got, own)
-				}
+			key, mods, ok := gtk.AcceleratorParse(l.accel)
+			if !ok || key == 0 {
+				t.Errorf("%s: shortcut %s does not parse", l.action, l.accel)
+				continue
+			}
+			if got, own := New(100).onKey(key, mods), !slices.Contains(views, l.action); got != own {
+				t.Errorf("%s: the editor takes %s: %v, want %v", l.action, l.accel, got, own)
 			}
 		}
 	})
+}
+
+// openMenuAt opens the menu with the Menu key and returns it.
+func openMenuAt(t *testing.T, e *Editor) *gtk.PopoverMenu {
+	t.Helper()
+	onMain(func() { pressMenuKey(e, gdk.KEY_Menu, 0) })
+	menuShown(t, e)
+	var m *gtk.PopoverMenu
+	onMain(func() {
+		m = e.menu
+		if !m.IsVisible() {
+			m = e.cellMenu
+		}
+	})
+	return m
+}
+
+// entryOf is the entry with this text in w, a menu or one of its pages, nil
+// if it has none or hides it.
+func entryOf(w gtk.Widgetter, text string) *gtk.Widget {
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		w := gtk.BaseWidget(c)
+		if coreglib.BaseObject(w).TypeFromInstance().Name() == "GtkModelButton" && w.Visible() && coreglib.BaseObject(w).ObjectProperty("text") == text {
+			return w
+		}
+		if f := entryOf(c, text); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// pagesOf has the menu's entries and those of each submenu as its pages.
+func pagesOf(w gtk.Widgetter) *gtk.Stack {
+	for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if s, ok := c.(*gtk.Stack); ok {
+			return s
+		}
+		if s := pagesOf(c); s != nil {
+			return s
+		}
+	}
+	return nil
+}
+
+// clickEntry clicks the entries of m one after the other, each in the
+// submenu the one before opened.
+func clickEntry(t *testing.T, m *gtk.PopoverMenu, path ...string) {
+	t.Helper()
+	for i, text := range path {
+		var found bool
+		onMain(func() {
+			w := entryOf(pagesOf(m).VisibleChild(), text)
+			if found = w != nil && w.IsSensitive(); found {
+				w.Emit("clicked")
+			}
+		})
+		if !found {
+			t.Fatalf("no entry %q to click (%v)", text, path)
+		}
+		if i < len(path)-1 {
+			submenuShown(t, m, text)
+		}
+	}
+}
+
+// submenuShown waits until m shows this submenu and has come to rest.
+func submenuShown(t *testing.T, m *gtk.PopoverMenu, name string) {
+	t.Helper()
+	waitMain(t, name+" to open", func() bool {
+		p := pagesOf(m)
+		return p.VisibleChildName() == name && !p.TransitionRunning()
+	})
+}
+
+func waitMain(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var done bool
+		onMain(func() { done = ok() })
+		if done {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("waited 2 s for %s", what)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Bold, italic and underlined from the submenu "Format": a check mark says
+// what the text is, choosing one switches it in one step to undo; without a
+// selection it is for what is typed next. The same in a table cell.
+func TestGTKContextMenuFormats(t *testing.T) {
+	needGTK(t)
+	checked := func(e *Editor, name string) bool {
+		var on bool
+		onMain(func() { on = e.menuActions[name].State().Boolean() })
+		return on
+	}
+	for _, c := range []struct {
+		name, action string
+		format       Format
+	}{{"Bold", "bold", Format{Bold: true}}, {"Italic", "italic", Format{Italic: true}}, {"Underline", "underline", Format{Underline: true}}} {
+		t.Run(c.name, func(t *testing.T) {
+			e := shown(t, "<p>eins zwei</p>")
+			plain := lines(t, e)
+			onMain(func() { selectRange(e, 0, 4) })
+			m := openMenuAt(t, e)
+			if checked(e, c.action) {
+				t.Error("checked on plain text")
+			}
+			clickEntry(t, m, "Format", c.name)
+			waitMain(t, "the menu to close", func() bool { return len(openPopovers(e)) == 0 })
+			formatted := []Line{{Runs: []Run{{Text: "eins", Format: c.format}, {Text: " zwei"}}}}
+			wantLines(t, "after choosing it", lines(t, e), formatted)
+			m = openMenuAt(t, e)
+			if !checked(e, c.action) {
+				t.Error("not checked on the formatted text")
+			}
+			clickEntry(t, m, "Format", c.name)
+			wantLines(t, "after choosing it again", lines(t, e), plain)
+			onMain(func() { e.Undo() })
+			wantLines(t, "after one undo", lines(t, e), formatted)
+
+			onMain(func() { cursorToEnd(e) })
+			clickEntry(t, openMenuAt(t, e), "Format", c.name)
+			waitMain(t, "the menu to close", func() bool { return len(openPopovers(e)) == 0 })
+			onMain(func() { e.View().Emit("insert-at-cursor", "!") })
+			wantLines(t, "typed after choosing it", lines(t, e),
+				[]Line{{Runs: []Run{{Text: "eins", Format: c.format}, {Text: " zwei"}, {Text: "!", Format: c.format}}}})
+		})
+	}
+	t.Run("in a cell", func(t *testing.T) {
+		e := shown(t, fixedTable)
+		onMain(func() {
+			e.View().GrabFocus()
+			pressKey(t, e, gdk.KEY_Tab, 0)
+			if e.cell == nil {
+				t.Error("no cell open")
+				return
+			}
+			selectRange(e.cell.ed, 0, e.cell.ed.Buffer().CharCount())
+			pressMenuKey(e, gdk.KEY_Menu, 0)
+		})
+		waitMain(t, "the cell's menu", func() bool { return e.cellMenu.Mapped() })
+		clickEntry(t, e.cellMenu, "Format", "Bold")
+		onMain(func() {
+			if got := e.HTML(); strings.Count(got, "<b>") != 1 || !e.BoldButton().Active() {
+				t.Errorf("bold chosen in the cell: %s, the button shows it %v", got, e.BoldButton().Active())
+			}
+		})
+		waitMain(t, "the cell again", func() bool { return e.cellFocused() })
+		m := openMenuAt(t, e)
+		onMain(func() {
+			if key(m) != key(e.cellMenu) || entryOf(pagesOf(m).VisibleChild(), "Table") == nil {
+				t.Error("opened again in the cell, the menu has no entry for the table")
+			}
+			m.Popdown()
+		})
+	})
+}
+
+// The owner's entry for an image stands under "Insert" with the owner's
+// text, also in a table cell, while it takes images and the text can be
+// edited; without an owner for images there is none.
+func TestGTKContextMenuImage(t *testing.T) {
+	needGTK(t)
+	n, takes := 0, true
+	var e, none *Editor
+	var win *gtk.Window
+	onMain(func() {
+		e, none = New(320), New(320)
+		e.LoadHTML("<p>Text</p>" + fixedTable)
+		e.SetImageEntry("Bild anhängen…", func() bool { return takes }, func() { n++ })
+		box := gtk.NewBox(gtk.OrientationVertical, 0)
+		box.Append(e.View())
+		box.Append(none.View())
+		win = gtk.NewWindow()
+		win.SetChild(box)
+		win.Present()
+		e.View().GrabFocus()
+		e.Buffer().PlaceCursor(e.Buffer().StartIter())
+	})
+	t.Cleanup(func() { onMain(win.Destroy) })
+	clickEntry(t, openMenuAt(t, e), "Insert", "Bild anhängen…")
+	onMain(func() {
+		if n != 1 {
+			t.Errorf("the owner was asked %d times, want once", n)
+		}
+		closeMenus(e)
+		offered := func(what string, want bool) {
+			e.syncMenu()
+			if got := e.menuActions["insert-image"].Enabled(); got != want {
+				t.Errorf("%s: offered %v, want %v", what, got, want)
+			}
+		}
+		takes = false
+		offered("while no images are taken", false)
+		takes = true
+		offered("while images are taken", true)
+		e.View().SetEditable(false)
+		offered("not editable", false)
+		e.View().SetEditable(true)
+		offered("editable again", true)
+		none.syncMenu()
+		if none.menuActions["insert-image"].Enabled() {
+			t.Error("an image offered where nobody takes one")
+		}
+		if entryOf(e.cellMenu, "Bild anhängen…") == nil || entryOf(e.menu, "Table") == nil {
+			t.Error("no image in a cell's menu, or no new table in the text's")
+		}
+	})
+}
+
+// A menu that closes gives the focus back to the text, not to a button
+// beside it.
+func TestGTKContextMenuGivesTheFocusBack(t *testing.T) {
+	needGTK(t)
+	e := shown(t, "<p>Text</p>")
+	onMain(func() { e.View().GrabFocus() })
+	for _, path := range [][]string{nil, {"Format"}, {"Format", "Bold"}} {
+		m := openMenuAt(t, e)
+		clickEntry(t, m, path...)
+		var other bool
+		onMain(func() {
+			m.Popdown()
+			other = !e.View().HasFocus()
+		})
+		if other {
+			t.Errorf("%v: the focus is not in the text after the menu closed", path)
+		}
+	}
+}
+
+// A submenu opened with the Right key has the focus, also when the entry
+// chosen the time before is hidden or cannot be chosen any more.
+func TestGTKContextMenuFocusInSubmenus(t *testing.T) {
+	needGTK(t)
+	// A pointer another test left over the menu would take the focus to the
+	// entry below it: a click beside the windows moves it away.
+	if err := clicktest.Click(1900, 1060); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, html, entry string }{
+		{"hidden", "<ul><li>eins</li><li>zwei</li></ul>", "Indent"},
+		{"disabled", "<p><b>eins</b></p>", "Remove Formatting"},
+		{"still there", "<p>eins</p>", "Italic"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := shown(t, c.html)
+			onMain(func() {
+				e.View().GrabFocus()
+				cursorToEnd(e)
+				if c.name == "disabled" {
+					selectRange(e, 0, 4)
+				}
+			})
+			for _, round := range []string{"first", "second"} {
+				m := openMenuAt(t, e)
+				onMain(func() {
+					entryOf(pagesOf(m).VisibleChild(), "Format").GrabFocus()
+					m.Emit("move-focus", gtk.DirRight) // the Right key
+				})
+				submenuShown(t, m, "Format")
+				onMain(func() {
+					if f := e.View().Root().Focus(); f == nil || !gtk.BaseWidget(f).IsAncestor(pagesOf(m).VisibleChild()) {
+						t.Errorf("%s opening: the focus is not in the submenu", round)
+					}
+				})
+				if round == "first" {
+					onMain(func() { entryOf(pagesOf(m).VisibleChild(), c.entry).GrabFocus() })
+					clickEntry(t, m, c.entry)
+				} else {
+					onMain(m.Popdown)
+				}
+				waitMain(t, "the menu to close", func() bool { return len(openPopovers(e)) == 0 })
+			}
+		})
+	}
 }
 
 // Pasting without formatting puts in the clipboard's text alone: no bold,
@@ -454,10 +761,10 @@ func TestGTKPasteWithoutFormatting(t *testing.T) {
 }
 
 // The menu shows every entry when it opens, first time and again, in a
-// libadwaita window too (where a popover keeps the size it got on opening):
-// as high as its content needs, so nothing is cut off and it does not
-// scroll; also when the entries change between openings (on a link the
-// menu has one entry more) in both directions.
+// libadwaita window too: as high as its content needs, so nothing is cut
+// off and it does not scroll, and exactly as high as a submenu's entries
+// while that is open; also when the entries change between openings (on a
+// link the menu has two entries more) in both directions.
 func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
 	needGTK(t)
 	var e *Editor
@@ -502,10 +809,23 @@ func TestGTKContextMenuShowsEveryEntry(t *testing.T) {
 		if height < need {
 			t.Errorf("opening %d (%s): menu content %d px high, its entries need %d px (cut off)", i+1, round, height, need)
 		}
+		for _, name := range []string{"Format", "Insert"} {
+			clickEntry(t, e.menu, name)
+			submenuShown(t, e.menu, name)
+			frameAfter(openMenuOf(e))
+			onMain(func() {
+				c := gtk.BaseWidget(openPopovers(e)[0].Child())
+				if _, need, _, _ := c.Measure(gtk.OrientationVertical, -1); c.Height() != need || need >= height {
+					t.Errorf("opening %d (%s): with %s open the menu is %d px high, its entries need %d px (the menu before: %d)", i+1, round, name, c.Height(), need, height)
+				}
+			})
+			clickEntry(t, e.menu, name) // the submenu's title leads back
+			submenuShown(t, e.menu, "main")
+		}
 		heights = append(heights, height)
 		onMain(func() { closeMenus(e) })
 	}
-	// One entry more on the link: the menu is higher there, and as high
+	// More entries on the link: the menu is higher there, and as high
 	// as before each time it comes back.
 	if len(heights) == 6 && (heights[1] <= heights[0] || heights[2] != heights[0] || heights[3] != heights[1] ||
 		heights[4] != heights[1] || heights[5] != heights[0]) {

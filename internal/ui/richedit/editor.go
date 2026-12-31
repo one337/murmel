@@ -85,6 +85,7 @@ type Editor struct {
 	actions        *gio.SimpleActionGroup // the same ones
 	menu, cellMenu *gtk.PopoverMenu
 	menuInCell     bool
+	image          imageEntry // SetImageEntry
 
 	boldBtn, italicBtn *gtk.ToggleButton
 	styles             []styleButton // the buttons that switch a formatting
