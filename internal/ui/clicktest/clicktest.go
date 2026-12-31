@@ -36,11 +36,14 @@ func Center(w gtk.Widgetter) (x, y int, ok bool) {
 
 // Click moves the pointer to x, y on the screen and presses and releases
 // its first button there.
-func Click(x, y int) error { return send(x, y, y) }
+func Click(x, y int) error { return send(1, x, y, y) }
+
+// MiddleClick is Click with the middle button.
+func MiddleClick(x, y int) error { return send(2, x, y, y) }
 
 // Drag presses the first button at x, y, moves the pointer straight down to
 // toY and releases the button there.
-func Drag(x, y, toY int) error { return send(x, y, toY) }
+func Drag(x, y, toY int) error { return send(1, x, y, toY) }
 
 // Keys of the X server of a test, which has the default US keyboard.
 const (
@@ -87,10 +90,10 @@ func presses(keys []byte) (events []event) {
 	return events
 }
 
-// send presses the first button at x, y and releases it at x, toY.
-func send(x, y, toY int) error {
+// send presses button at x, y and releases it at x, toY.
+func send(button byte, x, y, toY int) error {
 	const press, release, motion = 4, 5, 6
-	events := []event{{motion, 0, x, y}, {press, 1, x, y}}
+	events := []event{{motion, 0, x, y}, {press, button, x, y}}
 	for at, step := y, 5; at != toY; {
 		if at += step; at > toY {
 			at = toY
@@ -101,7 +104,7 @@ func send(x, y, toY int) error {
 	if toY != y {
 		wait = 20 * time.Millisecond // a drag takes its time
 	}
-	return fake(append(events, event{release, 1, x, toY}), wait)
+	return fake(append(events, event{release, button, x, toY}), wait)
 }
 
 // event is a key or button pressed or released, or the pointer moved.

@@ -44,6 +44,18 @@ func Build(blocks []Block, opt Options) *gtk.Box {
 // a list.
 type Selectable interface{ SetSelectable(on bool) }
 
+// HasSelection reports whether some of s is selected.
+func HasSelection(s Selectable) bool {
+	switch s := s.(type) {
+	case *gtk.Label:
+		_, _, ok := s.SelectionBounds()
+		return ok
+	case *listText:
+		return s.view.Buffer().HasSelection()
+	}
+	return false
+}
+
 // BuildText is Build that also returns the text paragraphs, and what of them
 // can be selected in one go, both in order.
 func BuildText(blocks []Block, opt Options) (*gtk.Box, []*gtk.Label, []Selectable) {

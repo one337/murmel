@@ -68,6 +68,13 @@ type conversation struct {
 	lastFocus, textRow *chatRow
 	focusRoot          *gtk.Root
 	focusWatch         coreglib.SignalHandle
+	// presses are those anywhere in the window; pressing: one is being
+	// handled.
+	presses  *gtk.GestureClick
+	pressing bool
+	// textKept: textRow has the text selected in it although the focus has
+	// left the list.
+	textKept bool
 }
 
 func newConversation(tag, title, emptyText string) *conversation {

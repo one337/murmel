@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -80,6 +81,11 @@ func (r *chatRow) setTextMode(on bool) {
 	for _, t := range r.selectable {
 		t.SetSelectable(on)
 	}
+}
+
+// selected reports whether some of the message's text is selected.
+func (r *chatRow) selected() bool {
+	return slices.ContainsFunc(r.selectable, richtext.HasSelection)
 }
 
 func (r *chatRow) refreshTime() {

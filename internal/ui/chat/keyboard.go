@@ -3,6 +3,7 @@ package chat
 import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 )
 
@@ -105,27 +106,44 @@ func (c *conversation) watchFocus() {
 	}
 	c.focusRoot = root
 	c.focusWatch = coreglib.BaseObject(root).NotifyProperty("focus-widget", c.focusMoved)
+	c.presses = gtk.NewGestureClick()
+	c.presses.SetButton(0)
+	c.presses.SetPropagationPhase(gtk.PhaseCapture)
+	c.presses.ConnectPressed(func(int, float64, float64) {
+		// What is pressed takes the focus before the main loop goes on.
+		c.pressing = true
+		glib.IdleAddPriority(glib.PRIORITY_HIGH, func() { c.pressing = false })
+	})
+	gtk.BaseWidget(root).AddController(c.presses)
 	c.setEntryRow()
 }
 
 func (c *conversation) unwatchFocus() {
 	if c.focusRoot != nil {
 		coreglib.BaseObject(c.focusRoot).HandlerDisconnect(c.focusWatch)
+		gtk.BaseWidget(c.focusRoot).RemoveController(c.presses)
 		c.focusRoot = nil
 	}
 }
 
 // focusMoved remembers the message the focus is on; a message the focus
-// left is no longer selectable.
+// left is no longer selectable. When a press elsewhere takes the focus from the
+// list, selected text stays so until the focus is back: the middle button of
+// the mouse pastes it there.
 func (c *conversation) focusMoved() {
 	var r *chatRow
 	if row := focusedRow(c.focusRoot.Focus(), c.list); row != nil {
 		r = c.rowOf(row)
 	}
-	if c.textRow != nil && c.textRow != r {
-		c.setTextRow(nil)
+	if c.textRow != nil {
+		if r == nil && (c.pressing || c.textKept) && c.textRow.selected() {
+			c.textKept = true
+		} else if c.textRow != r || c.textKept && sameWidget(c.focusRoot.Focus(), r.row) {
+			c.setTextRow(nil)
+		}
 	}
 	if r != nil {
+		c.textKept = false
 		c.lastFocus = r
 		return
 	}

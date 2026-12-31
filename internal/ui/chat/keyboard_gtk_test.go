@@ -12,6 +12,8 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/ui/clicktest"
+	"github.com/one337/murmel/internal/ui/richtext"
 )
 
 // keyChat is a chat window in look l with three messages from anna; the
@@ -218,6 +220,87 @@ func TestGTKChatTextSelectableOnlyWhileFocused(t *testing.T) {
 				t.Errorf("look %d: after Tab out (focus %s): selectable texts %v", l, stop(win, c), sel)
 			}
 		})
+	}
+}
+
+// The middle button of the mouse pastes the text selected in a message into
+// the message field. The text stays selected until the focus is back in the
+// list: on the message itself or on another one.
+func TestGTKChatMiddleClickPastesTheSelection(t *testing.T) {
+	needGTK(t)
+	for _, l := range []look{lookBubbles, lookClassic} {
+		for _, message := range []string{"some words", "<ul><li>some words</li></ul>"} {
+			_, _, win, c := keyChat(t, l)
+			var r *chatRow
+			onMain(func() {
+				c.append(rowStyle{kind: rowMessage, sender: "anna", blocks: richtext.Parse(message)})
+				r = c.hist.items[len(c.hist.items)-1]
+			})
+			waitUntil(t, "the window", func() bool { return win.IsActive() && r.texts[0].Width() > 0 })
+			var want string
+			onMain(func() {
+				focusRow(t, win, c, 3)
+				c.onKey(gdk.KEY_Return, 0)
+				if v := listInFocus(win); v != nil {
+					v.Buffer().SelectRange(v.Buffer().IterAtOffset(2), v.Buffer().EndIter())
+				} else {
+					r.texts[0].SelectRegion(0, 4)
+				}
+				want = map[bool]string{true: "some words", false: "some"}[strings.HasPrefix(message, "<ul>")]
+			})
+			var x, y int
+			waitUntil(t, "the message field", func() bool {
+				var ok bool
+				x, y, ok = clicktest.Center(c.composer.view)
+				return ok && win.PrimaryClipboard().IsLocal()
+			})
+			if err := clicktest.MiddleClick(x, y); err != nil {
+				t.Fatal(err)
+			}
+			waitUntil(t, "the pasted text", func() bool { return fieldTextNow(c.composer) != "" })
+			onMain(func() {
+				if got := fieldTextNow(c.composer); got != want || stop(win, c) != "composer" {
+					t.Errorf("look %d, %s: pasted %q, want %q; the focus is on %s", l, message, got, want, stop(win, c))
+				}
+				if !r.selected() {
+					t.Errorf("look %d, %s: no longer selected", l, message)
+				}
+				for range 20 {
+					if moveFocus(win, true); focusedRow(win.Focus(), c.list) != nil {
+						break
+					}
+					if !r.selected() {
+						t.Errorf("look %d, %s: no longer selected on %s", l, message, stop(win, c))
+						break
+					}
+				}
+				if got := stop(win, c); got != "row 3" || r.selected() || c.textRow != nil {
+					t.Errorf("look %d, %s: back on %s, selected %v", l, message, got, r.selected())
+				}
+				// Left with the keyboard after that, it is selected no longer.
+				c.onKey(gdk.KEY_Return, 0)
+				if c.composer.view.GrabFocus(); c.textRow != nil {
+					t.Errorf("look %d, %s: still selectable without a press", l, message)
+				}
+				// Nor after a press with nothing selected.
+				focusRow(t, win, c, 3)
+				c.onKey(gdk.KEY_Return, 0)
+				if v := listInFocus(win); v != nil {
+					v.Buffer().PlaceCursor(v.Buffer().StartIter())
+				} else {
+					r.texts[0].SelectRegion(0, 0)
+				}
+			})
+			if err := clicktest.Click(x, y); err != nil {
+				t.Fatal(err)
+			}
+			waitUntil(t, "the focus in the message field", func() bool { return stop(win, c) == "composer" })
+			onMain(func() {
+				if c.textRow != nil {
+					t.Errorf("look %d, %s: still selectable with nothing selected", l, message)
+				}
+			})
+		}
 	}
 }
 
