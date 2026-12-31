@@ -393,6 +393,55 @@ func TestGTKChannelEnteredFromTheSearchIsOpen(t *testing.T) {
 	open("after it")
 }
 
+// Enter on the channel one is in ends the search, from the search field and
+// from the list, and shows the channel open; on another channel the search
+// stays.
+func TestGTKEnterOnOnesOwnChannelEndsTheSearch(t *testing.T) {
+	needGTK(t)
+	for _, c := range []struct {
+		name, text string
+		keys       []byte
+		ends       bool
+	}{
+		{"from the field", "raid", []byte{clicktest.KeyReturn}, true},
+		{"in the list", "ra", []byte{clicktest.KeyDown, clicktest.KeyReturn}, true},
+		{"another channel", "quiet", []byte{clicktest.KeyReturn}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tree, b := activeTree(t)
+			b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 1, Name: "Me", Channel: 3}})
+			waitFor(t, "the move", func() bool { return tree.model.selfChannel() == 3 && !tree.rebuildPending })
+			focusRow(t, tree, rowID{user: true, id: 5}) // had the focus last
+			onMain(func() { tree.setExpanded(3, false); tree.setExpanded(2, false) })
+			typed(t, tree, c.text)
+			if c.name == "in the list" {
+				waitFor(t, "the first row found", func() bool { return tree.search.first == rowID{user: true, id: 3} })
+			}
+			pressReal(t, c.keys...)
+			own := rowID{id: 3}
+			if !c.ends {
+				waitFor(t, "the choice", func() bool { return tree.hasTarget && tree.target == rowID{id: 4} })
+				onMain(func() {
+					if !tree.search.row.Visible() {
+						t.Error("the search ended")
+					}
+				})
+				return
+			}
+			waitFor(t, "the end of the search", func() bool { return !tree.search.row.Visible() && inView(tree, own) })
+			onMain(func() {
+				if !tree.model.isOpen(2) || !tree.model.isOpen(3) || tree.rowFor(rowID{user: true, id: 1}) == nil {
+					t.Errorf("open: %v and %v", tree.model.isOpen(2), tree.model.isOpen(3))
+				}
+				if id, ok := tree.focusedID(); !ok || id != own {
+					t.Errorf("the focus is on %+v (%v)", id, ok)
+				}
+			})
+			checkMarked(t, tree, own, "after Enter")
+		})
+	}
+}
+
 // Escape in the list ends the search in one step; the row keeps the focus
 // and shows in the tree, also when the channels above it were closed.
 func TestGTKEscapeInTheListEndsTheSearch(t *testing.T) {

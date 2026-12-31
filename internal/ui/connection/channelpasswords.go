@@ -317,10 +317,25 @@ func (c *Controller) onOwnChannels(ev bus.UserUpdated) {
 	}
 	if joined {
 		c.returned()
+		c.linkFollowed(ev.User.Channel)
 		c.passwordAccepted(st, false, func(id uint32) bool { return ev.User.Channel == id })
 	}
 	if listens {
 		c.passwordAccepted(st, true, func(id uint32) bool { return slices.Contains(ev.User.Listening, id) })
+	}
+}
+
+// linkFollowed tells that the user entered the channel of a link, if that
+// is the answer to following it: they may also have been moved there after
+// the server refused them.
+func (c *Controller) linkFollowed(channelID uint32) {
+	c.mu.Lock()
+	to := c.linked
+	c.linked = bus.ChannelRef{}
+	followed := to.ChannelID == channelID && c.lastJoin.to == to && time.Since(c.lastJoin.at) < joinPromptWindow
+	c.mu.Unlock()
+	if followed && to != (bus.ChannelRef{}) {
+		c.appBus.Emit(bus.LinkFollowed{ChannelRef: to})
 	}
 }
 

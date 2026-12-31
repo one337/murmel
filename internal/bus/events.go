@@ -529,6 +529,12 @@ type LinkChannelMissing struct {
 	Path []string
 }
 
+// LinkFollowed reports that the user is in the channel a mumble:// link led
+// to, after joining it or because the server had put them there.
+type LinkFollowed struct {
+	ChannelRef
+}
+
 // NotReturned reports that an automatic reconnect could not lead back to
 // the channel the user was in: it is gone, or they may no longer enter it.
 // Path is its name after those of the channels around it.
@@ -678,6 +684,7 @@ func (PasswordStorageChanged) isBusEvent()       {}
 func (PasswordProblem) isBusEvent()              {}
 func (ChannelPasswordWrong) isBusEvent()         {}
 func (LinkChannelMissing) isBusEvent()           {}
+func (LinkFollowed) isBusEvent()                 {}
 func (NotReturned) isBusEvent()                  {}
 func (RegisteredNameUsed) isBusEvent()           {}
 func (ConnectionInfo) isBusEvent()               {}

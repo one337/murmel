@@ -338,12 +338,17 @@ func TestGTKOnlyTheHitIsBold(t *testing.T) {
 		if own := tree.channelRows[1].name; !is(own, "0 3 weight heavy\n3 4294967295 weight normal") {
 			t.Errorf("one's own channel: %v", own.Attributes())
 		}
-		if a := tree.userRows[1].name.Attributes(); a != nil && a.String() != "" {
-			t.Errorf("one's own name: %v", a)
+		if own := tree.userRows[1]; !is(own.name, all+"normal") || !own.root.HasCSSClass("in-search") {
+			t.Errorf("one's own name: %v, classes %v", own.name.Attributes(), own.root.CSSClasses())
 		}
 	})
 	typed(t, tree, "")
 	waitFor(t, "the speaker in bold again", func() bool { return is(tree.userRows[2].name, all+"bold") })
+	onMain(func() {
+		if own := tree.userRows[1]; own.root.HasCSSClass("in-search") || is(own.name, all+"normal") {
+			t.Errorf("one's own name after the search: %v, classes %v", own.name.Attributes(), own.root.CSSClasses())
+		}
+	})
 }
 
 // Screen readers are told what the fields and tags are for. Asked over

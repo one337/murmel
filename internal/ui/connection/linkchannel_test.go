@@ -1,12 +1,17 @@
 package connection
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/one337/murmel/internal/bus"
+	"github.com/one337/murmel/internal/protocol/gumble/MumbleProto"
+	"github.com/one337/murmel/internal/ui/secrets"
 )
 
 // followLink connects as a mumble:// link to the channel Locked does.
@@ -56,6 +61,111 @@ func TestGTKLinkIntoAChannelWithKeptPassword(t *testing.T) {
 	if shownAlert(s) != nil {
 		t.Error("asked for the password")
 	}
+}
+
+// followed records the LinkFollowed events of s.
+func followed(t *testing.T, s *session) func() []uint32 {
+	t.Helper()
+	var mu sync.Mutex
+	var got []uint32
+	t.Cleanup(bus.Subscribe(s.b, func(ev bus.LinkFollowed) { mu.Lock(); got = append(got, ev.ChannelID); mu.Unlock() }))
+	return func() []uint32 { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
+}
+
+// Once the user is in the link's channel, with or without a password asked
+// for, that is told once. A reconnect tells nothing, nor does being moved
+// there after the question was closed.
+func TestGTKLinkIsToldOnceEntered(t *testing.T) {
+	needGTK(t)
+	move := &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(7)}
+	for _, tt := range []struct {
+		name    string
+		kept    bool
+		answer  string
+		entered bool
+	}{{"kept password", true, "", true}, {"password given", false, "geheim", true}, {"question closed", false, "", false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			var kept []secrets.ChannelPassword
+			if tt.kept {
+				kept = append(kept, chpw("geheim", "Locked"))
+			}
+			s, m, _, _ := lockedServer(t, kept...)
+			s.fast()
+			s.save(m)
+			told := followed(t, s)
+			c := followLink(t, s, m)
+			if !tt.kept {
+				waitPrompt(t, s, promptShown{askLocked, "Password", inKeyring, true, true})
+				if got := told(); len(got) != 0 {
+					t.Errorf("told %v before the password", got)
+				}
+			}
+			switch {
+			case tt.answer != "":
+				answerPrompt(t, s, tt.answer)
+			case !tt.kept:
+				onMain(func() { shownAlertNow(s).ForceClose() })
+				waitUntil(t, "the question to close", func() bool { return shownAlert(s) == nil })
+				c.send(t, move)
+			}
+			waitUntil(t, "the user to be in the channel", func() bool { return s.inChannel(7) })
+			var want []uint32
+			if tt.entered {
+				want = []uint32{7}
+				waitUntil(t, "the link to be told", func() bool { return len(told()) > 0 })
+			}
+			c.drop()
+			m.next(t).waitSynced(t)
+			s.waitConnected(t)
+			waitUntil(t, "the user to be back", func() bool { return !tt.entered || s.inChannel(7) })
+			settle(t)
+			if got := told(); !slices.Equal(got, want) {
+				t.Errorf("told %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// While the server has not answered the link, being moved to another channel
+// or a reconnect ends it: being moved to the link's channel after that is
+// not told as following it.
+func TestGTKUnansweredLinkIsNotToldLater(t *testing.T) {
+	needGTK(t)
+	for _, reconnect := range []bool{false, true} {
+		s, m := newSession(t), startMurmur(t)
+		s.fast()
+		mode := connMode{noAnswer: 7, locked: 7, below: 8}
+		m.then(mode, mode)
+		told := followed(t, s)
+		c := followLink(t, s, m)
+		if reconnect {
+			c.drop()
+			c = m.next(t)
+			c.waitSynced(t)
+			s.waitConnected(t)
+			waitUntil(t, "the new connection", func() bool { return s.inChannel(0) })
+		} else {
+			c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(8)})
+			waitUntil(t, "the user to be moved", func() bool { return s.inChannel(8) })
+		}
+		c.send(t, &MumbleProto.UserState{Session: proto.Uint32(murmurSession), ChannelId: proto.Uint32(7)})
+		waitUntil(t, "the user to be moved", func() bool { return s.inChannel(7) })
+		settle(t)
+		if got := told(); len(got) != 0 {
+			t.Errorf("reconnect %v: told %v", reconnect, got)
+		}
+	}
+}
+
+// A link to the channel the server puts the user in is told as well: the
+// server does not answer a move to where one is.
+func TestGTKLinkToTheChannelOneIsIn(t *testing.T) {
+	needGTK(t)
+	s, m := newSession(t), startMurmur(t)
+	m.then(connMode{noAnswer: 7, startIn: 7, locked: 7})
+	told := followed(t, s)
+	followLink(t, s, m)
+	waitUntil(t, "the link to be told", func() bool { return slices.Equal(told(), []uint32{7}) })
 }
 
 // Who closed the question is not asked again when the connection drops and

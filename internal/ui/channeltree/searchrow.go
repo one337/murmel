@@ -345,12 +345,11 @@ type foundPart struct {
 	from, to  int
 	speaking  bool
 	searching bool
-	own       bool // one's own name, always bold
 }
 
 // show makes the part of label's text that text is found in bold.
 func (p *foundPart) show(label *gtk.Label, text string) {
-	now := foundPart{speaking: p.speaking, searching: text != "", own: p.own}
+	now := foundPart{speaking: p.speaking, searching: text != ""}
 	if text != "" {
 		if from, to := match(label.Text(), text); from >= 0 {
 			now.from, now.to = from, to
@@ -373,7 +372,6 @@ func (p *foundPart) become(label *gtk.Label, now foundPart) {
 	*p = now
 	l := pango.NewAttrList()
 	switch {
-	case now.own:
 	case now.searching:
 		l.Insert(pango.NewAttrWeight(pango.WeightNormal))
 	case now.speaking:
@@ -403,5 +401,21 @@ func (t *Tree) refreshFound() {
 	}
 	for _, r := range t.userRows {
 		r.found.show(r.name, t.model.search.text)
+	}
+	// One's own name is not bold then: its colour tells it apart.
+	own := func(row *gtk.ListBoxRow) {
+		if t.model.searching() {
+			row.AddCSSClass("in-search")
+		} else {
+			row.RemoveCSSClass("in-search")
+		}
+	}
+	if r, ok := t.userRows[t.model.self]; ok {
+		own(r.root)
+	}
+	for k, r := range t.listenerRows {
+		if k.session == t.model.self {
+			own(r.root)
+		}
 	}
 }

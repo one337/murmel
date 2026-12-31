@@ -272,6 +272,8 @@ func (t *Tree) subscribe(ctx context.Context) {
 			t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(id)})
 		}
 	})
+	// Selected as after a double-click; the chat shows the channel already.
+	bus.SubscribeCtx(ctx, t.b, func(ev bus.LinkFollowed) { t.markTarget(rowID{id: ev.ChannelID}) })
 	bus.SubscribeCtx(ctx, t.b, func(ev bus.UserLocalAudioChanged) {
 		if t.localAudio == nil {
 			t.localAudio = map[uint32]localAudio{}
@@ -1258,6 +1260,12 @@ func (t *Tree) onActivate(row *gtk.ListBoxRow) {
 				t.markTarget(rowID{id: id})
 				t.b.Emit(bus.ChatTargetChanged{ChannelID: id})
 				t.b.Emit(bus.ChannelJoinRequested{ChannelRef: t.model.channelRef(id)})
+				if t.model.searching() && t.model.hasSelf() && id == t.model.selfChannel() {
+					// Nothing will change on the server: the search ends here.
+					t.model.openTo(id)
+					row.GrabFocus()
+					t.CloseSearch()
+				}
 			}
 			return
 		}

@@ -142,3 +142,28 @@ func TestGTKClickAndEnterMarkTheChatTarget(t *testing.T) {
 	}
 	checkMarked(t, tree, other, "Enter on a user")
 }
+
+// The channel a link led to is the chat target, as after a double-click;
+// nothing else tells it from being moved, which marks no channel. A narrow
+// window stays on the list.
+func TestGTKLinkMarksItsChannel(t *testing.T) {
+	needGTK(t)
+	tree, b := searchTree(t)
+	targets := record[bus.ChatTargetChanged](t, b)
+	move := func(ch uint32) {
+		b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 1, Name: "Me", Channel: ch}})
+		waitFor(t, "the move", func() bool { return tree.model.selfChannel() == ch && !tree.rebuildPending })
+	}
+	move(4)
+	if shown, told := marked(tree); len(shown)+len(told) != 0 {
+		t.Errorf("moved: marked %+v and %+v", shown, told)
+	}
+	onMain(func() { tree.setExpanded(2, false) })
+	b.Emit(bus.UserUpdated{User: bus.UserInfo{Session: 1, Name: "Me", Channel: 3}})
+	b.Emit(bus.LinkFollowed{ChannelRef: bus.ChannelRef{ChannelID: 3}})
+	waitFor(t, "the choice", func() bool { return tree.hasTarget && !tree.rebuildPending && tree.rowFor(rowID{id: 3}) != nil })
+	checkMarked(t, tree, rowID{id: 3}, "after a link")
+	if got := targets(0); len(got) != 0 {
+		t.Errorf("told %+v", got)
+	}
+}

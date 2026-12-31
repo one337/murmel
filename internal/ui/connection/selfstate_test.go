@@ -80,6 +80,8 @@ type connMode struct {
 	// noAnswer is a channel the server neither lets the user into nor
 	// refuses.
 	noAnswer uint32
+	// startIn is the channel the server puts the user in at the login.
+	startIn uint32
 	// full is a channel that takes no more users.
 	full uint32
 	// registered is the name the user is registered under; "" for a user
@@ -301,7 +303,7 @@ func (c *murmurConn) serve() {
 	}
 	hello = append(hello,
 		&MumbleProto.UserState{
-			Session: proto.Uint32(murmurSession), Name: proto.String(c.mode.selfName()), ChannelId: proto.Uint32(0), UserId: c.mode.userID(),
+			Session: proto.Uint32(murmurSession), Name: proto.String(c.mode.selfName()), ChannelId: proto.Uint32(c.mode.startIn), UserId: c.mode.userID(),
 			SelfMute: proto.Bool(false), SelfDeaf: proto.Bool(false),
 		},
 		&MumbleProto.ServerSync{Session: proto.Uint32(murmurSession), MaxBandwidth: proto.Uint32(558000), WelcomeText: proto.String("")})

@@ -64,6 +64,19 @@ row.self-user label.user-name {
   font-weight: bold;
 }
 
+/* During a search only what was found is bold. */
+row.self-user.in-search label.user-name {
+  font-weight: normal;
+  color: var(--self-link);
+}
+/* Dimmed, the accent colour would be too faint on its tint: greyer instead,
+   and less transparent than other dimmed names. */
+row.current-channel label.channel-name.dimmed,
+row.self-user.in-search label.user-name.dimmed {
+  color: color-mix(in srgb, var(--self-color) 40%, currentColor);
+  opacity: max(85%, var(--dim-opacity));
+}
+
 /* The row of a user who listens to a channel without being in it: the
    avatar greyed out, the name in italics (dimmed by .dimmed, bold on
    one's own row like above); the ear keeps its full colour. */

@@ -104,6 +104,9 @@ type Controller struct {
 	refusedPasswords map[refusedPassword]bool
 
 	lastJoin joinAttempt // for the channel password prompt
+	// linked is the channel of the link followed last, until the user is in
+	// a channel.
+	linked bus.ChannelRef
 	// returning is the channel a reconnect asked the server to move the
 	// user back to.
 	returning  bus.ChannelRef
@@ -588,6 +591,7 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 	if c.lastDial != nil {
 		texture = c.lastDial.texture
 	}
+	c.linked = bus.ChannelRef{}
 	client.Do(func() {
 		if client.Self == nil {
 			return
@@ -621,7 +625,13 @@ func (c *Controller) onDialSuccess(a attempt, client *gumble.Client, connBus *bu
 				// refusal asks for the channel password; an automatic
 				// reconnect is not, and asks nothing.
 				if !resumed {
-					c.lastJoin = joinAttempt{to: bus.ChannelRef{ChannelID: ch.ID, ChannelSerial: ch.Serial}, at: time.Now()}
+					to := bus.ChannelRef{ChannelID: ch.ID, ChannelSerial: ch.Serial}
+					c.lastJoin = joinAttempt{to: to, at: time.Now()}
+					if ch == client.Self.Channel {
+						connBus.Emit(bus.LinkFollowed{ChannelRef: to}) // the server will not answer
+					} else {
+						c.linked = to
+					}
 				}
 				client.Self.Move(ch)
 			} else {
