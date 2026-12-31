@@ -504,13 +504,22 @@ func TestGTKMoveClicks(t *testing.T) {
 	waitFor(t, "the move to end", func() bool { return tree.moving == nil })
 }
 
-// clickOn clicks w for real, once it stands still.
+// clickOn clicks w for real, once it stands still: rows that were added or
+// moved have their place only with the next frame, which can take a while.
 func clickOn(t *testing.T, w gtk.Widgetter) {
 	t.Helper()
 	var x, y int
+	frames := 0
+	onMain(func() {
+		// The first frame may be past its layout already.
+		gtk.BaseWidget(w).AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
+			frames++
+			return frames < 3
+		})
+	})
 	waitFor(t, "the widget to stand still", func() (ok bool) {
 		nx, ny, ok := clicktest.Center(w)
-		ok = ok && nx == x && ny == y
+		ok = ok && frames >= 3 && nx == x && ny == y
 		x, y = nx, ny
 		return ok
 	})
