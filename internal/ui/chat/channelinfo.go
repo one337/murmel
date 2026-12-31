@@ -454,7 +454,7 @@ func (i *channelInfo) apply() {
 		i.pageText.Remove(c)
 	}
 	opts := richtext.Options{MaxImageWidth: infoImageMaxWidth, MaxImageHeight: infoImageMaxHeight, Selectable: true,
-		CopyTable: richedit.CleanTable}
+		CopyTable: richedit.CleanTable, Excerpt: richedit.Excerpts(i.html)}
 	if i.hasText {
 		i.pageText.Append(richtext.Build(blocks, opts))
 	}

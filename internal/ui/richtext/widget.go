@@ -28,6 +28,10 @@ type Options struct {
 	// CopyTable makes the HTML that copying a table puts on the clipboard
 	// from that of the message; nil: there is no entry for it in the menus.
 	CopyTable func(html string) string
+	// Excerpt makes the formatted and the plain text of a selection in the
+	// message from its text and how many letters (Letters) stand before it;
+	// rich is "" if it cannot tell. nil: only plain text is copied.
+	Excerpt func(skip int, text string) (rich, plain string)
 	// From and At name the message's sender and time for its images'
 	// full-size view; empty where unknown.
 	From string
@@ -76,6 +80,7 @@ type builder struct {
 	selectable []Selectable
 	inCell     bool // of a table
 	still      bool // see ShowTable
+	letters    int  // in the paragraphs so far
 }
 
 // ruleWidth is how wide a separator line is at least (px), so that it shows
@@ -128,7 +133,10 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 			recolor(p, block.Markup, backdrop)
 		}
 		b.paragraphs = append(b.paragraphs, p)
+		before := b.letters
+		b.letters += letterCount(p.Text())
 		if block.List == nil || b.still {
+			b.watchLabel(p, before)
 			b.selectable = append(b.selectable, p)
 			add(p)
 			continue
@@ -136,6 +144,7 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 		if list == nil {
 			var root *gtk.Overlay
 			list, root = newListText(b.links)
+			list.opt, list.before = b.opt, before
 			list.SetSelectable(b.opt.Selectable)
 			b.selectable = append(b.selectable, list)
 			box.Append(root)

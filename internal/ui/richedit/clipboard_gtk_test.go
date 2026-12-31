@@ -210,8 +210,7 @@ func TestGTKPasteAfterAnotherCopy(t *testing.T) {
 	pasteIn(t, e, fixedTable+"<p>b</p><p>b</p>")
 }
 
-// Text that comes in between the keystroke and the paste is not taken for
-// the pasted text.
+// What is typed right after the paste goes behind what is pasted.
 func TestGTKTypingWhilePastingATable(t *testing.T) {
 	needGTK(t)
 	e := shown(t, fixedTable+"<p>b</p>")
@@ -222,7 +221,7 @@ func TestGTKTypingWhilePastingATable(t *testing.T) {
 		e.view.Emit("paste-clipboard")
 		e.view.Emit("insert-at-cursor", "xyz")
 	})
-	const want = fixedTable + "<p>bxyz</p>" + fixedTable + "<p>b</p>"
+	const want = fixedTable + "<p>b</p>" + fixedTable + "<p>bxyz</p>"
 	got := ""
 	defer func() {
 		if got != want {

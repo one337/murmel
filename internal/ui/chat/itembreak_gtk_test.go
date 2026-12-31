@@ -18,7 +18,7 @@ func TestMessageWithAnItemBreak(t *testing.T) {
 	if got, want := messageHTML(lines), "<ul><li>eins<br/>zwei</li><li>drei</li></ul>"; got != want {
 		t.Errorf("html %s, want %s", got, want)
 	}
-	if got, want := messageText(lines), "• eins\nzwei\n• drei"; got != want {
+	if got, want := richedit.PlainText(lines), "• eins\nzwei\n• drei"; got != want {
 		t.Errorf("text %q, want %q", got, want)
 	}
 }

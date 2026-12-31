@@ -17,6 +17,7 @@ import (
 	"github.com/one337/murmel/internal/ui/avatars"
 	"github.com/one337/murmel/internal/ui/clock"
 	"github.com/one337/murmel/internal/ui/presence"
+	"github.com/one337/murmel/internal/ui/richedit"
 	"github.com/one337/murmel/internal/ui/richtext"
 )
 
@@ -349,7 +350,7 @@ func (v *View) subscribe(ctx context.Context) {
 		v.lastWelcome = ev.Welcome
 		if blocks := richtext.Parse(ev.Welcome); !repeated && len(blocks) > 0 {
 			v.channel.append(rowStyle{kind: rowServer, sender: i18n.Tr("Welcome message"),
-				at: time.Now(), content: richtext.PlainText(ev.Welcome), blocks: blocks})
+				at: time.Now(), content: richtext.PlainText(ev.Welcome), blocks: blocks, excerpt: richedit.Excerpts(ev.Welcome)})
 		}
 	})
 	bus.SubscribeCtx(ctx, v.bus, func(ev bus.ConnectionInfo) {
@@ -402,7 +403,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 		key := keyForUser(u)
 		c := v.dm(key, u.Name)
 		at := time.Now()
-		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: at, content: content, blocks: blocks,
+		c.append(rowStyle{kind: rowMessage, sender: u.Name, at: at, content: content, blocks: blocks, excerpt: richedit.Excerpts(ev.Message),
 			session: ev.Sender})
 		v.saveImages(false, privatePlace(u.Name), u.Name, at, blocks)
 		if !v.isRead(c) {
@@ -417,7 +418,7 @@ func (v *View) onTextMessage(ev bus.TextMessage) {
 	}
 	at, sender := time.Now(), v.userName(ev.Sender)
 	v.channel.append(rowStyle{kind: kind, sender: sender, at: at,
-		content: content, blocks: blocks, session: ev.Sender})
+		content: content, blocks: blocks, excerpt: richedit.Excerpts(ev.Message), session: ev.Sender})
 	v.channel.infoNews()
 	v.saveImages(false, messagePlace(st, ev), sender, at, blocks)
 	if !v.isRead(v.channel) {
@@ -521,7 +522,7 @@ func (v *View) send(c *conversation, session uint32, html, plain string) {
 	}
 	at, blocks := time.Now(), richtext.Parse(html)
 	c.appendOwn(rowStyle{kind: rowMessage, sender: selfName(st), at: at,
-		content: plain, blocks: blocks, session: st.SelfSession, own: true})
+		content: plain, blocks: blocks, excerpt: richedit.Excerpts(html), session: st.SelfSession, own: true})
 	place := channelPlace(st, channelID)
 	if session != 0 {
 		place = privatePlace(st.Users[session].Name)

@@ -181,13 +181,13 @@ func TestMessageTables(t *testing.T) {
 		{"two", []richedit.Line{of(table), of(table)}, table + table, "a\tb c\n1\t\na\tb c\n1\t"},
 		{"an empty one", []richedit.Line{of(empty)}, "", ""},
 		{"empty ones at the ends", []richedit.Line{of(empty), text("x"), of(empty)}, "x", "x"},
-		{"only an image", []richedit.Line{of(pic)}, pic, messageText([]richedit.Line{of(pic)})},
+		{"only an image", []richedit.Line{of(pic)}, pic, richedit.PlainText([]richedit.Line{of(pic)})},
 	} {
 		lines := trimMessage(c.lines)
 		if got := messageHTML(lines); got != c.html {
 			t.Errorf("%s: %s, want %s", c.name, got, c.html)
 		}
-		if got := messageText(lines); got != c.plain {
+		if got := richedit.PlainText(lines); got != c.plain {
 			t.Errorf("%s: text %q, want %q", c.name, got, c.plain)
 		}
 	}

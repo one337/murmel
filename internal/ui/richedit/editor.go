@@ -198,9 +198,6 @@ func newEditor(imagePx int, outer weak.Pointer[Editor]) *Editor {
 	})
 	e.buffer.ConnectBeginUserAction(e.on(func(e *Editor) { e.hist.beginAction() }))
 	e.buffer.ConnectEndUserAction(e.on(func(e *Editor) {
-		if e.hist.actions == 1 {
-			e.putBack()
-		}
 		e.hist.endAction()
 		if e.hist.actions == 0 {
 			e.tidyPasted()
@@ -375,8 +372,8 @@ func (e *Editor) breakItem() {
 
 // onKey handles the editor's shortcuts.
 func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
-	e.copied.pasting, e.pasteNext = false, false // what comes now is not the paste
-	e.replaced = nil                             // nor in place of what the last key deleted
+	e.pasteNext = false // what comes now is not the paste
+	e.replaced = nil    // nor in place of what the last key deleted
 	if e.cellFocused() {
 		return false // the key goes to the field in the cell
 	}
@@ -1209,21 +1206,7 @@ func (e *Editor) load(lines []Line) {
 			e.insertImage(e.buffer.EndIter(), l)
 			continue
 		}
-		from := e.buffer.EndIter().Offset()
-		for _, r := range l.Runs {
-			off := e.buffer.EndIter().Offset()
-			e.buffer.Insert(e.buffer.EndIter(), r.Text)
-			start, end := e.buffer.IterAtOffset(off), e.buffer.EndIter()
-			e.applyFormat(r.Format, start, end)
-			if r.Link != "" {
-				e.buffer.ApplyTag(e.linkTag(r.Link), start, end)
-			}
-		}
-		if l.origin > 0 {
-			for i, pair := range e.originTags {
-				e.buffer.ApplyTag(pair[l.origin>>i&1], e.buffer.IterAtOffset(from), e.buffer.EndIter())
-			}
-		}
+		e.insertRuns(e.buffer.EndIter(), l)
 		switch l.Kind {
 		case HeadingLine:
 			e.applyLine(line, e.heading)
@@ -1236,6 +1219,27 @@ func (e *Editor) load(lines []Line) {
 		}
 	}
 	e.renumber()
+}
+
+// insertRuns inserts the text of l at it, which then points behind it.
+func (e *Editor) insertRuns(it *gtk.TextIter, l Line) {
+	from := it.Offset()
+	for _, r := range l.Runs {
+		off := it.Offset()
+		e.buffer.Insert(it, r.Text)
+		start := e.buffer.IterAtOffset(off)
+		e.buffer.RemoveAllTags(start, it)
+		e.applyFormat(r.Format, start, it)
+		if r.Link != "" {
+			e.buffer.ApplyTag(e.linkTag(r.Link), start, it)
+		}
+	}
+	if l.origin > 0 {
+		start := e.buffer.IterAtOffset(from)
+		for i, pair := range e.originTags {
+			e.buffer.ApplyTag(pair[l.origin>>i&1], start, it)
+		}
+	}
 }
 
 // lineOrigin is the line of the source all of the text of line is from, 0

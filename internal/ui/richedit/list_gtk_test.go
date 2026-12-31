@@ -273,8 +273,7 @@ func buttonsIn(w gtk.Widgetter) (all []*gtk.Button) {
 }
 
 // Items that are copied keep their level and kind; their numbers are those
-// of the place they come to. Without its marker the text of an item is a
-// paragraph, and what stood behind the cursor goes on the list.
+// of the place they come to. What stood behind the cursor stays what it was.
 func TestGTKPasteItems(t *testing.T) {
 	needGTK(t)
 	e := shown(t, `<ol><li>a<ol type="a"><li>u</li><li>v</li></ol></li><li>b</li></ol><p>c</p>`)
@@ -282,12 +281,12 @@ func TestGTKPasteItems(t *testing.T) {
 		place(t, e, "1. a\na. |u\nb. v\n2. |b\nc")
 		e.view.Emit("copy-clipboard")
 	})
-	waitClipboard(t, e, "u\nb. v\n2. ")
+	waitClipboard(t, e, "  a. u\n  b. v\n")
 	onMain(func() {
 		place(t, e, "1. a\na. u\nb. v\n2. b\n|c")
 		e.view.Emit("paste-clipboard")
 	})
-	waitText(t, e, "1. a\na. u\nb. v\n2. b\nu\na. v\nb. c")
+	waitText(t, e, "1. a\na. u\nb. v\n2. b\na. u\nb. v\nc")
 	onMain(func() {
 		e.Undo()
 		if got := bufferText(e); got != "1. a\na. u\nb. v\n2. b\nc" {

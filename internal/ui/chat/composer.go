@@ -390,7 +390,7 @@ func (c *composer) sendable(html, plain string) bool {
 // message returns the field as Mumble HTML and as plain text.
 func (c *composer) message() (html, plain string) {
 	lines := trimMessage(c.ed.Lines())
-	html, plain = messageHTML(lines), messageText(lines)
+	html, plain = messageHTML(lines), richedit.PlainText(lines)
 	if c.image != "" {
 		if html != "" {
 			html += "<br/>"

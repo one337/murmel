@@ -1,63 +1,54 @@
 package richedit
 
 import (
-	"slices"
+	"context"
+	"log/slog"
 	"strings"
 
 	"github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"github.com/one337/murmel/internal/logerr"
+	"github.com/one337/murmel/internal/ui/gfileio"
 	"github.com/one337/murmel/internal/ui/richtext"
+	"github.com/one337/murmel/internal/ui/weakref"
 )
 
-// GTK copies text with its marks and images, but leaves out what stands in
-// it as a widget: tables, separator lines and placeholders of images. The
-// editor remembers those itself and puts them back where the copied text is
-// pasted into it. Other programs and fields get a table as text.
+// Between Murmel's own texts what is copied, cut, dragged or pasted with the
+// middle button of the mouse keeps its formatting. The editor copies lines
+// of its model: others of Murmel's texts get them as an excerpt (excerpt.go),
+// other programs as plain text. Inside one editor the lines
+// themselves are pasted, with all that is known of them.
+
+// maxExcerpt is how much of an excerpt is read from the clipboard: more than
+// any server takes, with its images.
+const maxExcerpt = 32 << 20
 
 // copied is what the editor copied last.
 type copied struct {
-	// clip is the clipboard content it belongs to: nothing in it holds
-	// once the clipboard has another.
-	clip *gdk.ContentProvider
-	// text is the copied text as GTK pastes it, without the bullets: they
-	// come and go with the lines it gets into.
-	text    []rune
-	widgets []copiedWidget
-	// pasting: GTK was asked to paste it and has not done so yet.
-	pasting bool
-	// plain is the text for others: a table as text, nothing for an image
-	// or a separator line.
-	plain string
+	// clip is the clipboard content it belongs to: it does not hold once the
+	// clipboard has another.
+	clip  *gdk.ContentProvider
+	lines []Line
+	// src is the text that the lines are from (Line.origin).
+	src *source
 }
 
-// copiedWidget is a line that a widget stands for, before character at of
-// the text.
-type copiedWidget struct {
-	at   int
-	line Line
-}
-
-// watchClipboard follows the view's copying and pasting.
+// watchClipboard takes over the view's copying and pasting.
 func (e *Editor) watchClipboard() {
 	ws := e.self
-	var next copied
-	var selected bool
-	before := func() {
-		if e := ws.Value(); e != nil {
-			next, selected = e.selection()
+	put := func(signal string, cut bool) func() {
+		return func() {
+			if e := ws.Value(); e != nil && e.buffer.HasSelection() {
+				glib.BaseObject(e.view).StopEmission(signal)
+				e.copy(cut)
+			}
 		}
 	}
-	after := func() {
-		if e := ws.Value(); e != nil && selected {
-			e.keepCopied(next)
-		}
-		next = copied{}
-	}
-	e.view.ConnectCutClipboard(before)
-	e.view.ConnectCopyClipboard(before)
-	glib.BaseObject(e.view).ConnectAfter("cut-clipboard", after)
-	glib.BaseObject(e.view).ConnectAfter("copy-clipboard", after)
+	e.view.ConnectCutClipboard(put("cut-clipboard", true))
+	e.view.ConnectCopyClipboard(put("copy-clipboard", false))
 	e.view.ConnectPasteClipboard(func() {
 		e := ws.Value()
 		if e != nil {
@@ -66,135 +57,273 @@ func (e *Editor) watchClipboard() {
 		if e == nil || e.pasteAgain {
 			return
 		}
-		if !e.formats() || e.copied.clip == nil || !glib.ObjectEq(e.view.Clipboard().Content(), e.copied.clip) {
-			if e.takesHTML() {
-				glib.BaseObject(e.view).StopEmission("paste-clipboard")
-				e.pasteHTML()
-			}
-			return
+		clip := e.view.Clipboard()
+		switch {
+		case e.formats() && e.copied.clip != nil && glib.ObjectEq(clip.Content(), e.copied.clip):
+			glib.BaseObject(e.view).StopEmission("paste-clipboard")
+			e.paste(e.own(e.copied))
+		case e.formats() && clip.Formats().ContainMIMEType(richtext.ExcerptType):
+			glib.BaseObject(e.view).StopEmission("paste-clipboard")
+			e.pasteExcerpt()
+		case e.takesHTML():
+			glib.BaseObject(e.view).StopEmission("paste-clipboard")
+			e.pasteHTML()
 		}
-		if len(e.copied.text) > 0 {
-			e.copied.pasting = true // GTK pastes later, see putBack
-			return
+	})
+	e.watchPrimary()
+	e.watchDrops()
+	richtext.WatchSelection(e.view, func() bool {
+		e := ws.Value()
+		return e != nil && e.buffer.HasSelection()
+	}, func() (x richtext.Excerpt) {
+		if e := ws.Value(); e != nil {
+			_, x = e.excerpt()
 		}
-		glib.BaseObject(e.view).StopEmission("paste-clipboard")
-		e.buffer.BeginUserAction()
-		e.buffer.DeleteSelection(true, true)
-		if !e.hist.inStep() {
-			e.checkpoint()
-		}
-		at := e.buffer.IterAtMark(e.buffer.GetInsert()).Offset()
-		e.insertWidgets(e.copied.widgets, []int{at})
-		e.buffer.EndUserAction()
-		e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+		return x
 	})
 }
 
-// selection is the selected text for the clipboard, false if there is none.
-func (e *Editor) selection() (copied, bool) {
-	var c copied
-	start, end, ok := e.buffer.SelectionBounds()
-	if !ok {
-		return c, false
+// copy puts the selection on the clipboard; with cut it takes it out of the
+// text.
+func (e *Editor) copy(cut bool) {
+	lines, x := e.excerpt()
+	content := x.Content()
+	if !e.view.Clipboard().SetContent(content) {
+		return
 	}
-	var plain strings.Builder
-	for it := start; it.Compare(end) < 0; it.ForwardChar() {
-		if it.ChildAnchor() != nil {
-			if l := e.imageAt(it); l != nil {
-				c.widgets = append(c.widgets, copiedWidget{len(c.text), *l})
-				if l.Kind == FixedLine {
-					plain.WriteString(strings.Trim(richtext.PlainText(l.Raw), "\n"))
-				}
+	e.copied = copied{clip: content, lines: lines, src: e.src}
+	if cut {
+		e.buffer.BeginUserAction()
+		e.buffer.DeleteSelection(true, e.editable())
+		e.buffer.EndUserAction()
+		e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+	}
+}
+
+// own are the lines copied here as they are pasted here.
+func (e *Editor) own(c copied) []Line {
+	lines := append([]Line(nil), c.lines...)
+	if c.src != e.src {
+		for i := range lines {
+			lines[i].origin = 0
+		}
+	}
+	return lines
+}
+
+// excerpt is the selection. A part of one line is text without the kind of
+// that line; of several lines also the first and the last keep theirs.
+func (e *Editor) excerpt() ([]Line, richtext.Excerpt) {
+	start, end, _ := e.buffer.SelectionBounds()
+	first, last := start.Line(), end.Line()
+	var lines []Line
+	var markers []string
+	for l := first; l <= last; l++ {
+		from, to := e.lineBounds(l)
+		if img := e.imageAt(from); img != nil {
+			if (l > first || start.StartsLine()) && (l < last || end.Compare(from) > 0) {
+				lines, markers = append(lines, *img), append(markers, "")
+			} else {
+				lines, markers = append(lines, Line{}), append(markers, "")
 			}
 			continue
 		}
-		r := rune(it.Char()) //nolint:gosec // a Unicode code point from GTK
-		if it.Paintable() == nil {
-			plain.WriteRune(r)
+		n := e.markerLen(l)
+		marker := from.Copy()
+		marker.ForwardChars(n)
+		mark := strings.TrimSpace(e.buffer.Text(from, marker, true))
+		from = marker
+		all := true
+		if from.Compare(start) < 0 {
+			from, all, mark = start.Copy(), false, ""
 		}
-		if !it.HasTag(e.bulletTag) {
-			c.text = append(c.text, r)
+		if to.Compare(end) > 0 {
+			to, all = end.Copy(), false
 		}
-	}
-	c.plain = plain.String()
-	return c, true
-}
-
-// keepCopied remembers c for the text GTK has just put on the clipboard,
-// and gives others the text of its tables.
-func (e *Editor) keepCopied(c copied) {
-	e.copied = copied{}
-	clip := e.view.Clipboard()
-	gtks := clip.Content()
-	if len(c.widgets) == 0 || gtks == nil {
-		return
-	}
-	c.clip = gdk.NewContentProviderUnion([]*gdk.ContentProvider{
-		gdk.NewContentProviderForValue(glib.NewValue(c.plain)), gtks})
-	if clip.SetContent(c.clip) {
-		e.copied = c
-	}
-}
-
-// putBack puts the widgets into the copied text once GTK has pasted it, as
-// part of the same user action.
-func (e *Editor) putBack() {
-	if !e.copied.pasting || e.busy {
-		return
-	}
-	at := e.placesOf(e.copied.text)
-	if at == nil {
-		return // something else was inserted
-	}
-	e.copied.pasting = false
-	e.insertWidgets(e.copied.widgets, at)
-}
-
-// placesOf tells where each character of text, inserted just before the
-// cursor, and its end are in the buffer; nil if it is not there.
-func (e *Editor) placesOf(text []rune) []int {
-	at := make([]int, len(text)+1)
-	it := e.buffer.IterAtMark(e.buffer.GetInsert())
-	at[len(text)] = it.Offset()
-	for i := len(text) - 1; i >= 0; i-- {
-		moved := it.BackwardChar()
-		for moved && it.HasTag(e.bulletTag) {
-			moved = it.BackwardChar()
-		}
-		if !moved || rune(it.Char()) != text[i] { //nolint:gosec // a Unicode code point from GTK
-			return nil
-		}
-		at[i] = it.Offset()
-	}
-	return at
-}
-
-// insertWidgets inserts widgets into their text; at tells where its
-// characters are. Each widget gets a line of its own.
-func (e *Editor) insertWidgets(widgets []copiedWidget, at []int) {
-	e.busy = true
-	for _, w := range slices.Backward(widgets) {
-		it := e.buffer.IterAtOffset(at[w.at])
-		if line := it.Line(); e.hasBullet(line) && it.LineOffset() == e.markerLen(line) {
-			if it.EndsLine() {
-				e.clearLine(line) // empty: the widget's own
-				it, _ = e.buffer.IterAtLine(line)
-			} else {
-				it.SetLineOffset(0) // the start of an item is that of its line
+		line, _ := e.readLine(l, from, to)
+		if !all {
+			line.origin = 0
+			if first == last || len(line.Runs) == 0 {
+				line = Line{Runs: line.Runs}
 			}
 		}
-		if !it.StartsLine() {
-			e.buffer.Insert(it, "\n")
+		lines, markers = append(lines, line), append(markers, mark)
+	}
+	x := richtext.Excerpt{Raw: e.buffer.Text(start, end, false), Rich: packExcerpt(lines)}
+	if x.Plain = x.Raw; first < last || len(lines) == 1 && lines[0].Kind == FixedLine {
+		x.Plain = plainText(lines, markers)
+	}
+	return lines, x
+}
+
+// pasteExcerpt pastes the clipboard's excerpt, or its text if that cannot be
+// read.
+func (e *Editor) pasteExcerpt() {
+	ws := e.self
+	clip := e.view.Clipboard()
+	ctx := gfileio.ForWidget(e.view)
+	done := func(data []byte, err error) {
+		e := ws.Value()
+		if e == nil || ctx.Err() != nil || !e.editable() {
+			return
 		}
-		if e.insertImage(it, w.line) && !it.EndsLine() {
-			e.buffer.Insert(it, "\n")
+		if err != nil {
+			slog.Info("editor: copied text not read", "err", logerr.Cause(err))
+		}
+		if lines := e.taken(readExcerpt(string(data))); e.formats() && len(lines) > 0 && len(lines) <= maxLines {
+			e.paste(lines)
+			return
+		}
+		e.buffer.PasteClipboard(clip, nil, true)
+	}
+	clip.ReadAsync(ctx, []string{richtext.ExcerptType}, 0, func(res gio.AsyncResulter) {
+		_, stream, err := clip.ReadFinish(res)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		gfileio.LoadStream(ctx, stream, maxExcerpt, done)
+	})
+}
+
+// paste puts lines in place of the selection, as one step.
+func (e *Editor) paste(lines []Line) {
+	e.buffer.BeginUserAction()
+	e.pasteNext = true
+	e.buffer.DeleteSelection(true, true)
+	e.buffer.PlaceCursor(e.insertLines(e.buffer.IterAtMark(e.buffer.GetInsert()), lines))
+	e.buffer.EndUserAction()
+	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
+}
+
+// watchPrimary pastes what is selected in one of Murmel's texts when the
+// middle button of the mouse is pressed. Anything else GTK pastes.
+func (e *Editor) watchPrimary() {
+	ws := e.self
+	click := gtk.NewGestureClick()
+	click.SetButton(gdk.BUTTON_MIDDLE)
+	click.SetPropagationPhase(gtk.PhaseCapture)
+	ref := weakref.New(click)
+	click.ConnectPressed(func(_ int, x, y float64) {
+		e := ws.Value()
+		if e == nil || !e.onText(x, y) {
+			return
+		}
+		clip := e.view.PrimaryClipboard()
+		if on, _ := e.view.Settings().ObjectProperty("gtk-enable-primary-paste").(bool); !on {
+			return
+		}
+		s, ok := richtext.Selected()
+		if !ok {
+			return
+		}
+		ref.Do(func(g *gtk.GestureClick) { g.SetState(gtk.EventSequenceClaimed) })
+		at, own := e.markAtPoint(x, y), e.ownSelection()
+		e.view.GrabFocus()
+		ctx := gfileio.ForWidget(e.view)
+		clip.ReadTextAsync(ctx, func(res gio.AsyncResulter) {
+			text, err := clip.ReadTextFinish(res)
+			if e := ws.Value(); e != nil && ctx.Err() == nil {
+				if err == nil {
+					e.putAt(at, s, own, text)
+				}
+				e.buffer.DeleteMark(at)
+			}
+		})
+	})
+	e.view.AddController(click)
+}
+
+// watchDrops does the same for text that is dragged here. GTK shows
+// where it goes.
+func (e *Editor) watchDrops() {
+	ws := e.self
+	target := gtk.NewDropTargetAsync(nil, gdk.ActionCopy|gdk.ActionMove)
+	target.SetPropagationPhase(gtk.PhaseCapture)
+	target.ConnectAccept(func(drop gdk.Dropper) bool {
+		e := ws.Value()
+		return e != nil && e.formats() && gdk.BaseDrop(drop).Drag() != nil
+	})
+	none := func(gdk.Dropper, float64, float64) gdk.DragAction { return 0 }
+	target.ConnectDragEnter(none)
+	target.ConnectDragMotion(none)
+	target.ConnectDrop(func(dropper gdk.Dropper, x, y float64) bool {
+		e, drop := ws.Value(), gdk.BaseDrop(dropper)
+		if e == nil || !e.onText(x, y) {
+			return false
+		}
+		s, ok := richtext.Selected()
+		if !ok {
+			return false
+		}
+		at, own := e.markAtPoint(x, y), e.ownSelection()
+		ctx := context.Background() // the drop has to be finished in any case
+		drop.ReadValueAsync(ctx, glib.TypeString, 0, func(res gio.AsyncResulter) {
+			v, err := drop.ReadValueFinish(res)
+			e := ws.Value()
+			if err != nil || e == nil || !e.formats() {
+				drop.Finish(0)
+				return
+			}
+			defer e.buffer.DeleteMark(at)
+			e.buffer.BeginUserAction()
+			text := v.String()
+			if own != nil && text == s.Raw {
+				// Moved. The view would delete the text itself later, as a
+				// step of its own.
+				e.pasteNext = true
+				e.buffer.DeleteSelection(true, true)
+			}
+			e.buffer.PlaceCursor(e.putAt(at, s, own, text))
+			e.buffer.EndUserAction()
+			drop.Finish(gdk.ActionCopy)
+		})
+		return true
+	})
+	e.view.AddController(target)
+}
+
+// onText reports whether the point x, y of the view is on its text, not on a
+// table or the like in it, and can be changed with formatting.
+func (e *Editor) onText(x, y float64) bool {
+	w := e.view.Pick(x, y, gtk.PickDefault)
+	return e.formats() && w != nil && key(w) == key(e.view)
+}
+
+// markAtPoint marks the place in the text at x, y of the view.
+func (e *Editor) markAtPoint(x, y float64) *gtk.TextMark {
+	bx, by := e.view.WindowToBufferCoords(gtk.TextWindowWidget, int(x), int(y))
+	it, _ := e.view.IterAtLocation(bx, by)
+	if to, ok := e.bulletEnd(it); ok {
+		it = e.buffer.IterAtOffset(to)
+	}
+	return e.buffer.CreateMark("", it, false)
+}
+
+// ownSelection is what is selected here if that is what Selected returns.
+func (e *Editor) ownSelection() []Line {
+	if !e.view.HasFocus() || !e.buffer.HasSelection() {
+		return nil
+	}
+	lines, _ := e.excerpt()
+	return lines
+}
+
+// putAt inserts text at a mark, with the formatting of s if that is where it
+// is from; own are the lines if that is this editor. It returns where that
+// ends.
+func (e *Editor) putAt(at *gtk.TextMark, s richtext.Excerpt, own []Line, text string) *gtk.TextIter {
+	it := e.buffer.IterAtMark(at)
+	e.buffer.BeginUserAction()
+	defer e.buffer.EndUserAction()
+	if text == s.Raw {
+		if own == nil {
+			own = e.taken(readExcerpt(s.Rich))
+		}
+		if len(own) > 0 && len(own) <= maxLines {
+			return e.insertLines(it, own)
 		}
 	}
-	// What is typed next goes below a table, not beside it.
-	if it := e.buffer.IterAtMark(e.buffer.GetInsert()); !it.StartsLine() && it.BackwardChar() && it.ChildAnchor() != nil {
-		e.buffer.PlaceCursor(e.lineBelow(it.Line()))
-	}
-	e.renumber()
-	e.busy = false
-	e.notify()
+	e.buffer.InsertInteractive(it, text, true)
+	return e.buffer.IterAtMark(at)
 }

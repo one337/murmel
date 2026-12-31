@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 	"weak"
 
@@ -30,6 +31,11 @@ type listText struct {
 	items []listItem
 	links []Link // of the whole message
 	table *gio.Menu
+	opt   Options
+	// before is how many letters of the message stand before the list.
+	before int
+
+	markers *gtk.TextTag // on all markers
 
 	filled int // how many items the view has the text of
 	placed bool
@@ -59,6 +65,8 @@ func newListText(all []Link) (*listText, *gtk.Overlay) {
 	t := &listText{rows: gtk.NewBox(gtk.OrientationVertical, 4), view: gtk.NewTextView(), links: all}
 	// A text view keeps a pixel for its cursor.
 	t.rows.SetMarginEnd(1)
+	t.markers = gtk.NewTextTag("")
+	t.view.Buffer().TagTable().Add(t.markers)
 	t.rows.SetCanTarget(false)
 	v := t.view
 	v.AddCSSClass("rich-select")
@@ -110,10 +118,19 @@ func (t *listText) connect(ws weak.Pointer[listText]) {
 	// GTK would also offer the text with its marks.
 	v.ConnectCopyClipboard(with(func(t *listText) {
 		coreglib.BaseObject(t.view).StopEmission("copy-clipboard")
-		if start, end, ok := t.view.Buffer().SelectionBounds(); ok {
-			t.view.Clipboard().SetText(t.view.Buffer().Text(start, end, false))
+		if t.view.Buffer().HasSelection() {
+			t.view.Clipboard().SetContent(t.excerpt().Content())
 		}
 	}))
+	WatchSelection(v, func() bool {
+		t := ws.Value()
+		return t != nil && t.view.Buffer().HasSelection()
+	}, func() (x Excerpt) {
+		if t := ws.Value(); t != nil {
+			x = t.excerpt()
+		}
+		return x
+	})
 
 	focus := gtk.NewEventControllerFocus()
 	focus.ConnectEnter(with(func(t *listText) { t.place(); t.showToReaders(true) }))
@@ -154,6 +171,47 @@ func (t *listText) connect(ws weak.Pointer[listText]) {
 		return true
 	})
 	t.connectLinks(ws)
+}
+
+// excerpt is the selected text.
+func (t *listText) excerpt() Excerpt {
+	b := t.view.Buffer()
+	start, end, _ := b.SelectionBounds()
+	x := t.opt.excerptOf(t.before+letterCount(t.unmarked(b.StartIter(), start)), t.unmarked(start, end))
+	x.Raw = b.Text(start, end, false)
+	if x.Rich == "" || start.Line() == end.Line() {
+		x.Plain = x.Raw
+	}
+	return x
+}
+
+// unmarked is the text between start and end without the markers.
+func (t *listText) unmarked(start, end *gtk.TextIter) string {
+	b := t.view.Buffer()
+	var text strings.Builder
+	for l := start.Line(); l <= end.Line(); l++ {
+		from, _ := b.IterAtLine(l)
+		to := from.Copy()
+		if !to.EndsLine() {
+			to.ForwardToLineEnd()
+		}
+		if l > start.Line() {
+			text.WriteByte('\n')
+		}
+		if from.HasTag(t.markers) {
+			from.ForwardToTagToggle(t.markers)
+		}
+		if from.Compare(start) < 0 {
+			from = start
+		}
+		if to.Compare(end) > 0 {
+			to = end
+		}
+		if from.Compare(to) < 0 {
+			text.WriteString(b.Text(from, to, false))
+		}
+	}
+	return text.String()
 }
 
 // connectDrag gives the view the colour of the text for the moment in which
@@ -366,7 +424,9 @@ func (t *listText) fill() {
 		b.ApplyTag(it.first, start, next)
 		b.ApplyTag(it.rest, next, b.EndIter())
 		if it.marker != "" {
-			b.ApplyTag(it.mark, start, b.IterAtOffset(from+utf8.RuneCountInString(it.marker)+1))
+			end := b.IterAtOffset(from + utf8.RuneCountInString(it.marker) + 1)
+			b.ApplyTag(it.mark, start, end)
+			b.ApplyTag(t.markers, start, end)
 		}
 	}
 	b.PlaceCursor(b.StartIter())

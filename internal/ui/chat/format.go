@@ -75,31 +75,6 @@ func runSpans(spans []span, runs []richedit.Run) []span {
 	return spans
 }
 
-// messageText is the message without formatting; a table has tabs between
-// its cells.
-func messageText(lines []richedit.Line) string {
-	var b strings.Builder
-	markers := richedit.Markers(lines)
-	for i, l := range lines {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		if l.Kind == richedit.ItemLine {
-			b.WriteString(strings.Repeat("  ", l.Depth))
-			if markers[i] != "" {
-				b.WriteString(markers[i] + " ")
-			}
-		}
-		if l.Kind == richedit.FixedLine {
-			b.WriteString(strings.Trim(richtext.PlainText(l.Raw), "\n"))
-		}
-		for _, r := range l.Runs {
-			b.WriteString(strings.ReplaceAll(r.Text, richedit.ItemBreak, "\n"))
-		}
-	}
-	return b.String()
-}
-
 // spansToHTML serializes composer spans into the HTML subset Mumble
 // clients render: escaped text, the tags of its formatting, <br/> for line
 // breaks, <a> around links and addresses. Adjacent spans with the same

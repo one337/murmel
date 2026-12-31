@@ -69,46 +69,54 @@ func (e *Editor) state() state {
 			s.lines = append(s.lines, *img)
 			continue
 		}
-		line := Line{origin: e.lineOrigin(l)}
-		switch e.lineTag(l) {
-		case e.heading:
-			line.Kind = HeadingLine
-			line.Level = e.headingLevel(l)
-		case e.item:
-			line.Kind = ItemLine
-			line.Item, _ = e.itemOf(l)
-		}
-		var cur Run
-		var text []rune
-		flush := func() {
-			if len(text) > 0 {
-				cur.Text = string(text)
-				line.Runs = append(line.Runs, cur)
-				s.size += len(text)
-				text = text[:0]
-			}
-		}
-		for it := start.Copy(); it.Compare(end) < 0; it.ForwardChar() {
-			if it.HasTag(e.bulletTag) || it.Paintable() != nil || it.ChildAnchor() != nil || it.Char() == 0xFFFC {
-				continue
-			}
-			if len(text) == 0 || it.TogglesTag(nil) {
-				f, href := e.formatAt(it)
-				if f != cur.Format || href != cur.Link {
-					flush()
-					cur = Run{Format: f, Link: href}
-				}
-			}
-			text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
-		}
-		flush()
+		line, n := e.readLine(l, start, end)
 		s.lines = append(s.lines, line)
+		s.size += n
 	}
 	ins := e.buffer.IterAtMark(e.buffer.GetInsert())
 	bound := e.buffer.IterAtMark(e.buffer.SelectionBound())
 	s.insert, s.bound = ins.Offset(), bound.Offset()
 	s.cell = e.place()
 	return s
+}
+
+// readLine is the line l with the text from start to end, which has size
+// characters.
+func (e *Editor) readLine(l int, start, end *gtk.TextIter) (line Line, size int) {
+	line.origin = e.lineOrigin(l)
+	switch e.lineTag(l) {
+	case e.heading:
+		line.Kind = HeadingLine
+		line.Level = e.headingLevel(l)
+	case e.item:
+		line.Kind = ItemLine
+		line.Item, _ = e.itemOf(l)
+	}
+	var cur Run
+	var text []rune
+	flush := func() {
+		if len(text) > 0 {
+			cur.Text = string(text)
+			line.Runs = append(line.Runs, cur)
+			size += len(text)
+			text = text[:0]
+		}
+	}
+	for it := start.Copy(); it.Compare(end) < 0; it.ForwardChar() {
+		if it.HasTag(e.bulletTag) || it.Paintable() != nil || it.ChildAnchor() != nil || it.Char() == 0xFFFC {
+			continue
+		}
+		if len(text) == 0 || it.TogglesTag(nil) {
+			f, href := e.formatAt(it)
+			if f != cur.Format || href != cur.Link {
+				flush()
+				cur = Run{Format: f, Link: href}
+			}
+		}
+		text = append(text, rune(it.Char())) //nolint:gosec // a Unicode code point from GTK
+	}
+	flush()
+	return line, size
 }
 
 // checkpoint keeps the state before a change as a step to go back to; a

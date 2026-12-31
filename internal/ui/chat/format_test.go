@@ -84,7 +84,7 @@ func TestMessageHTML(t *testing.T) {
 		if got := messageHTML(tt.lines); got != tt.want {
 			t.Errorf("%s:\n got %s\nwant %s", tt.name, got, tt.want)
 		}
-		if got := messageText(tt.lines); got != tt.plain {
+		if got := richedit.PlainText(tt.lines); got != tt.plain {
 			t.Errorf("%s: text %q, want %q", tt.name, got, tt.plain)
 		}
 		// The message reads as it was written.

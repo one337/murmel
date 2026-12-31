@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 
@@ -53,7 +52,7 @@ func (e *Editor) pasteHTML() {
 			e.view.Emit("paste-clipboard")
 			e.pasteAgain = false
 		case lines != nil && e.formats():
-			e.insertPasted(lines)
+			e.paste(lines)
 		default:
 			e.buffer.PasteClipboard(clip, nil, true)
 		}
@@ -66,33 +65,6 @@ func (e *Editor) pasteHTML() {
 		}
 		gfileio.LoadStream(ctx, stream, maxPastedHTML, done)
 	})
-}
-
-// insertPasted inserts lines in place of the selection, as one step.
-func (e *Editor) insertPasted(lines []Line) {
-	var text strings.Builder
-	var tables []copiedWidget
-	for i, l := range lines {
-		if i > 0 {
-			text.WriteByte('\n')
-		}
-		if l.Kind == FixedLine {
-			tables = append(tables, copiedWidget{utf8.RuneCountInString(text.String()), l})
-		} else {
-			text.WriteString(textOf(l))
-		}
-	}
-	e.buffer.BeginUserAction()
-	e.buffer.DeleteSelection(true, true)
-	if !e.hist.inStep() {
-		e.checkpoint()
-	}
-	e.buffer.InsertInteractiveAtCursor(text.String(), true)
-	if at := e.placesOf([]rune(text.String())); at != nil {
-		e.insertWidgets(tables, at)
-	}
-	e.buffer.EndUserAction()
-	e.view.ScrollMarkOnscreen(e.buffer.GetInsert())
 }
 
 // decodeHTML is the text of copied HTML: UTF-8, or UTF-16 with a byte order
@@ -180,10 +152,18 @@ func textOf(l Line) string {
 	return b.String()
 }
 
-// rewritten is the table as Murmel makes one: its cells with their text,
-// bold, italic, lines, links and lists, but without the fonts, colors and sizes of
-// where it comes from.
-func (t *table) rewritten() string {
+// cellTaste is what a table written anew keeps in its cells besides text,
+// bold, italic, lines, links and lists.
+type cellTaste struct {
+	looks  bool // colors and sizes
+	images bool
+}
+
+// rewritten is the table as Murmel makes one, without the colors and sizes
+// of where it comes from.
+func (t *table) rewritten() string { return t.anew(cellTaste{}) }
+
+func (t *table) anew(keep cellTaste) string {
 	var b strings.Builder
 	b.WriteString(newTableStart)
 	row := -1
@@ -205,7 +185,7 @@ func (t *table) rewritten() string {
 		if c.ColumnSpan > 1 {
 			b.WriteString(` colspan="` + strconv.Itoa(c.ColumnSpan) + `"`)
 		}
-		content := cellHTML(cellLines(t.cell(i)))
+		content := cellHTML(cellLines(t.cell(i), keep))
 		b.WriteString(alignOf(c, c.Header) + ">" + content + "</" + name + ">")
 	}
 	for ; row < t.shape.Rows; row++ {
@@ -228,22 +208,28 @@ func CleanTable(html string) string {
 }
 
 // cellLines is what is in a pasted cell, a table there as text.
-func cellLines(html string) []Line {
+func cellLines(html string, keep cellTaste) []Line {
 	var lines []Line
 	for _, l := range Parse("<p>" + html + "</p>") {
 		switch l.Kind {
 		case ImageLine:
+			if l, ok := takenImage(l); ok && keep.images {
+				lines = append(lines, l)
+			}
 		case FixedLine:
 			lines = append(lines, asText(l.Raw)...)
 		default:
 			for i := range l.Runs {
+				if keep.looks {
+					break
+				}
 				f := &l.Runs[i].Format
 				f.Color, f.Size, f.Mono, f.Script = "", "", false, ""
 			}
 			lines = append(lines, l)
 		}
 	}
-	blank := func(l Line) bool { return strings.TrimSpace(textOf(l)) == "" }
+	blank := func(l Line) bool { return l.Kind != ImageLine && strings.TrimSpace(textOf(l)) == "" }
 	for len(lines) > 0 && blank(lines[0]) {
 		lines = lines[1:]
 	}

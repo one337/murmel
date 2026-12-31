@@ -44,6 +44,8 @@ type rowStyle struct {
 	// it (once, when the message arrived): rendered with formatting and
 	// embedded images instead of content.
 	blocks []richtext.Block
+	// excerpt finds a selection in the message (richtext.Options.Excerpt).
+	excerpt func(skip int, text string) (rich, plain string)
 	// session is the sender's session when the message came (0: none or
 	// unknown); own marks one's own messages.
 	session uint32
@@ -175,7 +177,7 @@ func newRow(st rowStyle, o senderOpts) *chatRow {
 		var content *gtk.Box
 		content, texts, selectable = richtext.BuildText(st.blocks, richtext.Options{
 			MaxImageWidth: chatImageMaxWidth, MaxImageHeight: chatImageMaxHeight,
-			CopyTable: richedit.CleanTable, From: st.sender, At: st.at})
+			CopyTable: richedit.CleanTable, Excerpt: st.excerpt, From: st.sender, At: st.at})
 		body.Append(content)
 	} else {
 		content := gtk.NewLabel(st.content)
