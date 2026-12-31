@@ -26,10 +26,12 @@ func desktopSettings(schema, key string) *gio.Settings {
 	return gio.NewSettings(schema)
 }
 
+// colorful is how far a colour is from grey.
+func colorful(c [4]byte) int { return int(max(c[0], c[1], c[2])) - int(min(c[0], c[1], c[2])) }
+
 // During a search one's own channel, dimmed or not, and one's own name are
 // easy to read in every accent colour, also as the chat target, and one's own
-// name stands out from the others'. Dimmed, the channel looks other than
-// found.
+// name stands out from the others'. Dimmed, the channel is paler than found.
 func TestGTKOwnRowsAreReadableInASearch(t *testing.T) {
 	needGTK(t)
 	appStyle(t, `.big { background-color: var(--sidebar-bg-color); color: var(--sidebar-fg-color); }
@@ -135,17 +137,17 @@ func TestGTKOwnRowsAreReadableInASearch(t *testing.T) {
 		}
 		for _, target := range []bool{false, true} {
 			search("hhh", me)
-			_, foundText := draw(channel, target)
+			found, foundText := draw(channel, target)
 			own, ownText := draw(me, target)
 			_, otherText := draw(other, target)
 			search("z", ear)
 			dimmed, dimmedText := draw(channel, target)
 			listener, _ := draw(ear, target)
-			if min(dimmed, listener, own) < 4.5 {
-				t.Errorf("%+v, target %v: dimmed channel %.2f:1, own name %.2f:1, listening %.2f:1", l, target, dimmed, own, listener)
+			if min(found, dimmed, listener, own) < 4.5 {
+				t.Errorf("%+v, target %v: channel %.2f:1, dimmed %.2f:1, own name %.2f:1, listening %.2f:1", l, target, found, dimmed, own, listener)
 			}
-			if dimmedText == foundText {
-				t.Errorf("%+v, target %v: the dimmed channel looks as found", l, target)
+			if colorful(foundText) <= colorful(dimmedText) {
+				t.Errorf("%+v, target %v: the dimmed channel %v is no paler than found %v", l, target, dimmedText, foundText)
 			}
 			if ownText == otherText {
 				t.Errorf("%+v, target %v: one's own name has the colour of the others'", l, target)

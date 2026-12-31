@@ -7,7 +7,9 @@
    into another colour matches the plain one. */
 :root {
   --self-accent: var(--accent-bg-color);
-  --self-color: var(--accent-color);
+  /* Darker (lighter in dark style) than the accent colour, for a contrast of
+     at least 4.5:1 on either tint with every accent colour. */
+  --self-color: color-mix(in srgb, var(--accent-color) 70%, var(--view-fg-color));
   --self-tint-amount: 16%;
   --self-tint-strong-amount: 28%;
   --self-tint: color-mix(in srgb, var(--self-accent) var(--self-tint-amount), transparent);
@@ -73,7 +75,7 @@ row.self-user.in-search label.user-name {
    and less transparent than other dimmed names. */
 row.current-channel label.channel-name.dimmed,
 row.self-user.in-search label.user-name.dimmed {
-  color: color-mix(in srgb, var(--self-color) 40%, currentColor);
+  color: color-mix(in srgb, var(--accent-color) 40%, currentColor);
   opacity: max(85%, var(--dim-opacity));
 }
 
