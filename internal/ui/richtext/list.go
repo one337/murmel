@@ -242,7 +242,7 @@ func (p *parser) add(blocks ...Block) {
 }
 
 // text reports whether b is a paragraph.
-func (b Block) text() bool { return b.Image == nil && b.Table == nil && !b.Rule }
+func (b Block) text() bool { return b.Image == nil && b.Missing == nil && b.Table == nil && !b.Rule }
 
 // item is the row of a list item, or of what else stands in it: the marker
 // (none after the first), and content beside it, whose lines all start at the

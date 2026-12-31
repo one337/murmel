@@ -81,6 +81,7 @@ type builder struct {
 	inCell     bool // of a table
 	still      bool // see ShowTable
 	letters    int  // in the paragraphs so far
+	standIns   int
 }
 
 // ruleWidth is how wide a separator line is at least (px), so that it shows
@@ -112,6 +113,10 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 			add(line)
 			continue
 		}
+		if block.Missing != nil {
+			add(b.standIn(*block.Missing))
+			continue
+		}
 		if block.Image != nil {
 			b.images++
 			var pic gtk.Widgetter
@@ -119,7 +124,9 @@ func (b *builder) add(box *gtk.Box, blocks []Block) {
 				pic = picture(block.Image, b.opt)
 			}
 			if pic == nil {
-				pic = imageNotShown()
+				m := Missing(block.kind, block.Image)
+				m.surplus = b.images > maxImagesPerMessage
+				pic = b.standIn(m)
 			}
 			add(pic)
 			continue
@@ -214,14 +221,6 @@ func paragraph(markup string, opt Options, own, all []Link) *gtk.Label {
 			return true
 		})
 	}
-	return l
-}
-
-// imageNotShown stands in for an image that is refused or cannot be loaded.
-func imageNotShown() gtk.Widgetter {
-	l := gtk.NewLabel(i18n.Tr("Image not shown"))
-	l.SetXAlign(0)
-	l.AddCSSClass("dimmed")
 	return l
 }
 

@@ -13,9 +13,9 @@
 //     richtext.openLink, which also asks first when a link's text is
 //     another address than its target; the tooltip shows the target;
 //   - images are shown only from data:image URIs (richtext.decodeDataURI,
-//     at most 4 MiB decoded); a remote image is never fetched: it becomes
-//     a link if its scheme is allowed, otherwise the text "[image]"
-//     (parser.image);
+//     at most 4 MiB decoded); a remote image is never fetched: a
+//     stand-in says so and opens it in the browser on a click if it is on
+//     http or https (builder.standIn);
 //   - an embedded image is decoded only if its header names PNG, JPEG, GIF
 //     or WebP of at most 2048×2048 pixels (richtext.CheckImage, before
 //     gdk decodes it), and at most 8 per message (richtext.Build);

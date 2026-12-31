@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"html"
-	"log/slog"
 	"net/url"
 	"slices"
 	"strings"
@@ -27,8 +26,11 @@ const maxRules = 100
 type Block struct {
 	Markup string // Pango markup; "" for anything but a paragraph
 	Image  []byte // decoded image file (PNG, JPEG, …)
-	Table  *Table
-	Rule   bool
+	kind   string // how the image's data URL begins, up to the data
+	// Missing is an image that is not in the message or cannot be read.
+	Missing *MissingImage
+	Table   *Table
+	Rule    bool
 	// Links are the links in Markup with the text they show.
 	Links []Link
 	// List is the list whose item the block is part of, nil outside of one;
@@ -399,27 +401,24 @@ func trimEnd(markup string) string {
 	return strings.TrimRight(text, "\n ") + markup[len(text):]
 }
 
-// image adds an embedded image as its own block. A remote image is not
-// fetched (that would tell its host who reads the message); it becomes a
-// link to open in the browser.
+// image adds an image as its own block. A remote image is not fetched
+// (that would tell its host who reads the message); its stand-in opens it
+// in the browser.
 func (p *parser) image(src string) {
-	data, ok := decodeDataURI(src)
-	if ok {
-		p.flush()
-		p.add(Block{Image: data})
-		return
-	}
 	if src == "" {
 		return
 	}
-	if safeLink(src) && p.link == "" {
-		p.openLink("img", src)
-		p.text("[image]")
-		p.pop("img")
+	p.flush()
+	if data, ok := decodeDataURI(src); ok {
+		kind, _, _ := strings.Cut(strings.TrimSpace(src), ",")
+		p.add(Block{Image: data, kind: kind})
 		return
 	}
-	slog.Debug("richtext: image source not supported")
-	p.text(" [image] ")
+	m := Missing(src, nil)
+	p.add(Block{Missing: &m})
+	if p.link != "" {
+		p.text("[image]") // the link around it stays
+	}
 }
 
 // decodeDataURI decodes a data: image URI, tolerating the variants found

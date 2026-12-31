@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:18+0100\n"
+"POT-Creation-Date: 2026-12-31 10:48+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4954,6 +4954,14 @@ msgstr "Tabelle löschen"
 msgid "Table"
 msgstr "Tabelle"
 
+#. TRANSLATORS: Detail line of the stand-in for an image in the channel
+#. description editor; %s says what it is, e.g. "WebP · 1.2 MB". "kept"
+#. means: saved unchanged.
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "%s · kept"
+msgstr "%s · bleibt erhalten"
+
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
 #. description editor; %s is "Murmel cannot show this image format." or
 #. "Murmel does not load images from the web."
@@ -4962,42 +4970,6 @@ msgstr "Tabelle"
 msgid "%s It stays unchanged when you save. Delete or Backspace removes it."
 msgstr ""
 "%s Es bleibt beim Speichern unverändert. Entf oder Rücktaste entfernt es."
-
-#. TRANSLATORS: Detail line of the stand-in for an image on the web in
-#. the channel description editor; %s is the image's host, e.g.
-#. example.org. "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel does not load images from the web."
-msgstr "Murmel lädt keine Bilder aus dem Netz."
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "Image on the web · %s · kept"
-msgstr "Bild im Netz · %s · bleibt erhalten"
-
-#. TRANSLATORS: Detail line of the stand-in for an image too large to
-#. show in the channel description editor: its width and height in
-#. pixels and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel does not show images this large."
-msgstr "So große Bilder zeigt Murmel nicht an."
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "%d × %d px · %s · kept"
-msgstr "%d × %d px · %s · bleibt erhalten"
-
-#. TRANSLATORS: Detail line of the stand-in for an image Murmel cannot
-#. show in the channel description editor: the image format (e.g. WebP)
-#. and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel cannot show this image format."
-msgstr "Dieses Bildformat kann Murmel nicht anzeigen."
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "%s · %s · kept"
-msgstr "%s · %s · bleibt erhalten"
 
 #: internal/ui/richedit/shortcuts.go
 msgid "Bold"
@@ -5139,6 +5111,48 @@ msgstr "Link-_Adresse kopieren"
 msgid "Image not opened"
 msgstr "Bild nicht geöffnet"
 
+#. TRANSLATORS: Detail line of the stand-in for an image on the web;
+#. %s is the image's host, e.g. example.org.
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "Image on the web · %s"
+msgstr "Bild im Netz · %s"
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel does not load images from the web."
+msgstr "Murmel lädt keine Bilder aus dem Netz."
+
+#. TRANSLATORS: Detail line of the stand-in for an image too large to
+#. show: its width and height in pixels and its size (e.g. 1.2 MB).
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "%d × %d px · %s"
+msgstr "%d × %d px · %s"
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel does not show images this large."
+msgstr "So große Bilder zeigt Murmel nicht an."
+
+#. TRANSLATORS: Stand-in for an image in a message or description with
+#. many; %d is a number above one.
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "Murmel shows only the first %d images."
+msgstr "Murmel zeigt nur die ersten %d Bilder."
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel cannot show this image format."
+msgstr "Dieses Bildformat kann Murmel nicht anzeigen."
+
+#: internal/ui/richtext/standin.go
+msgid "Image not shown"
+msgstr "Bild nicht angezeigt"
+
+#. TRANSLATORS: Button on the stand-in for an image on the web.
+#: internal/ui/richtext/standin.go
+msgid "Open in Browser"
+msgstr "Im Browser öffnen"
+
 #. TRANSLATORS: A table for screen readers: %[1]s is "3 rows", %[2]s
 #. "2 columns".
 #: internal/ui/richtext/table.go
@@ -5159,10 +5173,6 @@ msgid "%d column"
 msgid_plural "%d columns"
 msgstr[0] "%d Spalte"
 msgstr[1] "%d Spalten"
-
-#: internal/ui/richtext/widget.go
-msgid "Image not shown"
-msgstr "Bild nicht angezeigt"
 
 #. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
 #: internal/ui/richtext/widget.go
@@ -5661,6 +5671,18 @@ msgstr "Richte dein Mikrofon mit der Live-Pegelanzeige ein"
 #: packaging/io.github.one337.murmel.metainfo.xml
 msgid "The channel list and voice controls in a narrow window"
 msgstr "Kanalliste und Sprachsteuerung in einem schmalen Fenster"
+
+#, go-format
+#~ msgid "Image on the web · %s · kept"
+#~ msgstr "Bild im Netz · %s · bleibt erhalten"
+
+#, go-format
+#~ msgid "%d × %d px · %s · kept"
+#~ msgstr "%d × %d px · %s · bleibt erhalten"
+
+#, go-format
+#~ msgid "%s · %s · kept"
+#~ msgstr "%s · %s · bleibt erhalten"
 
 #~ msgid "Search Channels"
 #~ msgstr "Kanäle suchen"

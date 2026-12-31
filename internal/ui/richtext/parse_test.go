@@ -44,7 +44,7 @@ func TestParse(t *testing.T) {
 		{"paragraphs", "<p>one</p><p>two</p>", []string{"one\ntwo"}},
 		{"list", "<ul><li>x</li><li>y</li></ul>", []string{">• x", ">• y"}},
 		{"lines of an item", "<ul><li>x<br/>y<br/><br/><b>z</b><br/></li><li>a</li></ul>b<br/>c", []string{">• x\ny\n\n<b>z</b>\n", ">• a", "b\nc"}},
-		{"an image link in an item", "<ul><li>x<br/><img src=\"https://a.b/c.png\"/></li></ul>", []string{">• x\n<a href=\"https://a.b/c.png\">[image]</a>"}},
+		{"an image link in an item", "<ul><li>x<br/><img src=\"https://a.b/c.png\"/></li></ul>", []string{">• x", "> "}},
 		{"an image in an item", "<ul><li>x<img src=\"data:image/png;base64," + png + "\">y<br/>z</li></ul>c", []string{">• x", "> [img]", "> y\nz", "c"}},
 		{"preformatted text in an item", "<ul><li>x<pre>a<br/>b</pre></li></ul>", []string{">• x\na\nb"}},
 		// A line break after text counts right before a block or its end,
@@ -68,7 +68,7 @@ func TestParse(t *testing.T) {
 		{"unsafe link", `<a href="javascript:alert(1)">click</a>`, []string{"click"}},
 		{"script dropped", "<script>evil()</script>ok", []string{"ok"}},
 		{"unknown tags", `<blink><span style="x">t</span></blink>`, []string{"t"}},
-		{"remote image", `see <img src="https://tracker/x.png">`, []string{`see <a href="https://tracker/x.png">[image]</a>`}},
+		{"remote image", `see <img src="https://tracker/x.png">`, []string{"see", ""}},
 		{"data image", "pic:<img src=\"data:image/png;base64," + png + "\">after", []string{"pic:", "[img]", "after"}},
 		{"image only", "<img src=\"data:image/png;base64," + png + "\"/>", []string{"[img]"}},
 		{"empty", "<p> </p>", nil},
@@ -159,7 +159,6 @@ func TestFaultyHTML(t *testing.T) {
 		{"unclosed block", `<b><div>a`, "<b>\na</b>", "\na\n"},
 		{"script", `a < b<script>x</script>c`, "a &lt; bc", "a < bxc"},
 		{"unsafe link", `a < b<a href="javascript:x">c</a>`, "a &lt; bc", "a < bc"},
-		{"image on the web", `a < b<img src="https://example.org/i.png">`, `a &lt; b<a href="https://example.org/i.png">[image]</a>`, "a < b"},
 	} {
 		blocks := Parse(tt.html)
 		if len(blocks) != 1 {
@@ -172,6 +171,9 @@ func TestFaultyHTML(t *testing.T) {
 		if got := PlainText(tt.html); got != tt.plain {
 			t.Errorf("%s: plain text %q, want %q", tt.name, got, tt.plain)
 		}
+	}
+	if got := Parse(`a < b<img src="https://example.org/i.png">c`); len(got) != 3 || got[0].Markup != "a &lt; b" || got[1].Missing == nil || got[2].Markup != "c" {
+		t.Errorf("image on the web after a fault: %+v", got)
 	}
 	if got := Parse(`a < b<table><tr><td>c</i></td><td>d</td></tr></table>`); len(got) != 2 || got[1].Table == nil || len(got[1].Table.Cells) != 2 {
 		t.Errorf("table after a fault: %+v", got)

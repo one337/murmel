@@ -95,7 +95,9 @@ func newDescEditor(html string, limit int) *descEditor {
 	toolbar.Append(e.ed.TableButton())
 
 	edScroll := gtk.NewScrolledWindow()
-	edScroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
+	// External, not Never: the text view asks for the width its stand-ins and
+	// tables have right now, and with Never no window could become narrower.
+	edScroll.SetPolicy(gtk.PolicyExternal, gtk.PolicyAutomatic)
 	edScroll.SetChild(view)
 	edScroll.SetVExpand(true)
 

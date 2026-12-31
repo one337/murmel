@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:18+0100\n"
+"POT-Creation-Date: 2026-12-31 10:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4734,48 +4734,20 @@ msgstr ""
 msgid "Table"
 msgstr ""
 
+#. TRANSLATORS: Detail line of the stand-in for an image in the channel
+#. description editor; %s says what it is, e.g. "WebP · 1.2 MB". "kept"
+#. means: saved unchanged.
+#: internal/ui/richedit/placeholder.go
+#, go-format
+msgid "%s · kept"
+msgstr ""
+
 #. TRANSLATORS: Tooltip of the stand-in for an image in the channel
 #. description editor; %s is "Murmel cannot show this image format." or
 #. "Murmel does not load images from the web."
 #: internal/ui/richedit/placeholder.go
 #, go-format
 msgid "%s It stays unchanged when you save. Delete or Backspace removes it."
-msgstr ""
-
-#. TRANSLATORS: Detail line of the stand-in for an image on the web in
-#. the channel description editor; %s is the image's host, e.g.
-#. example.org. "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel does not load images from the web."
-msgstr ""
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "Image on the web · %s · kept"
-msgstr ""
-
-#. TRANSLATORS: Detail line of the stand-in for an image too large to
-#. show in the channel description editor: its width and height in
-#. pixels and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel does not show images this large."
-msgstr ""
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "%d × %d px · %s · kept"
-msgstr ""
-
-#. TRANSLATORS: Detail line of the stand-in for an image Murmel cannot
-#. show in the channel description editor: the image format (e.g. WebP)
-#. and its size (e.g. 1.2 MB). "kept" means: saved unchanged.
-#: internal/ui/richedit/placeholder.go
-msgid "Murmel cannot show this image format."
-msgstr ""
-
-#: internal/ui/richedit/placeholder.go
-#, go-format
-msgid "%s · %s · kept"
 msgstr ""
 
 #: internal/ui/richedit/shortcuts.go
@@ -4914,6 +4886,48 @@ msgstr ""
 msgid "Image not opened"
 msgstr ""
 
+#. TRANSLATORS: Detail line of the stand-in for an image on the web;
+#. %s is the image's host, e.g. example.org.
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "Image on the web · %s"
+msgstr ""
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel does not load images from the web."
+msgstr ""
+
+#. TRANSLATORS: Detail line of the stand-in for an image too large to
+#. show: its width and height in pixels and its size (e.g. 1.2 MB).
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "%d × %d px · %s"
+msgstr ""
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel does not show images this large."
+msgstr ""
+
+#. TRANSLATORS: Stand-in for an image in a message or description with
+#. many; %d is a number above one.
+#: internal/ui/richtext/standin.go
+#, go-format
+msgid "Murmel shows only the first %d images."
+msgstr ""
+
+#: internal/ui/richtext/standin.go
+msgid "Murmel cannot show this image format."
+msgstr ""
+
+#: internal/ui/richtext/standin.go
+msgid "Image not shown"
+msgstr ""
+
+#. TRANSLATORS: Button on the stand-in for an image on the web.
+#: internal/ui/richtext/standin.go
+msgid "Open in Browser"
+msgstr ""
+
 #. TRANSLATORS: A table for screen readers: %[1]s is "3 rows", %[2]s
 #. "2 columns".
 #: internal/ui/richtext/table.go
@@ -4934,10 +4948,6 @@ msgid "%d column"
 msgid_plural "%d columns"
 msgstr[0] ""
 msgstr[1] ""
-
-#: internal/ui/richtext/widget.go
-msgid "Image not shown"
-msgstr ""
 
 #. TRANSLATORS: Screen reader name and tooltip of an image in the chat.
 #: internal/ui/richtext/widget.go
