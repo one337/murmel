@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/one337/murmel/internal/bus"
 	"github.com/one337/murmel/internal/settings"
+	"github.com/one337/murmel/internal/ui/clicktest"
 )
 
 // noticeLog records the quit notices sent and withdrawn, in order; only
@@ -64,13 +66,20 @@ func quitNoticeApp(t *testing.T) (*App, *bus.Bus, *noticeLog) {
 	return app, b, log
 }
 
-// activateOther presents a second window and waits until it, not the main
-// window, is active.
+// activateOther presents a second window, waits until it, not the main
+// window, is active, and presses a key there. Without a window manager GTK
+// asks for the focus as of the user's last input, and the X server refuses if
+// the focus has moved since: after a key pressed in an earlier test no window
+// would come forward.
 func activateOther(t *testing.T, app *App) *gtk.Window {
 	t.Helper()
 	var other *gtk.Window
+	var pressed bool
 	onMain(func() {
 		other = gtk.NewWindow()
+		keys := gtk.NewEventControllerKey()
+		keys.ConnectKeyPressed(func(uint, uint, gdk.ModifierType) bool { pressed = true; return false })
+		other.AddController(keys)
 		other.SetDefaultSize(200, 100)
 		other.Present()
 	})
@@ -78,6 +87,10 @@ func activateOther(t *testing.T, app *App) *gtk.Window {
 	waitMain(t, "the other window to become active", func() bool {
 		return other.IsActive() && !app.window.IsActive()
 	})
+	if err := clicktest.Press(clicktest.KeyShift); err != nil {
+		t.Fatal(err)
+	}
+	waitMain(t, "the key in the other window", func() bool { return pressed })
 	return other
 }
 

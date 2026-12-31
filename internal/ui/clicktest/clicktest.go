@@ -56,7 +56,7 @@ const (
 	KeyMenu   = 135
 	KeyF      = 41
 	keyCtrl   = 37
-	keyShift  = 50
+	KeyShift  = 50
 )
 
 // Press presses and releases keys, one after the other; the window with
@@ -67,7 +67,7 @@ func Press(keys ...byte) error { return fake(presses(keys), 0) }
 func PressCtrl(keys ...byte) error { return pressHolding(keys, keyCtrl) }
 
 // PressCtrlShift is Press with Ctrl and Shift held.
-func PressCtrlShift(keys ...byte) error { return pressHolding(keys, keyCtrl, keyShift) }
+func PressCtrlShift(keys ...byte) error { return pressHolding(keys, keyCtrl, KeyShift) }
 
 func pressHolding(keys []byte, held ...byte) error {
 	const press, release = 2, 3
