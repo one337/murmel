@@ -82,6 +82,9 @@ func TestGTKChatExcerptsKeepFormatting(t *testing.T) {
 						gtk.BaseWidget(w).Emit("copy-clipboard")
 					}
 				})
+				if way == "drag" {
+					waitAtRest(t, win)
+				}
 				var x, y, fx, fy int
 				waitUntil(t, "the places", func() (ok bool) {
 					fx, fy, ok = clicktest.Center(conv.composer.view)
@@ -201,18 +204,38 @@ func TestGTKChatEveryTextKeepsFormatting(t *testing.T) {
 	shows("the welcome message", last(channel))
 }
 
-// excerptPoint is a place on the screen in what is selected in w. In a label
-// it is on the last letter: a label may take the first moves of a drag for
-// selecting up to the pointer, which changes nothing there.
+// waitAtRest waits until win has kept its layout for some frames; a new window
+// is laid out again with each of its first ones. If that happens as a drag of
+// text begins, GTK moves the pointer once more, and the label selects from the
+// start of its selection to there instead of keeping it.
+func waitAtRest(t *testing.T, win *gtk.Window) {
+	t.Helper()
+	const rest = 5
+	frames := 0
+	onMain(func() {
+		surface := gdk.BaseSurface(win.Surface())
+		laidOut := surface.ConnectLayout(func(int, int) { frames = 0 })
+		win.AddTickCallback(func(gtk.Widgetter, gdk.FrameClocker) bool {
+			if frames++; frames < rest {
+				return true
+			}
+			surface.HandlerDisconnect(laidOut)
+			return false
+		})
+	})
+	waitUntil(t, "the window to be at rest", func() bool { return frames >= rest })
+}
+
+// excerptPoint is a place on the screen at the start of what is selected in w.
 func excerptPoint(w gtk.Widgetter) (x, y int) {
 	cx, cy, _ := clicktest.Center(w)
 	left, top := cx-gtk.BaseWidget(w).Width()/2, cy-gtk.BaseWidget(w).Height()/2
 	switch v := gtk.BaseWidget(w).Cast().(type) {
 	case *gtk.Label:
-		_, end, _ := v.SelectionBounds() // all ASCII
+		start, _, _ := v.SelectionBounds() // all ASCII
 		ox, oy := v.LayoutOffsets()
-		at := v.Layout().IndexToPos(end - 1)
-		return left + ox + (at.X()+at.Width()*3/4)/pango.SCALE, top + oy + (at.Y()+at.Height()/2)/pango.SCALE
+		at := v.Layout().IndexToPos(start)
+		return left + ox + (at.X()+at.Width()/4)/pango.SCALE, top + oy + (at.Y()+at.Height()/2)/pango.SCALE
 	case *gtk.TextView:
 		start, _, _ := v.Buffer().SelectionBounds()
 		at := v.IterLocation(start)
