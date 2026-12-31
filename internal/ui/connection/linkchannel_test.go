@@ -228,6 +228,7 @@ func TestGTKLinkIntoAMissingChannel(t *testing.T) {
 		c.drop()
 		m.next(t).waitSynced(t)
 		s.waitConnected(t)
+		waitUntil(t, "the second connection to be told", func() bool { return strings.HasPrefix(told(), want+" connected") })
 		time.Sleep(50 * time.Millisecond) // a second message would come
 		if got := told(); got != want+" connected" {
 			t.Errorf("%q: told %q, want %q", path, got, want+" connected")
