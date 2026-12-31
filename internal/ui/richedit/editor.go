@@ -435,6 +435,13 @@ func (e *Editor) onKey(keyval uint, state gdk.ModifierType) bool {
 			return false
 		}
 		e.openLinkDialog()
+	case gdk.KEY_m, gdk.KEY_M:
+		if shift {
+			return false
+		}
+		if e.formats() {
+			e.RemoveFormat()
+		}
 	case gdk.KEY_h, gdk.KEY_H:
 		if !shift {
 			return false

@@ -55,6 +55,7 @@ func menuActions() []menuAction {
 		{"remove-link", func(e *Editor) bool { return e.editable() && e.onLink() }, func(e *Editor) { e.RemoveLink() }},
 		{"indent", func(e *Editor) bool { return e.canMove(1) }, func(e *Editor) { e.MoveItems(1) }},
 		{"outdent", func(e *Editor) bool { return e.canMove(-1) }, func(e *Editor) { e.MoveItems(-1) }},
+		{"remove-format", (*Editor).canRemoveFormat, (*Editor).RemoveFormat},
 		{"insert-table", func(e *Editor) bool { return e.formats() }, func(e *Editor) { e.InsertTable() }},
 	}
 }
@@ -211,6 +212,7 @@ func menuModel(inCell bool) *gio.Menu {
 		item(i18n.Tr("Numbered List"), "numbers", "<Shift><Control>n"),
 		hidden(item(i18n.Tr("Indent"), "indent", "Tab")),
 		hidden(item(i18n.Tr("Outdent"), "outdent", "<Shift>Tab")),
+		item(i18n.Tr("Remove Formatting"), "remove-format", "<Control>m"),
 	)
 	model.AppendSection("", formats)
 	if !inCell {

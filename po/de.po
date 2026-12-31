@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 21:17+0100\n"
+"POT-Creation-Date: 2026-12-25 23:18+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -4911,6 +4911,10 @@ msgstr "Link entfernen"
 #: internal/ui/richedit/menu.go
 msgid "Heading"
 msgstr "Überschrift"
+
+#: internal/ui/richedit/menu.go
+msgid "Remove Formatting"
+msgstr "Formatierung entfernen"
 
 #: internal/ui/richedit/menu.go
 msgid "Insert Table"

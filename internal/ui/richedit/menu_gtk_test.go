@@ -336,7 +336,7 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 		{{"undo", "<Control>z"}, {"redo", "<Shift><Control>z"}},
 		{{"insert-link", "<Control>k"}, {"edit-link", "<Control>k"}, {"remove-link", ""},
 			{"heading", "<Shift><Control>h"}, {"list", "<Shift><Control>l"},
-			{"numbers", "<Shift><Control>n"}, {"indent", "Tab"}, {"outdent", "<Shift>Tab"},
+			{"numbers", "<Shift><Control>n"}, {"indent", "Tab"}, {"outdent", "<Shift>Tab"}, {"remove-format", "<Control>m"},
 			{"insert-table", "<Shift><Control>t"}},
 	}
 	onMain(func() {
@@ -376,7 +376,7 @@ func TestGTKContextMenuShowsShortcuts(t *testing.T) {
 				// Paste without formatting, undo and redo are the editor's
 				// own shortcuts, before the view; the others the view's.
 				own := w.action == "paste-plain" || w.action == "undo" || w.action == "redo" ||
-					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list" || w.action == "numbers" || w.action == "insert-table"
+					w.action == "insert-link" || w.action == "edit-link" || w.action == "heading" || w.action == "list" || w.action == "numbers" || w.action == "remove-format" || w.action == "insert-table"
 				if got := New(100).onKey(key, mods); got != own {
 					t.Errorf("%s: the editor takes %s: %v, want %v", w.action, w.accel, got, own)
 				}
