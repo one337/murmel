@@ -4969,7 +4969,7 @@ msgstr "Format"
 #. TRANSLATORS: Submenu of a text's context menu: what can be put into the text (emoji, link, table, image).
 #: internal/ui/richedit/menu.go
 msgid "Insert"
-msgstr "Einfügen"
+msgstr "Element einfügen"
 
 #: internal/ui/richedit/menu.go
 msgid "Insert Row Above"
