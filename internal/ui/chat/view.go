@@ -78,7 +78,9 @@ type View struct {
 	// avatars decodes the senders' avatars.
 	look      look
 	namesOnly bool
-	avatars   *avatars.Cache
+	// buttons is the user's choice of buttons in the message field.
+	buttons map[string]bool
+	avatars *avatars.Cache
 	// images saves the chat's images as files; server names their folder
 	// ("" until the connection told), and early are those that wait for it.
 	images imageSaver
@@ -139,6 +141,7 @@ func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 	v.setLook(lookOf(st.ChatMessages()))
 	v.setNamesOnly(st.ChatSender() == "name")
 	v.channel.info.setBanner(st.BannerHeight())
+	v.setButtons(st.ChatButtons())
 	stop := st.ConnectChanged(func(key string) {
 		switch key {
 		case "chat-messages":
@@ -147,6 +150,8 @@ func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 			v.setNamesOnly(st.ChatSender() == "name")
 		case "banner-height":
 			v.channel.info.setBanner(st.BannerHeight())
+		case "chat-buttons":
+			v.setButtons(st.ChatButtons())
 		}
 	})
 	context.AfterFunc(ctx, func() {
@@ -160,6 +165,15 @@ func (v *View) UseSettings(ctx context.Context, st settings.Settings) {
 // UseAvatars makes the chat take decoded avatars from c (shared with the
 // channel tree, so each is decoded once) instead of its own cache.
 func (v *View) UseAvatars(c *avatars.Cache) { v.avatars = c }
+
+// setButtons shows the chosen buttons in the message field of every
+// conversation.
+func (v *View) setButtons(stored map[string]bool) {
+	v.buttons = stored
+	for _, c := range v.all() {
+		c.composer.SetButtons(stored)
+	}
+}
 
 // setLook shows the messages in look l: those of the conversation on
 // screen at once, the others' when they are shown (see showSettings).
@@ -539,11 +553,13 @@ func (v *View) all() []*conversation {
 	return out
 }
 
-// configure applies the server's message limits to a conversation.
+// configure applies the server's message limits and the chosen buttons to a
+// conversation.
 func (v *View) configure(c *conversation) {
 	c.composer.SetMaxMessageLength(v.maxLen)
 	c.composer.SetImageLimit(v.imageLimit)
 	c.composer.SetHTMLAllowed(v.htmlAllowed)
+	c.composer.SetButtons(v.buttons)
 }
 
 // --- read state -----------------------------------------------------------

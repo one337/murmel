@@ -886,22 +886,29 @@ func chatPage(st settings.Settings, b *bus.Bus, pw *adw.PreferencesDialog) *adw.
 	group.SetTitle(i18n.Tr("Channel Log"))
 	group.SetDescription(i18n.Tr("Events shown as faded lines between the messages of the channel chat"))
 	for _, e := range chat.LogEvents {
-		row := adw.NewSwitchRow()
-		row.SetTitle(chat.LogLabel(e))
-		row.SetActive(chat.LogEnabled(st.ChatLogEvents(), e))
-		onNotify(row, "active", func(row *adw.SwitchRow) {
-			ov := st.ChatLogEvents()
-			if row.Active() == chat.LogDefault(e) {
-				delete(ov, string(e))
-			} else {
-				ov[string(e)] = row.Active()
-			}
-			st.SetChatLogEvents(ov)
-		})
-		group.Add(row)
+		group.Add(overrideRow(chat.LogLabel(e), string(e), chat.LogDefault(e), st.ChatLogEvents, st.SetChatLogEvents))
 	}
 	page.Add(group)
 	return page
+}
+
+// overrideRow switches one key of a setting that stores only what differs
+// from the default def.
+func overrideRow(title, key string, def bool, stored func() map[string]bool, store func(map[string]bool)) *adw.SwitchRow {
+	row := adw.NewSwitchRow()
+	row.SetTitle(title)
+	on, changed := stored()[key]
+	row.SetActive(changed && on || !changed && def)
+	onNotify(row, "active", func(row *adw.SwitchRow) {
+		ov := stored()
+		if row.Active() == def {
+			delete(ov, key)
+		} else {
+			ov[key] = row.Active()
+		}
+		store(ov)
+	})
+	return row
 }
 
 // chatMessages are the chat-messages setting's values, in the combo's order.
@@ -915,7 +922,23 @@ func chatAppearanceGroup(st settings.Settings) *adw.PreferencesGroup {
 	group.Add(chatMessagesRow(st))
 	group.Add(chatSenderRow(st))
 	group.Add(bannerHeightRow(st))
+	group.Add(chatButtonsRow(st))
 	return group
+}
+
+// chatButtonsRow chooses the buttons in the message field (the
+// chat-buttons setting), each with its icon.
+func chatButtonsRow(st settings.Settings) *adw.ExpanderRow {
+	exp := adw.NewExpanderRow()
+	// TRANSLATORS: Chat setting: below it stands a switch for each button (bold, lists, emoji ...).
+	exp.SetTitle(i18n.Tr("Buttons in the Message Field"))
+	exp.SetSubtitle(i18n.Tr("Hidden functions stay available from the context menu and with shortcuts"))
+	for _, b := range chat.FieldButtons {
+		row := overrideRow(chat.ButtonLabel(b), string(b), chat.ButtonDefault(b), st.ChatButtons, st.SetChatButtons)
+		row.AddPrefix(gtk.NewImageFromIconName(chat.ButtonIcon(b)))
+		exp.AddRow(row)
+	}
+	return exp
 }
 
 // bannerHeights are the banner-height setting's values, in the combo's

@@ -77,6 +77,7 @@
 //	chat-images-save     ChatImagesSave / SetChatImagesSave         save images combo (off, received, sent or all)
 //	chat-images-folder   ChatImagesFolder / SetChatImagesFolder     folder row below it
 //	chat-log             ChatLogEvents / SetChatLogEvents           chat log switches
+//	chat-buttons         ChatButtons / SetChatButtons               message field button switches
 //	sounds-enabled       SoundsEnabled / SetSoundsEnabled           sounds expander switch
 //	sound-events         SoundEvents / SetSoundEvents               per-event sound combos
 //	auto-reconnect       AutoReconnect / SetAutoReconnect           reconnect switch

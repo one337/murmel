@@ -166,6 +166,12 @@ var keySpecs = map[string]keySpec{
 		get:    func(s Base) any { return s.ChatLogEvents() },
 		set:    func(s Base, v any) { s.SetChatLogEvents(v.(map[string]bool)) },
 	},
+	"chat-buttons": {
+		key: "chat-buttons", gtype: "a{sb}", def: map[string]bool{},
+		sample: map[string]bool{"bold": false, "table": true},
+		get:    func(s Base) any { return s.ChatButtons() },
+		set:    func(s Base, v any) { s.SetChatButtons(v.(map[string]bool)) },
+	},
 	"sounds-enabled": {
 		key: "sounds-enabled", gtype: "b", def: true, sample: false,
 		get: func(s Base) any { return s.SoundsEnabled() },

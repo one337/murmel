@@ -74,6 +74,10 @@ type composer struct {
 	attachment *gtk.Box
 	thumb      *gtk.Image
 	imageBtn   *gtk.Button
+	// buttons are the buttons the user can hide, chosen their choice
+	// (the chat-buttons setting).
+	buttons map[FieldButton]*gtk.Widget
+	chosen  map[string]bool
 	// imageNote says what was changed to send the attached image.
 	imageNote *gtk.Label
 	// refusal says why an image was not attached.
@@ -113,14 +117,14 @@ func newComposer() *composer {
 	limitHeight(scroll)
 	scroll.SetHExpand(true)
 
-	c.imageBtn = gtk.NewButtonFromIconName("insert-image-symbolic")
+	c.imageBtn = gtk.NewButtonFromIconName(ButtonIcon(ButtonImage))
 	c.imageBtn.AddCSSClass("flat")
 	c.imageBtn.SetTooltipText(i18n.Tr("Attach an image"))
 	c.imageBtn.ConnectClicked(c.pickImage)
 
 	// Emoji: the text view's own chooser, as on Ctrl+.: it opens at the
 	// cursor and gives the focus back to the text when it closes.
-	emojiBtn := gtk.NewButtonFromIconName("face-smile-symbolic")
+	emojiBtn := gtk.NewButtonFromIconName(ButtonIcon(ButtonEmoji))
 	emojiBtn.AddCSSClass("flat")
 	emojiBtn.SetTooltipText(i18n.Tr("Insert emoji (Ctrl+.)"))
 	emojiBtn.UpdateProperty([]gtk.AccessibleProperty{gtk.AccessiblePropertyHasPopup},
@@ -191,12 +195,12 @@ func newComposer() *composer {
 	spacer.SetHExpand(true)
 	c.toolbar = gtk.NewBox(gtk.OrientationHorizontal, 2)
 	c.toolbar.AddCSSClass("composer-toolbar")
-	for _, b := range c.ed.FormatButtons() {
+	c.buttons = map[FieldButton]*gtk.Widget{}
+	for i, b := range append(c.ed.FormatButtons(), emojiBtn, c.imageBtn, c.ed.TableButton()) {
 		c.toolbar.Append(b)
+		c.buttons[FieldButtons[i]] = gtk.BaseWidget(b)
 	}
-	c.toolbar.Append(emojiBtn)
-	c.toolbar.Append(c.imageBtn)
-	c.toolbar.Append(c.ed.TableButton())
+	c.showButtons()
 	c.toolbar.Append(spacer)
 	c.toolbar.Append(c.sendBtn)
 
@@ -303,18 +307,37 @@ func (c *composer) showNote(text string) {
 // (0 disables attaching images).
 func (c *composer) SetImageLimit(n int) {
 	c.imageLimit = n
-	c.imageBtn.SetVisible(n > 0)
+	c.showButtons()
+}
+
+// SetButtons shows the buttons the user has chosen (the chat-buttons
+// setting). What a hidden one does stays available from the keyboard and
+// the context menu.
+func (c *composer) SetButtons(stored map[string]bool) {
+	c.chosen = stored
+	c.showButtons()
+}
+
+// showButtons shows the chosen buttons the server has a use for.
+func (c *composer) showButtons() {
+	for b, w := range c.buttons {
+		on := ButtonShown(c.chosen, b)
+		switch b {
+		case ButtonEmoji: // text like any other
+		case ButtonImage:
+			on = on && c.htmlAllowed && c.imageLimit > 0
+		default:
+			on = on && c.htmlAllowed
+		}
+		w.SetVisible(on)
+	}
 }
 
 // SetHTMLAllowed hides formatting and images on servers without HTML.
 func (c *composer) SetHTMLAllowed(on bool) {
 	c.htmlAllowed = on
 	c.ed.SetFormatting(on)
-	for _, b := range c.ed.FormatButtons() {
-		gtk.BaseWidget(b).SetVisible(on)
-	}
-	c.ed.TableButton().SetVisible(on)
-	c.imageBtn.SetVisible(on && c.imageLimit > 0)
+	c.showButtons()
 }
 
 // SetSend installs the submit handler: html is the message to send, plain

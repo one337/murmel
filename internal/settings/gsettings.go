@@ -180,8 +180,15 @@ func (g *GSettings) SetTreeLines(v bool)          { g.gs.SetBoolean("tree-lines"
 func (g *GSettings) PasswordStorage() string      { return g.gs.String("password-storage") }
 func (g *GSettings) SetPasswordStorage(v string)  { g.gs.SetString("password-storage", v) }
 
-func (g *GSettings) ChatLogEvents() map[string]bool {
-	v := g.gs.Value("chat-log")
+func (g *GSettings) ChatLogEvents() map[string]bool     { return g.switches("chat-log") }
+func (g *GSettings) SetChatLogEvents(v map[string]bool) { g.setSwitches("chat-log", v) }
+
+func (g *GSettings) ChatButtons() map[string]bool     { return g.switches("chat-buttons") }
+func (g *GSettings) SetChatButtons(v map[string]bool) { g.setSwitches("chat-buttons", v) }
+
+// switches is the value of a key of type a{sb}.
+func (g *GSettings) switches(key string) map[string]bool {
+	v := g.gs.Value(key)
 	out := make(map[string]bool, v.NChildren())
 	for i := uint(0); i < v.NChildren(); i++ {
 		entry := v.ChildValue(i)
@@ -190,11 +197,12 @@ func (g *GSettings) ChatLogEvents() map[string]bool {
 	return out
 }
 
-func (g *GSettings) SetChatLogEvents(v map[string]bool) {
+// setSwitches stores a key of type a{sb}.
+func (g *GSettings) setSwitches(key string, v map[string]bool) {
 	keys := slices.Sorted(maps.Keys(v))
 	entries := make([]*glib.Variant, 0, len(keys))
 	for _, k := range keys {
 		entries = append(entries, glib.NewVariantDictEntry(glib.NewVariantString(k), glib.NewVariantBoolean(v[k])))
 	}
-	g.gs.SetValue("chat-log", glib.NewVariantArray(glib.NewVariantType("{sb}"), entries))
+	g.gs.SetValue(key, glib.NewVariantArray(glib.NewVariantType("{sb}"), entries))
 }

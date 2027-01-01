@@ -202,6 +202,11 @@
       <summary>Events logged in the channel chat</summary>
       <description>Overrides which events appear as log lines in the channel chat (e.g. "channel-join": true). Events without an entry use their default.</description>
     </key>
+    <key name="chat-buttons" type="a{sb}">
+      <default>{}</default>
+      <summary>Buttons in the message field</summary>
+      <description>Overrides which buttons the message field of the chat shows (e.g. "table": true): bold, italic, underline, lists, emoji, image and table. Buttons without an entry use their default.</description>
+    </key>
     <key name="auto-reconnect" type="b">
       <default>true</default>
       <summary>Reconnect automatically</summary>

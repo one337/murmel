@@ -190,6 +190,11 @@ type Base interface {
 	ChatLogEvents() map[string]bool
 	SetChatLogEvents(v map[string]bool)
 
+	// ChatButtons returns the overrides of the buttons in the chat's
+	// message field (button → shown); the map is a copy.
+	ChatButtons() map[string]bool
+	SetChatButtons(v map[string]bool)
+
 	SoundsEnabled() bool
 	SetSoundsEnabled(v bool)
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 00:53+0100\n"
+"POT-Creation-Date: 2027-01-01 01:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1797,6 +1797,39 @@ msgstr ""
 #. TRANSLATORS: Shown below “Image not attached” when a chosen, pasted or dropped file cannot be read.
 #: internal/ui/chat/attach.go
 msgid "The file can’t be read"
+msgstr ""
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Bold"
+msgstr ""
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Italic"
+msgstr ""
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Underline"
+msgstr ""
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/listbutton.go
+msgid "Lists"
+msgstr ""
+
+#. TRANSLATORS: Entry of the submenu "Insert".
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Emoji"
+msgstr ""
+
+#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
+#: internal/ui/chat/buttons.go internal/ui/richtext/lightbox.go
+#: internal/ui/richtext/table.go
+msgid "Image"
+msgstr ""
+
+#. TRANSLATORS: Submenu of the context menu in a table (its rows and
+#. columns), and the entry of the submenu "Insert" for a new one.
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Table"
 msgstr ""
 
 #: internal/ui/chat/channelinfo.go internal/ui/chat/infopage.go
@@ -4319,6 +4352,16 @@ msgstr ""
 msgid "Bubbles show your own messages on the right."
 msgstr ""
 
+#. TRANSLATORS: Chat setting: below it stands a switch for each button (bold, lists, emoji ...).
+#: internal/ui/prefs/window.go
+msgid "Buttons in the Message Field"
+msgstr ""
+
+#: internal/ui/prefs/window.go
+msgid ""
+"Hidden functions stay available from the context menu and with shortcuts"
+msgstr ""
+
 #. TRANSLATORS: Chat setting: how much of the channel description (its
 #. text or its banner image) the channel chat shows above the messages.
 #: internal/ui/prefs/window.go
@@ -4648,22 +4691,6 @@ msgstr ""
 msgid "Outdent"
 msgstr ""
 
-#: internal/ui/richedit/listbutton.go
-msgid "Lists"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Bold"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Italic"
-msgstr ""
-
-#: internal/ui/richedit/menu.go
-msgid "Underline"
-msgstr ""
-
 #: internal/ui/richedit/menu.go
 msgid "Heading"
 msgstr ""
@@ -4672,20 +4699,9 @@ msgstr ""
 msgid "Remove Formatting"
 msgstr ""
 
-#. TRANSLATORS: Entry of the submenu "Insert".
-#: internal/ui/richedit/menu.go
-msgid "Emoji"
-msgstr ""
-
 #. TRANSLATORS: Entry of the submenu "Insert"; a dialog asks for the address.
 #: internal/ui/richedit/menu.go
 msgid "Link…"
-msgstr ""
-
-#. TRANSLATORS: Submenu of the context menu in a table (its rows and
-#. columns), and the entry of the submenu "Insert" for a new one.
-#: internal/ui/richedit/menu.go
-msgid "Table"
 msgstr ""
 
 #: internal/ui/richedit/menu.go
@@ -4838,11 +4854,6 @@ msgstr ""
 
 #: internal/ui/richtext/copytable.go
 msgid "Copy Table"
-msgstr ""
-
-#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
-#: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go
-msgid "Image"
 msgstr ""
 
 #. TRANSLATORS: Suggested file name for an image from the chat; %s is the sender.

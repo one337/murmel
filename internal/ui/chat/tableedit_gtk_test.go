@@ -101,6 +101,7 @@ func TestGTKTableCellKeepsTheFocus(t *testing.T) {
 	needGTK(t)
 	c, _, _ := editingField(t)
 	onMain(func() {
+		c.SetButtons(allButtons(true))
 		if !c.ed.TableButton().IsVisible() {
 			t.Error("no button for a table")
 		}
@@ -138,6 +139,7 @@ func TestGTKMessageToolbarFitsANarrowWindow(t *testing.T) {
 	c := v.channel.composer
 	waitUntil(t, "the field to be editable", func() bool { return c.view.Editable() })
 	onMain(func() {
+		c.SetButtons(allButtons(true))
 		c.SetImageLimit(1 << 20)
 		c.counter.SetText("4999 / 5000")
 		c.counter.SetVisible(true)

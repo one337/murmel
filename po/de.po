@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Murmel 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 14:40+0100\n"
+"POT-Creation-Date: 2027-01-01 01:12+0100\n"
 "PO-Revision-Date: 2026-11-09 16:25+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1850,6 +1850,39 @@ msgstr "Dieser Server nimmt keine Bilder an"
 #: internal/ui/chat/attach.go
 msgid "The file can’t be read"
 msgstr "Die Datei kann nicht gelesen werden"
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Bold"
+msgstr "Fett"
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Italic"
+msgstr "Kursiv"
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Underline"
+msgstr "Unterstrichen"
+
+#: internal/ui/chat/buttons.go internal/ui/richedit/listbutton.go
+msgid "Lists"
+msgstr "Listen"
+
+#. TRANSLATORS: Entry of the submenu "Insert".
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Emoji"
+msgstr "Emoji"
+
+#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
+#: internal/ui/chat/buttons.go internal/ui/richtext/lightbox.go
+#: internal/ui/richtext/table.go
+msgid "Image"
+msgstr "Bild"
+
+#. TRANSLATORS: Submenu of the context menu in a table (its rows and
+#. columns), and the entry of the submenu "Insert" for a new one.
+#: internal/ui/chat/buttons.go internal/ui/richedit/menu.go
+msgid "Table"
+msgstr "Tabelle"
 
 #: internal/ui/chat/channelinfo.go internal/ui/chat/infopage.go
 msgid "Channel Description"
@@ -4530,6 +4563,17 @@ msgstr "Erscheinungsbild"
 msgid "Bubbles show your own messages on the right."
 msgstr "Sprechblasen zeigen eigene Nachrichten rechts."
 
+#. TRANSLATORS: Chat setting: below it stands a switch for each button (bold, lists, emoji ...).
+#: internal/ui/prefs/window.go
+msgid "Buttons in the Message Field"
+msgstr "Knöpfe im Nachrichtenfeld"
+
+#: internal/ui/prefs/window.go
+msgid ""
+"Hidden functions stay available from the context menu and with shortcuts"
+msgstr ""
+"Ausgeblendete Funktionen bleiben über Kontextmenü und Kurzbefehle erreichbar"
+
 #. TRANSLATORS: Chat setting: how much of the channel description (its
 #. text or its banner image) the channel chat shows above the messages.
 #: internal/ui/prefs/window.go
@@ -4868,22 +4912,6 @@ msgstr "Einrücken"
 msgid "Outdent"
 msgstr "Ausrücken"
 
-#: internal/ui/richedit/listbutton.go
-msgid "Lists"
-msgstr "Listen"
-
-#: internal/ui/richedit/menu.go
-msgid "Bold"
-msgstr "Fett"
-
-#: internal/ui/richedit/menu.go
-msgid "Italic"
-msgstr "Kursiv"
-
-#: internal/ui/richedit/menu.go
-msgid "Underline"
-msgstr "Unterstrichen"
-
 #: internal/ui/richedit/menu.go
 msgid "Heading"
 msgstr "Überschrift"
@@ -4892,21 +4920,10 @@ msgstr "Überschrift"
 msgid "Remove Formatting"
 msgstr "Formatierung entfernen"
 
-#. TRANSLATORS: Entry of the submenu "Insert".
-#: internal/ui/richedit/menu.go
-msgid "Emoji"
-msgstr "Emoji"
-
 #. TRANSLATORS: Entry of the submenu "Insert"; a dialog asks for the address.
 #: internal/ui/richedit/menu.go
 msgid "Link…"
 msgstr "Link…"
-
-#. TRANSLATORS: Submenu of the context menu in a table (its rows and
-#. columns), and the entry of the submenu "Insert" for a new one.
-#: internal/ui/richedit/menu.go
-msgid "Table"
-msgstr "Tabelle"
 
 #: internal/ui/richedit/menu.go
 msgid "Edit Link…"
@@ -5060,11 +5077,6 @@ msgstr "Tab führt zur nächsten Zelle, Escape verlässt die Tabelle."
 #: internal/ui/richtext/copytable.go
 msgid "Copy Table"
 msgstr "Tabelle kopieren"
-
-#. TRANSLATORS: Suggested file name for an image whose sender is unknown.
-#: internal/ui/richtext/lightbox.go internal/ui/richtext/table.go
-msgid "Image"
-msgstr "Bild"
 
 #. TRANSLATORS: Suggested file name for an image from the chat; %s is the sender.
 #: internal/ui/richtext/lightbox.go

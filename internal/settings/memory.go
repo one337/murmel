@@ -40,6 +40,7 @@ func memoryDefaults() map[string]any {
 		"chat-images-save":             "off",
 		"chat-images-folder":           "",
 		"chat-log":                     map[string]bool{},
+		"chat-buttons":                 map[string]bool{},
 		"transmission-mode":            "voice-activation",
 		"global-shortcuts":             false,
 		"auto-reconnect":               true,
@@ -302,4 +303,16 @@ func (m *Memory) SetChatLogEvents(v map[string]bool) {
 		c = map[string]bool{}
 	}
 	m.set("chat-log", c)
+}
+
+func (m *Memory) ChatButtons() map[string]bool {
+	return maps.Clone(m.get("chat-buttons").(map[string]bool))
+}
+
+func (m *Memory) SetChatButtons(v map[string]bool) {
+	c := maps.Clone(v)
+	if c == nil {
+		c = map[string]bool{}
+	}
+	m.set("chat-buttons", c)
 }
