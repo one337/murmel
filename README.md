@@ -33,11 +33,11 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
   volume and mute per user; needs PipeWire (with `pipewire-pulse`) or
   PulseAudio
 - **Chat**<br>
-  Channel and private messages with formatting, emoji and images;
-  notifications and configurable sounds
+  Channel and private messages with formatting, lists, tables, emoji and
+  images; notifications and configurable sounds
 - **Channels**<br>
-  Channel tree with avatars and speaking indicators, descriptions with
-  cover images
+  Channel tree with avatars and speaking indicators, search and filters;
+  descriptions with cover images
 - **Connections and identities**<br>
   Save servers and sort them as you like, passwords stored securely⁴,
   `mumble://` links; create, import and back up your certificates right in
@@ -60,12 +60,12 @@ written in Go with GTK&nbsp;4 and Libadwaita</p>
 | Passwords stored securely | ✓⁴ | ✗ |
 | Global push-to-talk on Wayland | ✓² | (✓) |
 | Positional audio | ✗ | ✓ |
-| Whisper and shout | ✗ | ✓ |
-| Recording | ✗ | ✓ |
+| Whisper and shout | ✗⁵ | ✓ |
+| Recording | ✗⁵ | ✓ |
 | In-game overlay | ✗⁵ | ✓ |
 | Plugin or remote-control interface | ✗⁵ | ✓ |
 
-Murmel 0.8.2 compared with the Mumble client 1.5.939.<br>
+Murmel 0.8.3 compared with the Mumble client 1.5.939.<br>
 ¹ On the Steam Deck, install Murmel with the [script](#steam-deck) to get the controller layout.<br>
 ² Through the Global Shortcuts portal, where the desktop offers it.<br>
 ³ English and German, more to come ([contributions welcome](po/README.md)).<br>
