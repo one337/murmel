@@ -111,6 +111,23 @@
 
   <!-- The release notes are not translated. -->
   <releases>
+    <release version="0.8.3" date="2027-01-02">
+      <description translate="no">
+        <ul>
+          <li>Fixed: after switching servers, an open dialog could act on the wrong server, channel or user, and a channel password could be sent to another server</li>
+          <li>Fixed: lifting a ban removed the name and certificate from the other bans and restarted their time</li>
+          <li>Fixed: deleted passwords could come back</li>
+          <li>Channel list: search for channels and people with Ctrl+F or by typing, and filter channels by people, free places and what you may do there</li>
+          <li>Messages and channel descriptions: colors, headings, text sizes, numbered lists and tables are shown; images from the web have a button to open them in the browser</li>
+          <li>Writing: numbered and nested lists, underlined text and tables, also pasted from spreadsheets and browsers; copying inside Murmel keeps the formatting, Ctrl+M removes it; choose the buttons in the message field in Preferences</li>
+          <li>Channel descriptions: editing only changes the paragraphs you edit, and a warning tells you if formatting would be lost</li>
+          <li>Connections: links to a channel ask for its password and select it in the list; after a lost connection, you return to the channel you were last in</li>
+          <li>For admins: closing the ban list asks first if bans are marked for removal</li>
+          <li>Packages: the Copr package also starts on a minimal Fedora installation</li>
+          <li>Also: text selected in a message can be pasted with the middle mouse button; bug fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.2" date="2026-12-23">
       <description translate="no">
         <ul>
